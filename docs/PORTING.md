@@ -25,6 +25,16 @@ web is the reference for words, numbers, layout and protocol.
 - Kotlin with Jetpack Compose, the likely choice, or something else.
 - Minimum Android version and which devices to test on.
 - What ships first: solo and practice, then online, as the iPhone did?
-- Where it is built and tested: Otto has no Android SDK yet; a cloud environment or
-  GitHub Actions can run Gradle and an emulator.
+- Where it is tested: Otto builds (see below); an emulator, a cloud environment or
+  GitHub Actions for running it.
 - Google Play: account, package name, closed testing track.
+
+## The toolchain on Otto (2026-12-17, from brew)
+
+- JDK 21 (`openjdk@21`), Gradle 9.9 (`gradle`), the Android command-line tools
+  (`android-commandlinetools` cask). `~/.zprofile` sets `JAVA_HOME` to JDK 21 and
+  `ANDROID_HOME` to `/opt/homebrew/share/android-commandlinetools`.
+- SDK packages from `sdkmanager`: `platform-tools`, `platforms;android-36`,
+  `build-tools;37.0.0`, `ndk;30.0.16248370` and `cmake;4.1.2` (the NDK and CMake build
+  the Lua and musl C).
+- No emulator or system image yet: those are several GB each.
