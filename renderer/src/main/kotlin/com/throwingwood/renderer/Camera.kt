@@ -1,0 +1,56 @@
+package com.throwingwood.renderer
+
+import com.throwingwood.engine.*
+import org.json.JSONObject
+import kotlin.math.*
+
+internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
+    constructor(o: JSONObject, prefix: String = "") : this(o.num(prefix+"x"),o.num(prefix+"y"),o.num(prefix+"z"))
+    operator fun plus(v: V) = V(x+v.x, y+v.y, z+v.z)
+    operator fun minus(v: V) = V(x-v.x, y-v.y, z-v.z)
+    operator fun times(f: Double) = V(x*f, y*f, z*f)
+    fun dot(v: V) = x*v.x + y*v.y + z*v.z
+    fun cross(v: V) = V(y*v.z-z*v.y,z*v.x-x*v.z,x*v.y-y*v.x)
+    fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
+}
+
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false) {
+    val eye = V(c,"p")
+    val front = V(c,"f")
+    val right = V(c,"r")
+    val up = V(c,"u")
+    private val upright = h > 1.05*w
+    private val room=if(upright) w else w-rail
+    private val scale=if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
+    private val cx=room/2+(if(!upright && left) rail else 0f)+(c.num("cx")-200)*scale
+    private val far=V(0.0,8.0)-eye
+    private val anchorY=if(anchor && far.dot(front)>.05)
+        (c.num("cy")-c.num("f")*far.dot(up)/far.dot(front)).coerceIn(40.0,180.0) else 96.0
+    private val cy=if(upright) h*.41+(c.num("cy")-anchorY)*scale else h*.5+(c.num("cy")-120)*scale
+    val focal = c.num("f")*scale
+    fun depth(p: V) = (p-eye).dot(front)
+    fun screen(p: V): V {
+        val relative = p-eye
+        val d = relative.dot(front)
+        val k = focal/max(.05,d)
+        return V(cx+k*relative.dot(right),cy-k*relative.dot(up),d)
+    }
+    fun ground(x: Float, y: Float): V? {
+        val ray = front*focal + right*(x-cx) - up*(y-cy)
+        if (ray.z >= -1e-6) return null
+        return eye + ray * (-eye.z/ray.z)
+    }
+    fun clip(vertices: List<V>): List<V> {
+        if (vertices.all { depth(it) >= .05 }) return vertices
+        var a = vertices.last()
+        val out = mutableListOf<V>()
+        for (b in vertices) {
+            val za = depth(a)
+            val zb = depth(b)
+            if ((za >= .05) != (zb >= .05)) out.add(a+(b-a)*((.05-za)/(zb-za)))
+            if (zb >= .05) out.add(b)
+            a = b
+        }
+        return out
+    }
+}

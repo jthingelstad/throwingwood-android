@@ -1,0 +1,131 @@
+package com.throwingwood.app
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import com.throwingwood.engine.*
+import com.throwingwood.renderer.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlin.math.*
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable fun Board(g:Game) {
+    val s=g.session
+    val revision=g.revision
+    var arm by remember {mutableDoubleStateOf(0.0)}
+    var active by remember {mutableStateOf(true)}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();g.revision++}
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true}
+    AndroidView({ BoardView(it,s,g.drawing) },Modifier.fillMaxSize(),onRelease={it.dispose()}) { board->
+        board.running=active && revision>=0
+        board.error=g::problem
+        board.progress={arm=it}
+        board.sound=g.sound
+        board.haptics=g.haptics
+        board.invalidate()
+    }
+    val n=s.need
+    SideEffect {g.drawing.left=g.left}
+    var released by remember {mutableStateOf(false)}
+    var last by remember {mutableStateOf("")}
+    val phase=s.stroke.phase
+    LaunchedEffect(phase,s.stroke.message) {
+        if (phase!=TimedThrow.Phase.THROW) { released=false;last="" }
+        else if(s.stroke.message.isNotEmpty()) {
+            last=s.stroke.message
+            released=last.contains(" MS ") || last=="RIGHT ON TIME"
+            kotlinx.coroutines.delay(1600);released=false
+            kotlinx.coroutines.delay(1400);last=""
+        }
+    }
+    fun press(time:Double){
+        runCatching {s.tap(time);arm=s.stroke.arm(time)}.onFailure(g::problem)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=12.dp,vertical=8.dp)) {
+        g.revision
+        val wide=maxWidth>maxHeight
+        val pitch=g.pitch
+        val throwNow=s.ready && s.mode!=Session.Mode.REPLAY
+        val rail=minOf(236.dp,maxWidth*.32f)
+        val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
+        val header=if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
+            else Modifier.fillMaxWidth()
+        Score(g,header,wide,throwNow)
+        if(throwNow || released || s.isCpu && !s.busy) {
+            val watching=!throwNow && !released
+            val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
+            if(phase!=TimedThrow.Phase.THROW || released || watching) {
+                val height=if(wide) maxHeight-134.dp else minOf((maxHeight*.5f).coerceIn(390.dp,450.dp),maxHeight-320.dp)
+                Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
+                    .width(if(wide) rail else minOf(96.dp,maxWidth*.21f)).height(height.coerceAtLeast(100.dp)),
+                    g.left,watching,if(watching)"WATCH" else distance) {if(released)s.stroke.stopAngle else if(watching)s.state.child("dial").num("arm") else arm}
+            } else if(!wide) {
+                Title(distance,19,Paper,Modifier.align(side).padding(bottom=84.dp).background(Ink.copy(.68f),Corners).padding(3.dp,0.dp))
+            }
+            if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,::press)
+        }
+        if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
+            when {
+                s.mode==Session.Mode.REPLAY -> Line {
+                    Act(if(s.replayDone && !s.busy)"Again" else if(s.paused)"Play" else "Pause",Modifier.weight(1f),Gold) {
+                        if(s.replayDone && !s.busy) g.replay() else {s.paused=!s.paused;g.revision++}
+                    }
+                    Speed(g)
+                    Act("Done",Modifier){g.home()}
+                }
+                s.isCpu || s.busy -> if(pitch==null) Line {
+                    Speed(g)
+                    Act("Skip",Modifier.weight(1f),Gold){g.runTask{s.skip()}}
+                }
+                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
+                s.kind=="raise" -> {
+                    val lying=n.items("lying")
+                    Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
+                        lying.forEach {k-> k.items("choices").forEach { c->
+                            Act("${k.str("id")} · ${c.str("which")}",Modifier){
+                                s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))
+                            }
+                        }}
+                        Act("Raise",Modifier,Gold){s.act(obj("type" to "raise","at" to stamp()))}
+                    }
+                }
+                s.kind=="punish" -> Act("Tap field to place · Confirm",color=Gold){
+                    s.cursor?.let {s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),"frame" to n.opt("frame"),"at" to stamp()))}
+                }
+            }
+        }
+        if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
+            if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
+            true
+        })
+        g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {
+            Emote(g,it,role,true,Modifier.align(Alignment.Center).width(224.dp))
+        } }
+    }
+}
+@NonSkippableComposable
+@Composable fun Speed(g:Game) {
+    val s=g.session
+    Act("${s.speed}×",Modifier){s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+}

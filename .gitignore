@@ -21,3 +21,6 @@ play-service-account*.json
 .env
 .env.*
 !.env.example
+.kotlin/
+**/google-services.json
+firebase.local.properties

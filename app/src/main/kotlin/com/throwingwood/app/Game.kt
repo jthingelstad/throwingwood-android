@@ -1,0 +1,341 @@
+package com.throwingwood.app
+
+import android.app.Application
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import kotlin.random.Random
+
+private val android.content.Context.preferences by preferencesDataStore(name="device")
+enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, SCENES, BOARD, END, MENU,
+    GUIDE, SHEET, FEEDBACK, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, EMOTE, PICK, ALERTS, DISPLAY }
+fun JSONArray.strings() = List(length()) { getString(it) }
+fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
+fun JSONObject.label() = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) "Quick Pitch" else str("code","Pitch") } }
+fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
+
+class Game(val context: Application): AndroidViewModel(context) {
+    val local=BuildConfig.DEBUG || localDevice()
+    val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),BuildConfig.VERSION_NAME,BuildConfig.BETA)
+    val files = context.noBackupFilesDir
+    val art = File(files,"art").apply { mkdirs() }
+    val engine = Engine(context.assets,BuildConfig.VERSION_NAME)
+    val scenes=engine.call("scenes").items("scenes")
+    val session=Session(engine)
+    val drawing by lazy { PitchCanvas(engine) }
+    var backyard by mutableStateOf(Backyard())
+    var draftScene by mutableStateOf("")
+    var page by mutableStateOf(Page.PLAY)
+    private val pages=mutableListOf<Page>()
+    var error by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    var revision by mutableIntStateOf(0)
+    var guest by mutableStateOf(randomName())
+    var sound by mutableStateOf(true)
+    var haptics by mutableStateOf(true)
+    var reduced by mutableStateOf(false)
+    var left by mutableStateOf(false)
+    var account by mutableStateOf(obj())
+    var versions by mutableStateOf(obj())
+    var chips by mutableStateOf(obj())
+    var badges by mutableStateOf(obj())
+    var definitions by mutableStateOf(obj())
+    var catalog by mutableStateOf(obj())
+    var soundIndex by mutableStateOf(obj())
+    var emotes by mutableStateOf(obj())
+    var pitches by mutableStateOf(obj())
+    var games by mutableStateOf(obj())
+    var detail by mutableStateOf(obj())
+    var lookup by mutableStateOf(obj())
+    var pitch by mutableStateOf<Pitch?>(null)
+    var prize by mutableStateOf(obj())
+    var selected by mutableStateOf(obj())
+    var bubble by mutableStateOf<Pair<String,String>?>(null)
+    var receipt by mutableStateOf("")
+    var code by mutableStateOf("")
+    var sceneSelected: (String)->Unit = {}
+    var pendingPitch by mutableStateOf("")
+    var display by mutableStateOf(false)
+    var toast by mutableStateOf("")
+    var sheet by mutableStateOf("")
+    var loaded by mutableStateOf(false)
+    var saveExists by mutableStateOf(File(files,"backyard").isFile)
+    val signed get() = account.has("id")
+    val card get() = account.child("card")
+    val name get() = card.str("name",guest)
+    val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
+    val known get() = catalog.items("emotes")
+    val owned get() = emotes.strings("owned").toSet()
+    val favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
+    fun enabled(key:String)=versions.child("social").optBoolean(key,true)
+    fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
+    private val configKey=stringPreferencesKey("settings")
+    private var bubbleJob: Job?=null
+    private val pending=mutableSetOf<String>()
+    init {
+        session.changed={
+            revision++
+            if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
+                page=Page.END
+                if (session.mode==Session.Mode.ONLINE) {
+                    val r=pitch
+                    if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->
+                        val proof="throwing-wood seat ${r.code} ${r.n} $key".encodeToByteArray().sha()
+                        api.vault.put("claim",obj("pitch" to r.code,"n" to r.n,"proof" to proof).toString())
+                    }
+                    refreshAccount()
+                }
+            }
+        }
+        session.save=::saveSolo
+        viewModelScope.launch {
+            val config=runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj())
+            guest=config.str("guest",guest)
+            sound=config.optBoolean("sound",true)
+            haptics=config.optBoolean("haptics",true)
+            reduced=config.optBoolean("reduced")
+            left=config.optBoolean("left")
+            backyard=Backyard(config.str("scene","day"),config.str("level","standard"),config.str("opening","2-4-6"),
+                config.str("raising","hand"),config.str("wind","off"),config.optBoolean("togo",true),
+                config.strings("a"),config.strings("b").ifEmpty { listOf("club") })
+            session.reduced=reduced
+            loaded=true
+            persist()
+            refreshAccount()
+            for (path in listOf("versions.json","badges.json","art/emotes/catalog.json","art/emotes/sound-index.json","look.json","names-words.json")) {
+                launch {
+                    suspend fun load() = withContext(Dispatchers.IO) {
+                        val entry=runCatching { api.file(art,path) }.getOrElse { File(art,path.encodeToByteArray().sha()) }
+                        JSONObject(entry.readText())
+                    }
+                    runCatching {
+                        val data=load()
+                        when(path) {
+                            "versions.json" -> if (data.optInt("schema")==1) versions=data
+                            "badges.json" -> definitions=data
+                            "art/emotes/catalog.json" -> if (data.optInt("schemaVersion")==1) catalog=data
+                            "art/emotes/sound-index.json" -> soundIndex=data
+                            "look.json" -> if (!session.busy) engine.call("look.apply",data)
+                            "names-words.json" -> if (!session.busy) engine.call("names.extend",data)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fun persist() {
+        val b=backyard
+        val data=obj("guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,"reduced" to reduced,
+            "scene" to b.scene,"level" to b.level,"raising" to b.raising,"wind" to b.wind,
+            "togo" to b.togo,"opening" to b.opening,"a" to JSONArray(b.a),"b" to JSONArray(b.b))
+        session.reduced=reduced
+        viewModelScope.launch { context.preferences.edit { it[configKey]=data.toString() } }
+    }
+    fun runTask(show:Boolean=true, work: suspend () -> Unit) {
+        viewModelScope.launch {
+            if(show) busy=true
+            try { work() }
+            catch(e: CancellationException) { throw e }
+            catch(e: Exception) {
+                if (e is Refusal && e.status==401 && !api.signedIn) clearAccount()
+                if (show) problem(e)
+            } finally { if(show) busy=false }
+        }
+    }
+    fun problem(e:Throwable) {
+        error=when(e) {
+            is Refusal -> when(e.status) {
+                401 -> "Sign in to continue."
+                404 -> "That link or code is no longer available."
+                429 -> "Slow down and try again."
+                else -> e.payload.str("error","Try again").title()+". "+e.payload.strings("suggestions").joinToString()
+            }
+            is java.io.IOException -> "Can't connect. Check your connection and try again."
+            is EngineException -> "The game couldn’t make that move."
+            else -> "Something went wrong. Please try again."
+        }
+        if (BuildConfig.DEBUG) android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+e.stackTrace.firstOrNull { "throwingwood" in it.className })
+    }
+    fun push(next:Page) { if(next==Page.MAKE)draftScene=backyard.scene;error=""; pages.add(page); page=next }
+    fun tab(next: Page) {
+        pages.clear(); error=""; page=next
+        when(next) {
+            Page.PITCHES -> listPitches()
+            Page.LOCKER,Page.BADGES,Page.YOU -> refreshAccount()
+            else -> Unit
+        }
+    }
+    fun back() {
+        error=""
+        when (page) {
+            Page.BOARD -> push(Page.MENU)
+            Page.LOBBY,Page.END -> home()
+            else -> page=pages.removeLastOrNull() ?: Page.PLAY
+        }
+    }
+    fun home() {
+        pitch?.leave(); pitch=null; display=false
+        session.gate={true}; session.commit={_,_->}; session.held={}
+        session.stroke.cancel(); bubble=null
+        tab(Page.PLAY)
+    }
+    fun chooseScene(onChosen:(String)->Unit) {sceneSelected=onChosen; push(Page.SCENES)}
+    fun practice(scene:String=backyard.scene) {
+        home()
+        runTask {session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level);tab(Page.BOARD)}
+    }
+    fun play(resume:Boolean=saveExists) {
+        home(); prize=obj(); receipt=""
+        runTask {
+            val options=if (resume) read("backyard") else backyard.options(name)
+            session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else backyard.level)
+            tab(if (session.kind=="over") Page.END else Page.BOARD)
+        }
+    }
+    private var currentReplay=obj()
+    fun replay(t:JSONObject=if(session.mode==Session.Mode.REPLAY)currentReplay else session.track) {
+        currentReplay=t
+        session.open(Session.Mode.REPLAY,t)
+        tab(Page.BOARD)
+    }
+    private fun store(key:String,text:String) {
+        val file=AtomicFile(File(files,key))
+        val output=file.startWrite()
+        try { output.write(text.encodeToByteArray()); file.finishWrite(output) }
+        catch(e: Exception) { file.failWrite(output); throw e }
+    }
+    private fun read(key:String)=JSONObject(AtomicFile(File(files,key)).readFully().decodeToString())
+    private fun saveSolo(t:JSONObject) {
+        if(!t.has("uuid")) t.put("uuid",UUID.randomUUID()).put("level",backyard.level)
+            .put("owner",account.str("id"))
+        if (!t.optBoolean("done")) {
+            store("backyard",t.toString()); saveExists=true
+            return
+        }
+        val actions=t.items("log")
+        val g=obj("mode" to "solo","client" to "android","engine" to engine.version,"start" to t.str("start"),
+            "actions" to JSONArray(actions.map { it.getJSONObject("a") }),"hashes" to JSONArray(actions.map { it.str("h") }))
+        val key="result-"+t.str("uuid")
+        store(key,obj("owner" to t.str("owner"),"g" to g,"at" to System.currentTimeMillis()).toString())
+        AtomicFile(File(files,"backyard")).delete(); saveExists=false
+        retryGames()
+    }
+    private fun retryGames() {
+        val owner=account.str("id")
+        val recent=files.listFiles()?.filter { it.name.startsWith("result-") }?.sortedByDescending { it.lastModified() }.orEmpty()
+        recent.forEachIndexed { i,file ->
+            if(file.name in pending) return@forEachIndexed
+            if(i>=8 || System.currentTimeMillis()-file.lastModified()>86_400_000) { file.delete(); return@forEachIndexed }
+            if(owner.isEmpty()) return@forEachIndexed
+            val entry=read(file.name)
+            if(entry.str("owner").isEmpty()) store(file.name,entry.put("owner",owner).toString())
+            if(entry.str("owner")!=owner) return@forEachIndexed
+            pending+=file.name
+            runTask(false) {
+                try {
+                    if (account.str("id")!=owner) return@runTask
+                    val r=api.send("game","POST",obj("forAccount" to owner,"g" to entry.getJSONObject("g")))
+                    if (file.name=="result-"+session.track.str("uuid")) prize=r.child("reward")
+                    file.delete(); loadRewards()
+                } finally { pending-=file.name }
+            }
+        }
+    }
+    fun clearAccount() {
+        account=obj(); badges=obj(); chips=obj(); emotes=obj(); games=obj(); prize=obj(); pitches=obj()
+        api.vault.put("push",null)
+    }
+    fun refreshAccount() {
+        if (!api.signedIn) return
+        runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards()
+            api.vault.read("claim")?.let { saved->
+                val claim=JSONObject(saved)
+                val owner=account.str("id")
+                if(claim.str("forAccount",owner)==owner) {
+                    api.vault.put("claim",claim.put("forAccount",owner).toString())
+                    api.send("account/claim","POST",claim)
+                    api.vault.put("claim",null)
+                    loadRewards()
+                }
+            } }
+    }
+    fun loadRewards() {
+        if (!signed) return
+        runTask(false) { chips=api.send("account/chips") }
+        runTask(false) { badges=api.send("account/badges") }
+        runTask(false) { emotes=api.send("account/emotes") }
+    }
+    fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
+        runTask {
+            val result=api.send("pitches/list?filter=$filter&q=${Uri.encode(q)}$location"+if(cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}")
+            if(cursor.isNotBlank()) result.put("pitches",JSONArray(pitches.items("pitches")+result.items("pitches")))
+            pitches=result
+        }
+    }
+    fun pitchCard(id:String) {
+        if(!Transport.validCode(id)) { error="Check the pitch code."; return }
+        runTask { detail=api.send("pitch/$id").getJSONObject("pitch"); push(Page.PITCH) }
+    }
+    fun byTag(tag:String) {
+        val id=tag.trim().removePrefix("#").uppercase()
+        if(!id.matches(Regex("[A-Z0-9]{8}"))) { error="Check the tag.";return }
+        runTask { lookup=api.send("tag/$id"); push(Page.LOOKUP) }
+    }
+    fun link(uri:Uri?) {
+        if (uri?.scheme!="https" || uri.host !in listOf("play.throwingwood.com","throwingwood.com")) return
+        val path=uri.pathSegments
+        if(path.size!=2) return
+        if(page==Page.BOARD || pitch!=null) { pendingPitch=uri.toString();return }
+        when(path.first()) {
+            "p" -> if(Transport.validCode(path.last())) runTask {
+                val n=uri.fragment?.toIntOrNull()
+                val code=path.last()
+                val r=api.send("replay","POST",obj("pitch" to code,"n" to n))
+                if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)
+            }
+            "t" -> byTag(path.last())
+        }
+    }
+    fun join(id:String,watch:Boolean=false, pin:String="",make:Boolean=false) {
+        require(Transport.validCode(id))
+        pitch?.leave()
+        if(session.mode==Session.Mode.ONLINE) session.abandon()
+        val r=Pitch(api,engine,viewModelScope,id,watch,name,backyard.level,pin,make)
+        code=id; pitch=r
+        r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
+        r.update={
+            if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) tab(Page.LOBBY)
+            revision++
+        }
+        r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
+        r.installed={
+            session.gate=r::permission; session.commit=r::act; session.held=r::remember
+            session.open(Session.Mode.ONLINE,level=backyard.level)
+            tab(if(session.kind=="over") Page.END else Page.BOARD)
+        }
+        r.onMove={ session.remote(it) }
+        r.onEmote=::showEmote
+        tab(Page.LOBBY)
+        r.connect()
+    }
+    fun showEmote(id:String,role:String="you") {
+        if(known.none { it.str("id")==id }) return
+        bubbleJob?.cancel()
+        bubble=id to role
+        bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
+    }
+    override fun onCleared() { pitch?.leave(); engine.close() }
+}

@@ -9,7 +9,7 @@ the overview for people; this file is the working rules; `docs/` is how things w
 `CLAUDE.md` is a symlink to this file. The workstream's state is `STATE.md` in the private
 `throwingwood` repo.
 
-**Status: stub (2026-12-17).** No app, build or CI yet. docs/PORTING.md is the plan.
+**Status: Android development build.** See docs/PORTING.md for building, testing and release dependencies.
 
 ## Rules
 
