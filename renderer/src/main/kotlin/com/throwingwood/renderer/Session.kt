@@ -55,7 +55,10 @@ class Session(val engine: Engine) {
     val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true)
     val ready get() = local && !busy && (kind=="throw" || kind=="togo")
     val busy get() = pending || playing || pause > 0
-    val wantsFrame get() = busy || isCpu && mode != Mode.ONLINE ||
+    var planning=false
+    private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
+        (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
+    val wantsFrame get() = movingCamera || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !paused
     var paused = false
@@ -82,7 +85,7 @@ class Session(val engine: Engine) {
     private var completed = false
 
     fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard") {
-        this.mode = mode
+        this.mode = mode;planning=false;speed=1
         pending=false; playing=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         when (mode) {
@@ -116,7 +119,7 @@ class Session(val engine: Engine) {
         state=engine.call("view")
         picture=state
         cursor=need.optJSONObject("cursor")
-        if (kind=="over" && !completed && mode==Mode.BACKYARD) {
+        if (kind=="over" && !completed && mode==Mode.BACKYARD && !track.optBoolean("done")) {
             completed=true
             track.put("winner",need.str("winner")).put("done",true)
             save(track)
@@ -135,6 +138,7 @@ class Session(val engine: Engine) {
     }
     fun tap(seconds: Double) {
         if (!ready || !gate()) return
+        planning=false
         val samples=stroke.tap(seconds,state.child("dial"))
         if (samples!=null) {
             notice=stroke.message
@@ -161,6 +165,7 @@ class Session(val engine: Engine) {
         } else {
             for (k in listOf("aim","dial","camera","need")) if (f.has(k)) state.put(k,f.get(k))
             picture=state
+            if (isCpu) changed()
         }
     }
     fun remote(f: JSONObject) {
@@ -195,6 +200,10 @@ class Session(val engine: Engine) {
     }
     fun tick(seconds: Double) {
         if (paused) return
+        if (movingCamera) {
+            begin("frame",obj("dt" to if(reduced) .4 else seconds,"plan" to planning))
+            return
+        }
         if (pause>0) {
             pause-=seconds
             if (pause<=0) refresh()
@@ -230,6 +239,17 @@ class Session(val engine: Engine) {
         } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
         else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
             begin("frame", obj("dt" to seconds,"speed" to speed))
+    }
+    fun replayBack(){
+        if(mode!=Mode.REPLAY || busy)return
+        engine.call("replayBack")
+        replayDone=false
+        refresh()
+    }
+    fun replayNext(){
+        if(mode!=Mode.REPLAY)return
+        if(busy)skip()
+        else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
     }
     fun abandon() { pending=false;playing=false;pause=0.0;stroke.cancel() }
     fun skip() {

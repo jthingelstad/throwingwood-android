@@ -76,6 +76,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false
+        if (session.planning) return false
         val x=event.x
         val y=event.y
         val z=resources.displayMetrics.density

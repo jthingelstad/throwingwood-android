@@ -1,5 +1,7 @@
 package com.throwingwood.app
 
+import com.throwingwood.pitch.Counts.Event
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -30,10 +32,14 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
     val b=g.backyard
     val bot=b.b.first()
     val vs=if(b.a.isEmpty() && b.b.size==1)"You vs ${bot.title()} Bot" else "${b.a.size+1} vs ${b.b.size}"
-    Column(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(15.dp),Alignment.CenterHorizontally) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val wide=maxWidth>=600.dp
+    Column(Modifier.fillMaxWidth().padding(top=if(wide)0.dp else 16.dp),Arrangement.spacedBy(15.dp),Alignment.CenterHorizontally) {
         Text(if(g.card.has("name")) "Back for more, ${g.name}?" else "Hej! Want a game?",
             Modifier.outline(Paper,24).padding(20.dp,12.dp),fontFamily=Head,fontSize=26.sp)
-        Spacer(Modifier.height((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp*.22f-42.dp).coerceIn(0.dp,230.dp)))
+        val screenHeight=with(androidx.compose.ui.platform.LocalDensity.current){androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()}
+        Spacer(Modifier.height(if(wide)(screenHeight-630.dp).coerceIn(0.dp,220.dp) else (screenHeight*.22f-42.dp).coerceIn(0.dp,230.dp)))
+        val backyard:@Composable ()->Unit={
         CardBox {
             Line {
                 Art("Art/bots/bot-$bot-256.png",Modifier.size(61.dp))
@@ -56,16 +62,29 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
                 if(t.has("of")) Copy(if(left==0)"No more chip games today" else "$left more chip games today",Modifier.align(Alignment.CenterHorizontally))
             }
         }
-        Line {
-            for(i in 0..1) {
-                Column(Modifier.weight(1f).heightIn(min=122.dp).outline(Paper).clickable{if(i==0)g.push(Page.MAKE) else g.practice()}.padding(12.dp),
+        }
+        val tile:@Composable (Int,Modifier)->Unit={i,mod->
+                Column(mod.heightIn(min=if(wide)109.dp else 122.dp).outline(Paper).clickable{if(i==0)g.push(Page.MAKE) else g.practice()}.padding(12.dp),
                     Arrangement.spacedBy(4.dp),Alignment.CenterHorizontally) {
-                    Title(if(i==0)"♟ ♟" else "◎",25)
+                    Canvas(Modifier.size(30.dp)){
+                        val r=size.width/2
+                        if(i==0) for(x in listOf(.62f,1.38f)){
+                            drawCircle(Ink,r*.36f,androidx.compose.ui.geometry.Offset(x*r,r*.5f))
+                            drawRoundRect(Ink,androidx.compose.ui.geometry.Offset((x-.39f)*r,r),androidx.compose.ui.geometry.Size(.78f*r,.75f*r),androidx.compose.ui.geometry.CornerRadius(r*.3f))
+                        } else for(j in listOf(.95f,.6f,.19f)) drawCircle(Ink,r*j,style=androidx.compose.ui.graphics.drawscope.Stroke(r*.17f))
+                    }
                     Text(if(i==0)"Play a friend" else "Practice",fontFamily=Head,fontSize=21.sp)
                     Copy(if(i==0)"Make a pitch, send the link" else "Throw at the King alone",size=13)
                 }
-            }
         }
+        if(wide) Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(24.dp),Alignment.Bottom){
+            Column(Modifier.weight(1.2f)){backyard()}
+            Column(Modifier.weight(1f),gap) {tile(0,Modifier.fillMaxWidth());tile(1,Modifier.fillMaxWidth())}
+        } else {
+            backyard()
+            Line {tile(0,Modifier.weight(1f));tile(1,Modifier.weight(1f))}
+        }
+    }
     }
 }
 @Composable fun Scenes(g:Game) {
@@ -148,11 +167,25 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
                 CardBox {
                     Title(s.need.child("last").str("short","Game over"))
                     Copy("${s.need.optInt("throws")} throws  ·  ${s.need.optInt("turn")} turns")
-                    if(g.prize.length()>0) Copy("Your chips · ${g.chips.optInt("balance")}")
+                    if(g.prize.has("amount"))Line {
+                        Art("chip.png",Modifier.size(32.dp))
+                        Title("+${g.prize.optInt("amount")} chips",22)
+                        Copy("Balance ${g.prize.optInt("balance")}")
+                    }
+                    val new=g.badges.items("badges").filter {it.str("level").isNotEmpty() && it.str("id")+"-"+it.str("level") !in g.earnedBefore}
+                    new.forEach {b->
+                        val id=b.str("id")
+                        Line {
+                            Art("Art/badges/$id-${b.str("level")}-256.png",Modifier.size(52.dp))
+                            Copy(g.definitions.items("badges").find{it.str("id")==id}?.str("name") ?: id.title())
+                        }
+                    }
                 }
                 if(online) {
                     val r=g.pitch
-                    if(r!=null && r.mine) Act("Back to lobby",color=Gold){r.edit("backToLobby",obj("n" to r.n))}
+                    if(r!=null && r.mine) Act("Back to lobby",color=Gold){r.edit("backToLobby",obj("n" to r.n,"win" to winner.str("winner")))}
+                    if(r!=null) Act("Share game"){ctx.share("https://play.throwingwood.com/p/${r.code}#${r.n}")}
+                    if(!g.signed && r?.observer==false) Act("Sign in to claim rewards"){g.push(Page.ACCOUNT)}
                 } else {
                     Act("Rematch",color=Gold){g.play(false)}
                     Act("Replay"){g.runTask {g.replay()}}
@@ -168,8 +201,12 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
                 if(online) Act("Invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
                 if(s.mode==Session.Mode.BACKYARD || online && s.local) Act("Resign",enabled=!s.busy){resign=true}
                 if(resign) Confirm("Resign?","The other team wins this match.","Resign",{resign=false}){
-                    g.back();g.runTask{s.act(obj("type" to "resign","side" to if(online)s.need.str("side") else "A"))}
+                    g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)s.need.str("side") else "A"))}
                 }
+            }
+            if(end && g.signed && g.enabled("emotes")){
+                Act("Emotes"){g.push(Page.PICK)}
+                g.bubble?.let {(id,role)->g.known.find {it.str("id")==id}?.let { Emote(g,it,role,true,Modifier.width(200.dp)) }}
             }
             if(!practice) Act("Score sheet"){g.runTask {g.sheet=g.engine.call("sheet").str("text");g.push(Page.SHEET)}}
             Act("How to play"){g.push(Page.GUIDE)}
@@ -185,5 +222,5 @@ fun Game.shareGame(ctx:android.content.Context) = runTask {
     val game=obj("client" to "android","engine" to engine.version,"start" to out.str("start"),"log" to JSONArray(out.items("log").map {obj("a" to it.opt("a"))}),
         "end" to obj("winner" to session.need.child("winner").str("winner"),"throws" to session.need.optInt("throws")))
     val result=api.send("share","POST",obj("g" to game))
-    if(result.str("code").isNotBlank()) ctx.share("https://play.throwingwood.com/p/"+result.str("code")) else error="Replay unavailable. "+result.str("why").title()
+    if(result.str("code").isNotBlank()) {counts.add(Event.SHARED);ctx.share("https://play.throwingwood.com/p/"+result.str("code"))} else error="Replay unavailable. "+result.str("why").title()
 }

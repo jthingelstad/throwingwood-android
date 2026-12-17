@@ -16,6 +16,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     var update: () -> Unit = {}
     var installed: () -> Unit = {}
     var onMove: (JSONObject) -> Unit = {}
+    var controlChanged: ()->Unit = {}
     var onEmote: (String, String) -> Unit = { _,_ -> }
     var onHouse: (String) -> Unit = {}
     var available: () -> Boolean = { true }
@@ -109,6 +110,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         status=message; sent=null; inbound.clear(); update()
     }
     fun leave() {
+        inbound.clear()
         left=true; generation++; wsJob?.cancel()
         socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
@@ -153,7 +155,13 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val check=call("startCheck",args) as JSONObject
         if (!check.optBoolean("ok")) return say(check.str("text","Everyone needs the current game."))
         val setup=call("matchOptions",obj("doc" to doc,"lineup" to lineup,"seed" to Random.nextInt(Int.MAX_VALUE),"start" to clock)) as JSONObject
-        if (setup.optBoolean("togo")) setup.put("togoBlind",true)
+        for(side in listOf("A","B")) {
+            if(lineup.child("players").items(side).size>1){
+                val team=engine.call("names.roll",obj("kind" to "team","seed" to Random.nextInt(Int.MAX_VALUE)))
+                setup.child("teams").child(side).put("name",team.getString("text"))
+            }
+        }
+        if (setup.str("togo")=="on" || setup.optBoolean("togo")) setup.put("togoBlind",true)
         engine.call("new",setup.put("mode","match"))
         val initial=engine.call("snapshotWithHash")
         val next=call("startMatch",args.put("setup",setup).put("cpu",lineup.opt("cpu"))
@@ -183,15 +191,26 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         engine.call("setControl",control)
         engine.call("setView",obj("side" to (control.optJSONArray("sides")?.optString(0)?.takeIf { it in listOf("A","B") }?:"A"),"watch" to "tv"))
         if (!canWrite || need.str("kind")!="togo") return
-        val reveals=engine.call("need").optJSONArray("reveal") ?: return
-        for (i in 0 until reveals.length()) {
-            val key="$memberKey.$n."+reveals.getString(i)
-            val reveal=api.vault.read(key)?.let { JSONObject(it) } ?: continue
-            val result=engine.call("apply",reveal)
-            if (result.optBoolean("ok")) {
-                act(reveal,engine.call("snapshotWithHash"))
-                onMove(result)
-                break
+        val current=n
+        val epoch=generation
+        scope.launch {
+            // Let the frame that changed the controls finish installing. After a
+            // rebuild Lua no longer holds the reveal, but the device still does.
+            yield()
+            for(side in listOf("A","B")) {
+                val key="$memberKey.$current.$side"
+                val reveal=api.vault.read(key)?.let { JSONObject(it) } ?: continue
+                if(side=="B")delay(180)
+                if(epoch!=generation || current!=n || !canWrite || !available())return@launch
+                val now=engine.call("need")
+                if(now.str("kind")!="togo" || now.optInt("round")!=reveal.optInt("round"))continue
+                // The engine refuses a missing commitment or a wrong salt, without mutating the game.
+                val result=engine.call("apply",reveal)
+                if (result.optBoolean("ok")) {
+                    act(reveal,engine.call("snapshotWithHash"))
+                    onMove(result)
+                    return@launch
+                }
             }
         }
     }
@@ -239,7 +258,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 val id=if(type=="left") f.str("id") else m.str("id")
                 host=f.str("host",host)
                 members=JSONArray(members.objects().filter { it.str("id")!=id }+listOfNotNull(m.takeIf { type=="member" }))
-                if (n>0) controls()
+                if (n>0 && !rebuilding) {controls();controlChanged()}
             }
             "log" -> {
                 require(rebuilding && f.optInt("n")==n && f.getInt("i")==page++)

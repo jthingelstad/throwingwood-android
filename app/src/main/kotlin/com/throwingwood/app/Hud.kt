@@ -45,6 +45,16 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
     val phase=s.stroke.phase
     val first=if(solo)"You" else names.str("A","Team A")
     val other=if(solo && names.str("B")=="Computer") opponent.title()+" Bot" else names.str("B","Team B")
+    val online=g.pitch?.match?.child("players")
+    val a=online?.items("A")?.firstOrNull()
+    val b=online?.items("B")?.firstOrNull()
+    fun face(person:JSONObject?,side:String):String{
+        val who=g.pitch?.members?.objects()?.find {it.str("id")==person?.str("id")}
+        if(who!=null && who.str("id")==g.pitch?.you || solo && side=="A")return "Art/avatars/${g.face}-256.png"
+        val bot=if(solo)opponent else person?.str("level","club")
+        return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
+            "Art/bots/bot-$bot-256.png" else "Art/avatars/"+(who?.child("me")?.child("card")?.str("king","day-king") ?: "day-king")+"-256.png"
+    }
     val me=if(setup.str("side")=="B")other else first
     val label=when {
         s.mode==Session.Mode.REPLAY -> "Replay · Turn ${n.optInt("turn")}"
@@ -60,11 +70,11 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title("Practice",21);Title(g.sceneName(s.scene),15)}
                 } else {
-                    Art("Art/avatars/${if(solo)g.face else "day-king"}-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
+                    Art(face(a,"A"),Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Team(first,n.child("standing").optInt("A",5),Gold,Modifier.weight(1f))
                     Title("vs",13)
                     Team(other,n.child("standing").optInt("B",5),Lilac,Modifier.weight(1f),true)
-                    Art(if(solo)"Art/bots/bot-$opponent-256.png" else "Art/avatars/night-king-256.png",
+                    Art(face(b,"B"),
                         Modifier.size(39.dp).border(2.dp,Lilac,CircleShape))
                 }
             }
@@ -129,7 +139,7 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
 @NonSkippableComposable
 @Composable fun Meter(s:Session,mod:Modifier,left:Boolean,watching:Boolean,distance:String,angle:()->Double) {
     val d=s.state.child("dial")
-    val swing=s.stroke.phase!=TimedThrow.Phase.POWER
+    val swing=if(watching)distance=="RELEASE" || d.str("phase")=="swinging" else s.stroke.phase!=TimedThrow.Phase.POWER
     BoxWithConstraints(mod){
         val x=if(left) 28.dp else maxWidth-28.dp
         val travel=maxHeight-56.dp
@@ -167,6 +177,11 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
     val plan=s.state.child("aim").child("plan")
     val k=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
     var opened by remember(k) {mutableStateOf("")}
+    DisposableEffect(opened) {
+        s.planning=opened!=""
+        g.revision++
+        onDispose {s.planning=false}
+    }
     val hint:@Composable (Modifier)->Unit={m->
         val words=if(!running && last.isNotBlank())last else phase.name
         Box(m.heightIn(min=46.dp).background(if(running)Gold else Paper,Round)
@@ -182,9 +197,18 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
                 val v=plan.num(id)
                 if(v==0.0)"0" else abs(v).toString().removeSuffix(".0")+if(v<0)"L" else "R"
             }
-            val label=if(arc && plan.optBoolean("drive"))"Drive" else id
+            val label=if(arc && s.control(id).drive)"Drive" else id
             Column(Modifier.size(58.dp,48.dp).clip(Corners).background(DarkPlate).border(2.dp,Paper,Corners)
-                .semantics {role=Role.Button;onClick {opened=id;true}}
+                .semantics {
+                    role=Role.Button
+                    onClick {opened=id;true}
+                    customActions=listOf(-1,1).map {sign->
+                        CustomAccessibilityAction(if(sign<0)"Decrease" else "Increase") {
+                            val control=s.control(id)
+                            s.setPlan(id,(control.value+sign*control.step).coerceIn(control.min,control.max));true
+                        }
+                    }
+                }
                 .planSlide(s,id,false,{opened=it},{opened}),Arrangement.Center,Alignment.CenterHorizontally) {
                 Title(label,13,Paper)
                 Title(value,19,Paper)
@@ -192,29 +216,32 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
         }
     }
     val social:@Composable ()->Unit={
-        if(g.pitch!=null && g.signed && g.enabled("emotes")) Box(Modifier.size(50.dp).outline(Paper,25).clickable {g.push(Page.PICK)},Alignment.Center){Title("☺")}
+        if(g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.size(50.dp).clickable {g.push(Page.PICK)},"Emotes")
         else if(!wide) Spacer(Modifier.width(56.dp))
     }
     Column(mod.padding(bottom=12.dp),Arrangement.spacedBy(8.dp),Alignment.CenterHorizontally){
         if(opened!="") {
             val arc=opened=="arc"
-            val x=plan.num(if(arc)"release" else opened)
-            val at=if(arc)(x-15)/150 else .5+x/(if(opened=="spin")6 else 40)
+            val c=s.control(opened)
+            val at=c.fraction()
             Canvas(Modifier.align(if(g.left)Alignment.End else Alignment.Start)
                 .size(if(arc)78.dp else 200.dp,if(arc)208.dp else 72.dp)
-                .background(DarkPlate,Corners).border(2.dp,Paper,Corners).planSlide(s,opened,true,{opened=it},{opened})) {
+                .background(Paper,Corners).border(3.dp,Ink,Corners).planSlide(s,opened,true,{opened=it},{opened})) {
                 val inset=16.dp.toPx()
                 fun pos(f:Double)=if(arc)Offset(size.width/2,size.height-inset-(size.height-2*inset)*f.toFloat())
                     else Offset(inset+(size.width-2*inset)*f.toFloat(),size.height/2)
-                drawLine(Paper,pos(0.0),pos(1.0),3.dp.toPx())
+                drawLine(Ink,pos(0.0),pos(1.0),4.dp.toPx())
+                if(c.share>0)drawLine(Gold,pos(0.0),pos(c.share),4.dp.toPx())
                 val count=if(arc)10 else if(opened=="spin")6 else 8
                 for(i in 0..count) {
                     val r=(if(i*2==count)14 else 7).dp.toPx()
                     val d=if(arc)Offset(r,0f) else Offset(0f,r)
                     val p=pos(i.toDouble()/count)
-                    drawLine(Paper,p-d,p+d,2.dp.toPx())
+                    drawLine(Ink,p-d,p+d,2.dp.toPx())
                 }
-                drawCircle(Gold,11.dp.toPx(),pos(at))
+                drawCircle(Ink,13.dp.toPx(),pos(at))
+                drawCircle(Color(0xffecd09d),10.dp.toPx(),pos(at))
+                drawCircle(Ink,4.dp.toPx(),pos(at))
             }
         }
         if(wide) hint(Modifier.fillMaxWidth())
@@ -230,13 +257,12 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
     val density=androidx.compose.ui.platform.LocalDensity.current.density
     val start=remember(k){FloatArray(4)}
     val arc=k=="arc"
-    val bound=if(k=="spin")3 else 20
+
     return pointerInteropFilter {e->
         val p=if(arc)-e.rawY else e.rawX
         if(e.actionMasked==MotionEvent.ACTION_DOWN) {
-            val plan=s.state.child("aim").child("plan")
             start[0]=p
-            start[1]=if(arc)((plan.num("release")-15)/150).toFloat() else .5f+plan.num(k).toFloat()/(2*bound)
+            start[1]=s.control(k).fraction().toFloat()
             start[2]=0f
             start[3]=if(current()==k)1f else 0f
         }
@@ -245,8 +271,7 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
             if(start[2]==0f) {start[2]=if(delta>0)6f else -6f;open(k)}
             val f=(if(track) (if(arc)192-e.y/density else e.x/density-16)/(if(arc)176 else 168)
                 else start[1]+(delta-start[2])/(if(arc)176 else 168)).coerceIn(0f,1f)
-            val value=if(arc)15+150*f else (f*2-1)*bound
-            s.aim("set"+k.title(),obj((if(k=="spin")"spin" else "deg") to value))
+            s.setPlan(k,s.control(k).at(f.toDouble()))
         }
         if(e.actionMasked==MotionEvent.ACTION_UP && !track) {
             if(start[2]==0f) open(if(current()==k)"" else k) else if(start[3]==0f) open("")

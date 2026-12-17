@@ -97,3 +97,15 @@ menus are still approximations. Exercise interruptions, reconnections,
 typed names, rewards, purchases, cross-client matches, screen readers and
 large type on real devices. Distribution, verified app links, push delivery
 and Play metadata require owner configuration.
+
+## Additional regression checks
+
+The two-player loopback test exercises sealed opening throws, simultaneous
+reveals and rebuilding the log after reconnect. The Android fixture tests
+use the iPhone timed-power cases for Easy, Standard and Hard. The native
+symbol check examines both ABIs in the packaged APK and bundle.
+
+Release builds on physical devices can submit only the fixed screen and
+action counts in Counts.kt. The collector, three-minute batch and daily
+in-memory random ID follow the Apple analytics rules. No player or pitch
+values are accepted. Debug, emulator and instrumentation runs disable it.
