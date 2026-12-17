@@ -33,3 +33,20 @@ class PlanControl(data:JSONObject) {
 }
 fun Session.control(key:String)=PlanControl(state.child("aim").child("controls").child(key))
 fun Session.setPlan(key:String,value:Double)=aim("set"+key.replaceFirstChar {it.uppercase()},obj((if(key=="spin")"spin" else "deg") to value))
+
+/** The iPhone ruler hides subdivisions which would be less than four points apart. */
+fun PlanControl.marks(run: Double): List<Pair<Float, Boolean>> {
+    val low = if (share > 0) knee else min
+    if (tick <= 0 || run <= 0 || max <= low) return emptyList()
+    val perStep = kotlin.math.round(step/tick).toInt().coerceAtLeast(1)
+    val every = (1..perStep).firstOrNull {
+        perStep % it == 0 && it*tick*run*(1-share)/(max-low) >= 4
+    } ?: perStep
+    val space = tick * every
+    val first = kotlin.math.ceil(low/space - 1e-9).toInt()
+    val last = kotlin.math.floor(max/space + 1e-9).toInt()
+    return (first..last).map {
+        val v = it * space
+        fraction(v).toFloat() to (kotlin.math.abs(v) < 1e-6 || knee > 0 && kotlin.math.abs(v-90) < 1e-6)
+    }
+}
