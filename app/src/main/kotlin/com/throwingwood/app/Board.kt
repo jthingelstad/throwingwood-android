@@ -60,7 +60,7 @@ import kotlin.math.*
         }
     }
     fun press(time:Double){
-        runCatching {s.tap(time);arm=s.stroke.arm(time)}.onFailure(g::problem)
+        runCatching {g.pressed(time);arm=s.stroke.arm(time)}.onFailure(g::problem)
     }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=12.dp,vertical=8.dp)) {
         g.revision
@@ -72,14 +72,43 @@ import kotlin.math.*
         val header=if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
         Score(g,header,wide,throwNow)
+        var ghost by remember {mutableStateOf(false)}
+        var demo by remember {mutableDoubleStateOf(0.0)}
+        var demoStep by remember {mutableStateOf("")}
+        LaunchedEffect(throwNow,phase,revision,active) {
+            ghost=false
+            if(!throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
+            kotlinx.coroutines.delay(if(g.fumbles>=2)800L else if(g.throwsMade<3)8000L else 30000L)
+            val dial=s.state.child("dial")
+            val back=(dial.num("powerLo")+dial.num("powerHi"))/2
+            val stop=(dial.num("releaseLo")+dial.num("releaseHi"))/2
+            val descent=if(s.stroke.level=="easy")54.0 else 90.0
+            val sweep=if(s.stroke.level=="easy")240.0 else 400.0
+            val power=.65+back/descent
+            val release=power+(back+stop)/sweep
+            val begin=withFrameNanos{it}
+            do {
+                val at=if(g.reduced)power-.00001 else ((withFrameNanos{it}-begin)*1e-9)%(release+1.9)
+                ghost=at<release+1
+                demoStep=when{at<.65->"THROW";at<power->"POWER";else->"RELEASE"}
+                demo=when{at<.65->0.0;at<power->-(at-.65)*descent;at<release->-back+(at-power)*sweep;else->stop}
+            } while(!g.reduced)
+        }
+        if(throwNow && wide && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                TimedThrow.Phase.entries.forEachIndexed{i,x->
+                    Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${x.name}",15)}
+                }
+            }
+        }
         if(throwNow || released || s.isCpu && !s.busy) {
             val watching=!throwNow && !released
             val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
-            if(phase!=TimedThrow.Phase.THROW || released || watching) {
-                val height=if(wide) maxHeight-134.dp else minOf((maxHeight*.5f).coerceIn(390.dp,450.dp),maxHeight-320.dp)
+            if(phase!=TimedThrow.Phase.THROW || released || watching || ghost) {
+                val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((maxHeight*.5f).coerceIn(390.dp,450.dp),maxHeight-320.dp)
                 Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
                     .width(if(wide) rail else minOf(96.dp,maxWidth*.21f)).height(height.coerceAtLeast(100.dp)),
-                    g.left,watching,if(watching)"WATCH" else distance) {if(released)s.stroke.stopAngle else if(watching)s.state.child("dial").num("arm") else arm}
+                    g.left,watching || ghost,if(ghost)demoStep else if(watching)"WATCH" else distance) {if(ghost)demo else if(released)s.stroke.stopAngle else if(watching)s.state.child("dial").num("arm") else arm}
             } else if(!wide) {
                 Title(distance,19,Paper,Modifier.align(side).padding(bottom=84.dp).background(Ink.copy(.68f),Corners).padding(3.dp,0.dp))
             }
@@ -92,7 +121,9 @@ import kotlin.math.*
                         if(s.replayDone && !s.busy) g.replay() else {s.paused=!s.paused;g.revision++}
                     }
                     Speed(g)
-                    Act("Done",Modifier){g.home()}
+                    Act("Back",Modifier,enabled=!s.busy){s.replayBack()}
+                    Act("Next",Modifier){s.replayNext()}
+                    Act("Done",Modifier){g.runTask{g.finishReplay()}}
                 }
                 s.isCpu || s.busy -> if(pitch==null) Line {
                     Speed(g)
@@ -115,6 +146,7 @@ import kotlin.math.*
                 }
             }
         }
+        if(!throwNow && g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).clickable{g.push(Page.PICK)},"Emotes")
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true

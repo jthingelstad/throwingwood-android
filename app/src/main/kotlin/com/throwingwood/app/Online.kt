@@ -40,7 +40,7 @@ import kotlin.random.Random
                 g.games.items("games").forEach {game->
                     val tag=game.str("tag",game.str("gtag"))
                     val title=game.child("pitch").label().takeIf{game.has("pitch") && !game.isNull("pitch")} ?: "Backyard"
-                    Act((if(game.optBoolean("won"))"Won" else "Lost")+" · $title $tag",enabled=tag.isNotEmpty()){g.byTag(tag)}
+                    Act((if(game.str("kind")=="watched") "Watched" else if(game.isNull("won"))"Played" else if(game.optBoolean("won"))"Won" else "Lost")+" · $title $tag",enabled=tag.isNotEmpty()){g.byTag(tag)}
                 }
                 val next=g.games.str("next")
                 if(next.isNotEmpty()) Act("More games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
@@ -81,12 +81,7 @@ import kotlin.random.Random
         }
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
         if(query.isNotBlank()) Act("Find",color=Gold) {
-            val id=query.trim().substringAfterLast("/")
-            when {
-                id.startsWith("#") || id.length==8->g.byTag(id)
-                Transport.validCode(id.lowercase())->g.pitchCard(id.lowercase())
-                else->load()
-            }
+            g.findPitch(query,filter,if(filter=="near")coords else "")
         }
         HorizontalDivider(thickness=3.dp,color=Ink)
         if(filter=="all" && query.isEmpty()) PitchRow(g.backyard.scene,"Backyard",g.sceneName(g.backyard.scene)+" · you vs "+g.backyard.b.first().title()+" Bot","PLAY"){g.play()}
@@ -111,10 +106,10 @@ import kotlin.random.Random
     HorizontalDivider(color=Gold)
 }
 @Composable fun Make(g:Game){
-    var title by remember { mutableStateOf("") }
+    var title by g::draftName
     val scene=g.draftScene
-    var mode by remember {mutableStateOf(if(g.signed)"open" else "quick")}
-    var pin by remember {mutableStateOf("")}
+    var mode by g::draftMode
+    var pin by g::draftPin
     var point by remember {mutableStateOf(g.card.child("city"))}
     Banner(scene,g.sceneName(scene))
     Act("Change scene"){g.chooseScene {g.draftScene=it}}
@@ -147,6 +142,11 @@ import kotlin.random.Random
     val scene=p.str("scene","day")
     var pin by remember(code){mutableStateOf(p.str("pinCode"))}
     var follow by remember(code){mutableStateOf(p.optBoolean("followed"))}
+    LaunchedEffect(code,g.signed){
+        if(g.signed && code.isNotBlank())g.runTask(false){
+            follow=g.api.send("account/watch").items("watching").any{it.str("code")==code && !it.optBoolean("auto")}
+        }
+    }
     var remove by remember {mutableStateOf(false)}
     var players by remember {mutableStateOf(obj())}
     Banner(scene,p.label())
@@ -154,7 +154,7 @@ import kotlin.random.Random
         Copy("${g.sceneName(scene)} · ${p.str("mode").title()} · ${p.optInt("games")} games  ${p.str("tag")}")
         if(code.isBlank()) { Copy("An invitation is needed to join this pitch.");return@CardBox }
         if(p.optBoolean("pin")) Field("Pitch PIN",pin){pin=it.take(4)}
-        if(p.isNull("faded") || p.optBoolean("house")) Line {
+        if(p.isNull("faded") || p.opt("faded")==false || p.optBoolean("house")) Line {
             Act("Join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
             Act("Watch",Modifier.weight(1f)){g.join(code,true,pin)}
         }
@@ -178,7 +178,7 @@ import kotlin.random.Random
 }
 @Composable fun Lobby(g:Game) {
     val r=g.pitch ?: return
-    val rev=g.revision
+    g.revision
     val ctx=LocalContext.current
     val doc=r.doc
     val info=g.detail
@@ -190,7 +190,7 @@ import kotlin.random.Random
     Banner(scene,info.label())
     if(r.status.isNotBlank()) Copy(r.status)
     if(!r.connected) { Act("Reconnect"){r.connect()};return }
-    if(rev<0)return
+
     val play=r.canWrite
     CardBox {
         Line {
@@ -259,7 +259,7 @@ import kotlin.random.Random
     }
 }
 fun Game.watch(r:JSONObject) {
-    if(!r.has("start")){error="Replay unavailable.";return}
+    if(!r.has("start") && !r.has("setup")){error="Replay unavailable.";return}
     replay(r.put("names","check"))
 }
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {

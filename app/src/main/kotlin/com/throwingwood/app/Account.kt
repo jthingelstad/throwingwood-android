@@ -1,5 +1,7 @@
 package com.throwingwood.app
 
+import com.throwingwood.pitch.Counts.Event
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -42,6 +44,7 @@ import kotlinx.coroutines.withContext
                 if(g.pitch==null) Act("Sign in",color=Gold){g.push(Page.ACCOUNT)}
             }
             if(g.signed) Act("Pitch alerts"){g.push(Page.ALERTS)}
+            Act("How to play"){g.push(Page.GUIDE)}
             Act("Send feedback"){g.push(Page.FEEDBACK)}
             CardBox {
                 Title("Throwing Wood")
@@ -60,7 +63,7 @@ import kotlinx.coroutines.withContext
                     val mode=if(g.pitch!=null)"pitch" else if(g.session.mode==Session.Mode.PRACTICE)"practice" else "solo"
                     g.runTask {
                         g.api.send("report","POST",obj("r" to obj("kind" to "feedback","mode" to mode,"text" to msg.trim(),"engine" to g.engine.version,"client" to "android")))
-                        g.back();g.toast="Thanks for the feedback!"
+                        g.counts.add(Event.SENT);g.back();g.toast="Thanks for the feedback!"
                     }
                 }
             }
@@ -92,6 +95,7 @@ import kotlinx.coroutines.withContext
             Act("Sign in",color=Gold,enabled=code.isNotBlank() && !g.busy) {
                 g.runTask {
                     val result=g.api.send("account/verify","POST",obj("email" to email,"code" to code))
+                    if(result.optBoolean("made"))g.counts.add(Event.ACCOUNT)
                     g.account=result.getJSONObject("account")
                     g.refreshAccount()
                     g.back()

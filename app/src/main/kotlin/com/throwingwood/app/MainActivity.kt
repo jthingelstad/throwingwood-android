@@ -1,5 +1,7 @@
 package com.throwingwood.app
 
+import com.throwingwood.pitch.Counts.Event
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -46,6 +48,7 @@ class MainActivity:ComponentActivity() {
         }
         if(state==null) game.link(intent.data)
     }
+    override fun onStop(){game.counts.flush();super.onStop()}
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
         game.link(intent.data)
@@ -108,8 +111,31 @@ fun android.content.Context.share(t:String) {
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, "Share"))
 }
 @Composable fun Wood(g:Game) {
-    val tabs=if(g.signed) listOf(Page.PITCHES,Page.LOCKER,Page.PLAY,Page.BADGES,Page.YOU) else listOf(Page.PITCHES,Page.PLAY)
+    LaunchedEffect(g.page){
+        when(g.page){
+            Page.PLAY->Event.HOME
+            Page.SETTINGS->Event.SETTINGS
+            Page.LOBBY->Event.LOBBY
+            Page.BOARD->when(g.session.mode){
+                Session.Mode.BACKYARD->Event.SOLO
+                Session.Mode.ONLINE->Event.ONLINE
+                Session.Mode.PRACTICE->Event.PRACTICE
+                Session.Mode.REPLAY->Event.REPLAY
+            }
+            else->null
+        }?.let(g.counts::add)
+    }
+    val tabs=buildList {
+        if(g.enabled("pitches"))add(Page.PITCHES)
+        if(g.signed && g.enabled("badges") && (g.enabled("chips") || g.chips.optBoolean("preview")))add(Page.LOCKER)
+        add(Page.PLAY)
+        if(g.signed && g.enabled("badges"))add(Page.BADGES)
+        if(g.signed)add(Page.YOU)
+    }
     val root=g.page in tabs
+    LaunchedEffect(g.signed) {
+        if(!g.signed && g.page in listOf(Page.YOU,Page.LOCKER,Page.BADGES,Page.GAMES,Page.SHOP,Page.ALERTS,Page.EDIT)) g.home()
+    }
     BackHandler(g.page!=Page.PLAY) {if(root) g.tab(Page.PLAY) else g.back()}
     Box(Modifier.fillMaxSize().background(Sky)) {
         if(g.page==Page.PLAY) Art("scenes/park.webp",Modifier.fillMaxSize(),scale=ContentScale.Crop)
@@ -121,7 +147,7 @@ fun android.content.Context.share(t:String) {
                 } else {
                     Art("Opening.png",Modifier.size(104.dp,50.dp),"Throwing Wood")
                     Spacer(Modifier.weight(1f))
-                    if(!g.signed) Act("Sign in",Modifier){g.push(Page.ACCOUNT)}
+                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).clickable{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
                         Art("chip.png",Modifier.size(32.dp));Title(g.chips.optInt("balance").toString(),19)
                     }
@@ -130,7 +156,7 @@ fun android.content.Context.share(t:String) {
             }
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             key(g.page) {
-                Column(Modifier.widthIn(max=740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
+                Column(Modifier.widthIn(max=if(g.page==Page.PLAY)960.dp else 740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
                         Page.PLAY -> Play(g)
                         Page.SETUP -> Setup(g)
@@ -143,7 +169,7 @@ fun android.content.Context.share(t:String) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if(root) Row(Modifier.widthIn(max=740.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
+            if(root) Row(Modifier.widthIn(max=960.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
                 .padding(vertical=6.dp),Arrangement.SpaceAround,Alignment.CenterVertically) {
                 tabs.forEach { p->
                     val selected=g.page==p

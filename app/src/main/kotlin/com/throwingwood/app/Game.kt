@@ -1,5 +1,7 @@
 package com.throwingwood.app
 
+import com.throwingwood.pitch.Counts.Event
+
 import android.app.Application
 import android.net.Uri
 import android.util.AtomicFile
@@ -29,6 +31,7 @@ fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
 
 class Game(val context: Application): AndroidViewModel(context) {
     val local=BuildConfig.DEBUG || localDevice()
+    val counts=Counts(!local && runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isFailure,BuildConfig.VERSION_NAME)
     val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),BuildConfig.VERSION_NAME,BuildConfig.BETA)
     val files = context.noBackupFilesDir
     val art = File(files,"art").apply { mkdirs() }
@@ -37,8 +40,21 @@ class Game(val context: Application): AndroidViewModel(context) {
     val session=Session(engine)
     val drawing by lazy { PitchCanvas(engine) }
     var backyard by mutableStateOf(Backyard())
+    var draftName by mutableStateOf("")
+    var draftMode by mutableStateOf("quick")
+    var draftPin by mutableStateOf("")
     var draftScene by mutableStateOf("")
     var page by mutableStateOf(Page.PLAY)
+    var throwsMade by mutableIntStateOf(0)
+    var fumbles by mutableIntStateOf(0)
+    fun pressed(time:Double) {
+        session.tap(time)
+        if(session.stroke.phase==TimedThrow.Phase.THROW) {
+            if(session.busy) {
+                throwsMade=minOf(9,throwsMade+1);fumbles=0;persist()
+            } else if(session.stroke.message.isNotBlank()) fumbles++
+        }
+    }
     private val pages=mutableListOf<Page>()
     var error by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -86,10 +102,12 @@ class Game(val context: Application): AndroidViewModel(context) {
     private var bubbleJob: Job?=null
     private val pending=mutableSetOf<String>()
     init {
+        if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             revision++
             if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
                 page=Page.END
+                counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
                 if (session.mode==Session.Mode.ONLINE) {
                     val r=pitch
                     if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->
@@ -103,6 +121,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         session.save=::saveSolo
         viewModelScope.launch {
             val config=runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj())
+            throwsMade=config.optInt("throws")
             guest=config.str("guest",guest)
             sound=config.optBoolean("sound",true)
             haptics=config.optBoolean("haptics",true)
@@ -138,7 +157,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun persist() {
         val b=backyard
-        val data=obj("guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,"reduced" to reduced,
+        val data=obj("throws" to throwsMade,"guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,"reduced" to reduced,
             "scene" to b.scene,"level" to b.level,"raising" to b.raising,"wind" to b.wind,
             "togo" to b.togo,"opening" to b.opening,"a" to JSONArray(b.a),"b" to JSONArray(b.b))
         session.reduced=reduced
@@ -169,7 +188,10 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
         if (BuildConfig.DEBUG) android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+e.stackTrace.firstOrNull { "throwingwood" in it.className })
     }
-    fun push(next:Page) { if(next==Page.MAKE)draftScene=backyard.scene;error=""; pages.add(page); page=next }
+    fun push(next:Page) { if(next==Page.MAKE) {
+            draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
+        }
+        error=""; pages.add(page); page=next }
     fun tab(next: Page) {
         pages.clear(); error=""; page=next
         when(next) {
@@ -181,13 +203,16 @@ class Game(val context: Application): AndroidViewModel(context) {
     fun back() {
         error=""
         when (page) {
-            Page.BOARD -> push(Page.MENU)
+            Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             Page.LOBBY,Page.END -> home()
-            else -> page=pages.removeLastOrNull() ?: Page.PLAY
+            else -> {
+                page=pages.removeLastOrNull() ?: Page.PLAY
+                if(page==Page.BOARD && session.mode==Session.Mode.ONLINE && session.kind=="over" && !session.busy)page=Page.END
+            }
         }
     }
     fun home() {
-        pitch?.leave(); pitch=null; display=false
+        pitch?.leave(); pitch=null; display=false;session.abandon()
         session.gate={true}; session.commit={_,_->}; session.held={}
         session.stroke.cancel(); bubble=null
         tab(Page.PLAY)
@@ -195,18 +220,35 @@ class Game(val context: Application): AndroidViewModel(context) {
     fun chooseScene(onChosen:(String)->Unit) {sceneSelected=onChosen; push(Page.SCENES)}
     fun practice(scene:String=backyard.scene) {
         home()
-        runTask {session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level);tab(Page.BOARD)}
+        runTask {
+            session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level)
+            counts.add(Event.START_PRACTICE);counts.scene(scene)
+            tab(Page.BOARD)
+        }
     }
     fun play(resume:Boolean=saveExists) {
-        home(); prize=obj(); receipt=""
+        home(); prize=obj(); receipt="";earnedBefore=levelKeys()
         runTask {
             val options=if (resume) read("backyard") else backyard.options(name)
             session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else backyard.level)
+            if(!resume){counts.add(Event.START_SOLO);counts.scene(session.scene);counts.opponent(backyard.b.first())}
             tab(if (session.kind=="over") Page.END else Page.BOARD)
         }
     }
     private var currentReplay=obj()
+    var replayReturn=false
+    var earnedBefore=setOf<String>()
+    fun levelKeys()=badges.items("badges").map { it.str("id")+"-"+it.str("level") }.toSet()
+    fun finishReplay(){
+        if(replayReturn) {
+            session.abandon()
+            session.open(Session.Mode.BACKYARD,session.track)
+            tab(Page.END)
+        } else home()
+    }
     fun replay(t:JSONObject=if(session.mode==Session.Mode.REPLAY)currentReplay else session.track) {
+        if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
+        counts.add(Event.OPENED)
         currentReplay=t
         session.open(Session.Mode.REPLAY,t)
         tab(Page.BOARD)
@@ -225,6 +267,8 @@ class Game(val context: Application): AndroidViewModel(context) {
             store("backyard",t.toString()); saveExists=true
             return
         }
+        if(t.optBoolean("submitted")) return
+        t.put("submitted",true)
         val actions=t.items("log")
         val g=obj("mode" to "solo","client" to "android","engine" to engine.version,"start" to t.str("start"),
             "actions" to JSONArray(actions.map { it.getJSONObject("a") }),"hashes" to JSONArray(actions.map { it.str("h") }))
@@ -259,7 +303,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         api.vault.put("push",null)
     }
     fun refreshAccount() {
-        if (!api.signedIn) return
+        if (!api.signedIn || !enabled("accounts")) return
         runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards()
             api.vault.read("claim")?.let { saved->
                 val claim=JSONObject(saved)
@@ -273,16 +317,32 @@ class Game(val context: Application): AndroidViewModel(context) {
             } }
     }
     fun loadRewards() {
-        if (!signed) return
+        if (!signed || !enabled("badges")) return
         runTask(false) { chips=api.send("account/chips") }
         runTask(false) { badges=api.send("account/badges") }
-        runTask(false) { emotes=api.send("account/emotes") }
+        if(enabled("emotes"))runTask(false) { emotes=api.send("account/emotes") }
     }
     fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
         runTask {
             val result=api.send("pitches/list?filter=$filter&q=${Uri.encode(q)}$location"+if(cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}")
             if(cursor.isNotBlank()) result.put("pitches",JSONArray(pitches.items("pitches")+result.items("pitches")))
             pitches=result
+        }
+    }
+    fun findPitch(input:String,filter:String="all",location:String="") {
+        val raw=input.trim()
+        val id=raw.substringAfterLast("/").substringBefore("?")
+        if(id.startsWith("#") || "/t/" in raw) {byTag(id);return}
+        if("/p/" in raw) {pitchCard(id.substringBefore("#"));return}
+        // Ordinary names can also be syntactically valid codes. Search the directory
+        // and only try the code when no name matches.
+        runTask {
+            val data=api.send("pitches/list?filter=$filter&q=${Uri.encode(raw)}$location")
+            pitches=data
+            if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase())) {
+                try {detail=api.send("pitch/"+id.lowercase()).getJSONObject("pitch");push(Page.PITCH)}
+                catch(e:Refusal){if(e.status!=404)throw e}
+            }
         }
     }
     fun pitchCard(id:String) {
@@ -310,6 +370,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun join(id:String,watch:Boolean=false, pin:String="",make:Boolean=false) {
+        if(!enabled("pitches")){error="Online play is temporarily unavailable.";return}
         require(Transport.validCode(id))
         pitch?.leave()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
@@ -321,13 +382,25 @@ class Game(val context: Application): AndroidViewModel(context) {
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
+        var lastMatch=0
         r.installed={
+            if(lastMatch!=r.n) {
+                lastMatch=r.n;earnedBefore=levelKeys();prize=obj()
+                if(!watch)counts.add(Event.START_ONLINE)
+            }
             session.gate=r::permission; session.commit=r::act; session.held=r::remember
             session.open(Session.Mode.ONLINE,level=backyard.level)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
         }
-        r.onMove={ session.remote(it) }
+        r.controlChanged={
+            if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
+                session.stroke.cancel()
+                session.refresh()
+            }
+        }
+        r.onMove={ session.stroke.cancel();session.remote(it) }
         r.onEmote=::showEmote
+        counts.add(when{make->Event.CREATED;watch->Event.WATCHED;else->Event.JOINED})
         tab(Page.LOBBY)
         r.connect()
     }
@@ -337,5 +410,5 @@ class Game(val context: Application): AndroidViewModel(context) {
         bubble=id to role
         bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
     }
-    override fun onCleared() { pitch?.leave(); engine.close() }
+    override fun onCleared() { counts.flush();pitch?.leave();engine.close() }
 }

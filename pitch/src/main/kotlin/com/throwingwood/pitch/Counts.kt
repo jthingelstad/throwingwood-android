@@ -1,0 +1,49 @@
+package com.throwingwood.pitch
+
+import com.throwingwood.engine.obj
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** Only fixed values can enter the counter. No account, cookie, URL or game state. */
+class Counts(private val enabled:Boolean,private val version:String) {
+    enum class Event(val label:String) {
+        HOME("/home"), PRACTICE("/practice"), SOLO("/solo"), LOBBY("/online/lobby"), ONLINE("/online/match"),
+        REPLAY("/replay"), SETTINGS("/settings"), START_SOLO("match_started_solo"), START_ONLINE("match_started_online"),
+        START_PRACTICE("practice_started"), END_SOLO("match_finished_solo"), END_ONLINE("match_finished_online"),
+        RESIGN("match_resigned"), CREATED("pitch_created"), JOINED("pitch_joined"), WATCHED("pitch_watched"),
+        SHARED("share_card_made"), OPENED("replay_opened"), SENT("feedback_sent"), ACCOUNT("account_created"),
+        DAY("scene_day"), BEACH("scene_beach"), NIGHT("scene_night"), TOURNAMENT("scene_tournament"),
+        COURT("scene_court"), SNOW("scene_snow"), BW("scene_bw"), NEON("scene_neon"), MARS("scene_mars"),
+        BEGINNER("opponent_beginner"), CLUB("opponent_club"), PRO("opponent_pro")
+    }
+    private val events=mutableMapOf<Event,Int>()
+    private var day=0L
+    private var client=""
+    private val http by lazy {OkHttpClient.Builder().callTimeout(10,TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).build()}
+    fun add(event:Event) {
+        if(!enabled)return
+        val today=System.currentTimeMillis()/86400000
+        if(day!=today){flush();day=today;client=UUID.randomUUID().toString()}
+        events[event]=(events.getOrDefault(event,0)+1).coerceAtMost(9999)
+    }
+    fun scene(name:String){Event.entries.find{it.label=="scene_$name"}?.let(::add)}
+    fun opponent(name:String){Event.entries.find{it.label=="opponent_$name"}?.let(::add)}
+    fun flush(){
+        if(!enabled || events.isEmpty())return
+        val rows=JSONArray(events.map{(e,n)->obj("kind" to if(e.label.startsWith("/"))"screen" else "action","name" to e.label,"count" to n)})
+        events.clear()
+        val payload=obj("platform" to "Android","app_version" to version,"client_key" to client,"events" to rows)
+        val req=Request.Builder().url("https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm")
+            .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException) {}
+            override fun onResponse(call:Call,response:Response){response.close()}
+        })
+    }
+}

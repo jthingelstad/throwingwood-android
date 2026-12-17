@@ -56,7 +56,7 @@ class PitchCanvas(engine: Engine) {
         p.style = Paint.Style.FILL
         c.drawCircle(s.x.toFloat(),s.y.toFloat(),(radius*cam.focal/s.z).toFloat(),p)
     }
-    private fun landscape(scene: String) {
+    private fun landscape(scene: String,turn:Double) {
         val ground = colors.child("ground")
         val sky = colors.child("sky")
         p.shader = LinearGradient(0f,0f,0f,cam.h*.62f,sky.rgb("top",ground.rgb("sky")),sky.rgb("low",ground.rgb("haze")),Shader.TileMode.CLAMP)
@@ -83,6 +83,22 @@ class PitchCanvas(engine: Engine) {
                 for (i in 1..48) quad(sin(7.0*i)*14,12.0+i*.26,1.6,.038,0xff92d8e6.toInt())
             }
         }
+        if(scene=="day" && turn>.01) {
+            // The park path is behind the far baseline, running left to right.
+            val trail=(0..24).map { i-> V((i-12)*.62,12.0+sin(i*.26)*1.3) }
+            for((a,b) in trail.zipWithNext())face(listOf(a,b,b+V(0.0,.7),a+V(0.0,.7)),0xffd1b97c.toInt())
+            for(i in -10..10){
+                val x=i*2.3
+                val y=20.0+(i*i%7)
+                val h=1.5+(i*i%6)*.36
+                face(listOf(V(x-.13,y),V(x+.13,y),V(x+.08,y,h),V(x-.08,y,h)),0xff66472b.toInt(),density)
+                for(j in -1..1) {
+                    val center=V(x+j*.65,y,h+if(j==0).65 else .12)
+                    disk(center,.91,ink)
+                    disk(center,.855,if(i%2==0)0xff3b7133.toInt() else 0xff3e863e.toInt())
+                }
+            }
+        }
         if (!ground.optBoolean("noSpeck")) {
             p.style = Paint.Style.FILL
             p.color = ground.rgb("speck")
@@ -101,7 +117,7 @@ class PitchCanvas(engine: Engine) {
             val width = field.num("lineWidth")
             quad(x-width/2,y-width/2,l.getDouble(2)-x+width,l.getDouble(3)-y+width,white)
         }
-        for (i in 0..22) {
+        if (scene in listOf("snow","night","mars","court","tournament")) for (i in 0..22) {
             val x = ((i*17)%23-11)*1.68
             val y = 11.1 + (i*7)%5
             val size = .6 + (i%5)*.12
@@ -172,7 +188,7 @@ class PitchCanvas(engine: Engine) {
             if (!shadow && n.dot(cam.eye-v[0]) <= 0) continue
             if (shadow) { face(v,ink); continue }
             if (idx>=count) { face(v,if (idx==count) cap else dark,stroke); continue }
-            val fill = if (n.dot(V(-.55,.3,1.0))>0) light else dark
+            val fill = if (n.dot(V(-.55,-.85,1.0))>0) light else dark
             face(v,fill,if (round) .45f else stroke,if (round) fill else ink)
             fun point(t: Double, h: Double) = v[0]+(v[1]-v[0])*t+(v[3]-v[0])*h
             fun band(start: Double,end: Double,color: Int) = face(listOf(point(0.0,start),point(1.0,start),point(1.0,end),point(0.0,end)),color)
@@ -184,9 +200,18 @@ class PitchCanvas(engine: Engine) {
                 }
                 if (kind=="king") {
                     val z = 1-dims.num("crownDepth",.023)/h
-                    band(z,1.0,cap)
-                    face(listOf(point(.09,1.0),point(.5,z),point(.91,1.0)),dark,stroke)
-                    band(.59,.63,colors.rgb("kingMark"))
+                    band(z-.032,z+.012,cap)
+                    band(.59,.65,colors.rgb("kingMark"))
+                    val crown=dims.optJSONArray("crownProfile")
+                    if(crown!=null){
+                        val tips=List(crown.length()){i->
+                            val v=crown.getJSONArray(i)
+                            point(v.getDouble(0),1-(1-z)*v.getDouble(1))
+                        }
+                        face(tips+listOf(point(1.0,z),point(0.0,z)),wood.rgb("end"),stroke)
+                    }
+                    face(listOf(point(.5,.16),point(.74,.24),point(.5,.32),point(.26,.24)),cap)
+                    for(x in listOf(.14,.82))face(listOf(point(x,.03),point(x+.04,.03),point(x+.04,.54),point(x,.54)),wood.rgb("grain"))
                 }
             } else if (kind=="baton") {
                 band(.07,.12,ink); band(.88,.93,ink)
@@ -203,7 +228,7 @@ class PitchCanvas(engine: Engine) {
         colors = palette.child(scene)
         set = sets.child(setId)
         ink = colors.rgb("ink")
-        landscape(scene)
+        landscape(scene,frame.child("aim").num("mix"))
         val pieces = frame.items("items").sortedByDescending { cam.depth(V(it)) }
         pieces.forEach { piece(it,true) }
         val aim = frame.child("aim")
@@ -211,8 +236,8 @@ class PitchCanvas(engine: Engine) {
             val arc = aim.items("arc").map { cam.screen(V(it)) }
             p.pathEffect = DashPathEffect(floatArrayOf(6*density,5*density),0f)
             for ((a,b) in arc.zipWithNext()) {
-                line(a,b,ink,3*density)
-                line(a,b,Color.WHITE,1.7f*density)
+                line(a,b,ink,4.2f*density)
+                line(a,b,Color.WHITE,2.2f*density)
             }
             p.pathEffect = null
             val m = cursor ?: aim.child("marker")
@@ -220,10 +245,8 @@ class PitchCanvas(engine: Engine) {
                 val at = V(m)
                 val radius = m.num("r",.20)
                 val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
-                for ((a,b) in ring.zipWithNext()) {
-                    line(a,b,ink,4*density)
-                    line(a,b,0xfffff6dd.toInt(),1.8f*density)
-                }
+                for ((a,b) in ring.zipWithNext()) line(a,b,ink,4*density)
+                for ((a,b) in ring.zipWithNext()) line(a,b,0xfffff6dd.toInt(),1.8f*density)
                 if (lens) {
                     val x=cam.w*.50f
                     val y=cam.h*.26f
@@ -249,5 +272,20 @@ class PitchCanvas(engine: Engine) {
             }
         }
         pieces.forEach { piece(it,false) }
+        for(entry in frame.child("need").items("lying")) {
+            for(end in entry.items("ends")) {
+                val at=cam.screen(V(end.child("pose")))
+                if(at.z<=.05)continue
+                val x=at.x.toFloat()
+                val y=at.y.toFloat()
+                p.style=Paint.Style.FILL
+                p.color=ink
+                c.drawCircle(x,y,12*density,p)
+                p.color=if(end.optBoolean("ok")) Color.WHITE else 0xffe9725e.toInt()
+                p.textSize=16*density
+                p.textAlign=Paint.Align.CENTER
+                c.drawText(end.str("which"),x,y+5*density,p)
+            }
+        }
     }
 }
