@@ -10,6 +10,14 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class OnlineTest {
+    @Test fun directoryActions() {
+        assertEquals("JOIN",directoryAction(obj("house" to true, "free" to org.json.JSONObject.NULL)))
+        assertEquals("JOIN",directoryAction(obj("players" to 1, "free" to 1)))
+        assertEquals("WATCH",directoryAction(obj("state" to "playing", "free" to 0)))
+        assertEquals("OPEN",directoryAction(obj("pin" to true, "players" to 1, "free" to 1)))
+        assertEquals("OPEN",directoryAction(obj("players" to 0)))
+    }
+
     @Test fun twoPlayersThrowForFirstAndReconnect() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("loopback")=="yes")
         runBlocking(Dispatchers.Main) {
