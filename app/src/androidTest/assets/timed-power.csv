@@ -1,0 +1,13 @@
+case,level,powerSeconds,powerOutcome,backDegrees,releaseSeconds,releaseOutcome,stopDegrees
+standard-too-soon,standard,0.2,early,,0.3,,
+standard-at-min,standard,0.2222222222222222,swing,20,0.3,release,99.99999999999997
+standard-mid,standard,1,swing,90,0.5,release,110
+standard-early-release,standard,1,swing,90,0.2,early,
+standard-late-release,standard,1,swing,90,0.9,late,
+standard-bottom,standard,1.94,swing,174.6,0.6,release,65.40000000000003
+standard-past-bottom,standard,1.95,late,,0.6,,
+hard-mid,hard,1.2,swing,108,0.45,release,71.99999999999997
+easy-mid,easy,1,swing,54,0.6,release,90.00000000000003
+easy-deep,easy,3.2,swing,172.8,1,release,67.19999999999999
+easy-past-bottom,easy,3.25,late,,1,,
+easy-late-release,easy,1.5,swing,81,1.2,late,

@@ -1,0 +1,247 @@
+package com.throwingwood.renderer
+
+import com.throwingwood.engine.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.time.ZonedDateTime
+import kotlin.random.Random
+
+fun stamp(): JSONObject = ZonedDateTime.now().run {
+    obj("year" to year, "month" to monthValue, "day" to dayOfMonth, "hour" to hour, "min" to minute)
+}
+
+data class Backyard(
+    val scene: String = "day", val level: String = "standard",
+    val opening: String = "2-4-6", val raising: String = "hand",
+    val wind: String = "off", val togo: Boolean = true,
+    val a: List<String> = emptyList(), val b: List<String> = listOf("club")
+) {
+    fun options(player: String, seed: Int = Random.nextInt(Int.MAX_VALUE)): JSONObject {
+        val person = obj("name" to player, "throw" to level.takeUnless { it=="standard" })
+        val single = a.isEmpty() && b.size == 1
+        val counts = mutableMapOf<String, Int>()
+        fun bots(levels: List<String>) = levels.map { rank ->
+            val n = counts.getOrDefault(rank,0)+1
+            counts[rank] = n
+            obj("level" to rank,"cpu" to true, "name" to rank.replaceFirstChar { it.uppercase() }+
+                " Bot"+if (n>1) " $n" else "")
+        }
+        val teams = if (single) obj(
+            "A" to obj("name" to player,"players" to JSONArray(listOf(person))),
+            "B" to obj("name" to "Computer","players" to JSONArray(listOf(obj("name" to "Computer")))))
+        else obj("A" to obj("players" to JSONArray(listOf(person)+bots(a))),
+            "B" to obj("players" to JSONArray(bots(b))))
+        return obj("mode" to "match", "scene" to scene, "seed" to seed, "teams" to teams,
+            "opening" to opening,"raising" to raising,"wind" to wind,"togo" to togo,
+            "first" to "A", "computer" to b.first(), "cpu" to "B".takeIf { single }, "start" to stamp())
+    }
+}
+
+/** Owned and advanced by the board's UI thread. Lua is never called while drawing. */
+class Session(val engine: Engine) {
+    enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
+    var mode = Mode.PRACTICE
+        private set
+    val stroke = TimedThrow()
+    var state = JSONObject()
+        private set
+    var picture = JSONObject()
+        private set
+    val need get() = state.child("need")
+    val kind get() = need.str("kind")
+    val scene get() = state.str("scene","day")
+    val isCpu get() = need.optBoolean("cpu")
+    val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true)
+    val ready get() = local && !busy && (kind=="throw" || kind=="togo")
+    val busy get() = pending || playing || pause > 0
+    val wantsFrame get() = busy || isCpu && mode != Mode.ONLINE ||
+        mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
+        mode == Mode.REPLAY && !replayDone && !paused
+    var paused = false
+    var speed = 1
+    var replayDone = false
+    var reduced = false
+    var gate: () -> Boolean = { true }
+    var changed: () -> Unit = {}
+    var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
+    var save: (JSONObject) -> Unit = {}
+    var held: (JSONObject) -> Unit = {}
+    var feedback: (String, Double) -> Unit = { _,_ -> }
+    var notice = ""
+    var cursor: JSONObject? = null
+    var track = JSONObject()
+        private set
+    private var pause = 0.0
+    private var elapsed = 0.0
+    private var pending = false
+    private var playing = false
+    private var recording = JSONObject()
+    private var hits = listOf<JSONObject>()
+    private var previousTime = -1.0
+    private var completed = false
+
+    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard") {
+        this.mode = mode
+        pending=false; playing=false; paused=false; pause=0.0; completed=false; replayDone=false
+        notice=""; cursor=null; stroke.cancel(); stroke.level=level
+        when (mode) {
+            Mode.REPLAY -> engine.call("replayLoad",args)
+            Mode.ONLINE -> Unit
+            Mode.BACKYARD -> {
+                if (args.has("snap")) {
+                    require(args.str("engine")==engine.version)
+                    engine.call("restore",obj("snap" to args.getString("snap"),"strict" to true,"names" to "check"))
+                    require(engine.call("hash").str("hash")==args.str("hash"))
+                    track=args
+                } else {
+                    engine.call("new",args)
+                    val start=engine.call("snapshotWithHash")
+                    track=obj("engine" to engine.version,"start" to start.str("snap"),
+                        "h0" to start.str("hash"),"log" to JSONArray())
+                    checkpoint(null,start)
+                }
+            }
+            Mode.PRACTICE -> engine.call("new",args.put("mode","practice").apply {
+                if (level!="standard") put("throw",level)
+            })
+        }
+        if (mode != Mode.ONLINE) {
+            engine.call("setWide",obj())
+            engine.call("setView",if (mode==Mode.PRACTICE) obj() else obj("side" to "A","watch" to "tv".takeUnless { reduced }))
+        }
+        refresh()
+    }
+    fun refresh() {
+        state=engine.call("view")
+        picture=state
+        cursor=need.optJSONObject("cursor")
+        if (kind=="over" && !completed && mode==Mode.BACKYARD) {
+            completed=true
+            track.put("winner",need.str("winner")).put("done",true)
+            save(track)
+        }
+        changed()
+    }
+    private fun checkpoint(action: JSONObject?, snap: JSONObject) {
+        if (action!=null) track.getJSONArray("log").put(obj("a" to action,"h" to snap.str("hash")))
+        track.put("snap",snap.str("snap")).put("hash",snap.str("hash"))
+        save(track)
+    }
+    fun aim(method: String, args: JSONObject = obj()) {
+        if (!ready || stroke.phase!=TimedThrow.Phase.THROW) return
+        engine.call(method,args)
+        refresh()
+    }
+    fun tap(seconds: Double) {
+        if (!ready || !gate()) return
+        val samples=stroke.tap(seconds,state.child("dial"))
+        if (samples!=null) {
+            notice=stroke.message
+            begin("frame",obj("dt" to 0,"touch" to samples))
+        } else {
+            notice=stroke.message
+            changed()
+        }
+    }
+    fun act(action: JSONObject) {
+        if (busy || !gate()) return
+        val result = engine.call("apply",action)
+        if (!result.optBoolean("ok",true)) { notice=result.str("label",result.str("why")); changed(); return }
+        accept(result,action)
+    }
+    private fun begin(method: String, args: JSONObject) {
+        val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
+        if (f.has("action") || f.has("held") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
+            elapsed=0.0
+            previousTime=-1.0
+            recording=obj(); hits=emptyList()
+            pending=f.optBoolean("inFlight")
+            if (pending) { playing=true; changed() } else accept(f)
+        } else {
+            for (k in listOf("aim","dial","camera","need")) if (f.has(k)) state.put(k,f.get(k))
+            picture=state
+        }
+    }
+    fun remote(f: JSONObject) {
+        elapsed=0.0; previousTime=-1.0
+        accept(f, remote=true)
+    }
+    private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false) {
+        pending=false
+        if (f.has("held")) {
+            val salt=ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            val seal=engine.call("togoSeal",obj("salt" to salt))
+            check(seal.optBoolean("ok"))
+            held(seal.getJSONObject("reveal"))
+            accept(seal)
+            return
+        }
+        val a=f.optJSONObject("action") ?: action
+        if (a!=null && !remote) when(mode) {
+            Mode.BACKYARD -> checkpoint(a,engine.call("snapshotWithHash"))
+            Mode.ONLINE -> commit(a,engine.call("snapshotWithHash"))
+            else -> Unit
+        }
+        if (mode==Mode.REPLAY) {
+            val replay=f.child("replay")
+            require(!replay.optBoolean("differs")) { "Replay differs" }
+            replayDone=replay.optBoolean("done")
+        }
+        recording=f.child("recording")
+        playing=recording.length()>0
+        hits=recording.child("timeline").items("contacts")
+        if (!playing) refresh() else changed()
+    }
+    fun tick(seconds: Double) {
+        if (paused) return
+        if (pause>0) {
+            pause-=seconds
+            if (pause<=0) refresh()
+            return
+        }
+        if (pending) {
+            val f=engine.call("advance",obj("budgetMs" to 4))
+            if (!f.optBoolean("inFlight")) { accept(f); if (!playing) return }
+            else if (kind=="togo") return
+        }
+        if (playing) {
+            val shown=engine.call("showAt",obj("t" to elapsed))
+            if (!shown.optBoolean("pending")) {
+                val time=shown.num("t",elapsed)
+                if (shown.has("items")) picture=shown
+                hits.filter { it.num("t")>previousTime && it.num("t")<=time }
+                    .forEach { feedback("knock",it.num("strength",1.0)) }
+                for (burst in recording.child("timeline").items("bursts")) {
+                    if (burst.num("start")>previousTime && burst.num("start")<=time &&
+                        burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
+                        notice="KING!"; feedback("king",1.0); changed()
+                    }
+                }
+                previousTime=time
+                elapsed=time + seconds*shown.num("speed",1.0)*if (isCpu || mode==Mode.REPLAY) speed else 1
+                if (!pending && (shown.optBoolean("done") || elapsed>recording.num("duration",60.0)+.1)) {
+                    playing=false
+                    pause=.8/speed
+                    notice=engine.call("need").child("last").str("short",notice)
+                    changed()
+                }
+            }
+        } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
+        else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
+            begin("frame", obj("dt" to seconds,"speed" to speed))
+    }
+    fun abandon() { pending=false;playing=false;pause=0.0;stroke.cancel() }
+    fun skip() {
+        if (pending) accept(engine.call("finish"))
+        playing=false; pause=0.0
+        if (isCpu && mode==Mode.BACKYARD) {
+            val r=engine.call("cpuPlay")
+            for (step in r.items("steps")) {
+                track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
+            }
+            checkpoint(null,engine.call("snapshotWithHash"))
+        }
+        refresh()
+    }
+}

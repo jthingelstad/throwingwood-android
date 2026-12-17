@@ -1,40 +1,99 @@
-# Porting the iPhone app to Android
+# Porting and testing
 
-The plan, before any code. The iPhone app
-([throwingwood-ios](https://github.com/jthingelstad/throwingwood-ios)) is the model; the
-web is the reference for words, numbers, layout and protocol.
+The source of truth for the interface is the iPhone app at 3.2.0. Compare the
+current Swift views and their review images, especially HomeShell, MatchLook,
+BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
+show retired controls. The web defines the [socket protocol](https://github.com/jthingelstad/kubb.thingelstad.xyz/blob/main/backend/pitch-server/PROTOCOL.md)
+and [HTTPS contracts](https://github.com/jthingelstad/kubb.thingelstad.xyz/blob/main/backend/api/API.md).
 
-## What has to carry over
+## Layers
 
-- **The engine, bit for bit.** The iPhone app embeds Lua 5.4.5 (lua/lua at `be908a7d`,
-  wasmoon 1.16's Lua) and musl 1.2.5's math with every libm name renamed, built with
-  `-ffp-contract=off -fno-builtin`. Android does the same through the NDK: the same C
-  sources and config (throwingwood-ios `ThrowingWoodKit/Sources/CLua` and `CMusl`), built
-  with CMake, called from Kotlin over JNI. The golden matches and the maths probe are the
-  proof (throwingwood-ios docs/ENGINES.md).
-- **Two engines**: this release's and the previous release's, as on Apple.
-- **The pitch client**: the WebSocket protocol in the web repo's
-  `backend/pitch-server/PROTOCOL.md` and the api in `backend/api/API.md`.
-- **The renderer and the throw**: the timed throw with slides, scenes, sound and haptics,
-  following the web.
-- **Accounts, chips, emotes, badges and tags**, as 3.x has them.
-- **The version label**: `<app version> (<engine version>)`, one number when they match.
+* **engine** embeds Lua 5.4.5 and renamed musl 1.2.5 math in an NDK shared
+  library, without FP contraction. Kotlin calls the session JSON API through
+  JNI. Snapshot strings and action hashes belong to the engine. Only v3.2.0
+  is carried, following the 3.2 cutoff on web and Apple.
+* **renderer** projects engine poses onto an Android Canvas. A Choreographer
+  callback drives sliced simulation, flight playback and the throw. A touch
+  timestamp determines the swing. The frame rate never determines its result.
+  The three taps follow the Apple power fixture. The animation controller
+  shares a single engine with match, practice, watch and replay.
+* **pitch** uses OkHttp for HTTPS and revision 3 sockets. The Lua reducers own
+  lobby rules. Credentials, reconnect keys and pending reveals are encrypted
+  using Android Keystore. The client checks transferred match hashes.
+* **app** uses Compose and an AndroidView for play, a lifecycle ViewModel,
+  coroutines and observable state. Preferences live in DataStore. Backyard
+  checkpoints and pending results use private atomic files. Android 10 is
+  the minimum. The two native targets are arm64-v8a and x86_64.
 
-## Open questions (Jamie's calls)
+## Build and verify
 
-- Kotlin with Jetpack Compose, the likely choice, or something else.
-- Minimum Android version and which devices to test on.
-- What ships first: solo and practice, then online, as the iPhone did?
-- Where it is tested: Otto builds (see below); an emulator, a cloud environment or
-  GitHub Actions for running it.
-- Google Play: account, package name, closed testing track.
+Set JAVA_HOME to JDK 21 and ANDROID_HOME to the Android SDK directory. Use
+the wrapper checked into this repo. Install the packages in the workflow.
+With a single test emulator running, check both native build types.
 
-## The toolchain on Otto (2026-12-17, from brew)
+```sh
+python3 scripts/vendor.py check
+./gradlew testDebugUnitTest :app:assembleDebug :app:bundleRelease
+scripts/check-native
+./gradlew :app:connectedDebugAndroidTest
+./gradlew :engine:connectedDebugAndroidTest
+./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release
+```
 
-- JDK 21 (`openjdk@21`), Gradle 9.9 (`gradle`), the Android command-line tools
-  (`android-commandlinetools` cask). The login shell sets `JAVA_HOME` to JDK 21 and
-  `ANDROID_HOME` to the cask's SDK root.
-- SDK packages from `sdkmanager`: `platform-tools`, `platforms;android-36`,
-  `build-tools;37.0.0`, `ndk;30.0.16248370` and `cmake;4.1.2` (the NDK and CMake build
-  the Lua and musl C).
-- No emulator or system image yet: those are several GB each.
+The engine tests compare the Apple math probe and all 32 golden matches
+(1,150 actions). Never refresh expected results to make these tests pass.
+To import the pinned sources from sibling repositories run
+`python3 scripts/vendor.py sync`. The lock records the exact Apple revision
+and every vendored file hash. The power test CSV is from the same Apple
+renderer fixtures. The landing stills, chip and emote button are from the
+web repo at 06791586 under public/landing and public/art/emotes.
+
+## Local multiplayer
+
+The debug application ID is com.throwingwood.app.debug. Release emulators
+also select loopback. Only the debug manifest permits cleartext loopback
+traffic. Never use a live API, live socket, real address or live sign-in
+code for QA. From a separate web checkout use its normal local build, with
+the emote assets available. Run each server in its own terminal.
+
+```sh
+node tools/pitch-dev.mjs --port 8797
+node tools/preview.mjs
+```
+
+Connect an Android emulator to those services. Its API port forwards to
+the local pitch server, which includes a memory account store and fake mail.
+The preview must be on port 4322.
+
+```sh
+adb reverse tcp:8797 tcp:8797
+adb reverse tcp:8798 tcp:8797
+adb reverse tcp:4322 tcp:4322
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.loopback=yes
+```
+
+The optional integration test starts a private Quick Pitch on the local
+server, adds a bot and checks that a separate watching engine agrees on the
+first throw. The normal app suite can run without either server.
+
+## Distribution and remaining checks
+
+The application ID is com.throwingwood.app. The bundle is unsigned. Supply
+the distribution signing configuration outside this repository. A closed
+test build uses `-PplayBeta=true`. Never use that switch for the public track.
+The web deployment needs the Play app signing certificate fingerprint in
+ANDROID_CERT_SHA256 before Android will verify the HTTPS links.
+
+Firebase messaging stays off until the player opts in. Distribution builds
+can supply google_app_id, google_api_key, project_id and gcm_defaultSenderId
+as private Gradle properties. Do not commit a client configuration. The API
+needs a separate server credential for FCM. Without configuration the app
+can follow pitches and leaves notifications unavailable. Verify with a
+designated test project before distribution.
+
+Before release, compare every scene and camera on phones and tablets with
+the iPhone build. The native scene dressing, animations, feedback and some
+menus are still approximations. Exercise interruptions, reconnections,
+typed names, rewards, purchases, cross-client matches, screen readers and
+large type on real devices. Distribution, verified app links, push delivery
+and Play metadata require owner configuration.

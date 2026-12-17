@@ -1,25 +1,29 @@
-# Throwing Wood for Android
+# Kubb: Throwing Wood for Android
 
-Kubb: Throwing Wood for Android phones and tablets. Kubb is the Swedish lawn game of
-throwing wooden batons at wooden blocks. Throwing Wood began on the Playdate, plays in a
-browser at [throwingwood.com](https://throwingwood.com) and on iPhone, iPad, Apple TV and
-Apple Vision Pro. This will be the Android version, a port of the
-[iPhone app](https://github.com/jthingelstad/throwingwood-ios).
+Play the Swedish lawn game on Android phones and tablets. Throw batons, clear the
+other side’s kubbs and knock over the king last. The [iPhone app](https://github.com/jthingelstad/throwingwood-ios)
+is the design reference. The [web game](https://play.throwingwood.com) defines the online protocol.
 
-**Status: not started.** This repository holds the plan and the rules for the port. There
-is no app here yet.
+This is the first Android development build, version 3.2.0. It runs the tagged
+[kubb-engine](https://github.com/jthingelstad/kubb-engine) release directly.
+There is no Play distribution yet.
 
-- [docs/PORTING.md](docs/PORTING.md): what the port has to carry over and the open
-  questions to settle before the first line of code.
-- [AGENTS.md](AGENTS.md): the working rules for this repository.
+## Run the game
 
-## The game
+Use JDK 21 with Android SDK 36, NDK 30.0.16248370 and CMake 4.1.2.
+Open the project in Android Studio or run the following commands.
 
-The game itself is [kubb-engine](https://github.com/jthingelstad/kubb-engine), the Lua
-rules, physics and session every Throwing Wood client runs. The Android app will run a
-tagged release of it, byte for byte, with the same Lua and math library as the web so a
-match on an Android phone, an iPhone and a browser is the same match.
+```sh
+python3 scripts/vendor.py check
+./gradlew :app:assembleDebug :app:bundleRelease
+scripts/check-native
+```
+
+The debug APK is in `app/build/outputs/apk/debug/`. Practice and Backyard work
+offline. Debug connections stay on loopback. See [Porting and testing](docs/PORTING.md)
+for local account and pitch services, verification, limitations and release setup.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE). The vendored engine, Lua, musl, Apple and web artwork, fonts and
+sound samples include their own notices under the modules’ source directories.
