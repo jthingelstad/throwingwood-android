@@ -139,11 +139,14 @@ fun android.content.Context.share(t:String) {
     BackHandler(g.page!=Page.PLAY) {if(root) g.tab(Page.PLAY) else g.back()}
     Box(Modifier.fillMaxSize().background(Sky)) {
         if(g.page==Page.PLAY) Art("scenes/park.webp",Modifier.fillMaxSize(),scale=ContentScale.Crop)
-        if(g.page==Page.BOARD) Board(g) else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
+        if(g.page==Page.BOARD || g.page==Page.END) {
+            Board(g)
+            if(g.page==Page.END) EndCard(g)
+        } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 if(!root) {
                     Act("‹ Back",Modifier){g.back()}
-                    Title(when(g.page){Page.EDIT->"Player card";Page.SETUP->"Backyard";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";Page.END->"Game over";Page.GUIDE->"How to play";else->g.page.name},25,Ink,Modifier.weight(1f))
+                    Title(when(g.page){Page.EDIT->"Player card";Page.SETUP->"Backyard";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";Page.GUIDE->"How to play";else->g.page.name},25,Ink,Modifier.weight(1f))
                 } else {
                     Art("Opening.png",Modifier.size(104.dp,50.dp),"Throwing Wood")
                     Spacer(Modifier.weight(1f))
@@ -161,7 +164,7 @@ fun android.content.Context.share(t:String) {
                         Page.PLAY -> Play(g)
                         Page.SETUP -> Setup(g)
                         Page.SCENES -> Scenes(g)
-                        Page.MENU,Page.END,Page.SHEET,Page.GUIDE -> GamePages(g)
+                        Page.MENU,Page.SHEET,Page.GUIDE -> GamePages(g)
                         Page.PITCHES,Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.GAMES,Page.DISPLAY -> Online(g)
                         Page.LOCKER,Page.BADGES,Page.SHOP,Page.EMOTE,Page.PICK -> Collection(g)
                         else -> Account(g)

@@ -70,7 +70,9 @@ import kotlin.math.*
         val throwNow=s.ready && s.mode!=Session.Mode.REPLAY
         val rail=minOf(236.dp,maxWidth*.32f)
         val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
-        val header=if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
+        val header=if(g.page==Page.END && wide && maxWidth>=700.dp)
+            Modifier.widthIn(max=maxWidth-minOf(390.dp,maxWidth*.49f)-14.dp).align(Alignment.TopStart)
+            else if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
         var opened by remember(throwNow,s.kind) { mutableStateOf("") }
         Score(g,header,wide,throwNow && opened.isEmpty())
@@ -171,12 +173,12 @@ import kotlin.math.*
                 }
             }
         }
-        if(!throwNow && g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).clickable{g.push(Page.PICK)},"Emotes")
+        if(g.page==Page.BOARD && !throwNow && g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).clickable{g.push(Page.PICK)},"Emotes")
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
         })
-        g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {
+        if (g.page==Page.BOARD) g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {
             Emote(g,it,role,true,Modifier.align(Alignment.Center).width(224.dp))
         } }
     }

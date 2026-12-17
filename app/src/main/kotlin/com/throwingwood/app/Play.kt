@@ -59,7 +59,7 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
             else {
                 val t=g.chips.child("today")
                 val left=(t.optInt("of")-t.optInt("paid")).coerceAtLeast(0)
-                if(t.has("of")) Copy(if(left==0)"No more chip games today" else "$left more chip games today",Modifier.align(Alignment.CenterHorizontally))
+                if(t.has("of")) Copy(if(left==0)"No more chip games today" else if(left==1)"1 more chip game today" else "$left more chip games today",Modifier.align(Alignment.CenterHorizontally))
             }
         }
         }
@@ -158,55 +158,19 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
             Act("Share score sheet",color=Gold){ctx.share(g.sheet)}
         }
         else -> {
-            val end=g.page==Page.END
             val online=s.mode==Session.Mode.ONLINE
             val practice=s.mode==Session.Mode.PRACTICE
-            if(end) {
-                val winner=s.need.child("winner")
-                Banner(s.scene,s.need.child("teams").str(winner.str("winner",s.need.str("winner")),"Game over"))
-                CardBox {
-                    Title(s.need.child("last").str("short","Game over"))
-                    Copy("${s.need.optInt("throws")} throws  ·  ${s.need.optInt("turn")} turns")
-                    if(g.prize.has("amount"))Line {
-                        Art("chip.png",Modifier.size(32.dp))
-                        Title("+${g.prize.optInt("amount")} chips",22)
-                        Copy("Balance ${g.prize.optInt("balance")}")
-                    }
-                    val new=g.badges.items("badges").filter {it.str("level").isNotEmpty() && it.str("id")+"-"+it.str("level") !in g.earnedBefore}
-                    new.forEach {b->
-                        val id=b.str("id")
-                        Line {
-                            Art("Art/badges/$id-${b.str("level")}-256.png",Modifier.size(52.dp))
-                            Copy(g.definitions.items("badges").find{it.str("id")==id}?.str("name") ?: id.title())
-                        }
-                    }
-                }
-                if(online) {
-                    val r=g.pitch
-                    if(r!=null && r.mine) Act("Back to lobby",color=Gold){r.edit("backToLobby",obj("n" to r.n,"win" to winner.str("winner")))}
-                    if(r!=null) Act("Share game"){ctx.share("https://play.throwingwood.com/p/${r.code}#${r.n}")}
-                    if(!g.signed && r?.observer==false) Act("Sign in to claim rewards"){g.push(Page.ACCOUNT)}
-                } else {
-                    Act("Rematch",color=Gold){g.play(false)}
-                    Act("Replay"){g.runTask {g.replay()}}
-                    Act("Share replay"){g.shareGame(ctx)}
-                    if(!g.signed) Act("Sign in to claim rewards"){g.push(Page.ACCOUNT)}
-                }
-            } else {
-                Act("Continue",color=Gold){g.back()}
-                if(practice) {
-                    Act("Change scene"){g.chooseScene {g.practice(it)}}
-                    Act("Reset practice"){g.practice(s.scene)}
-                }
-                if(online) Act("Invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
-                if(s.mode==Session.Mode.BACKYARD || online && s.local) Act("Resign",enabled=!s.busy){resign=true}
-                if(resign) Confirm("Resign?","The other team wins this match.","Resign",{resign=false}){
-                    g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)s.need.str("side") else "A"))}
-                }
+            val end=s.kind=="over"
+            Act("Continue",color=Gold){g.back()}
+            if(practice) {
+                Act("Change scene"){g.chooseScene {g.practice(it)}}
+                Act("Reset practice"){g.practice(s.scene)}
             }
-            if(end && g.signed && g.enabled("emotes")){
-                Act("Emotes"){g.push(Page.PICK)}
-                g.bubble?.let {(id,role)->g.known.find {it.str("id")==id}?.let { Emote(g,it,role,true,Modifier.width(200.dp)) }}
+            if(online) Act("Invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
+            if(!end && (s.mode==Session.Mode.BACKYARD || online && s.local))
+                Act("Resign",enabled=!s.busy){resign=true}
+            if(resign) Confirm("Resign?","The other team wins this match.","Resign",{resign=false}){
+                g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)s.need.str("side") else "A"))}
             }
             if(!practice) Act("Score sheet"){g.runTask {g.sheet=g.engine.call("sheet").str("text");g.push(Page.SHEET)}}
             Act("How to play"){g.push(Page.GUIDE)}
