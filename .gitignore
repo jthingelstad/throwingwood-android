@@ -1,0 +1,23 @@
+.DS_Store
+
+# Gradle and Android Studio
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Release artifacts and signing
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+play-service-account*.json
+
+.env
+.env.*
+!.env.example
