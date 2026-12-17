@@ -37,7 +37,7 @@ val DarkPlate=Color(0xde161611)
 val Lilac=Color(0xffad67bc)
 val Round=RoundedCornerShape(50)
 fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).background(bg).border(2.dp,Ink,RoundedCornerShape(r.dp))
-private fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
+internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
     drawRoundRect(Ink, Offset(3.dp.toPx(),4.dp.toPx()), size, CornerRadius(radius.dp.toPx()))
 }
 
@@ -76,6 +76,7 @@ private fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
     val me=if(setup.str("side")=="B")other else first
     val label=when {
         s.mode==Session.Mode.REPLAY -> "Replay · Turn ${n.optInt("turn")}"
+        s.kind=="over" -> "Game over"
         s.kind=="togo" -> "$me · Throw for first"
         s.kind=="throw" -> "$me · Turn ${n.optInt("turn")} · ${setup.str("projectile","baton")} ${setup.optInt("n")} of ${setup.optInt("of")}"
         else -> "$me · ${s.kind}"

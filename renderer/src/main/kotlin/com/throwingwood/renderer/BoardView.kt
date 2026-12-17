@@ -40,8 +40,12 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                 session.changed()
             }
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))
-            if (session.wantsFrame) session.tick(dt)
-            invalidate()
+            // While the meter moves the pitch is still. Only redraw it for camera
+            // motion and simulation. Compose invalidates the overlay separately.
+            if (session.wantsFrame) {
+                session.tick(dt)
+                invalidate()
+            }
             if ((session.wantsFrame && !session.paused) || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
             else previous=0L
         }.onFailure { running=false; error(it) }

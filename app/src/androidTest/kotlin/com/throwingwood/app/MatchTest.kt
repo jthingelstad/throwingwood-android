@@ -18,6 +18,15 @@ class MatchTest {
         assertEquals(10.0,tilt.at(.75),1e-8)
     }
 
+    @Test fun endWordsFollowTheFinishingSide() {
+        val result = obj("winner" to obj("winner" to "B","turns" to 7), "standing" to obj("B" to 1))
+        fun sentence(how:String) = endSentence(result.put("how",how)) { if(it=="A") "You" else "Club Bot" }
+        assertEquals("You resigned on turn 7.",sentence("Player 1 resigned"))
+        assertEquals("You hit the king too soon on turn 7.",sentence("Player 1 hit the king too soon"))
+        assertEquals("You toppled the king with a kubb on turn 7.",sentence("Player 1 toppled the king with a kubb"))
+        assertEquals("Club Bot toppled the king on turn 7. You had 1 kubb left.",sentence("Computer toppled the king"))
+    }
+
     @Test fun completeBackyard() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         Engine(app.assets).use { engine ->

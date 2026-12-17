@@ -120,7 +120,8 @@ import java.io.File
     val earned=g.badges.items("badges").associateBy {it.str("id")}
     var filter by remember {mutableStateOf("all")}
     var picked by remember {mutableStateOf<JSONObject?>(null)}
-    Title("Badges · ${g.badges.optInt("levels")} levels",33)
+    val levels=g.badges.optInt("levels")
+    Title("Badges · $levels "+if(levels==1)"level" else "levels",33)
     CardBox {
         Choice("",filter,listOf("all","earned","next")){filter=it}
         if(all.isEmpty())Copy("Connect to load badges.")
