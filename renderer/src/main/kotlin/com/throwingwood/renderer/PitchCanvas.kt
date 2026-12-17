@@ -56,6 +56,65 @@ class PitchCanvas(engine: Engine) {
         p.style = Paint.Style.FILL
         c.drawCircle(s.x.toFloat(),s.y.toFloat(),(radius*cam.focal/s.z).toFloat(),p)
     }
+    // Same world-space sampling as PitchRenderer.swift. The lawn inside the lines
+    // stays clear and the tufts outside it don't move when the camera turns.
+    private fun marks(step: Double): List<V> {
+        fun hash(x: Int): Double {
+            var n = (x xor 61 xor (x ushr 16)) * 9
+            n = (n xor (n ushr 4)) * 0x27d4eb2d
+            return (n xor (n ushr 15)).toUInt().toDouble() / 4294967296.0
+        }
+        val marks = mutableListOf<V>()
+        var n = 0
+        var x = -12.0
+        while (x <= 12.0) {
+            var y = -6.0
+            while (y <= 22.0) {
+                n++
+                val u = x + (hash(n * 7 + 1) - .5) * step
+                val v = y + (hash(n * 13 + 5) - .5) * step
+                if (abs(u) >= 2.62 || v <= -.12 || v >= 8.12)
+                    marks.add(V(u, v, hash(n * 31 + 11)))
+                y += step
+            }
+            x += step
+        }
+        return marks
+    }
+    private val grass by lazy { marks(.42) }
+    private val grains by lazy { marks(.36) }
+
+    private fun rough(turf: Boolean, color: Int) {
+        p.style = Paint.Style.FILL
+        p.color = color
+        path.rewind()
+        var count = 0
+        for (m in if (turf) grass else grains) {
+            val pt = cam.screen(V(m.x,m.y))
+            if (pt.z !in .3..30.0 || pt.x !in -10.0..cam.w+10.0 || pt.y !in -10.0..cam.h+10.0) continue
+            val x = pt.x.toFloat()
+            val y = pt.y.toFloat()
+            val unit = (cam.focal / pt.z).toFloat()
+            if (turf) {
+                val h = (.035f + m.z.toFloat() * .03f) * unit
+                val w = h * .45f
+                path.moveTo(x-w-.45f*density,y-.8f*h)
+                path.lineTo(x-.45f*density,y+.4f*density)
+                path.lineTo(x+.45f*density,y+.4f*density)
+                path.lineTo(x+.6f*w+.45f*density,y-h)
+                path.lineTo(x+.25f*density,y-.36f*h)
+                path.lineTo(x-.1f*w,y-1.1f*h)
+                path.lineTo(x-.35f*density,y-.3f*h)
+                path.close()
+            } else {
+                val r = (.015f + m.z.toFloat() * .015f) * unit
+                path.addRect(x-r,y-.55f*density,x+r,y+.55f*density,Path.Direction.CW)
+            }
+            if (++count % 32 == 0) { c.drawPath(path,p); path.rewind() }
+        }
+        c.drawPath(path,p)
+    }
+
     private fun landscape(scene: String,turn:Double) {
         val ground = colors.child("ground")
         val sky = colors.child("sky")
@@ -65,6 +124,8 @@ class PitchCanvas(engine: Engine) {
         quad(-180.0,-160.0,360.0,340.0,ground.rgb("rough"))
         val paint = ground.rgb("pitch")
         val white = ground.rgb("line")
+        if (!ground.optBoolean("noSpeck") && scene !in listOf("neon","court"))
+            rough(scene !in listOf("beach","snow","mars"), ground.rgb("speck"))
         quad(-2.5,0.0,5.0,8.0,paint)
         when (scene) {
             "neon" -> {
@@ -75,7 +136,7 @@ class PitchCanvas(engine: Engine) {
                 }
             }
             "tournament","court" -> {
-                for (i in 0..3) quad(-2.5,i*2.0,5.0,1.0,ground.rgb("stripe",paint))
+                if (scene == "tournament") for (i in 0..2) quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
                 for (x in listOf(-9.0,4.0)) quad(x,0.0,5.0,8.0,paint)
             }
             "beach" -> {
@@ -97,16 +158,6 @@ class PitchCanvas(engine: Engine) {
                     disk(center,.91,ink)
                     disk(center,.855,if(i%2==0)0xff3b7133.toInt() else 0xff3e863e.toInt())
                 }
-            }
-        }
-        if (!ground.optBoolean("noSpeck")) {
-            p.style = Paint.Style.FILL
-            p.color = ground.rgb("speck")
-            p.alpha = 178
-            for (j in 0 until 2600) {
-                val s = cam.screen(V((((j*409)%4001)*((j*409)%4001)%4001)/333.0-6,((j*619)%4003)/250.0-2))
-                if (s.z>.05 && s.x in 0.0..cam.w.toDouble() && s.y in 0.0..cam.h.toDouble())
-                    c.drawCircle(s.x.toFloat(),s.y.toFloat(),(.013*cam.focal/s.z).toFloat().coerceIn(1f,4f),p)
             }
         }
         val lines = field.getJSONArray("lines")
@@ -182,36 +233,45 @@ class PitchCanvas(engine: Engine) {
             val j = (index+1)%count
             return listOf(bot[index],bot[j],top[j],top[index])
         }
+        val king = kind == "king"
+        val notch = 1 - dims.num("crownDepth",.073*h)/h
+        if (king && !shadow) {
+            val floor = ring(h * (notch - .5))
+            face(floor,wood.rgb("endShade",dark))
+        }
         val faces = (0 until count).map { side(it) } + listOf(top,bot.reversed())
         for ((idx,v) in faces.withIndex()) {
             val n = (v[1]-v[0]).cross(v[2]-v[0])
             if (!shadow && n.dot(cam.eye-v[0]) <= 0) continue
             if (shadow) { face(v,ink); continue }
+            if (king && idx == count) continue
             if (idx>=count) { face(v,if (idx==count) cap else dark,stroke); continue }
             val fill = if (n.dot(V(-.55,-.85,1.0))>0) light else dark
-            face(v,fill,if (round) .45f else stroke,if (round) fill else ink)
+            if (!king) face(v,fill,if (round) .45f else stroke,if (round) fill else ink)
             fun point(t: Double, h: Double) = v[0]+(v[1]-v[0])*t+(v[3]-v[0])*h
             fun band(start: Double,end: Double,color: Int) = face(listOf(point(0.0,start),point(1.0,start),point(1.0,end),point(0.0,end)),color)
-            if (!round) {
+            if (king) {
+                val profile = dims.optJSONArray("crownProfile")
+                val tips = if (profile != null) List(profile.length()) { i ->
+                    val cut = profile.getJSONArray(i)
+                    point(cut.getDouble(0), 1-(1-notch)*cut.getDouble(1))
+                } else List(5) { point(it*.25, if (it%2==0) 1.0 else notch) }
+                val shape = tips + listOf(point(1.0,0.0),point(0.0,0.0))
+                face(shape,fill)
+                if (set.has("head")) face(tips + listOf(point(1.0,.66),point(0.0,.66)),set.rgb("head"))
+                band(.66,.73,cap)
+                if (bound >= 40*density && fill == light) {
+                    line(cam.screen(point(.0,.6)),cam.screen(point(1.0,.6)),cap,stroke*.7f)
+                    face(listOf(point(.5,.54),point(.72,.47),point(.5,.4),point(.28,.47)),cap)
+                }
+                for (x in listOf(.16,.81)) face(listOf(point(x,.06),point(x+.026,.06),
+                    point(x+.032,.48),point(x,.48)),wood.rgb("grain"))
+                face(shape,Color.TRANSPARENT,stroke)
+            } else if (!round) {
                 val bands = set.optJSONArray("bands")
                 if (bands!=null) for (j in 0 until bands.length()) {
                     val b=bands.getJSONArray(j)
                     band(b.getDouble(0),b.getDouble(1),b.getInt(2) or Color.BLACK)
-                }
-                if (kind=="king") {
-                    val z = 1-dims.num("crownDepth",.023)/h
-                    band(z-.032,z+.012,cap)
-                    band(.59,.65,colors.rgb("kingMark"))
-                    val crown=dims.optJSONArray("crownProfile")
-                    if(crown!=null){
-                        val tips=List(crown.length()){i->
-                            val v=crown.getJSONArray(i)
-                            point(v.getDouble(0),1-(1-z)*v.getDouble(1))
-                        }
-                        face(tips+listOf(point(1.0,z),point(0.0,z)),wood.rgb("end"),stroke)
-                    }
-                    face(listOf(point(.5,.16),point(.74,.24),point(.5,.32),point(.26,.24)),cap)
-                    for(x in listOf(.14,.82))face(listOf(point(x,.03),point(x+.04,.03),point(x+.04,.54),point(x,.54)),wood.rgb("grain"))
                 }
             } else if (kind=="baton") {
                 band(.07,.12,ink); band(.88,.93,ink)
@@ -231,6 +291,7 @@ class PitchCanvas(engine: Engine) {
         landscape(scene,frame.child("aim").num("mix"))
         val pieces = frame.items("items").sortedByDescending { cam.depth(V(it)) }
         pieces.forEach { piece(it,true) }
+        pieces.forEach { piece(it,false) }
         val aim = frame.child("aim")
         if (aiming) {
             val arc = aim.items("arc").map { cam.screen(V(it)) }
@@ -271,7 +332,6 @@ class PitchCanvas(engine: Engine) {
                 }
             }
         }
-        pieces.forEach { piece(it,false) }
         for(entry in frame.child("need").items("lying")) {
             for(end in entry.items("ends")) {
                 val at=cam.screen(V(end.child("pose")))

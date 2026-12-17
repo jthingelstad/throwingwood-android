@@ -121,7 +121,7 @@ class Session(val engine: Engine) {
         cursor=need.optJSONObject("cursor")
         if (kind=="over" && !completed && mode==Mode.BACKYARD && !track.optBoolean("done")) {
             completed=true
-            track.put("winner",need.str("winner")).put("done",true)
+            track.put("winner",need.child("winner").str("winner")).put("done",true)
             save(track)
         }
         changed()

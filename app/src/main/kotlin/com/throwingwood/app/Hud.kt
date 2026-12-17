@@ -10,7 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
@@ -24,7 +24,12 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import kotlin.math.*
 import androidx.compose.foundation.shape.CircleShape
 
@@ -32,6 +37,19 @@ val DarkPlate=Color(0xde161611)
 val Lilac=Color(0xffad67bc)
 val Round=RoundedCornerShape(50)
 fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).background(bg).border(2.dp,Ink,RoundedCornerShape(r.dp))
+private fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
+    drawRoundRect(Ink, Offset(3.dp.toPx(),4.dp.toPx()), size, CornerRadius(radius.dp.toPx()))
+}
+
+@Composable fun HudWords(words:String, mod:Modifier) {
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }
+    Box(mod) {
+        Text(words, fontFamily=Head, fontSize=19.sp, lineHeight=20.sp, color=Color.Black,
+            style=TextStyle(drawStyle=Stroke(width=edge,join=StrokeJoin.Round)))
+        Title(words,19,Color.White)
+    }
+}
+
 @NonSkippableComposable
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean) {
     val s=g.session;g.revision
@@ -62,10 +80,10 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
         s.kind=="throw" -> "$me · Turn ${n.optInt("turn")} · ${setup.str("projectile","baton")} ${setup.optInt("n")} of ${setup.optInt("of")}"
         else -> "$me · ${s.kind}"
     }
-    Column(mod,Arrangement.spacedBy(7.dp)) {
+    Column(mod,Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
             if(wide) MapView(map,true)
-            Row(Modifier.weight(1f).outline(Paper).padding(9.dp,8.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title("Practice",21);Title(g.sceneName(s.scene),15)}
@@ -78,7 +96,7 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
                         Modifier.size(39.dp).border(2.dp,Lilac,CircleShape))
                 }
             }
-            Box(Modifier.size(48.dp).outline(Paper,24).clickable {g.push(Page.MENU)}.semantics{contentDescription="Menu"},Alignment.Center){
+            Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).clickable {g.push(Page.MENU)}.semantics{contentDescription="Menu"},Alignment.Center){
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
             }
         }
@@ -97,7 +115,7 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
                 }
                 if(aiming && !wide) {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
-                        Row(Modifier.height(29.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
+                        Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
                             Box(Modifier.size(21.dp).background(Ink,CircleShape),Alignment.Center){Title((i+1).toString(),14,Paper)}
                             Title(step.name,15)
@@ -120,7 +138,7 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
     }
 }
 @Composable fun MapView(map:JSONObject,compact:Boolean) {
-    Canvas(Modifier.size(if(compact)50.dp else 74.dp,if(compact)85.dp else 142.dp).outline(Paper,5)) {
+    Canvas(Modifier.size(if(compact)50.dp else 76.dp,if(compact)85.dp else 146.dp).plateShadow(5).outline(Paper,5)) {
         fun at(x:Double,y:Double)=Offset(size.width*(.5f+x.toFloat()*.177f),size.height*(.86f-y.toFloat()*.09f))
         drawRect(Color(0xff74b54c),at(-2.5,8.0),Size(size.width*.885f,size.height*.72f))
         for(i in 0..10) drawLine(Paper,at(i*.45-2.5,4.0),at(i*.45-2.24,4.0),1.dp.toPx())
@@ -141,67 +159,85 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
     val d=s.state.child("dial")
     val swing=if(watching)distance=="RELEASE" || d.str("phase")=="swinging" else s.stroke.phase!=TimedThrow.Phase.POWER
     BoxWithConstraints(mod){
-        val x=if(left) 28.dp else maxWidth-28.dp
-        val travel=maxHeight-56.dp
+        // LinearMeter's channel, frame, shadow and cap in iPhone points.
+        val body=minOf(88.dp,maxWidth*.92f)
+        val x=if(left) body*.35f else maxWidth-body*.425f
+        val home=(maxHeight-body*.075f)*.5f
+        val travel=(maxHeight-body*.815f).coerceAtLeast(1.dp)
         Canvas(Modifier.fillMaxSize()) {
             val cx=x.toPx()
-            fun y(a:Double)=size.height/2-travel.toPx()*a.toFloat()/360f
+            fun y(a:Double)=home.toPx()-travel.toPx()*a.toFloat()/360f
             val white=Color.White.copy(if(watching).55f else .96f)
             fun mark(at:Double,w:Float,color:Color=white) {
                 val r=w.dp.toPx()
                 drawLine(color,Offset(cx-r,y(at)),Offset(cx+r,y(at)),2.dp.toPx())
             }
-            drawLine(white.copy(.45f),Offset(cx,y(180.0)),Offset(cx,y(-180.0)),6.dp.toPx())
+            val topEnd = min(180.0,d.num("releaseHi",90.0)+50)
+            val back = if (swing) s.stroke.armed else -angle()
+            val foot = -min(180.0,max(d.num("powerHi",120.0),back)+20)
+            drawLine(white.copy(.45f),Offset(cx,y(topEnd)),Offset(cx,y(foot)),6.dp.toPx(),StrokeCap.Round)
             mark(0.0,14f)
             val lo=d.num("powerLo")
             val hi=d.num("powerHi")
             val count=max(2,((y(-hi)-y(-lo))/5.dp.toPx()).roundToInt())
-            for(i in 0..count)mark(-lo-(hi-lo)*i/count,if(i==0||i==count)21f else 14f,if(-angle()>=lo)white else white.copy(.72f))
+            for(i in 0..count)mark(-lo-(hi-lo)*i/count,if(i==0||i==count)21f else 14f,if(back>=lo)white else white.copy(.72f))
             val top=y(d.num("releaseHi"))
             drawRoundRect(if(s.scene=="bw")white else Color(0xffffd23f),Offset(cx-15.dp.toPx(),top),Size(30.dp.toPx(),y(d.num("releaseLo"))-top),CornerRadius(3.dp.toPx()))
             if(swing)mark(-s.stroke.armed,17f)
             val knob=Offset(cx,y(angle()))
             if(swing)drawCircle(white,14.dp.toPx(),knob) else drawCircle(white,12.dp.toPx(),knob,style=Stroke(4.dp.toPx()))
             drawCircle(Ink,14.dp.toPx(),knob,style=Stroke(1.5.dp.toPx()))
+            if(!swing) drawCircle(Ink,10.dp.toPx(),knob,style=Stroke(1.dp.toPx()))
         }
-        Title(distance,17,Paper,Modifier.offset {IntOffset(x.roundToPx()+if(left) 21.dp.roundToPx() else -63.dp.roundToPx(),
-            (maxHeight.toPx()/2-travel.toPx()*angle()/360-12.dp.toPx()).roundToInt())}.background(DarkPlate,Round).padding(6.dp,3.dp))
+        HudWords(distance,Modifier.wrapContentWidth(unbounded=true).layout { measurable, constraints ->
+            val label=measurable.measure(constraints)
+            layout(label.width,label.height) {
+                val dx=if(left) 38.dp.roundToPx() else -38.dp.roundToPx()-label.width
+                label.place(x.roundToPx()+dx,(home.toPx()-travel.toPx()*angle()/360-label.height/2).roundToInt())
+            }
+        })
     }
 }
 @OptIn(ExperimentalComposeUiApi::class)
 @NonSkippableComposable
-@Composable fun Tray(g:Game,mod:Modifier,wide:Boolean,last:String,press:(Double)->Unit) {
+@Composable fun Tray(g:Game,mod:Modifier,wide:Boolean,last:String,opened:String,open:(String)->Unit,press:(Double)->Unit) {
     val s=g.session;g.revision
     val phase=s.stroke.phase
     val running=phase!=TimedThrow.Phase.THROW
     val plan=s.state.child("aim").child("plan")
     val k=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
-    var opened by remember(k) {mutableStateOf("")}
     DisposableEffect(opened) {
-        s.planning=opened!=""
+        s.planning=opened=="arc"
         g.revision++
         onDispose {s.planning=false}
     }
     val hint:@Composable (Modifier)->Unit={m->
         val words=if(!running && last.isNotBlank())last else phase.name
-        Box(m.heightIn(min=46.dp).background(if(running)Gold else Paper,Round)
+        Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
-            .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {opened="";press(it.eventTime/1000.0)};true },Alignment.Center){
-            Title(words,if(words.length>9)15 else 19)
+            .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {open("");press(it.eventTime/1000.0)};true },Alignment.Center){
+            Title(words,if(words.length>9)15 else if(wide)19 else 18)
         }
+    }
+    fun label(id:String)=if(id=="arc" && s.control(id).drive)"Drive" else id
+    fun value(id:String):String {
+        if(id=="arc") return "${plan.num("loft").roundToInt()}°"
+        val v=s.control(id).value
+        val a=abs(v)
+        val shown=when {
+            id=="tilt" -> a.roundToInt().toString()
+            a>0 && a<.01 -> "<0.01"
+            else -> ((a*100).roundToInt()/100.0).toString().removeSuffix(".0")
+        }
+        return if(shown=="0")shown else shown+if(v<0)"L" else "R"
     }
     val plates:@Composable ()->Unit={
         listOf("arc",k).forEach {id->
             val arc=id=="arc"
-            val value=if(arc)"${plan.num("loft").roundToInt()}°" else {
-                val v=plan.num(id)
-                if(v==0.0)"0" else abs(v).toString().removeSuffix(".0")+if(v<0)"L" else "R"
-            }
-            val label=if(arc && s.control(id).drive)"Drive" else id
             Column(Modifier.size(58.dp,48.dp).clip(Corners).background(DarkPlate).border(2.dp,Paper,Corners)
                 .semantics {
                     role=Role.Button
-                    onClick {opened=id;true}
+                    onClick {open(id);true}
                     customActions=listOf(-1,1).map {sign->
                         CustomAccessibilityAction(if(sign<0)"Decrease" else "Increase") {
                             val control=s.control(id)
@@ -209,9 +245,24 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
                         }
                     }
                 }
-                .planSlide(s,id,false,{opened=it},{opened}),Arrangement.Center,Alignment.CenterHorizontally) {
-                Title(label,13,Paper)
-                Title(value,19,Paper)
+                .planSlide(s,id,false,open,{opened}).drawBehind {
+                    val w=size.width/2;val h=size.height/2
+                    val a=4.dp.toPx()
+                    for(sign in listOf(-1,1)){
+                        val x=if(arc)w else w+(w-a)*sign
+                        val y=if(arc)h+(h-a)*sign else h
+                        val arrow=Path().apply {
+                            moveTo(x,y)
+                            if(arc){lineTo(x-a,y-sign*a);lineTo(x+a,y-sign*a)}
+                            else{lineTo(x-sign*a,y-a);lineTo(x-sign*a,y+a)}
+                            close()
+                        }
+                        drawPath(arrow,Paper.copy(.6f))
+                    }
+                },Arrangement.Center,Alignment.CenterHorizontally) {
+                Text(label(id).uppercase(),fontFamily=Body,fontSize=11.sp,letterSpacing=.66.sp,
+                    fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=Paper)
+                Title(value(id),19,Paper)
             }
         }
     }
@@ -219,37 +270,48 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
         if(g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.size(50.dp).clickable {g.push(Page.PICK)},"Emotes")
         else if(!wide) Spacer(Modifier.width(56.dp))
     }
-    Column(mod.padding(bottom=12.dp),Arrangement.spacedBy(8.dp),Alignment.CenterHorizontally){
-        if(opened!="") {
-            val arc=opened=="arc"
-            val c=s.control(opened)
-            val at=c.fraction()
-            Canvas(Modifier.align(if(g.left)Alignment.End else Alignment.Start)
-                .size(if(arc)78.dp else 200.dp,if(arc)208.dp else 72.dp)
-                .background(Paper,Corners).border(3.dp,Ink,Corners).planSlide(s,opened,true,{opened=it},{opened})) {
-                val inset=16.dp.toPx()
-                fun pos(f:Double)=if(arc)Offset(size.width/2,size.height-inset-(size.height-2*inset)*f.toFloat())
-                    else Offset(inset+(size.width-2*inset)*f.toFloat(),size.height/2)
-                drawLine(Ink,pos(0.0),pos(1.0),4.dp.toPx())
-                if(c.share>0)drawLine(Gold,pos(0.0),pos(c.share),4.dp.toPx())
-                val count=if(arc)10 else if(opened=="spin")6 else 8
-                for(i in 0..count) {
-                    val r=(if(i*2==count)14 else 7).dp.toPx()
-                    val d=if(arc)Offset(r,0f) else Offset(0f,r)
-                    val p=pos(i.toDouble()/count)
-                    drawLine(Ink,p-d,p+d,2.dp.toPx())
-                }
-                drawCircle(Ink,13.dp.toPx(),pos(at))
-                drawCircle(Color(0xffecd09d),10.dp.toPx(),pos(at))
-                drawCircle(Ink,4.dp.toPx(),pos(at))
-            }
-        }
+    Box(mod.padding(bottom=12.dp)) {
+      Column(Modifier.align(Alignment.BottomCenter),verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         if(wide) hint(Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
             if(g.left) {social();if(!wide) hint(Modifier.weight(1f))}
             plates()
             if(!g.left) {if(!wide)hint(Modifier.weight(1f));social()}
         }
+      }
+      if (opened.isNotEmpty()) {
+          val arc=opened=="arc"
+          val offset=if(arc)0.dp else 66.dp
+          Column(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
+              .offset(x=if(g.left)-offset else offset).size(if(arc)86.dp else 200.dp,if(arc)256.dp else 84.dp)
+              .plateShadow(6).outline(Paper,6).padding(2.dp)) {
+              Box(Modifier.fillMaxWidth().height(24.dp).background(Ink).padding(bottom=2.dp)
+                  .background(Color(0xffecd09d)).clickable {open("")},Alignment.Center){
+                  Title(label(opened)+" "+value(opened),16)
+              }
+              val control=s.control(opened)
+              Canvas(Modifier.fillMaxSize().planSlide(s,opened,true,open,{opened})) {
+                  val inset=(if(arc)18 else 16).dp.toPx()
+                  val run=(if(arc)size.height else size.width)-inset*2
+                  fun pos(f:Float)=if(arc)Offset(size.width*.32f,inset+run*(1-f))
+                      else Offset(inset+run*f,size.height*.64f)
+                  drawLine(Ink,pos(0f),pos(1f),6.dp.toPx(),StrokeCap.Round)
+                  if(control.share>0)drawLine(Gold,pos(0f),pos(control.share.toFloat()),4.dp.toPx())
+                  for ((f,long) in control.marks((run/density).toDouble())) {
+                      val xy=pos(f)
+                      val a=if(arc)Offset(size.width*.6f,xy.y) else Offset(xy.x,xy.y-18.dp.toPx())
+                      val b=if(arc)Offset(size.width*(if(long).86f else .76f),xy.y)
+                          else Offset(xy.x,xy.y-(if(long)34 else 27).dp.toPx())
+                      drawLine(Ink,a,b,(if(long)3 else 2).dp.toPx())
+                  }
+                  val at=pos(control.fraction().toFloat())
+                  drawCircle(Ink,16.dp.toPx(),at)
+                  drawCircle(Paper,13.dp.toPx(),at)
+                  drawCircle(Color(0xffdbb37c),8.dp.toPx(),at)
+                  drawCircle(Ink,3.dp.toPx(),at)
+              }
+          }
+      }
     }
 }
 @OptIn(ExperimentalComposeUiApi::class)
@@ -267,12 +329,13 @@ fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).backgroun
             start[3]=if(current()==k)1f else 0f
         }
         val delta=(p-start[0])/density
-        if((e.actionMasked==MotionEvent.ACTION_MOVE || track) && (track || abs(delta)>6 || start[2]!=0f)) {
-            if(start[2]==0f) {start[2]=if(delta>0)6f else -6f;open(k)}
-            val f=(if(track) (if(arc)192-e.y/density else e.x/density-16)/(if(arc)176 else 168)
-                else start[1]+(delta-start[2])/(if(arc)176 else 168)).coerceIn(0f,1f)
+        if((e.actionMasked==MotionEvent.ACTION_MOVE || track) && (track || abs(delta)>=8 || start[2]!=0f)) {
+            if(start[2]==0f) {start[2]=if(delta>0)8f else -8f;open(k)}
+            val f=(if(track) (if(arc)210-e.y/density else e.x/density-16)/(if(arc)192 else 168)
+                else start[1]+(delta-start[2])/(if(arc)192 else 168)).coerceIn(0f,1f)
             s.setPlan(k,s.control(k).at(f.toDouble()))
         }
+        if(e.actionMasked==MotionEvent.ACTION_CANCEL && start[3]==0f && start[2]!=0f)open("")
         if(e.actionMasked==MotionEvent.ACTION_UP && !track) {
             if(start[2]==0f) open(if(current()==k)"" else k) else if(start[3]==0f) open("")
         }

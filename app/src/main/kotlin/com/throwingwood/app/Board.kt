@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
@@ -71,13 +72,37 @@ import kotlin.math.*
         val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
         val header=if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
-        Score(g,header,wide,throwNow)
+        var opened by remember(throwNow,s.kind) { mutableStateOf("") }
+        Score(g,header,wide,throwNow && opened.isEmpty())
+        if (opened.isNotEmpty()) {
+            Box(Modifier.matchParentSize().pointerInteropFilter {
+                if(it.actionMasked==MotionEvent.ACTION_UP) opened=""
+                true
+            })
+            if(!wide) {
+                val kubb=s.state.child("aim").str("projectile")=="kubb" || n.optBoolean("drill")
+                val tip=when (opened) {
+                    "arc" -> when {
+                        kubb -> "Higher drops steeper. Lower skids in."
+                        s.control("arc").drive -> "Low and hard, no flip."
+                        else -> "Higher drops steeper. Lower drives harder."
+                    }
+                    "spin" -> "Spin keeps a drilled kubb steady in the air."
+                    else -> "Tilt leans the baton to steer it through a group."
+                }
+                Box(Modifier.padding(top=110.dp,end=84.dp).fillMaxWidth(),Alignment.TopCenter) {
+                    Text(tip.uppercase(),Modifier.widthIn(max=194.dp).boxed(Paper).padding(6.dp),
+                        fontSize=15.sp,lineHeight=17.sp,fontFamily=Head,
+                        textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
         var ghost by remember {mutableStateOf(false)}
         var demo by remember {mutableDoubleStateOf(0.0)}
         var demoStep by remember {mutableStateOf("")}
-        LaunchedEffect(throwNow,phase,revision,active) {
+        LaunchedEffect(throwNow,phase,revision,active,opened) {
             ghost=false
-            if(!throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
+            if(opened!="" || !throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
             kotlinx.coroutines.delay(if(g.fumbles>=2)800L else if(g.throwsMade<3)8000L else 30000L)
             val dial=s.state.child("dial")
             val back=(dial.num("powerLo")+dial.num("powerHi"))/2
@@ -105,14 +130,14 @@ import kotlin.math.*
             val watching=!throwNow && !released
             val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
             if(phase!=TimedThrow.Phase.THROW || released || watching || ghost) {
-                val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((maxHeight*.5f).coerceIn(390.dp,450.dp),maxHeight-320.dp)
+                val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .47f).dp.coerceIn(390.dp,450.dp),maxHeight-350.dp)
                 Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
-                    .width(if(wide) rail else minOf(96.dp,maxWidth*.21f)).height(height.coerceAtLeast(100.dp)),
+                    .width(if(wide) rail else (maxWidth*.2f).coerceIn(64.dp,96.dp)).height(height.coerceAtLeast(100.dp)),
                     g.left,watching || ghost,if(ghost)demoStep else if(watching)"WATCH" else distance) {if(ghost)demo else if(released)s.stroke.stopAngle else if(watching)s.state.child("dial").num("arm") else arm}
             } else if(!wide) {
-                Title(distance,19,Paper,Modifier.align(side).padding(bottom=84.dp).background(Ink.copy(.68f),Corners).padding(3.dp,0.dp))
+                HudWords(distance,Modifier.align(side).padding(bottom=86.dp).graphicsLayer { alpha=.85f })
             }
-            if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,::press)
+            if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,opened,{opened=it},::press)
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
             when {
