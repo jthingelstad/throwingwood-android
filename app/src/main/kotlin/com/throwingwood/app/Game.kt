@@ -340,14 +340,25 @@ class Game(val context: Application): AndroidViewModel(context) {
             val data=api.send("pitches/list?filter=$filter&q=${Uri.encode(raw)}$location")
             pitches=data
             if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase())) {
-                try {detail=api.send("pitch/"+id.lowercase()).getJSONObject("pitch");push(Page.PITCH)}
-                catch(e:Refusal){if(e.status!=404)throw e}
+                openCode(id.lowercase(),false)
             }
+        }
+    }
+    private suspend fun openCode(id:String,reportMissing:Boolean) {
+        try {
+            detail=api.send("pitch/$id").getJSONObject("pitch")
+            push(Page.PITCH)
+        } catch(e:Refusal) {
+            if(e.status!=404)throw e
+            val house=api.send("pitches/list?filter=house").items("pitches")
+                .find { it.optBoolean("house") && it.str("code")==id }
+            if(house!=null) { detail=house;join(id) }
+            else if(reportMissing) throw e
         }
     }
     fun pitchCard(id:String) {
         if(!Transport.validCode(id)) { error="Check the pitch code."; return }
-        runTask { detail=api.send("pitch/$id").getJSONObject("pitch"); push(Page.PITCH) }
+        runTask { openCode(id,true) }
     }
     fun byTag(tag:String) {
         val id=tag.trim().removePrefix("#").uppercase()

@@ -91,17 +91,40 @@ import kotlin.random.Random
             val scene=p.str("scene","day")
             val line=listOfNotNull(g.sceneName(scene),"PIN".takeIf{p.optBoolean("pin")},"House".takeIf{p.optBoolean("house")},
                 p.str("level").title().ifEmpty{null},if(p.optInt("players")>0)"${p.optInt("players")} playing" else p.str("state")).joinToString(" · ")
-            PitchRow(scene,p.label(),line,if(p.str("state")=="playing")"WATCH" else "JOIN"){g.pitchCard(p.str("code"))}
+            val code=p.str("code")
+            if (!Transport.validCode(code)) return@forEach
+            val action=directoryAction(p)
+            fun enter(watch:Boolean) {
+                g.detail=p
+                g.join(code,watch)
+            }
+            val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
+            PitchRow(scene,p.label(),line,action,open) {
+                if(action=="OPEN") open() else enter(action=="WATCH")
+            }
         }
         if(g.pitches.str("next")!="") Act("More"){load(g.pitches.str("next"))}
         Act("Refresh"){load()}
     }
 }
-@Composable fun PitchRow(scene:String,title:String,line:String,action:String,tap:()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=tap).padding(vertical=3.dp),gap,Alignment.CenterVertically) {
+// The iPhone directory separates the row (pitch card) from its live action.
+// A House is a socket lobby without a corresponding pitch card.
+internal fun directoryAction(p:JSONObject):String {
+    if (p.optBoolean("pin")) return "OPEN"
+    val house=p.optBoolean("house")
+    val free=if(p.isNull("free")) null else p.optInt("free")
+    return when {
+        (house || p.optInt("players")>0) && (free?.let { it>0 } ?: house) -> "JOIN"
+        free==0 && p.str("state") in listOf("playing","match") -> "WATCH"
+        house -> "JOIN"
+        else -> "OPEN"
+    }
+}
+@Composable fun PitchRow(scene:String,title:String,line:String,action:String,open:(()->Unit)?=null,tap:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=open ?: tap).padding(vertical=3.dp),gap,Alignment.CenterVertically) {
         Art("scenes/scene-$scene.webp",Modifier.size(77.dp,51.dp).outline(Mint,6),scale=ContentScale.Crop)
         Column(Modifier.weight(1f)){Text(title,fontFamily=Head,fontSize=21.sp);Copy(line,size=13)}
-        Text(action,fontFamily=Head,fontSize=17.sp,textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
+        Text(action,Modifier.clickable(onClick=tap).padding(vertical=12.dp,horizontal=6.dp),fontFamily=Head,fontSize=17.sp,textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
     }
     HorizontalDivider(color=Gold)
 }
@@ -184,6 +207,7 @@ import kotlin.random.Random
     val info=g.detail
     val teams=doc.child("teams")
     val seats=doc.child("computers")
+    val houseLevel=doc.child("house").str("level",info.str("level").takeIf {info.optBoolean("house")}.orEmpty())
     val opts=doc.child("settings")
     val people=r.members.objects()
     val scene=opts.str("scene",info.str("scene","day"))
@@ -208,7 +232,7 @@ import kotlin.random.Random
                 Line {
                     Copy(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "",Modifier.weight(1f))
                     if(bot.length()>0 && r.mine) {
-                        Act(level,Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
+                        if(houseLevel.isEmpty()) Act(level,Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
                         Act("−",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
                     }
                 }
@@ -216,7 +240,7 @@ import kotlin.random.Random
             if(!r.observer) Line {
                 if(r.you !in teams.strings(side))Act("Tap to sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
                 if(r.mine && g.enabled("bots"))Act("+ Bot",Modifier.weight(1f),Paper,play){
-                    r.edit("addComputer",obj("side" to side,"level" to "club","seed" to Random.nextInt(Int.MAX_VALUE)))
+                    r.edit("addComputer",obj("side" to side,"level" to houseLevel.ifEmpty{"club"},"seed" to Random.nextInt(Int.MAX_VALUE)))
                 }
             }
         }
