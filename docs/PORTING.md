@@ -32,8 +32,8 @@ web is the reference for words, numbers, layout and protocol.
 ## The toolchain on Otto (2026-12-17, from brew)
 
 - JDK 21 (`openjdk@21`), Gradle 9.9 (`gradle`), the Android command-line tools
-  (`android-commandlinetools` cask). `~/.zprofile` sets `JAVA_HOME` to JDK 21 and
-  `ANDROID_HOME` to `/opt/homebrew/share/android-commandlinetools`.
+  (`android-commandlinetools` cask). The login shell sets `JAVA_HOME` to JDK 21 and
+  `ANDROID_HOME` to the cask's SDK root.
 - SDK packages from `sdkmanager`: `platform-tools`, `platforms;android-36`,
   `build-tools;37.0.0`, `ndk;30.0.16248370` and `cmake;4.1.2` (the NDK and CMake build
   the Lua and musl C).
