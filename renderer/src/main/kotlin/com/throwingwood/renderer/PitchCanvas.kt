@@ -59,11 +59,6 @@ class PitchCanvas(engine: Engine) {
     // Same world-space sampling as PitchRenderer.swift. The lawn inside the lines
     // stays clear and the tufts outside it don't move when the camera turns.
     private fun marks(step: Double): List<V> {
-        fun hash(x: Int): Double {
-            var n = (x xor 61 xor (x ushr 16)) * 9
-            n = (n xor (n ushr 4)) * 0x27d4eb2d
-            return (n xor (n ushr 15)).toUInt().toDouble() / 4294967296.0
-        }
         val marks = mutableListOf<V>()
         var n = 0
         var x = -12.0
@@ -71,10 +66,10 @@ class PitchCanvas(engine: Engine) {
             var y = -6.0
             while (y <= 22.0) {
                 n++
-                val u = x + (hash(n * 7 + 1) - .5) * step
-                val v = y + (hash(n * 13 + 5) - .5) * step
+                val u = x + (woodHash(n * 7 + 1) - .5) * step
+                val v = y + (woodHash(n * 13 + 5) - .5) * step
                 if (abs(u) >= 2.62 || v <= -.12 || v >= 8.12)
-                    marks.add(V(u, v, hash(n * 31 + 11)))
+                    marks.add(V(u, v, woodHash(n * 31 + 11)))
                 y += step
             }
             x += step
@@ -115,85 +110,99 @@ class PitchCanvas(engine: Engine) {
         c.drawPath(path,p)
     }
 
-    private fun landscape(scene: String,turn:Double) {
-        val ground = colors.child("ground")
-        val sky = colors.child("sky")
-        p.shader = LinearGradient(0f,0f,0f,cam.h*.62f,sky.rgb("top",ground.rgb("sky")),sky.rgb("low",ground.rgb("haze")),Shader.TileMode.CLAMP)
-        c.drawPaint(p)
-        p.shader = null
-        quad(-180.0,-160.0,360.0,340.0,ground.rgb("rough"))
-        val paint = ground.rgb("pitch")
-        val white = ground.rgb("line")
-        if (!ground.optBoolean("noSpeck") && scene !in listOf("neon","court"))
-            rough(scene !in listOf("beach","snow","mars"), ground.rgb("speck"))
-        quad(-2.5,0.0,5.0,8.0,paint)
-        when (scene) {
-            "neon" -> {
-                for (i in -20..20) {
-                    val at = i*.5
-                    quad(at,-4.0,.014,20.0,ground.rgb("grid"))
-                    quad(-10.0,at,20.0,.014,ground.rgb("grid"))
-                }
-            }
-            "tournament","court" -> {
-                if (scene == "tournament") for (i in 0..2) quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
-                for (x in listOf(-9.0,4.0)) quad(x,0.0,5.0,8.0,paint)
-            }
-            "beach" -> {
-                quad(-120.0,12.0,240.0,140.0,0xff388fab.toInt())
-                for (i in 1..48) quad(sin(7.0*i)*14,12.0+i*.26,1.6,.038,0xff92d8e6.toInt())
-            }
-        }
-        if(scene=="day" && turn>.01) {
-            // The park path is behind the far baseline, running left to right.
-            val trail=(0..24).map { i-> V((i-12)*.62,12.0+sin(i*.26)*1.3) }
-            for((a,b) in trail.zipWithNext())face(listOf(a,b,b+V(0.0,.7),a+V(0.0,.7)),0xffd1b97c.toInt())
-            for(i in -10..10){
-                val x=i*2.3
-                val y=20.0+(i*i%7)
-                val h=1.5+(i*i%6)*.36
-                face(listOf(V(x-.13,y),V(x+.13,y),V(x+.08,y,h),V(x-.08,y,h)),0xff66472b.toInt(),density)
-                for(j in -1..1) {
-                    val center=V(x+j*.65,y,h+if(j==0).65 else .12)
-                    disk(center,.91,ink)
-                    disk(center,.855,if(i%2==0)0xff3b7133.toInt() else 0xff3e863e.toInt())
+    private val scenery=Scenery()
+    private var id="day"
+    private val night get()=id=="night"
+    private val neon get()=id=="neon"
+    private fun landscape(time:Double) {
+        val ground=colors.child("ground")
+        val paint=ground.rgb("pitch")
+        scenery.background(c,cam,id,colors,time,density)
+        if (!ground.optBoolean("noSpeck") && !neon)
+            rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
+        if(neon)scenery.surroundings()
+        quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
+        when(id) {
+            "tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
+            "court"->{
+                quad(-2.5,4.0,5.0,4.0,0xff2d6383.toInt())
+                for(i in 1..4)quad(i-2.504,0.0,.008,8.0,0x470c2a33)
+                for(i in 1..7)if(i!=4)quad(-2.5,i-.004,5.0,.008,0x470c2a33)
+                for(y in listOf(-1.1,8.0))quad(-2.5,y,5.0,1.1,0xff548b83.toInt())
+                for(i in 0..47) {
+                    fun at(k:Int,r:Double)=V(cos(k*PI/24)*r,4+sin(k*PI/24)*r)
+                    face(listOf(at(i,.3),at(i,.333),at(i+1,.333),at(i+1,.3)),ground.rgb("line"))
                 }
             }
         }
-        val lines = field.getJSONArray("lines")
-        for (i in 0 until lines.length()) {
-            val l = lines.getJSONArray(i)
-            val x = l.getDouble(0)
-            val y = l.getDouble(1)
-            val width = field.num("lineWidth")
-            quad(x-width/2,y-width/2,l.getDouble(2)-x+width,l.getDouble(3)-y+width,white)
-        }
-        if (scene in listOf("snow","night","mars","court","tournament")) for (i in 0..22) {
-            val x = ((i*17)%23-11)*1.68
-            val y = 11.1 + (i*7)%5
-            val size = .6 + (i%5)*.12
-            when (scene) {
-                "snow","night" -> {
-                    val tree = if (scene == "night") 0xff182535 else if (scene=="snow") 0xff376257 else 0xff205f39
-                    face(listOf(V(x-.11,y),V(x+.11,y),V(x+.11,y,2.0),V(x-.11,y,2.0)),0xff684228.toInt())
-                    disk(V(x,y,1+size),size,tree.toInt())
-                    disk(V(x-.18,y-.06,1.25+size),size*.82,when(scene) {
-                        "snow" -> Color.WHITE
-                        "night" -> 0xff273a42.toInt()
-                        else -> 0xff428d47.toInt()
-                    })
-                }
-                "mars" -> disk(V(x,y,.1),size*.38,0xff713832.toInt())
-                "tournament","court" -> {
-                    val cloth = if (i%2==0) white else 0xff1e4784.toInt()
-                    face(listOf(V(x-.9,y,1.5),V(x+.9,y,1.5),V(x,y,2.3)),cloth)
-                    for (dx in listOf(-.82,.82)) line(cam.screen(V(x+dx,y)),cam.screen(V(x+dx,y,1.5)),ink,2f)
-                }
+        if(!neon)scenery.surroundings()
+        val lines=field.getJSONArray("lines")
+        fun markings(width:Double,color:Int) {
+            for(i in 0 until lines.length()) {
+                val l=lines.getJSONArray(i)
+                val x=l.getDouble(0);val y=l.getDouble(1)
+                quad(x-width/2,y-width/2,l.getDouble(2)-x+width,l.getDouble(3)-y+width,color)
             }
         }
-        if (scene == "night") {
-            disk(V(-2.0,12.0,.22),.39,0xfff66b2d.toInt())
-            disk(V(-2.0,11.85,.21),.21,0xffffcf57.toInt())
+        if(night || neon) {
+            val glow=ground.optInt("glow")
+            markings(.18,glow or 0x12000000);markings(.09,glow or 0x24000000)
+            markings(.045,glow or (if(night)0x21000000 else 0x47000000))
+        }
+        markings(when(id){"bw"->.026;"night","neon"->.017;else->field.num("lineWidth")},ground.rgb("line"))
+    }
+    private val displayPieces=buildList {
+        fun addPiece(kind:String,x:Double,y:Double,team:String="") {
+            add(obj("kind" to kind,"x" to x,"y" to y,"z" to if(kind=="king").15 else .075,"team" to team))
+        }
+        addPiece("king",0.0,4.0)
+        for(x in -2..2) {
+            addPiece("kubb",x.toDouble(),0.0,"A");addPiece("kubb",x.toDouble(),8.0,"B")
+        }
+        for(y in listOf(0.0,4.0,8.0))for(x in listOf(-2.5,2.5))addPiece("stake",x,y)
+    }
+
+    /** OpeningPark.camera and the stills. Never open or move a live engine session. */
+    fun preview(canvas:Canvas,w:Float,h:Float,scene:String="day",seconds:Double=2.94,tile:Boolean=false) {
+        if(w<=0 || h<=0)return
+        fun smooth(x:Double)=x*x*(3-2*x)
+        val phase=(seconds/2.94).coerceIn(0.0,1.0)
+        val arc=.66*phase+.34*smooth(phase)
+        val wide=smooth(((w/h-.55)/.254).coerceIn(0.0,1.0))
+        fun fit(a:Double,b:Double)=a+(b-a)*wide
+        val angle=if(tile)0.0 else fit(-.268,.02)+fit(.27,.091)*arc
+        val radius=1.082-.158*arc
+        val d=if(tile)10.1 else fit(.717,1.655)*radius
+        val x=if(tile)0.0 else -sin(angle)*d+fit(.032,.052)*(arc-.5)
+        val z=if(tile)1.7 else fit(.45,.437)*radius
+        val f=if(tile)w*.85 else fit(.301,.862)*h
+        val camera=obj("px" to x,"py" to 4-cos(angle)*d,"pz" to z,"cx" to 200,"cy" to (if(tile).42 else .707)*h,
+            "f" to f,"fx" to sin(angle),"fy" to cos(angle),"rx" to cos(angle),"ry" to -sin(angle),"uz" to 1)
+        canvas.save();canvas.clipRect(0f,0f,w,h)
+        prepare(canvas,Camera(camera,w,h,display=true),scene,when(scene) {
+            "mars"->"nasa";"tournament"->"usa";"snow"->"minnesota";else->"classic"
+        },if(tile)max(.5f,w/265f) else min(w/400f,h/240f),seconds+2.65)
+        wood(displayPieces)
+        scenery.weather()
+        canvas.restore()
+    }
+    private fun prepare(canvas:Canvas,camera:Camera,scene:String,setId:String,scale:Float,time:Double) {
+        c=canvas;cam=camera;id=scene;density=scale
+        colors=palette.child(scene);set=sets.child(setId);ink=colors.rgb("ink")
+        landscape(time)
+    }
+    private fun wood(pieces:List<JSONObject>) {
+        val sorted=pieces.sortedByDescending {cam.depth(V(it))}
+        if(!neon)sorted.forEach {piece(it,true)}
+        for(body in sorted) {
+            if(night || neon) {
+                val king=body.str("kind")=="king"
+                val rgb=if(neon) {
+                    if(king)0xff5c9d else colors.child("team").child(body.str("team")).optInt("lit",0x2be4ff)
+                } else if(king)0xffcb5c else 0x70fcfc
+                scenery.halo(V(body),if(king).32 else .17,rgb,.5)
+            }
+            piece(body,false)
         }
     }
     private fun piece(body: JSONObject, shadow: Boolean) {
@@ -213,7 +222,12 @@ class PitchCanvas(engine: Engine) {
             val v = V(x,y,z)
             val t = q.cross(v)*2.0
             val world = origin + v + t*qw + q.cross(t)
-            return if (shadow) V(world.x+.55*world.z,world.y-.30*world.z) else world
+            if(!shadow)return world
+            return when(id) {
+                "court"->V(world.x+.23*world.z,world.y-.13*world.z)
+                "mars"->V(world.x+1.72*world.z,world.y-2.34*world.z)
+                else->V(world.x+.55*world.z,world.y-.30*world.z)
+            }
         }
         val round = kind=="baton" || kind=="stake"
         val count = if (round) 10 else 4
@@ -224,7 +238,14 @@ class PitchCanvas(engine: Engine) {
         }
         val bot = ring(-h/2)
         val top = ring(h/2)
-        val wood = colors.child(if (kind=="stake") "stake" else "wood")
+        val wood = colors.child(when {
+            kind=="stake"->"stake"
+            night && kind=="king"->"kingWood"
+            else->"wood"
+        })
+        val edge=if(neon) {
+            if(kind=="king")0xffff5c9d.toInt() else colors.child("team").child(body.str("team")).rgb("lit")
+        } else ink
         val stroke = (density*.86f).coerceAtLeast(1f)
         val dark = if (shadow) ink else wood.rgb("shade")
         val light = if (shadow) ink else wood.rgb("light")
@@ -243,11 +264,14 @@ class PitchCanvas(engine: Engine) {
         for ((idx,v) in faces.withIndex()) {
             val n = (v[1]-v[0]).cross(v[2]-v[0])
             if (!shadow && n.dot(cam.eye-v[0]) <= 0) continue
-            if (shadow) { face(v,ink); continue }
+            if (shadow) {
+                face(v,when(id){"mars"->0xff81513e.toInt();"court"->0xff677c6c.toInt();else->ink})
+                continue
+            }
             if (king && idx == count) continue
             if (idx>=count) { face(v,if (idx==count) cap else dark,stroke); continue }
             val fill = if (n.dot(V(-.55,-.85,1.0))>0) light else dark
-            if (!king) face(v,fill,if (round) .45f else stroke,if (round) fill else ink)
+            if (!king) face(v,fill,if (round) .45f else stroke,if (round && !neon) fill else edge)
             fun point(t: Double, h: Double) = v[0]+(v[1]-v[0])*t+(v[3]-v[0])*h
             fun band(start: Double,end: Double,color: Int) = face(listOf(point(0.0,start),point(1.0,start),point(1.0,end),point(0.0,end)),color)
             if (king) {
@@ -266,7 +290,7 @@ class PitchCanvas(engine: Engine) {
                 }
                 for (x in listOf(.16,.81)) face(listOf(point(x,.06),point(x+.026,.06),
                     point(x+.032,.48),point(x,.48)),wood.rgb("grain"))
-                face(shape,Color.TRANSPARENT,stroke)
+                face(shape,Color.TRANSPARENT,stroke,edge)
             } else if (!round) {
                 val bands = set.optJSONArray("bands")
                 if (bands!=null) for (j in 0 until bands.length()) {
@@ -280,21 +304,26 @@ class PitchCanvas(engine: Engine) {
     }
     internal fun hit(x: Float,y: Float) = if (::cam.isInitialized) cam.ground(x,y) else null
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
-             density: Float, lens: Boolean, cursor: JSONObject? = null) {
+             density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
+             playback:PlaybackArt?=null,reduced:Boolean=false) {
         val camera = frame.optJSONObject("camera") ?: return
-        c = canvas
-        this.density = density
-        cam = Camera(camera, c.width.toFloat(), c.height.toFloat(),min(c.width*.32f,236*density),left,aiming)
-        colors = palette.child(scene)
-        set = sets.child(setId)
-        ink = colors.rgb("ink")
-        landscape(scene,frame.child("aim").num("mix"))
-        val pieces = frame.items("items").sortedByDescending { cam.depth(V(it)) }
-        pieces.forEach { piece(it,true) }
-        pieces.forEach { piece(it,false) }
+        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming)
+        prepare(canvas,cameraView,scene,setId,density,time)
+        val pieces=frame.items("items")
+        if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
+        wood(pieces)
+        scenery.weather()
+        impacts(frame.num("t"),bursts)
         val aim = frame.child("aim")
         if (aiming) {
-            val arc = aim.items("arc").map { cam.screen(V(it)) }
+            val trajectory=aim.items("arc")
+            if(aim.num("mix")>.01) {
+                for(i in trajectory.indices step 2) {
+                    val v=V(trajectory[i])
+                    disk(v.copy(z=0.0),.019,0x5716130f)
+                }
+            }
+            val arc=trajectory.map { cam.screen(V(it)) }
             p.pathEffect = DashPathEffect(floatArrayOf(6*density,5*density),0f)
             for ((a,b) in arc.zipWithNext()) {
                 line(a,b,ink,4.2f*density)
@@ -345,6 +374,26 @@ class PitchCanvas(engine: Engine) {
                 p.textSize=16*density
                 p.textAlign=Paint.Align.CENTER
                 c.drawText(end.str("which"),x,y+5*density,p)
+            }
+        }
+    }
+
+    private fun impacts(time:Double,bursts:List<JSONObject>) {
+        for(burst in bursts) {
+            val king=burst.str("kind")=="king"
+            val age=(time-burst.num("start"))/if(king).84 else .42
+            if(age !in 0.0..1.0 || burst.optBoolean("takenBack")) continue
+            val at=V(burst.child("anchor"))
+            val radius=if(king).56 else .23
+            val rgb=when(id){"neon"->0x5ff0ff;"bw","snow"->0xffffff;else->0xffd23f}
+            scenery.halo(at,radius*(1+age),rgb,.84*(1-age))
+            for(i in 0 until if(king)28 else 14) {
+                val a=i*2.4
+                val d=radius*age*(1.3+woodHash(i))
+                val v=at+V(d*cos(a),d*sin(a),radius*(age*(1.5+woodHash(i+4)*2)-age*age*3.1))
+                if(v.z<0)continue
+                val r=.016*(1-age)
+                disk(v,r*1.35,ink);disk(v,r,if(i%2==0)Color.WHITE else rgb or Color.BLACK)
             }
         }
     }

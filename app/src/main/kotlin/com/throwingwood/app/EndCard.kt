@@ -76,7 +76,7 @@ fun EndCard(g:Game) {
         val width = if(beside) minOf(390.dp,maxWidth*.49f) else minOf(440.dp,maxWidth)
         Box(Modifier.fillMaxSize().padding(top=if(beside)0.dp else if(wide)72.dp else 100.dp),
             if(beside)Alignment.CenterEnd else Alignment.Center) {
-            Column(Modifier.width(width).plateShadow(14).outline(Paper,14)
+            Column(Modifier.width(width).appear().plateShadow(14,5).outline(Paper,14)
                 .verticalScroll(rememberScrollState()).padding(17.dp),Arrangement.spacedBy(12.dp)) {
                 Line {
                     Copy(if(pitch==null) "Backyard" else if(g.detail.optBoolean("quick"))
@@ -84,8 +84,7 @@ fun EndCard(g:Game) {
                     if(g.signed && g.enabled("emotes")) Art("emotes.png",
                         Modifier.size(48.dp).clickable {g.push(Page.PICK)},"Emotes")
                 }
-                Text(title.uppercase(),Modifier.fillMaxWidth(),fontFamily=Head,
-                    fontSize=if(wide)38.sp else 46.sp,lineHeight=46.sp,color=Ink,textAlign=TextAlign.Center)
+                PopTitle(title.uppercase(),if(wide)38 else 44,Modifier.fillMaxWidth(),TextAlign.Center)
                 Line {
                     Row(Modifier.widthIn(max=136.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement=Arrangement.spacedBy((-12).dp)) {
@@ -131,7 +130,7 @@ fun EndCard(g:Game) {
                     }
                     Act("Share game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
                 }
-                Act("Home",color=Ink) {g.home()}
+                Act("Home") {g.home()}
             }
         }
         g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {

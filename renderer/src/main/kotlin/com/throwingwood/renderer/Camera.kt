@@ -14,19 +14,19 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
     fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
 }
 
-internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false) {
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false) {
     val eye = V(c,"p")
     val front = V(c,"f")
     val right = V(c,"r")
     val up = V(c,"u")
     private val upright = h > 1.05*w
     private val room=if(upright) w else w-rail
-    private val scale=if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
+    private val scale=if(display)1.0 else if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
     private val cx=room/2+(if(!upright && left) rail else 0f)+(c.num("cx")-200)*scale
     private val far=V(0.0,8.0)-eye
     private val anchorY=if(anchor && far.dot(front)>.05)
         (c.num("cy")-c.num("f")*far.dot(up)/far.dot(front)).coerceIn(40.0,180.0) else 96.0
-    private val cy=if(upright) h*.41+(c.num("cy")-anchorY)*scale else h*.5+(c.num("cy")-120)*scale
+    private val cy=if(display)c.num("cy") else if(upright) h*.41+(c.num("cy")-anchorY)*scale else h*.5+(c.num("cy")-120)*scale
     val focal = c.num("f")*scale
     fun depth(p: V) = (p-eye).dot(front)
     fun screen(p: V): V {

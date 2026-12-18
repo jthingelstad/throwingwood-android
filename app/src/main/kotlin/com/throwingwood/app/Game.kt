@@ -55,6 +55,8 @@ class Game(val context: Application): AndroidViewModel(context) {
             } else if(session.stroke.message.isNotBlank()) fumbles++
         }
     }
+    var offeredOpening=false
+    val overBoard get()=Page.BOARD in pages || Page.END in pages
     private val pages=mutableListOf<Page>()
     var error by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -86,7 +88,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     var pendingPitch by mutableStateOf("")
     var display by mutableStateOf(false)
     var toast by mutableStateOf("")
-    var sheet by mutableStateOf("")
+    var sheet by mutableStateOf(obj())
     var loaded by mutableStateOf(false)
     var saveExists by mutableStateOf(File(files,"backyard").isFile)
     val signed get() = account.has("id")
@@ -217,7 +219,17 @@ class Game(val context: Application): AndroidViewModel(context) {
         session.stroke.cancel(); bubble=null
         tab(Page.PLAY)
     }
-    fun chooseScene(onChosen:(String)->Unit) {sceneSelected=onChosen; push(Page.SCENES)}
+    var initialScene="day"
+    fun chooseScene(onChosen:(String)->Unit) {
+        initialScene=when(page) {
+            Page.MAKE->draftScene
+            Page.PITCH->detail.str("scene","day")
+            Page.MENU->session.scene
+            else->backyard.scene
+        }
+        sceneSelected=onChosen
+        push(Page.SCENES)
+    }
     fun practice(scene:String=backyard.scene) {
         home()
         runTask {

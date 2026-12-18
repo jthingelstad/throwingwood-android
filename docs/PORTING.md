@@ -48,6 +48,35 @@ and every vendored file hash. The power test CSV is from the same Apple
 renderer fixtures. The landing stills, chip and emote button are from the
 web repo at 06791586 under public/landing and public/art/emotes.
 
+## Visual checks
+
+The board, opening camera, still Park and scene tiles use the same Canvas
+renderer. The display pieces never enter the live session. Ground impacts
+are requested once per engine. Effects use the recording clock during
+playback and the UI clock for the king celebration. Reduce Motion stops the
+camera shake, opening and ambient motion.
+
+To take an offline comparison set, use a disposable Android emulator with
+a fresh guest debug install. Use the local endpoints below. The opt-in
+instrumentation test uses seeded matches and disables the Backyard save
+callback. Run it separately from connectedDebugAndroidTest, which removes
+the installed package and its screenshots at the end.
+
+```sh
+./gradlew :app:installDebug :app:installDebugAndroidTest
+adb shell am instrument -w -e class com.throwingwood.app.ReviewTest -e review yes \
+  com.throwingwood.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+mkdir -p build/review
+adb exec-out run-as com.throwingwood.app.debug tar -cf - -C files/review . | tar -xf - -C build/review
+```
+
+Capture on a portrait phone first. Compare the nine aim, arc and flight
+views, result, menus, settings, score sheet, setup and scene picker against
+the Apple review set and the current Swift views. The winner fixture uses
+a resignation. Landscape captures the common menus, aim and end card. Check
+the real three-tap throw, a skip, a pause, opening dismissal and a change
+of scene by touch as well. The stills cannot verify motion or input pacing.
+
 ## Local multiplayer
 
 The debug application ID is com.throwingwood.app.debug. Release emulators

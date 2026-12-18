@@ -9,7 +9,10 @@ import kotlin.math.*
 
 class BoardView(context: Context, val session: Session, private val pitch: PitchCanvas) : View(context) {
     var running = false
-        set(value) { field=value; if(value) wake() else previous=0L }
+        set(value) {
+            field=value
+            if(value)wake() else {previous=0L;removeCallbacks(ambient)}
+        }
     var error: (Throwable) -> Unit = {}
     var sound = true
     var haptics = true
@@ -29,6 +32,12 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     private var oy=0f
     private var lastX=0f
     private var lastY=0f
+    private val ambient=Runnable {
+        if(running && isAttachedToWindow) {
+            invalidate()
+            wake()
+        }
+    }
     private val callback=Choreographer.FrameCallback { time ->
         scheduled=false
         if (running && isAttachedToWindow) runCatching {
@@ -42,16 +51,21 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))
             // While the meter moves the pitch is still. Only redraw it for camera
             // motion and simulation. Compose invalidates the overlay separately.
-            if (session.wantsFrame) {
+            if (session.wantsFrame && !session.paused) {
                 session.tick(dt)
                 invalidate()
             }
             if ((session.wantsFrame && !session.paused) || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
-            else previous=0L
+            else {
+                previous=0L
+                if(!session.paused && !session.reduced && session.ready && session.scene!="bw" && session.scene!="court")
+                    postDelayed(ambient,45)
+            }
         }.onFailure { running=false; error(it) }
     }
     fun wake() {
         if (running && !scheduled && isAttachedToWindow) {
+            removeCallbacks(ambient)
             scheduled=true
             Choreographer.getInstance().postFrameCallback(callback)
         }
@@ -75,8 +89,12 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     }
     fun dispose() { audio.release(); session.feedback={_,_->} }
     override fun onDraw(canvas: Canvas) {
+        if(session.reduced)session.sceneryTime=0.0
+        else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0
         pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
-            resources.displayMetrics.density,drag && !multi,session.cursor)
+            resources.displayMetrics.density,drag && !multi,session.cursor,
+            session.sceneryTime,
+            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced)
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false

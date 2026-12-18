@@ -29,34 +29,35 @@ import kotlinx.coroutines.withContext
     val ctx=LocalContext.current
     when(g.page) {
         Page.SETTINGS -> {
-            CardBox {
-                Title("On this device")
-                Toggle("Sounds",g.sound){g.sound=it;g.persist()}
-                Toggle("Haptics",g.haptics){g.haptics=it;g.persist()}
-                Toggle("Reduce motion",g.reduced){g.reduced=it;g.persist()}
-                Toggle("Throw with left hand",g.left){g.left=it;g.persist()}
-                Choice("Throw",g.backyard.level,listOf("easy","standard","hard")){g.backyard=g.backyard.copy(level=it);g.persist()}
-                Copy("Throw changes apply to your next game.")
+            Heading("Settings")
+            Copy("Kept on this device. Game options are in each game’s lobby.",color=Muted,size=14)
+            if(!g.signed) {
+                Strong("Your name for now",color=Muted)
+                Line {
+                    Art("Art/avatars/${g.face}-256.png",Modifier.size(40.dp))
+                    Heading(g.guest,25,Modifier.weight(1f))
+                    Act("Shuffle",Modifier){g.guest=g.randomName();g.persist()}
+                }
+                Copy("A name we picked for you. Players see it on the pitch.",color=Muted,size=14)
+                HorizontalDivider(color=Ink.copy(.2f),thickness=2.dp)
             }
-            if(!g.signed) CardBox {
-                Title(g.guest)
-                Act("Roll another name"){g.guest=g.randomName();g.persist()}
-                if(g.pitch==null) Act("Sign in",color=Gold){g.push(Page.ACCOUNT)}
-            }
-            if(g.signed) Act("Pitch alerts"){g.push(Page.ALERTS)}
-            Act("How to play"){g.push(Page.GUIDE)}
-            Act("Send feedback"){g.push(Page.FEEDBACK)}
-            CardBox {
-                Title("Throwing Wood")
-                Copy(BuildConfig.VERSION_NAME+if(g.engine.version==BuildConfig.VERSION_NAME)"" else " (${g.engine.version})")
-                if(g.local) Copy("Local play · services on this computer only")
-                if(!g.local) Act("Privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
-            }
+            Heading("This device",24)
+            SwitchRow("Sound",g.sound){g.sound=it;g.persist()}
+            SwitchRow("Haptics",g.haptics){g.haptics=it;g.persist()}
+            ThrowRow(g.backyard.level){g.backyard=g.backyard.copy(level=it);g.persist()}
+            Copy("Easy swings slower. Hard has smaller targets.",color=Muted,size=14)
+            SwitchRow("Reduce motion",g.reduced){g.reduced=it;g.persist()}
+            SwitchRow("Left hand",g.left){g.left=it;g.persist()}
+            if(!g.signed && g.pitch==null)MenuRow("Sign in"){g.push(Page.ACCOUNT)}
+            if(g.signed)MenuRow("Pitch alerts"){g.push(Page.ALERTS)}
+            MenuRow("How to throw"){g.push(Page.GUIDE)}
+            MenuRow("Feedback"){g.push(Page.FEEDBACK)}
+            if(g.local)Copy("Local play · services on this computer only",color=Muted)
+            else MenuRow("Privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
         }
         Page.FEEDBACK -> {
             var msg by remember {mutableStateOf("")}
-            CardBox {
-                Title("Send feedback")
+            Column(verticalArrangement=gap) {
                 Field("What happened?",msg,5){msg=it.take(1000)}
                 Copy("Please leave out personal details.")
                 Act("Send",color=Gold,enabled=msg.isNotBlank() && !g.busy) {

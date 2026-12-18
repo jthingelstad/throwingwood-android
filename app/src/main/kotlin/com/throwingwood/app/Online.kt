@@ -66,7 +66,7 @@ import kotlin.random.Random
     var coords by remember {mutableStateOf("")}
     val filters=listOf("all","playing","need")+(if(g.signed)listOf("yours","following","played") else emptyList())+listOf("near","new","house")
     fun load(cursor:String=""){g.listPitches(filter,query.trim(),cursor,if(filter=="near")coords else "")}
-    Line { Text("Pitches",Modifier.weight(1f),fontFamily=Head,fontSize=40.sp);Act("New pitch",Modifier){g.push(Page.MAKE)} }
+    Line { PopTitle("Pitches",43,Modifier.weight(1f));Act("New pitch",Modifier){g.push(Page.MAKE)} }
     CardBox {
         Field("Name, code or #tag",query){query=it.take(40)}
         Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
@@ -122,7 +122,7 @@ internal fun directoryAction(p:JSONObject):String {
 }
 @Composable fun PitchRow(scene:String,title:String,line:String,action:String,open:(()->Unit)?=null,tap:()->Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick=open ?: tap).padding(vertical=3.dp),gap,Alignment.CenterVertically) {
-        Art("scenes/scene-$scene.webp",Modifier.size(77.dp,51.dp).outline(Mint,6),scale=ContentScale.Crop)
+        SceneArt(scene,Modifier.size(84.dp,51.dp).outline(Mint,6,2))
         Column(Modifier.weight(1f)){Text(title,fontFamily=Head,fontSize=21.sp);Copy(line,size=13)}
         Text(action,Modifier.clickable(onClick=tap).padding(vertical=12.dp,horizontal=6.dp),fontFamily=Head,fontSize=17.sp,textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
     }
@@ -211,7 +211,10 @@ internal fun directoryAction(p:JSONObject):String {
     val opts=doc.child("settings")
     val people=r.members.objects()
     val scene=opts.str("scene",info.str("scene","day"))
-    Banner(scene,info.label())
+    PopTitle(info.label(),39,Modifier.fillMaxWidth().padding(horizontal=4.dp))
+    val facts=listOfNotNull(g.sceneName(scene),info.str("mode").title().ifBlank {null},
+        "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})
+    Strong(facts.joinToString(" · "),Modifier.outline(Paper,20).padding(13.dp,7.dp))
     if(r.status.isNotBlank()) Copy(r.status)
     if(!r.connected) { Act("Reconnect"){r.connect()};return }
 
@@ -223,14 +226,18 @@ internal fun directoryAction(p:JSONObject):String {
         }
         if(!r.observer) Copy("Tap a seat to play")
         for(side in listOf("A","B")){
-            Title(if(side=="A")"Us" else "Them")
+            HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
+            val mine=if(r.you in teams.strings("B"))"B" else "A"
+            Heading(if(side==mine)"Us" else "Them",24)
             teams.strings(side).forEach {id->
                 val bot=seats.child(id)
                 val who=people.find{it.str("id")==id}?.child("me")
                 val level=bot.str("level","club")
                 val name=who?.str("name") ?: bot.str("name",level.title()+" Bot")
                 Line {
-                    Copy(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "",Modifier.weight(1f))
+                    val face=who?.child("card")?.str("king","day-king")?:"day-king"
+                    Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png",Modifier.size(40.dp))
+                    Strong(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "",Modifier.weight(1f))
                     if(bot.length()>0 && r.mine) {
                         if(houseLevel.isEmpty()) Act(level,Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
                         Act("−",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
@@ -251,12 +258,13 @@ internal fun directoryAction(p:JSONObject):String {
         CardBox {
             for((key,values) in mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
                 "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"series" to listOf("1","3","5"))){
-                Choice(if(key=="togo")"Throw for first" else if(key=="series")"Best of" else key,options.str(key),values){v->
+                Label(if(key=="togo")"Throw for first" else if(key=="series")"Best of" else key)
+                Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
                     r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
                 }
             }
         }
-    } else Copy("The host starts the game.")
+    } else Strong("The host starts the game.",Modifier.outline(Paper,20).padding(12.dp))
     Act("Leave pitch"){g.home()}
 }
 @Composable fun Lookup(g:Game) {

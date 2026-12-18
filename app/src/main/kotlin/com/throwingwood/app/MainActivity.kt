@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
@@ -36,17 +37,15 @@ import kotlinx.coroutines.delay
 
 class MainActivity:ComponentActivity() {
     private val game by viewModels<Game>()
-    override fun onCreate(state:Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme=lightColorScheme(primary=Ink,onPrimary=Paper,surface=Paper,onSurface=Ink)) {
-                if(game.loaded) Wood(game) else Box(Modifier.fillMaxSize().background(Sky),Alignment.Center) {
-                    Art("Opening.png",Modifier.fillMaxWidth())
-                }
+                if(game.loaded) Wood(game) else Box(Modifier.fillMaxSize().background(Sky))
             }
         }
-        if(state==null) game.link(intent.data)
+        if(savedInstanceState==null) game.link(intent.data)
     }
     override fun onStop(){game.counts.flush();super.onStop()}
     override fun onNewIntent(intent:Intent) {
@@ -54,17 +53,14 @@ class MainActivity:ComponentActivity() {
         game.link(intent.data)
     }
 }
-val Ink=Color(0xff191611)
-val Paper=Color(0xfffff6de)
-val Gold=Color(0xffffc32a)
-val Sky=Color(0xffa6d6ee)
+val Sky=Color(0xff9ecdec)
 val Mint=Color(0xffa9d587)
 val Red=Color(0xffa63126)
 val Head=FontFamily(Font(R.font.londrina))
 val Body=FontFamily(Font(R.font.inter))
 val Corners=RoundedCornerShape(10.dp)
 val gap=Arrangement.spacedBy(10.dp)
-fun Modifier.boxed(color:Color)=clip(Corners).background(color).border(2.dp,Ink,Corners)
+@Composable fun Modifier.boxed(color:Color)=outline(color)
 
 @Composable fun Art(path:String,mod:Modifier=Modifier.size(62.dp),desc:String?=null,scale:ContentScale=ContentScale.Fit) {
     val ctx=LocalContext.current
@@ -79,14 +75,14 @@ fun Modifier.boxed(color:Color)=clip(Corners).background(color).border(2.dp,Ink,
     Text(t,mod,fontFamily=Body,fontSize=size.sp,lineHeight=(size+5).sp,color=color)
 }
 @Composable fun Act(t:String,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,onTap:()->Unit) {
-    Box(mod.heightIn(min=48.dp).boxed(if(enabled) color else Color(0xffded9ce))
-        .clickable(enabled,role=androidx.compose.ui.semantics.Role.Button,onClick=onTap).padding(9.dp,8.dp),Alignment.Center) {
+    Box(mod.heightIn(min=48.dp).press(enabled,onTap).plateShadow(6,3)
+        .outline(if(enabled)color else LocalSkin.current.header,6).padding(11.dp,8.dp),Alignment.Center) {
         Text(t.uppercase(),fontFamily=Head,fontSize=21.sp,lineHeight=22.sp,textAlign=TextAlign.Center,
-            color=if(!enabled) Ink.copy(alpha=.55f) else if(color==Ink || color==Red) Paper else Ink)
+            color=if(!enabled) Ink.copy(alpha=.55f) else if(color==Gold) LocalSkin.current.onGold else if(color==Ink || color==Red) Paper else Ink)
     }
 }
 @Composable fun CardBox(mod:Modifier=Modifier.fillMaxWidth(),content:@Composable ColumnScope.()->Unit) {
-    Column(mod.boxed(Paper).padding(14.dp),gap,content=content)
+    Column(mod.plateShadow(8,5).boxed(Paper).padding(16.dp),gap,content=content)
 }
 @Composable fun Line(content:@Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth(),gap,Alignment.CenterVertically,content)
@@ -111,6 +107,27 @@ fun android.content.Context.share(t:String) {
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, "Share"))
 }
 @Composable fun Wood(g:Game) {
+    val scene=if(g.page==Page.BOARD || g.page==Page.END || g.overBoard) g.session.scene else "day"
+    val skin=Skin.of(scene)
+    val ctx=LocalContext.current
+    val reader=ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+    val still=g.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    var opening by remember {mutableStateOf(!g.offeredOpening && g.page==Page.PLAY &&
+        !still && !reader.isTouchExplorationEnabled && g.pendingPitch.isEmpty())}
+    SideEffect {
+        g.offeredOpening=true
+        g.session.reduced=still
+        if(still || g.page!=Page.PLAY || g.pendingPitch.isNotBlank()) opening=false
+        val activity=ctx as? MainActivity
+        if(activity!=null) androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView)
+            .isAppearanceLightStatusBars=!skin.dark
+    }
+    CompositionLocalProvider(LocalSkin provides skin,LocalGame provides g,LocalStill provides still,
+        LocalContentColor provides skin.ink) {
+        if(opening) Opening {opening=false} else Screens(g)
+    }
+}
+@Composable private fun Screens(g:Game) {
     LaunchedEffect(g.page){
         when(g.page){
             Page.PLAY->Event.HOME
@@ -133,38 +150,64 @@ fun android.content.Context.share(t:String) {
         if(g.signed)add(Page.YOU)
     }
     val root=g.page in tabs
+    val size=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val landscape=size.width>size.height
+    val compactBar=landscape && with(androidx.compose.ui.platform.LocalDensity.current){size.height.toDp()<520.dp}
+    val match=g.page==Page.BOARD || g.page==Page.END || g.overBoard
+    val activity=LocalContext.current as? MainActivity
+    DisposableEffect(match,landscape,activity) {
+        val controller=activity?.let {androidx.core.view.WindowCompat.getInsetsController(it.window,it.window.decorView)}
+        val hide=match && landscape
+        if(hide)controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        onDispose {if(hide)controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())}
+    }
     LaunchedEffect(g.signed) {
         if(!g.signed && g.page in listOf(Page.YOU,Page.LOCKER,Page.BADGES,Page.GAMES,Page.SHOP,Page.ALERTS,Page.EDIT)) g.home()
     }
     BackHandler(g.page!=Page.PLAY) {if(root) g.tab(Page.PLAY) else g.back()}
     Box(Modifier.fillMaxSize().background(Sky)) {
-        if(g.page==Page.PLAY) Art("scenes/park.webp",Modifier.fillMaxSize(),scale=ContentScale.Crop)
+        if(g.page==Page.PLAY) {
+            Box(Modifier.fillMaxSize().background(Color(0xff5fa43c))) {
+                Park(Modifier.fillMaxSize().offset { IntOffset(0,if(landscape)0 else -(size.height*.36f).toInt()) })
+            }
+        }
+        if(g.page==Page.LOBBY) {
+            val scene=g.pitch?.doc?.child("settings")?.str("scene",g.detail.str("scene","day"))?:"day"
+            Canvas(Modifier.fillMaxSize()) {
+                g.drawing.preview(drawContext.canvas.nativeCanvas,this.size.width,this.size.height,scene)
+            }
+        }
         if(g.page==Page.BOARD || g.page==Page.END) {
             Board(g)
             if(g.page==Page.END) EndCard(g)
+        } else if(g.page in cardPages) {
+            key(g.page){PaperScreen(g)}
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 if(!root) {
-                    Act("‹ Back",Modifier){g.back()}
-                    Title(when(g.page){Page.EDIT->"Player card";Page.SETUP->"Backyard";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";Page.GUIDE->"How to play";else->g.page.name},25,Ink,Modifier.weight(1f))
+                    Quiet("‹ Back",Modifier){g.back()}
+                    if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->"Player card";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";else->g.page.name.lowercase().title()},27,Modifier.weight(1f))
                 } else {
-                    Art("Opening.png",Modifier.size(104.dp,50.dp),"Throwing Wood")
-                    Spacer(Modifier.weight(1f))
+                    Art("Opening.png",Modifier.size(if(compactBar)80.dp else 104.dp,48.dp),"Throwing Wood")
+                    if(compactBar) {
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),gap) {
+                            for(p in tabs)Act(p.name,Modifier,if(g.page==p)Gold else Paper){g.tab(p)}
+                        }
+                    }
+                    if(!compactBar)Spacer(Modifier.weight(1f))
                     if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).clickable{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
                         Art("chip.png",Modifier.size(32.dp));Title(g.chips.optInt("balance").toString(),19)
                     }
-                    Box(Modifier.size(46.dp).outline(Paper,24).clickable {g.push(Page.SETTINGS)}.semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
+                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).clickable {g.push(Page.SETTINGS)}.semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
                 }
             }
+            if(root && g.page in listOf(Page.LOCKER,Page.BADGES,Page.YOU))PopTitle(g.page.name.lowercase().title(),42,Modifier.widthIn(max=740.dp).padding(horizontal=16.dp))
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             key(g.page) {
                 Column(Modifier.widthIn(max=if(g.page==Page.PLAY)960.dp else 740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
                         Page.PLAY -> Play(g)
-                        Page.SETUP -> Setup(g)
-                        Page.SCENES -> Scenes(g)
-                        Page.MENU,Page.SHEET,Page.GUIDE -> GamePages(g)
                         Page.PITCHES,Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.GAMES,Page.DISPLAY -> Online(g)
                         Page.LOCKER,Page.BADGES,Page.SHOP,Page.EMOTE,Page.PICK -> Collection(g)
                         else -> Account(g)
@@ -172,13 +215,31 @@ fun android.content.Context.share(t:String) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if(root) Row(Modifier.widthIn(max=960.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
+            if(root && !compactBar) HomeBar(g,tabs)
+        }
+        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",Modifier,Gold){g.error=""}})
+        if(g.pendingPitch.isNotEmpty()) {
+            val pending=g.pendingPitch
+            Confirm("Open link?","Leave the current pitch and open this Throwing Wood link?","Leave",{g.pendingPitch=""}) {
+                g.home();g.link(Uri.parse(pending))
+            }
+        }
+        if(g.toast.isNotBlank()) {
+            LaunchedEffect(g.toast) { delay(2600);g.toast="" }
+            Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=82.dp).boxed(Ink).padding(14.dp)) {Copy(g.toast,color=Paper)}
+        }
+    }
+}
+
+@Composable private fun HomeBar(g:Game,tabs:List<Page>) {
+    val Ink=Ink;val Paper=Paper;val Gold=Gold
+    Row(Modifier.widthIn(max=960.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
                 .padding(vertical=6.dp),Arrangement.SpaceAround,Alignment.CenterVertically) {
                 tabs.forEach { p->
                     val selected=g.page==p
-                    Column(Modifier.widthIn(min=62.dp).heightIn(min=67.dp).background(if(selected)Color(0xffecd09d) else Ink,Corners)
+                    Column(Modifier.widthIn(min=62.dp).heightIn(min=67.dp).background(if(selected && p!=Page.PLAY)Color(0xffecd09d) else Ink,Corners)
                         .clickable {g.tab(p)}.padding(5.dp),Arrangement.Center,Alignment.CenterHorizontally) {
-                        val dim=if(p==Page.PLAY)56.dp else 35.dp
+                        val dim=if(p==Page.PLAY)70.dp else 35.dp
                         val path=when(p){
                             Page.PLAY->"Art/avatars/day-king-256.png"
                             Page.LOCKER->"chip.png"
@@ -194,17 +255,4 @@ fun android.content.Context.share(t:String) {
                     }
                 }
             }
-        }
-        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",Modifier,Gold){g.error=""}})
-        if(g.pendingPitch.isNotEmpty()) {
-            val pending=g.pendingPitch
-            Confirm("Open link?","Leave the current pitch and open this Throwing Wood link?","Leave",{g.pendingPitch=""}) {
-                g.home();g.link(Uri.parse(pending))
-            }
-        }
-        if(g.toast.isNotBlank()) {
-            LaunchedEffect(g.toast) { delay(2600);g.toast="" }
-            Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=82.dp).boxed(Ink).padding(14.dp)) {Copy(g.toast,color=Paper)}
-        }
-    }
 }

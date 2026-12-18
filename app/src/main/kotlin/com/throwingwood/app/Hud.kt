@@ -33,14 +33,8 @@ import androidx.compose.ui.text.TextStyle
 import kotlin.math.*
 import androidx.compose.foundation.shape.CircleShape
 
-val DarkPlate=Color(0xde161611)
-val Lilac=Color(0xffad67bc)
 val Round=RoundedCornerShape(50)
-fun Modifier.outline(bg:Color,r:Int=10)=clip(RoundedCornerShape(r.dp)).background(bg).border(2.dp,Ink,RoundedCornerShape(r.dp))
-internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
-    drawRoundRect(Ink, Offset(3.dp.toPx(),4.dp.toPx()), size, CornerRadius(radius.dp.toPx()))
-}
-
+val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 @Composable fun HudWords(words:String, mod:Modifier) {
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }
     Box(mod) {
@@ -52,6 +46,8 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
 
 @NonSkippableComposable
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean) {
+    val skin=LocalSkin.current
+    val Ink=Ink
     val s=g.session;g.revision
     val n=s.need
     val setup=n.child("setup")
@@ -83,7 +79,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
     }
     Column(mod,Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
-            if(wide) MapView(map,true)
+            if(wide && s.kind!="over") MapView(map,true,s.scene)
             Row(Modifier.weight(1f).plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
@@ -101,7 +97,8 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
             }
         }
-        if(!practice) Box(Modifier.background(DarkPlate,Round).padding(11.dp,4.dp)){Title(label,15,Paper)}
+        if(s.kind=="over")return@Column
+        if(!practice)Box(Modifier.background(DarkPlate,Round).padding(11.dp,4.dp)){Title(label,15,skin.plateText)}
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
                 if(practice && aiming) {
@@ -114,19 +111,26 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
                         }
                     }
                 }
-                if(aiming && !wide) {
+                val verdict=s.verdict
+                if(verdict!=null) ThrowResult(verdict,s,wide)
+                if(aiming && !wide && verdict==null) {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
-                            Box(Modifier.size(21.dp).background(Ink,CircleShape),Alignment.Center){Title((i+1).toString(),14,Paper)}
-                            Title(step.name,15)
+                            Box(Modifier.size(21.dp).background(if(step==phase)skin.onGold else Ink,CircleShape),Alignment.Center){Title((i+1).toString(),14,if(step==phase)Gold else Paper)}
+                            Title(step.name,15,if(step==phase)skin.onGold else Ink)
                         }
                     }
                 }
+                if(aiming && verdict==null) {
+                    if(s.kind=="togo") Strong("CLOSEST TO THE KING THROWS FIRST",Modifier.outline(Paper,6,2).padding(6.dp),14)
+                    val wind=s.state.child("aim").child("wind").str("text")
+                    if(wind.isNotBlank())Strong(wind,Modifier.outline(Paper,6,2).padding(6.dp),14)
+                }
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
-                if(msg!=null) Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(msg,17,Paper)}
+                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(msg,17,skin.plateText)}
             }
-            if(!wide) MapView(map,false)
+            if(!wide) MapView(map,false,s.scene)
         }
     }
 }
@@ -138,13 +142,19 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
         }
     }
 }
-@Composable fun MapView(map:JSONObject,compact:Boolean) {
+@Composable fun MapView(map:JSONObject,compact:Boolean,scene:String) {
+    val Paper=Paper;val Ink=Ink;val Gold=Gold;val Lilac=Lilac
+    val field=Color(when(scene){
+        "beach"->0xffecd59f;"court"->0xff25827f;"mars"->0xffbe7151;"snow"->0xffeef3f8
+        "neon"->0xff0a2632;"night"->0xff284a3b;"bw"->0xffffffff;else->0xff74b54c
+    })
+    val line=if(scene in listOf("bw","snow","neon","night"))Ink else Paper
     Canvas(Modifier.size(if(compact)50.dp else 76.dp,if(compact)85.dp else 146.dp).plateShadow(5).outline(Paper,5)) {
         fun at(x:Double,y:Double)=Offset(size.width*(.5f+x.toFloat()*.177f),size.height*(.86f-y.toFloat()*.09f))
-        drawRect(Color(0xff74b54c),at(-2.5,8.0),Size(size.width*.885f,size.height*.72f))
-        for(i in 0..10) drawLine(Paper,at(i*.45-2.5,4.0),at(i*.45-2.24,4.0),1.dp.toPx())
+        drawRect(field,at(-2.5,8.0),Size(size.width*.885f,size.height*.72f))
+        for(i in 0..10) drawLine(line,at(i*.45-2.5,4.0),at(i*.45-2.24,4.0),1.dp.toPx())
         val aim=map.child("aim")
-        if(aim.has("x0")) drawLine(Paper,at(aim.num("x0"),aim.num("y0")),at(aim.num("x1"),aim.num("y1")),1.dp.toPx())
+        if(aim.has("x0")) drawLine(line,at(aim.num("x0"),aim.num("y0")),at(aim.num("x1"),aim.num("y1")),1.dp.toPx())
         map.items("pieces").forEach {p->
             if(!p.optBoolean("toppled")) {
                 val xy=at(p.num("x"),p.num("y"))
@@ -157,6 +167,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
 }
 @NonSkippableComposable
 @Composable fun Meter(s:Session,mod:Modifier,left:Boolean,watching:Boolean,distance:String,angle:()->Double) {
+    val Ink=Ink
     val d=s.state.child("dial")
     val swing=if(watching)distance=="RELEASE" || d.str("phase")=="swinging" else s.stroke.phase!=TimedThrow.Phase.POWER
     BoxWithConstraints(mod){
@@ -202,6 +213,8 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
 @OptIn(ExperimentalComposeUiApi::class)
 @NonSkippableComposable
 @Composable fun Tray(g:Game,mod:Modifier,wide:Boolean,last:String,opened:String,open:(String)->Unit,press:(Double)->Unit) {
+    val skin=LocalSkin.current
+    val Ink=Ink;val Gold=Gold;val Paper=Paper
     val s=g.session;g.revision
     val phase=s.stroke.phase
     val running=phase!=TimedThrow.Phase.THROW
@@ -217,7 +230,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
         Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
             .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {open("");press(it.eventTime/1000.0)};true },Alignment.Center){
-            Title(words,if(words.length>9)15 else if(wide)19 else 18)
+            Title(words,if(words.length>9)15 else if(wide)19 else 18,if(running)skin.onGold else Ink)
         }
     }
     fun label(id:String)=if(id=="arc" && s.control(id).drive)"Drive" else id
@@ -235,7 +248,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
     val plates:@Composable ()->Unit={
         listOf("arc",k).forEach {id->
             val arc=id=="arc"
-            Column(Modifier.size(58.dp,48.dp).clip(Corners).background(DarkPlate).border(2.dp,Paper,Corners)
+            Column(Modifier.size(58.dp,48.dp).clip(Corners).background(DarkPlate).border(2.dp,skin.plateText,Corners)
                 .semantics {
                     role=Role.Button
                     onClick {open(id);true}
@@ -258,12 +271,12 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
                             else{lineTo(x-sign*a,y-a);lineTo(x-sign*a,y+a)}
                             close()
                         }
-                        drawPath(arrow,Paper.copy(.6f))
+                        drawPath(arrow,skin.plateText.copy(.6f))
                     }
                 },Arrangement.Center,Alignment.CenterHorizontally) {
                 Text(label(id).uppercase(),fontFamily=Body,fontSize=11.sp,letterSpacing=.66.sp,
-                    fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=Paper)
-                Title(value(id),19,Paper)
+                    fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=skin.plateText)
+                Title(value(id),19,skin.plateText)
             }
         }
     }
@@ -287,7 +300,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
               .offset(x=if(g.left)-offset else offset).size(if(arc)86.dp else 200.dp,if(arc)256.dp else 84.dp)
               .plateShadow(6).outline(Paper,6).padding(2.dp)) {
               Box(Modifier.fillMaxWidth().height(24.dp).background(Ink).padding(bottom=2.dp)
-                  .background(Color(0xffecd09d)).clickable {open("")},Alignment.Center){
+                  .background(skin.header).clickable {open("")},Alignment.Center){
                   Title(label(opened)+" "+value(opened),16)
               }
               val control=s.control(opened)
@@ -308,7 +321,7 @@ internal fun Modifier.plateShadow(radius: Int = 10) = drawBehind {
                   val at=pos(control.fraction().toFloat())
                   drawCircle(Ink,16.dp.toPx(),at)
                   drawCircle(Paper,13.dp.toPx(),at)
-                  drawCircle(Color(0xffdbb37c),8.dp.toPx(),at)
+                  drawCircle(if(skin.dark || skin.mono)Gold else Color(0xffdbb37c),8.dp.toPx(),at)
                   drawCircle(Ink,3.dp.toPx(),at)
               }
           }
