@@ -184,36 +184,61 @@ object ErrorDetail {
     private const val WORD = "[\\p{L}\\p{N}_]"
     private fun word(text: String, flags: Int = 0) = Pattern.compile("(?<!$WORD)" + Pattern.quote(text) + "(?!$WORD)", flags)
 
+    // Where the engine's JSON holds a player's name or id (its snapshot, and the engine's
+    // session/namecheck.lua for the log): a whole string under one of these keys, or in a
+    // list under one; and the keys of these objects, which are player ids. Anywhere else a
+    // string that equals an id is the engine's own word (a player typed "Turn" has the id
+    // `turn`, and the snapshot a `turn` of its own), so it is never swapped there; the leak
+    // check then cuts that part rather than send one that no longer restores.
+    private val IDENTITY_VALUES = setOf("id", "key", "name", "player", "inkaster", "lastThrower", "lastTosser",
+        "inkBy", "ids", "deal", "inkastOrder")
+    private val IDENTITY_OBJECTS = setOf("inkast", "inkastAt")
+
+    private class Level(val obj: Boolean, val at: String?, var key: String? = null, var wantKey: Boolean = obj)
+    private fun under(top: Level?) = top?.let { if (it.obj) it.key else it.at }
+
     /**
-     * JSON text with every name, player id and member id swapped for its placeholder, and
-     * nothing else touched: numbers keep their exact text (the engine reads a snapshot as it
-     * was written). First every string that is exactly one (a key or a value), then each one
-     * standing as a whole word inside a longer string (a line of the score sheet: "Oak Owls
-     * resigned: Mighty Moose wins").
+     * JSON text with every name, player id and member id swapped for its placeholder where
+     * the engine keeps one ([IDENTITY_VALUES], [IDENTITY_OBJECTS]), and each name standing as
+     * a whole word inside any other string (a line of the score sheet: "Oak Owls resigned:
+     * Mighty Moose wins"). Nothing else is touched: numbers keep their text, so the hash holds.
      */
     fun swapTokens(text: String, swaps: List<Pair<String, String>>): String {
-        var out = text
         val ordered = swaps.sortedByDescending { it.first.length }
-        for ((from, to) in ordered) out = out.replace(quote(from), quote(to))
-        val inner = ordered.filter { it.first.length >= 2 }.map { (from, to) ->
+        val exact = HashMap<String, String>()
+        for ((from, to) in ordered) exact[quote(from)] = quote(to)
+        val inner = ordered.filter { (from, to) -> from.length >= 2 && PLACEHOLDER_NAME.matches(to) }.map { (from, to) ->
             word(quote(from).let { it.substring(1, it.length - 1) }) to quote(to).let { it.substring(1, it.length - 1) }
         }
-        if (inner.isEmpty()) return out
-        // each string literal in turn: from a quote to the next quote no backslash escapes
-        val result = StringBuilder(out.length)
-        var at = 0
-        while (true) {
-            val open = out.indexOf('"', at)
-            if (open < 0) break
-            var end = open + 1
-            while (end < out.length && out[end] != '"') end += if (out[end] == '\\') 2 else 1
-            if (end >= out.length) break
-            val literal = out.substring(open, end + 1)
-            result.append(out, at, open)
-            result.append(inner.fold(literal) { t, (re, to) -> re.matcher(t).replaceAll(java.util.regex.Matcher.quoteReplacement(to)) })
-            at = end + 1
+        fun words(literal: String) = inner.fold(literal) { t, (re, to) -> re.matcher(t).replaceAll(java.util.regex.Matcher.quoteReplacement(to)) }
+        val stack = ArrayDeque<Level>()
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '"') {
+                var j = i + 1
+                while (j < text.length && text[j] != '"') j += if (text[j] == '\\') 2 else 1
+                val raw = text.substring(i, minOf(j + 1, text.length))
+                val top = stack.lastOrNull()
+                if (top != null && top.obj && top.wantKey) {
+                    out.append(if (top.at in IDENTITY_OBJECTS) exact[raw] ?: raw else raw)
+                    top.key = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull()
+                    top.wantKey = false
+                } else if (under(top) in IDENTITY_VALUES && raw in exact) out.append(exact.getValue(raw))
+                else out.append(words(raw))
+                i = j + 1
+                continue
+            }
+            when (c) {
+                '{', '[' -> stack.addLast(Level(c == '{', under(stack.lastOrNull())))
+                '}', ']' -> stack.removeLastOrNull()
+                ',' -> stack.lastOrNull()?.let { if (it.obj) it.wantKey = true }
+            }
+            out.append(c)
+            i++
         }
-        return result.append(out, at, out.length).toString()
+        return out.toString()
     }
 
     /** Every string in JSON text, keys too, as parsed (escapes read). */

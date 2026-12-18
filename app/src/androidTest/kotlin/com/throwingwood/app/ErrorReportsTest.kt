@@ -73,6 +73,17 @@ class ErrorReportsTest {
         }
     }
 
+    /** Web #538: a player called Turn has the id `turn`, the engine's own word; what is sent still restores. */
+    @Test fun aPlayerCalledTurnNeverBreaksTheSnapshot() = Engine(app.assets).use { engine ->
+        val s = Session(engine)
+        s.open(Session.Mode.BACKYARD, Backyard(togo = false).options("Turn", 21))
+        s.play(6)
+        val game = ErrorDetail.placeholderGame(s.trail(), engine = engine.version)!!
+        assertNull(ErrorDetail.gameProblem(game))
+        for (part in listOf(game.optString("now"), game.optString("start")).filter { it.isNotEmpty() })
+            Engine(app.assets).use { fresh -> fresh.call("restore", obj("snap" to part)) }
+    }
+
     @Test fun practiceReplaysFromItsOptionsAndSteps() = Engine(app.assets).use { engine ->
         val s = Session(engine)
         s.open(Session.Mode.PRACTICE, obj("scene" to "beach"))

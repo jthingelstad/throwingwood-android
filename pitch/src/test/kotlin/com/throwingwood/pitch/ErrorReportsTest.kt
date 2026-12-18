@@ -155,6 +155,18 @@ class ErrorReportsTest {
         assertEquals(outside(trail.getString("start")), outside(game.getString("start")))
     }
 
+    @Test fun aNameThatIsAlsoTheEnginesOwnWordIsSwappedOnlyWhereAPlayerStands() {
+        // web #538 (Codex on throwingwood-ios#339): a player typed "Turn" has the id `turn`
+        val sw = listOf("Turn" to "Player A1", "turn" to "paa")
+        val text = """{"save":{"game":{"turn":2,"phase":"turn","inkast":{"turn":1},"teams":{"A":{"players":[{"id":"turn","name":"Turn"}]}}},"order":{"ids":["turn"]},"text":"Turn throws"}}"""
+        val out = ErrorDetail.swapTokens(text, sw)
+        assertEquals("""{"save":{"game":{"turn":2,"phase":"turn","inkast":{"paa":1},"teams":{"A":{"players":[{"id":"paa","name":"Player A1"}]}}},"order":{"ids":["paa"]},"text":"Player A1 throws"}}""", out)
+        // the engine's own "turn" is still there, so the leak check cuts the part: safe, never broken
+        assertTrue(ErrorDetail.leaks(out, sw))
+        // an id is never swapped as a word inside other text
+        assertEquals("""{"line":"gerda_fjord threw"}""", ErrorDetail.swapTokens("""{"line":"gerda_fjord threw"}""", listOf("gerda_fjord" to "paa")))
+    }
+
     @Test fun aNameInsideOtherTextIsSwappedAsAWordAndAPartThatStillHoldsOneIsCut() {
         val swaps = listOf("Oak Owls" to "Team B", "Mighty Moose" to "Team A")
         assertEquals("""{"text":"Team B resigned: Team A wins","n":0.0}""",

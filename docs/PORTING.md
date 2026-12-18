@@ -183,8 +183,12 @@ error report", "Version 2"; Jamie, 2026-12-18), ported from the web's
 - `game`, the session's trail (`Session.trail()`): solo from its track, online
   from the snapshot when the match was installed here with every action since,
   practice as its options and steps. Every team and player name becomes
-  `Team A` or `Player A1`, every player id `paa`, every member id `member1`;
-  a part that still holds a name is left out and listed in `cut`, and the
+  `Team A` or `Player A1`, every player id `paa`, every member id `member1`.
+  An id is swapped only where the engine keeps a player (the web's
+  `IDENTITY_VALUES` and `IDENTITY_OBJECTS`, web #538), so a player called Turn
+  never renames the snapshot's own `turn`; names are also swapped as words
+  inside other text. A part that still holds a name is left out and listed in
+  `cut`, and the
   whole is at most 180 KB. A crash keeps the detail as it stood at the crash.
   `ErrorReportsTest` on a device plays the placeholder start through its
   actions on the native engine and reaches the placeholder snapshot's hash.
