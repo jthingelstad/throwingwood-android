@@ -97,6 +97,10 @@ class Game(val context: Application): AndroidViewModel(context) {
     var sheet by mutableStateOf(obj())
     var loaded by mutableStateOf(false)
     var saveExists by mutableStateOf(File(files,"backyard").isFile)
+    /** Gifts the api gave and this player has not seen (API.md "Gifts"), for the card over the home. */
+    var gifts by mutableStateOf<List<JSONObject>>(emptyList())
+    var giftBalance by mutableStateOf<Int?>(null)
+    private var newsAsked=false
     val signed get() = account.has("id")
     val card get() = account.child("card")
     val name get() = card.str("name",guest)
@@ -350,11 +354,12 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun clearAccount() {
         account=obj(); badges=obj(); chips=obj(); emotes=obj(); games=obj(); prize=obj(); pitches=obj()
+        gifts=emptyList(); giftBalance=null
         api.vault.put("push",null)
     }
     fun refreshAccount() {
         if (!api.signedIn || !enabled("accounts")) return
-        runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards()
+        runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards(); loadNews()
             api.vault.read("claim")?.let { saved->
                 val claim=JSONObject(saved)
                 val owner=account.str("id")
@@ -371,6 +376,48 @@ class Game(val context: Application): AndroidViewModel(context) {
         runTask(false) { chips=api.send("account/chips") }
         runTask(false) { badges=api.send("account/badges") }
         if(enabled("emotes"))runTask(false) { emotes=api.send("account/emotes") }
+    }
+    /** Asks once a launch, signed in, for gifts not yet seen (it pays any that are due). A
+     *  failed call shows nothing and never holds up the home. */
+    private fun loadNews() {
+        if (newsAsked || !signed || !enabled("badges")) return
+        newsAsked=true
+        runTask(false) {
+            val answer=api.send("account/news")
+            val list=Gifts.of(answer)
+            if (list.isEmpty()) return@runTask
+            giftBalance=if(answer.opt("balance") is Number) answer.optInt("balance") else null
+            gifts=list
+            loadRewards()
+        }
+    }
+    /** What the gift card shows now, or null: needs the catalog for an emote gift. */
+    fun giftView()=Gifts.view(gifts,{ id-> known.any { it.str("id")==id } },
+        shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),favorites=enabled("emotes"))
+    /** Either button or back: every gift the card showed is seen, on every device. */
+    fun giftChosen(view:Gifts.View,go:Gifts.Go?) {
+        gifts=emptyList()
+        runTask(false) { api.send("account/news/seen","POST",obj("ids" to JSONArray(view.ids))) }
+        when (go) {
+            Gifts.Go.SHOP -> { tab(Page.LOCKER); push(Page.SHOP) }
+            Gifts.Go.FAVORITES -> {
+                val id=view.items.first().emote ?: return
+                tab(Page.LOCKER)
+                runTask {
+                    emotes=api.send("account/emotes")
+                    val fav=favorites
+                    if (id !in fav && fav.size<8) {
+                        api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(fav+id)))
+                        emotes=api.send("account/emotes")
+                        toast="Added to your favorites"
+                    } else if (id !in fav) {
+                        // the quick eight is full: its page says to take one off first
+                        known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
+                    }
+                }
+            }
+            else -> Unit
+        }
     }
     fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
         runTask {
