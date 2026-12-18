@@ -306,9 +306,8 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
         if(t.optBoolean("submitted")) return
         t.put("submitted",true)
-        val actions=t.items("log")
-        val g=obj("mode" to "solo","client" to "android","engine" to engine.version,"start" to t.str("start"),
-            "actions" to JSONArray(actions.map { it.getJSONObject("a") }),"hashes" to JSONArray(actions.map { it.str("h") }))
+        // with the last snapshot as `final` when it lines up and fits, so the api pays at once
+        val g=SoloGame.message(t,engine.version)
         val key="result-"+t.str("uuid")
         store(key,obj("owner" to t.str("owner"),"g" to g,"at" to System.currentTimeMillis()).toString())
         AtomicFile(File(files,"backyard")).delete(); saveExists=false
