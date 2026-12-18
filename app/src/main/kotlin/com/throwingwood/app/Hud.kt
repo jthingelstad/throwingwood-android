@@ -117,9 +117,10 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         val drill=n.optBoolean("drill")
                         listOf("Batons","Kubbs","Reset").forEachIndexed {i,t->
-                            Box(Modifier.height(44.dp).outline(if(i==if(drill)1 else 0)Gold else Paper).clickable{
+                            val on=i==if(drill)1 else 0
+                            Box(Modifier.height(44.dp).outline(if(on)Gold else Paper).clickable{
                                 if(i==2)s.aim("reset") else s.aim("setDrill",obj("on" to (i==1)))
-                            }.padding(horizontal=9.dp),Alignment.Center){Title(t,16)}
+                            }.padding(horizontal=9.dp),Alignment.Center){Title(t,16,if(on)skin.onGold else Ink)}
                         }
                     }
                 }
