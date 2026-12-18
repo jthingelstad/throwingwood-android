@@ -391,8 +391,9 @@ class Game(val context: Application): AndroidViewModel(context) {
             loadRewards()
         }
     }
-    /** What the gift card shows now, or null: needs the catalog for an emote gift. */
-    fun giftView()=Gifts.view(gifts,{ id-> known.any { it.str("id")==id } },
+    /** What the gift card shows now, or null. A gift with an emote waits for the catalog,
+     *  so the card never shows it as chips alone and marks it seen. */
+    fun giftView()=if(Gifts.needsCatalog(gifts) && !catalog.has("emotes")) null else Gifts.view(gifts,{ id-> known.any { it.str("id")==id } },
         shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),favorites=enabled("emotes"))
     /** Either button or back: every gift the card showed is seen, on every device. */
     fun giftChosen(view:Gifts.View,go:Gifts.Go?) {

@@ -61,6 +61,11 @@ class GiftsTest {
         assertTrue(v.chips)
     }
 
+    @Test fun anEmoteGiftWaitsForTheCatalog() {
+        assertTrue(Gifts.needsCatalog(Gifts.of(answer(chips,emote))))
+        assertFalse(Gifts.needsCatalog(Gifts.of(answer(chips))))
+    }
+
     @Test fun chipsWords() {
         assertEquals("+1,000 chips",Gifts.chips(1000))
         assertEquals("+1 chip",Gifts.chips(1))
