@@ -68,6 +68,10 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val need=engine.call("need")
         return if (need.optBoolean("cpu")) mine else call("mayAct",obj("ctx" to context(),"need" to need,"me" to member))==true
     }
+    /** [permission] as of the last change to the match or its members: what the board shows.
+     *  A side the host may stand in for is shown only while its player is away. */
+    @Volatile var shown=false
+        private set
     fun connect() {
         if (left) return
         generation++
@@ -195,6 +199,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val control=if (observer) obj("sides" to JSONArray(),"cpu" to false) else
             call("controlFor",obj("ctx" to context(),"me" to member,"need" to need)) as JSONObject
         engine.call("setControl",control)
+        shown=!observer && runCatching { permission() }.getOrDefault(false)
         engine.call("setView",obj("side" to (control.optJSONArray("sides")?.optString(0)?.takeIf { it in listOf("A","B") }?:"A"),"watch" to "tv"))
         if (!canWrite || need.str("kind")!="togo") return
         val current=n

@@ -57,7 +57,9 @@ class Session(val engine: Engine) {
     val kind get() = need.str("kind")
     val scene get() = state.str("scene","day")
     val isCpu get() = need.optBoolean("cpu")
-    val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true)
+    /** This device acts now: the engine's control (every side the host may stand in for)
+     *  and, online, the pitch's own say ([allowed]), as the web's mayAct decides. */
+    val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true) && (mode != Mode.ONLINE || allowed())
     val ready get() = local && !busy && (kind=="throw" || kind=="togo")
     val busy get() = pending || playing || pause > 0 || skipping
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
@@ -77,6 +79,8 @@ class Session(val engine: Engine) {
     var sceneryTime=0.0
         internal set
     var gate: () -> Boolean = { true }
+    /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
+    var allowed: () -> Boolean = { true }
     var changed: () -> Unit = {}
     var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var save: (JSONObject) -> Unit = {}
