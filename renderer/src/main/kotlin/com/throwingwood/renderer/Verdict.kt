@@ -7,9 +7,9 @@ import org.json.JSONObject
  * the engine scored. In a throw for first each side sees its own grades. */
 data class Verdict(val flag:String,val off:List<String>,val on:List<String>) {
     companion object {
-        fun from(result:JSONObject,fallback:String):Verdict? {
-            val side=result.str("togoViewer")
-            val v=(if(result.optBoolean("togo"))result.child(side) else result).child("verdicts")
+        fun from(result:JSONObject,fallback:String,viewer:String?=null):Verdict? {
+            val own=if(result.optBoolean("togo"))viewer?.let(result::child) else result
+            val v=own?.child("verdicts") ?: obj()
             val off=mutableListOf<String>()
             val on=mutableListOf<String>()
             fun grade(key:String,good:String,label:String=good) {

@@ -8,6 +8,7 @@ import kotlin.math.*
 /** Pure drawing. Camera and poses come from one engine frame, even during slow motion. */
 class PitchCanvas(engine: Engine) {
     var left=false
+    var displayFont:Typeface=Typeface.DEFAULT_BOLD
     private val geometry = engine.call("wood.geometry")
     private val palette = engine.call("wood.palette").child("scenes")
     private val sets = engine.call("wood.sets").child("sets")
@@ -313,7 +314,10 @@ class PitchCanvas(engine: Engine) {
         if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
         wood(pieces)
         scenery.weather()
-        impacts(frame.num("t"),bursts)
+        if(frame.has("t") && !reduced) {
+            if(night || neon)impacts(frame.num("t"),bursts)
+            playback?.hits?.draw(c,cam,scene,density,displayFont)
+        }
         val aim = frame.child("aim")
         if (aiming) {
             val trajectory=aim.items("arc")

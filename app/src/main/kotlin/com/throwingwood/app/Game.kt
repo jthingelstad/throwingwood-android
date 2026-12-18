@@ -412,7 +412,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                 if(!watch)counts.add(Event.START_ONLINE)
             }
             session.gate=r::permission; session.commit=r::act; session.held=r::remember
-            session.open(Session.Mode.ONLINE,level=backyard.level)
+            session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
         }
         r.controlChanged={

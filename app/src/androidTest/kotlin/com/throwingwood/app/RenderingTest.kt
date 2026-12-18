@@ -41,7 +41,8 @@ class RenderingTest {
             Verdict.from(result,""))
         val first=obj("togo" to true,"A" to result,"B" to obj("verdicts" to obj("release" to "ON")))
         assertNull(Verdict.from(first,""))
-        assertEquals(listOf("ARC ON"),Verdict.from(first.put("togoViewer","B"),"")?.on)
+        assertEquals(listOf("POWER ON","ON TIME"),Verdict.from(first,"","A")?.on)
+        assertEquals(listOf("ARC ON"),Verdict.from(first,"","B")?.on)
     }
 
     @Test fun nextPlanClearsTheVerdict() {

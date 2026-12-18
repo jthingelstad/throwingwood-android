@@ -50,7 +50,10 @@ import kotlin.math.*
             else while(kingTime<1f)kingTime=(withFrameNanos {it}-start)*1e-9f
         }
     }
-    AndroidView({ BoardView(it,s,g.drawing) },Modifier.fillMaxSize().kingShake { if(still)1f else kingTime },onRelease={it.dispose()}) { board->
+    AndroidView({
+        g.drawing.displayFont=it.resources.getFont(R.font.londrina)
+        BoardView(it,s,g.drawing)
+    },Modifier.fillMaxSize().kingShake { if(still)1f else kingTime },onRelease={it.dispose()}) { board->
         board.running=active && revision>=0 && g.page==Page.BOARD
         board.error=g::problem
         board.progress={arm=it}
