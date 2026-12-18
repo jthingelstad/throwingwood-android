@@ -110,6 +110,7 @@ fun android.content.Context.share(t:String) {
     val scene=if(g.page==Page.BOARD || g.page==Page.END || g.overBoard) g.session.scene else "day"
     val skin=Skin.of(scene)
     val ctx=LocalContext.current
+    val activity=androidx.activity.compose.LocalActivity.current
     val reader=ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
     val still=g.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
     var opening by remember {mutableStateOf(!g.offeredOpening && g.page==Page.PLAY &&
@@ -118,7 +119,6 @@ fun android.content.Context.share(t:String) {
         g.offeredOpening=true
         g.session.reduced=still
         if(still || g.page!=Page.PLAY || g.pendingPitch.isNotBlank()) opening=false
-        val activity=ctx as? MainActivity
         if(activity!=null) androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView)
             .isAppearanceLightStatusBars=!skin.dark
     }
@@ -154,7 +154,7 @@ fun android.content.Context.share(t:String) {
     val landscape=size.width>size.height
     val compactBar=landscape && with(androidx.compose.ui.platform.LocalDensity.current){size.height.toDp()<520.dp}
     val match=g.page==Page.BOARD || g.page==Page.END || g.overBoard
-    val activity=LocalContext.current as? MainActivity
+    val activity=androidx.activity.compose.LocalActivity.current
     DisposableEffect(match,landscape,activity) {
         val controller=activity?.let {androidx.core.view.WindowCompat.getInsetsController(it.window,it.window.decorView)}
         val hide=match && landscape
