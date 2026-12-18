@@ -146,7 +146,9 @@ The same builds report the app's own errors as the Apple apps do: `POST
 network failure or a cancellation is sent with its type, message and the
 app's own `module/File.kt:line` frames, scrubbed of addresses' queries,
 pitch codes, tags, UUIDs and home folders. A JSON error sends only its type.
-A crash is written to a private file and sent at the next launch. Each
+A pitch message that puts the match out of step (a hash that differs, a
+message the app cannot apply) is reported too. A crash is written to a
+private file, with its version, build and engine, and sent at the next launch. Each
 distinct error goes once a launch, at most 5 a launch and 20 a UTC day,
 never retried, and only while versions.json's `features.errorReports` is not
 false. A Lua failure keeps the engine's error text, printable ASCII only.

@@ -20,6 +20,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     var onEmote: (String, String) -> Unit = { _,_ -> }
     var onHouse: (String) -> Unit = {}
     var available: () -> Boolean = { true }
+    /** An error that put the match out of step, for the app's error report. */
+    var problem: (Throwable) -> Unit = {}
     private var socket: WebSocket?=null
     private var generation=0
     private var retry=0
@@ -93,7 +95,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                             inbound.addLast(JSONObject(text))
                             require(inbound.size<512)
                             drain()
-                        }.onFailure { stop("This match is out of step.") }
+                        }.onFailure { problem(it); stop("This match is out of step.") }
                     }
                 }
                 override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?)=dropped(epoch)
@@ -133,7 +135,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 inbound.removeFirst()
                 receive(f)
             }
-        } catch (_: Exception) { stop("This match is out of step.") }
+        } catch (e: Exception) { problem(e); stop("This match is out of step.") }
         finally { waiting=false }
     }
     private fun send(message: JSONObject) {
