@@ -41,6 +41,8 @@ object ErrorDetail {
     private val ENGINE = Regex("^[a-z0-9.+-]{1,64}$")
     private val OS_VERSION = Regex("^\\d{1,3}(\\.\\d{1,3}){0,2}$")
     private val FIELD = Regex("^[A-Za-z_]{1,24}$")
+    /** A tag in its one form (the web's src/net/tags.js TAG_RULES): "#" and 8 of its alphabet. */
+    val MATCH_TAG = Regex("^#[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$")
 
     val CRUMB_KINDS = listOf("screen", "tap", "play", "count", "net", "page", "error")
     val CONN_STATES = listOf("none", "connecting", "open", "reconnecting", "closed", "replaced", "lobby", "match", "unreachable")
@@ -79,7 +81,20 @@ object ErrorDetail {
         "memory" to { v -> num(v, 0.0, 4096.0) },
         "heap" to { v -> int(v, 0.0, 1e6) },
         "pressure" to { v -> v in PRESSURES },
+        // the match's tags (the web's API.md "Tags"), never a player's: the pitch's, on any
+        // pitch; the game's once the api keeps it
+        "pitchTag" to { v -> token(v, MATCH_TAG) },
+        "gameTag" to { v -> token(v, MATCH_TAG) },
     )
+
+    /**
+     * The match's tags for a report's context: `pitchTag` and `gameTag`, each only in its one
+     * form. Never a player's tag: the caller passes the pitch's own and a kept game's own.
+     */
+    fun matchTags(pitch: String?, game: String?): JSONObject = JSONObject().also { out ->
+        for ((key, tag) in listOf("pitchTag" to pitch, "gameTag" to game))
+            if (tag != null && MATCH_TAG.matches(tag)) out.put(key, tag)
+    }
 
     private fun settingsProblem(v: Any?): String? {
         if (v !is JSONObject) return "`settings` must be an object"

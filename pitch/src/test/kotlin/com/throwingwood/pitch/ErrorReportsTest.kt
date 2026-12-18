@@ -202,7 +202,13 @@ class ErrorReportsTest {
         assertNull(ErrorDetail.contextProblem(JSONObject("""{"since":312400,"hidden":false,"online":true,"conn":"open",
             "screen":"/pitch","level":"club","phase":"aim","need":"throw","side":"A","turn":3,"actions":41,
             "settings":{"raising":"hand","cpuSpeed":2,"fastCpu":false},"device":"phone","viewport":{"w":390,"h":844},
-            "dpr":3,"memory":4,"heap":120,"osVersion":"15","pressure":"warning"}""")))
+            "dpr":3,"memory":4,"heap":120,"osVersion":"15","pressure":"warning",
+            "pitchTag":"#K7QM3RXT","gameTag":"#2B9CDXYZ"}""")))
+        // a match's tags in their one form only; never a player's, which no field carries
+        assertTrue(ErrorDetail.contextProblem(JSONObject("""{"gameTag":"K7QM3RXT"}"""))!!.contains("gameTag"))
+        assertTrue(ErrorDetail.contextProblem(JSONObject("""{"pitchTag":"#k7qm3rxt"}"""))!!.contains("pitchTag"))
+        assertTrue(ErrorDetail.contextProblem(JSONObject("""{"pitchTag":"#K7QM3RXI"}"""))!!.contains("pitchTag"))
+        assertTrue(ErrorDetail.contextProblem(JSONObject("""{"playerTag":"#K7QM3RXT"}"""))!!.contains("no `playerTag`"))
         assertTrue(ErrorDetail.contextProblem(JSONObject("""{"ua":"Mozilla"}"""))!!.contains("no `ua`"))
         assertTrue(ErrorDetail.contextProblem(JSONObject("""{"screen":"hello there"}"""))!!.contains("screen"))
         assertTrue(ErrorDetail.contextProblem(JSONObject("""{"device":"Pixel 9"}"""))!!.contains("device"))
@@ -319,5 +325,18 @@ class ErrorReportsTest {
 
     @Test fun quotesAsJavaScriptDoes() {
         assertEquals("\"a\\\"b\\\\c\\n\\u0001/é\"", ErrorDetail.quote("a\"b\\c\n\u0001/é"))
+    }
+
+    @Test fun aReportNamesTheMatchsTagsOnlyInTheirOneForm() {
+        val tags = ErrorDetail.matchTags("#K7QM3RXT", "#2B9CDXYZ")
+        assertEquals("#K7QM3RXT", tags.getString("pitchTag"))
+        assertEquals("#2B9CDXYZ", tags.getString("gameTag"))
+        assertEquals(0, ErrorDetail.matchTags("k7qm3rxt", "#K7QM3RXI").length())
+        assertEquals(0, ErrorDetail.matchTags(null, "").length())
+        // through the crumbs' detail, as the app sends them
+        val extra = JSONObject().put("context", JSONObject().put("phase", "over").put("gameTag", "#2B9CDXYZ"))
+        val context = Crumbs().detail(JSONObject(), extra).getJSONObject("context")
+        assertEquals("#2B9CDXYZ", context.getString("gameTag"))
+        assertNull(ErrorDetail.contextProblem(context))
     }
 }

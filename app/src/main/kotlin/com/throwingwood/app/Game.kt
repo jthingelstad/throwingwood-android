@@ -158,8 +158,23 @@ class Game(val context: Application): AndroidViewModel(context) {
             ErrorDetail.gameDetail(session.trail(),engine.version,session.phase,session.need,
                 mapOf("cpuSpeed" to session.speed,"throwLevel" to session.stroke.level),session.scene,session.computer)
         }.getOrNull()
+        runCatching {
+            // the match's tags, never a player's: the pitch's on a pitch (as the web's, while
+            // accounts and names are on), the kept solo match's while its end card shows
+            val r=pitch
+            val pitchTag=r?.doc?.str("pitchTag")?.takeIf { enabled("accounts") && enabled("names") }
+            val gameTag=keptGame?.takeIf { (uuid,_)->
+                r==null && session.mode==Session.Mode.BACKYARD && page==Page.END && session.kind=="over" &&
+                    session.track.str("uuid")==uuid
+            }?.second
+            val tags=ErrorDetail.matchTags(pitchTag,gameTag)
+            val context=extra?.optJSONObject("context")
+            if(context!=null) tags.keys().forEach { context.put(it,tags.get(it)) }
+        }
         return Crumbs.shared.detail(ErrorMoment.context(),extra)
     }
+    /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for [errorDetail]. */
+    @Volatile private var keptGame:Pair<String,String>?=null
     init {
         ErrorMoment.start(context)
         session.acted={ Crumbs.add("play",it) }
@@ -383,7 +398,10 @@ class Game(val context: Application): AndroidViewModel(context) {
                 try {
                     if (account.str("id")!=owner) return@runTask
                     val r=api.send("game","POST",obj("forAccount" to owner,"g" to entry.getJSONObject("g")))
-                    if (file.name=="result-"+session.track.str("uuid")) prize=r.child("reward")
+                    if (file.name=="result-"+session.track.str("uuid")) {
+                        prize=r.child("reward")
+                        r.str("tag").takeIf { ErrorDetail.MATCH_TAG.matches(it) }?.let { keptGame=session.track.str("uuid") to it }
+                    }
                     file.delete(); loadRewards()
                 } finally { pending-=file.name }
             }

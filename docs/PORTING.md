@@ -202,6 +202,22 @@ minify is ever turned on, keep each build's `mapping.txt` with its version
 and build number, as the iPhone app keeps its dSYMs, or the frames cannot be
 read.
 
+#### Match tags
+
+A report's `context` may carry the match's tags (web #539, the web's API.md
+"Tags"), each only in its one form (`#` and 8 of `23456789ABCDEFGHJKMNPQRSTVWXYZ`):
+
+- `pitchTag`, the pitch's own (its document's `pitchTag`), on any pitch match,
+  while accounts and names are on, as the web's `pitch.pitchTag()`.
+- `gameTag`, a solo match's, once the api has kept it (`game`'s answer),
+  while that match's end card shows.
+
+Never a player's tag: no field carries one, and the api refuses `playerTag`.
+A tag lets a report be found from its match, so a report that carries one is
+linked to the account that played it, which `/privacy/` has to say. Jamie
+approved sending them on 2026-12-18 ("Approve match tags"), with web #540 and
+iPhone #341.
+
 Play's Data safety answers are unchanged: diagnostics (crash logs and other
 diagnostic data), collected, not linked to the player, not shared, and none
 of it is a name, an id or anything typed.
