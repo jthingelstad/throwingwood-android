@@ -75,7 +75,11 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
             "Art/bots/bot-$bot-256.png" else "Art/avatars/"+(who?.child("me")?.child("card")?.str("king","day-king") ?: "day-king")+"-256.png"
     }
-    val me=if(setup.str("side")=="B")other else first
+    // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
+    val thrower=setup.optJSONObject("thrower")
+    val me=if(thrower?.optBoolean("cpu")==true) thrower.str("name").takeIf { Regex("^(Beginner|Club|Pro) Bot( [1-9][0-9]?)?$").matches(it) }
+            ?: (thrower.str("level","club").title()+" Bot")
+        else if(setup.str("side")=="B")other else first
     val label=when {
         s.mode==Session.Mode.REPLAY -> "Replay · Turn ${n.optInt("turn")}"
         s.kind=="over" -> "Game over"

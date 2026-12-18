@@ -39,11 +39,11 @@ class GameTest {
             s.open(Session.Mode.BACKYARD,saved)
             s.throwOnce()
             assertTrue(s.isCpu)
-            s.skip()
+            s.skipTurn()
             assertFalse(s.isCpu)
             repeat(10) {
                 if (s.kind=="raise") s.act(obj("type" to "raise"))
-                if (s.isCpu) s.skip()
+                if (s.isCpu) s.skipTurn()
             }
             s.act(obj("type" to "resign","side" to "A"))
             assertEquals("over",s.kind)

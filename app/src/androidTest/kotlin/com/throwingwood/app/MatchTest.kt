@@ -35,7 +35,7 @@ class MatchTest {
             for (i in 0..200) {
                 if (s.kind=="over") break
                 when {
-                    s.isCpu || s.busy -> s.skip()
+                    s.isCpu || s.busy -> s.skipTurn()
                     s.kind=="raise" -> s.act(obj("type" to "raise"))
                     s.kind=="punish" -> s.act(obj("type" to "punish", "x" to s.cursor!!.num("x"), "y" to s.cursor!!.num("y")))
                     s.ready -> {
@@ -45,7 +45,7 @@ class MatchTest {
                         s.tap(10.0)
                         s.tap(10.0+back/90)
                         s.tap(10.0+back/90+(back+stop)/400)
-                        s.skip()
+                        s.skipTurn()
                     }
                     else -> fail(s.kind)
                 }
