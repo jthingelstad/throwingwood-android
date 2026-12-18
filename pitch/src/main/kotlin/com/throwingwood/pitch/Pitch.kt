@@ -270,6 +270,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 rebuilding=true; page=0; log=JSONArray()
                 if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
             } else rebuilding=false
+            // a PLAY AGAIN asked while this host was away is answered on its return
+            if (n==0) checkAgain()
             update()
             return
         }
@@ -285,6 +287,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 host=f.str("host",host)
                 members=JSONArray(members.objects().filter { it.str("id")!=id }+listOfNotNull(m.takeIf { type=="member" }))
                 if (n>0 && !rebuilding) {controls();controlChanged()}
+                // the host handed on while a PLAY AGAIN waits: the new host answers it
+                if (n==0) checkAgain()
             }
             "log" -> {
                 require(rebuilding && f.optInt("n")==n && f.getInt("i")==page++)
