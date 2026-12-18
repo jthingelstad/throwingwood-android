@@ -156,6 +156,21 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val next=call(method,args.put("doc",doc)) as? JSONObject ?: return
         write(obj("t" to "set","base" to version,"doc" to next))
     }
+    /** The host starts the next match: set by the app (it holds the clock). */
+    var startAgain: () -> Unit = {}
+    private var againFor=-1
+    /** PLAY AGAIN pressed by any player (engine 1.13.1, the document's `again`): the host
+     *  starts the next match with the same teams and options, once a match number, as the
+     *  web's startAgain and the iPhone's do. */
+    private fun checkAgain() {
+        if (!mine || observer || !canWrite) return
+        val l=call("lobbyOf",obj("doc" to doc)) as? JSONObject ?: return
+        if (!l.optBoolean("again") || l.optBoolean("started")) return
+        val ln=l.optInt("n",-1)
+        if (ln==againFor) return
+        againFor=ln
+        scope.launch { startAgain() }
+    }
     fun start(clock: JSONObject) {
         if (!mine || !canWrite) return
         val lineup=call("lineup",obj("doc" to doc,"members" to members,"engine" to "3.2")) as? JSONObject
@@ -285,6 +300,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 } else f
                 version=f.optInt("v",version)
                 if (packet.has("doc")) doc=packet.getJSONObject("doc")
+                if (packet.str("t")!="start" && packet.str("t")!="act") checkAgain()
                 if (packet.str("t")=="start") {
                     start=obj("snap" to packet.str("snap"),"h0" to packet.str("h"),"meta" to packet.child("meta"))
                     head=obj("h" to packet.str("h"),"seq" to 0)

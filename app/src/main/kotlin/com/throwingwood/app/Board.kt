@@ -178,7 +178,7 @@ import kotlin.math.*
                     Act("Next",Modifier){s.replayNext()}
                     Act("Done",Modifier){g.runTask{g.finishReplay()}}
                 }
-                s.isCpu || s.busy -> Unit
+                s.isCpu || s.busy || s.kind=="over" -> Unit
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
                 s.kind=="raise" -> {
                     val lying=n.items("lying")

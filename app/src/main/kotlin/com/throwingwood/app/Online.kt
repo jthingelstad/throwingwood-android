@@ -174,7 +174,7 @@ internal fun directoryAction(p:JSONObject):String {
     var players by remember {mutableStateOf(obj())}
     Banner(scene,p.label())
     CardBox {
-        Copy("${g.sceneName(scene)} · ${p.str("mode").title()} · ${p.optInt("games")} games  ${p.str("tag")}")
+        Copy("${g.sceneName(scene)} · ${p.str("mode").title()} · ${p.optInt("games").let{if(it==1)"1 game" else "$it games"}}  ${p.str("tag")}")
         if(code.isBlank()) { Copy("An invitation is needed to join this pitch.");return@CardBox }
         if(p.optBoolean("pin")) Field("Pitch PIN",pin){pin=it.take(4)}
         if(p.isNull("faded") || p.opt("faded")==false || p.optBoolean("house")) Line {
