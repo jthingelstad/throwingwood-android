@@ -31,8 +31,14 @@ fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
 
 class Game(val context: Application): AndroidViewModel(context) {
     val local=BuildConfig.DEBUG || localDevice()
-    val counts=Counts(!local && runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isFailure,BuildConfig.VERSION_NAME)
+    /** A release build on a device, never a test run: the counts and error reports send only from one. */
+    private val sends=!local && runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isFailure
+    val counts=Counts(sends,BuildConfig.VERSION_NAME)
     val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),BuildConfig.VERSION_NAME,BuildConfig.BETA)
+    val reports=ErrorReporter(sends,api.endpoints.api+"/api/report",BuildConfig.VERSION_NAME,
+        BuildConfig.VERSION_CODE.toString(),Crashes.tally(context)).also {
+        it.isOn={ versions.child("features").optBoolean("errorReports",true) }
+    }
     val files = context.noBackupFilesDir
     val art = File(files,"art").apply { mkdirs() }
     val engine = Engine(context.assets,BuildConfig.VERSION_NAME)
@@ -103,7 +109,21 @@ class Game(val context: Application): AndroidViewModel(context) {
     private val configKey=stringPreferencesKey("settings")
     private var bubbleJob: Job?=null
     private val pending=mutableSetOf<String>()
+    /** Where in the app the player is, for an error report's `mode`. */
+    fun errorMode()=when(page) {
+        Page.PLAY->ErrorMode.HOME
+        Page.SETTINGS->ErrorMode.SETTINGS
+        Page.LOBBY->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
+        Page.BOARD,Page.END,Page.MENU,Page.SHEET->when(session.mode) {
+            Session.Mode.PRACTICE->ErrorMode.PRACTICE
+            Session.Mode.BACKYARD->ErrorMode.SOLO
+            Session.Mode.REPLAY->ErrorMode.WATCH
+            Session.Mode.ONLINE->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
+        }
+        else->ErrorMode.OTHER
+    }
     init {
+        Crashes.install(context) { errorMode() }
         if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             revision++
@@ -145,7 +165,10 @@ class Game(val context: Application): AndroidViewModel(context) {
                     runCatching {
                         val data=load()
                         when(path) {
-                            "versions.json" -> if (data.optInt("schema")==1) versions=data
+                            "versions.json" -> {
+                                if (data.optInt("schema")==1) versions=data
+                                Crashes.sendKept(context,reports,engine.version)
+                            }
                             "badges.json" -> definitions=data
                             "art/emotes/catalog.json" -> if (data.optInt("schemaVersion")==1) catalog=data
                             "art/emotes/sound-index.json" -> soundIndex=data
@@ -188,7 +211,9 @@ class Game(val context: Application): AndroidViewModel(context) {
             is EngineException -> "The game couldn’t make that move."
             else -> "Something went wrong. Please try again."
         }
-        if (BuildConfig.DEBUG) android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+e.stackTrace.firstOrNull { "throwingwood" in it.className })
+        // the type and where, never the message: it can quote what the player typed
+        android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+ErrorReport.frames(e).take(3).joinToString(" "))
+        reports.report(e,engine.version,errorMode())
     }
     fun push(next:Page) { if(next==Page.MAKE) {
             draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
