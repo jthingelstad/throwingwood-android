@@ -25,6 +25,8 @@ jobs:
       - run: python3 scripts/vendor.py check
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
       - run: ./gradlew testDebugUnitTest :app:assembleDebug :app:bundleRelease
+      - run: ./gradlew :app:assemblePreview :app:assembleSelfBuilt
+      - run: scripts/check-apk selfBuilt app/build/outputs/apk/selfBuilt/app-selfBuilt.apk
       - run: scripts/check-native
       - uses: actions/upload-artifact@v4
         with:

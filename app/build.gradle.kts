@@ -7,10 +7,15 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.throwingwood.app"
+        // AndroidX also ships 32-bit libraries. Do not advertise a device ABI
+        // unless this APK includes libkubb for it too.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        buildConfigField("boolean", "BETA", providers.gradleProperty("playBeta").orNull.toBoolean().toString())
+        manifestPlaceholders["launcherName"] = "Throwing Wood"
+        manifestPlaceholders["verifyLinks"] = "true"
+        buildConfigField("boolean", "BETA", "false")
         versionName = "3.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -18,7 +23,23 @@ android {
     androidResources { noCompress += "wav" }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        // A standalone APK for GitHub. Keep its package and signing history
+        // independent of Play. Only the Play release can enable the beta bonus.
+        create("preview") {
+            applicationIdSuffix = ".preview"
+            matchingFallbacks += "release"
+            manifestPlaceholders["launcherName"] = "Throwing Wood Preview"
+            manifestPlaceholders["verifyLinks"] = "false"
+            isDebuggable = false
+        }
+        create("selfBuilt") {
+            initWith(getByName("preview"))
+            applicationIdSuffix = ".selfbuilt"
+            manifestPlaceholders["launcherName"] = "Throwing Wood Test"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
+            buildConfigField("boolean", "BETA", providers.gradleProperty("playBeta").orNull.toBoolean().toString())
             isMinifyEnabled = false
             // Configure Android client resources only in the opt-in distribution build.
             val names=listOf("google_app_id","google_api_key","project_id","gcm_defaultSenderId")
