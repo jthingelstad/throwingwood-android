@@ -189,10 +189,11 @@ import kotlin.math.*
                             s.act(obj("type" to "raise","at" to stamp()))
                         }
                         lying.forEach {k-> k.items("choices").forEach { c->
+                            val stand={s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))}
+                            // TalkBack hears the whole choice and can still press it
                             Act("${k.str("id")} · ${c.str("which")}",Modifier.clearAndSetSemantics {
-                                contentDescription="Stand ${k.str("id")} on end ${c.str("which")}";role=Role.Button}){
-                                s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))
-                            }
+                                contentDescription="Stand ${k.str("id")} on end ${c.str("which")}";role=Role.Button
+                                onClick {stand();true}}){stand()}
                         }}
                     }
                 }
@@ -217,9 +218,9 @@ import kotlin.math.*
 @Composable fun Speed(g:Game) {
     val s=g.session
     // "1x" as the iPhone writes it: the display face has no ×
-    Act("${s.speed}x",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button}){
-        s.speed=if(s.speed==4)1 else s.speed*2;g.revision++
-    }
+    val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+    Act("${s.speed}x",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button
+        onClick {faster();true}}){faster()}
 }
 
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
