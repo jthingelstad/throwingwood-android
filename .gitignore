@@ -15,6 +15,10 @@ captures/
 *.aab
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.idsig
+signing.properties
 keystore.properties
 play-service-account*.json
 

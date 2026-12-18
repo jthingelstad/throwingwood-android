@@ -107,7 +107,8 @@ first throw. The normal app suite can run without either server.
 
 ## Distribution and remaining checks
 
-The application ID is com.throwingwood.app. The bundle is unsigned. Supply
+For direct installation, see [tester APKs](PREVIEW.md). Only the Play
+release uses the application ID com.throwingwood.app. Its bundle is unsigned. Supply
 the distribution signing configuration outside this repository. A closed
 test build uses `-PplayBeta=true`. Never use that switch for the public track.
 The web deployment needs the Play app signing certificate fingerprint in

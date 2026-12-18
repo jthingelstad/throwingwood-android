@@ -8,6 +8,27 @@ This is the first Android development build, version 3.2.0. It runs the tagged
 [kubb-engine](https://github.com/jthingelstad/kubb-engine) release directly.
 There is no Play distribution yet.
 
+## Try it on an Android phone
+
+You need Android 10 or later and a 64-bit device. If you have a test APK,
+open the file from Downloads. For a public preview, check the
+[GitHub Releases page](https://github.com/jthingelstad/throwingwood-android/releases)
+for a signed `.apk` under **Assets**. The code archives and Play bundle
+cannot be installed directly. No computer or Play account is required.
+
+1. Open the APK only if you trust its source. If prompted, tap **Settings**
+   and allow the app that opened it to install unknown apps.
+2. Tap **Install**. Turn that permission back off in **Settings → Apps →
+   Special app access → Install unknown apps**. Keep Play Protect on.
+   If you see a security block, stop and report the message.
+3. Open **Throwing Wood Test** or **Throwing Wood Preview**. Start with
+   **Practice** or tap **Play** for a Backyard game. Both work offline
+   without an account. On a physical phone, online features use live services.
+
+For feedback, include your phone model, Android version and the build number
+in Settings. Preview, Test and Play have separate saves. GitHub updates
+are manual. See [tester builds](docs/PREVIEW.md) for the differences.
+
 ## Run the game
 
 Use JDK 21 with Android SDK 36, NDK 30.0.16248370 and CMake 4.1.2.
