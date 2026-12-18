@@ -126,7 +126,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                 }
                 val verdict=s.verdict
                 if(verdict!=null) ThrowResult(verdict,s,wide)
-                if(aiming && !wide && verdict==null) {
+                if(aiming && !wide && verdict==null) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
@@ -259,7 +259,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         }
         return if(shown=="0")shown else shown+if(v<0)"L" else "R"
     }
-    val plates:@Composable ()->Unit={
+    val plates:@Composable ()->Unit={ FixedType {
         listOf("arc",k).forEach {id->
             val arc=id=="arc"
             Column(Modifier.size(58.dp,48.dp).clip(Corners).background(DarkPlate).border(2.dp,skin.plateText,Corners)
@@ -293,7 +293,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                 Title(value(id),19,skin.plateText)
             }
         }
-    }
+    } }
     val social:@Composable ()->Unit={
         if(g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.size(50.dp).clickable {g.push(Page.PICK)},"Emotes")
         else if(!wide) Spacer(Modifier.width(56.dp))
