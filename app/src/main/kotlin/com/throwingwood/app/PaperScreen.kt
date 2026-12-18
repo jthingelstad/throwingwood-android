@@ -70,7 +70,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         else -> {
                             Line {
                                 Heading(when(page){Page.FEEDBACK->"Feedback";else->"How to throw"},30,Modifier.weight(1f))
-                                Quiet("Back"){g.back()}
+                                Quiet("Back",id="back"){g.back()}
                             }
                             if(page==Page.FEEDBACK) Account(g) else GamePages(g)
                         }
@@ -81,11 +81,11 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
             }
             when(page) {
-                Page.SETUP -> Act("Play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
-                Page.SCENES -> Act("Done",color=Gold){g.back();g.sceneSelected(selection)}
+                Page.SETUP -> Act("Play",id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
+                Page.SCENES -> Act("Done",id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> {
                     if(!compact)Version(g)
-                    Act("Done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
+                    Act("Done",id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
                 }
                 Page.SHEET -> SheetActions(g)
                 Page.MENU -> {
@@ -118,11 +118,11 @@ private val descriptions=mapOf(
             Strong(g.sceneName(id),size=18)
             Copy(listOfNotNull(group,descriptions[id]?.first).joinToString(" · "),color=Muted,size=14)
         }
-        Quiet("Change",action=onChange)
+        Quiet("Change",id="change",action=onChange)
     }
 }
 @Composable fun Scenes(g:Game,picked:String,select:(String)->Unit) {
-    Line {Heading("Pick a scene",30,Modifier.weight(1f));Quiet("Cancel"){g.back()}}
+    Line {Heading("Pick a scene",30,Modifier.weight(1f));Quiet("Cancel",id="cancel"){g.back()}}
     for((group,choices) in g.scenes.groupBy {it.str("group")}) {
         Label(group)
         Line {
@@ -140,8 +140,8 @@ private val descriptions=mapOf(
     Copy(descriptions[picked]?.second.orEmpty(),size=15)
 }
 
-@Composable private fun RowScope.SmallAction(t:String,action:()->Unit) {
-    Box(Modifier.heightIn(min=48.dp).press(onClick=action),Alignment.Center) {
+@Composable private fun RowScope.SmallAction(t:String,id:String?=null,action:()->Unit) {
+    Box(Modifier.heightIn(min=48.dp).press(id=id,onClick=action),Alignment.Center) {
         Text(t,fontSize=15.sp,lineHeight=17.sp,fontFamily=Body,fontWeight=FontWeight.Bold,color=Ink,textDecoration=TextDecoration.Underline)
     }
 }
@@ -162,7 +162,7 @@ private val descriptions=mapOf(
                     Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
                     Strong(g.name,Modifier.weight(1f))
                     Copy("You",color=Muted)
-                    SmallAction(yard.level.title(),throwOptions)
+                    SmallAction(yard.level.title(),"throw-level",throwOptions)
                 }
             }
             for((i,rank) in bots.withIndex()) {
@@ -172,7 +172,7 @@ private val descriptions=mapOf(
                     Art("Art/bots/bot-$rank-256.png",Modifier.size(32.dp))
                     Strong(rank.title()+" Bot",Modifier.weight(1f))
                     Box {
-                        Row {SmallAction("Level"){choosing=true}}
+                        Row {SmallAction("Level",id="level"){choosing=true}}
                         DropdownMenu(choosing,{choosing=false}) {
                             ranks.forEach { next->
                                 DropdownMenuItem({Strong(next.title())},{choosing=false;put(bots.toMutableList().also{it[i]=next})})

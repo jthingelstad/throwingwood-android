@@ -50,7 +50,28 @@ class Game(val context: Application): AndroidViewModel(context) {
     var draftMode by mutableStateOf("quick")
     var draftPin by mutableStateOf("")
     var draftScene by mutableStateOf("")
-    var page by mutableStateOf(Page.PLAY)
+    private var shownPage by mutableStateOf(Page.PLAY)
+    /** The page shown; each change is an error report's `screen` breadcrumb. */
+    var page:Page
+        get()=shownPage
+        set(next) {
+            shownPage=next
+            val name=screenOf(next)
+            if(name!=Crumbs.shared.screen) Crumbs.add("screen",name)
+        }
+    /** A page's name for the crumbs: the counts' screen where it has one. */
+    fun screenOf(p:Page)=when(p) {
+        Page.PLAY->Event.HOME.label
+        Page.SETTINGS->Event.SETTINGS.label
+        Page.LOBBY->Event.LOBBY.label
+        Page.BOARD->when(session.mode) {
+            Session.Mode.PRACTICE->Event.PRACTICE.label
+            Session.Mode.BACKYARD->Event.SOLO.label
+            Session.Mode.ONLINE->Event.ONLINE.label
+            Session.Mode.REPLAY->Event.REPLAY.label
+        }
+        else->"/"+p.name.lowercase()
+    }
     var throwsMade by mutableIntStateOf(0)
     var fumbles by mutableIntStateOf(0)
     fun pressed(time:Double) {
@@ -128,8 +149,23 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
         else->ErrorMode.OTHER
     }
+    /**
+     * Version 2's detail for an error report made now (ErrorDetail.kt): the device's moment,
+     * the crumbs, and the game on the board with every name a placeholder. Reads; calls no Lua.
+     */
+    fun errorDetail():JSONObject {
+        val extra=runCatching {
+            ErrorDetail.gameDetail(session.trail(),engine.version,session.phase,session.need,
+                mapOf("cpuSpeed" to session.speed,"throwLevel" to session.stroke.level),session.scene,session.computer)
+        }.getOrNull()
+        return Crumbs.shared.detail(ErrorMoment.context(),extra)
+    }
     init {
-        Crashes.install(context,BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE.toString(),engine.version) { errorMode() }
+        ErrorMoment.start(context)
+        session.acted={ Crumbs.add("play",it) }
+        Crumbs.add("screen",screenOf(page))
+        reports.detail=::errorDetail
+        Crashes.install(context,BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE.toString(),engine.version,{ errorMode() },::errorDetail)
         if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             revision++
@@ -220,6 +256,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         // the type and where, never the message: it can quote what the player typed
         android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+ErrorReport.frames(e).take(3).joinToString(" "))
         reports.report(e,engine.version,errorMode())
+        Crumbs.add("error",e.javaClass.simpleName)
     }
     fun push(next:Page) { if(next==Page.MAKE) {
             draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
@@ -485,7 +522,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
-        r.problem={ reports.report(it,engine.version,errorMode()) }
+        r.problem={ reports.report(it,engine.version,errorMode()); Crumbs.add("error",it.javaClass.simpleName) }
         var lastMatch=0
         r.installed={
             if(lastMatch!=r.n) {
@@ -502,7 +539,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                 session.refresh()
             }
         }
-        r.onMove={ session.stroke.cancel();session.remote(it) }
+        r.onMove={ result,action -> session.stroke.cancel();session.remote(result,action) }
         r.startAgain={ runTask { r.start(stamp()) } }
         r.onEmote=::showEmote
         counts.add(when{make->Event.CREATED;watch->Event.WATCHED;else->Event.JOINED})

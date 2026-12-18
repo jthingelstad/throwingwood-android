@@ -15,7 +15,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             private val level: String, private val pin: String, private val make: Boolean) {
     var update: () -> Unit = {}
     var installed: () -> Unit = {}
-    var onMove: (JSONObject) -> Unit = {}
+    /** Another device's action, applied here: the engine's result and the action. */
+    var onMove: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var controlChanged: ()->Unit = {}
     var onEmote: (String, String) -> Unit = { _,_ -> }
     var onHouse: (String) -> Unit = {}
@@ -80,6 +81,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         inbound.clear()
         connected=false; rebuilding=false; sent=null
         status=if (retry>0) "Reconnecting…" else "Connecting…"
+        Crumbs.add("net",if (retry>0) "reconnecting" else "connecting")
         update()
         wsJob=scope.launch {
             val card=if (api.signedIn) runCatching { api.send("account/card-token","POST").getString("card") }.getOrNull() else null
@@ -110,13 +112,14 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     private fun dropped(epoch: Int) {
         scope.launch {
             if (epoch!=generation || left) return@launch
-            connected=false; status="Reconnecting…"; update()
+            connected=false; status="Reconnecting…"; Crumbs.add("net","reconnecting"); update()
             delay(500L shl minOf(retry++,5))
             if (epoch==generation && !left) connect()
         }
     }
     private fun stop(message: String) {
         generation++; socket?.cancel(); socket=null; connected=false
+        Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
         status=message; sent=null; inbound.clear(); update()
     }
     fun leave() {
@@ -125,6 +128,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
         socket=null; connected=false
+        Crumbs.add("net","closed")
     }
     fun drain() {
         if (waiting) return
@@ -234,7 +238,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 val result=engine.call("apply",reveal)
                 if (result.optBoolean("ok")) {
                     act(reveal,engine.call("snapshotWithHash"))
-                    onMove(result)
+                    onMove(result,reveal)
                     return@launch
                 }
             }
@@ -264,6 +268,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
             serial=f.optInt("s"); version=f.optInt("v"); members=f.getJSONArray("members")
             host=f.str("host"); connected=true; retry=0; status=""; sent=null
+            Crumbs.add("net","open")
             doc=f.child("doc")
             head=f.child("match")
             if (n>0) {
@@ -322,7 +327,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 if (f.optInt("n")!=n || f.optInt("seq")!=seq+1 || sent!=null) return connect()
                 val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to context(),"check" to true))
                 require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
-                seq++; controls(); onMove(result)
+                seq++; controls(); onMove(result,f.getJSONObject("a"))
             }
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent")

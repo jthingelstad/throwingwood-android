@@ -93,12 +93,12 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
     fun save(next:Backyard) {g.backyard=next;g.persist()}
     var choose by remember {mutableStateOf(false)}
     fun scene()=g.chooseScene {save(b.copy(scene=it))}
-    Quiet("Back"){g.back()}
+    Quiet("Back",id="back"){g.back()}
     Line {
         SceneArt(b.scene,Modifier.size(88.dp,56.dp).outline(Paper,5,2).clickable {scene()})
         Column(Modifier.weight(1f)){Heading("Backyard");Copy(g.sceneName(b.scene))}
     }
-    Act("Change scene",Modifier){scene()}
+    Act("Change scene",id="change-scene",Modifier){scene()}
     HorizontalDivider(thickness=3.dp,color=Ink)
     TeamCard(g,true,{choose=!choose},::save)
     if(choose)ThrowRow(b.level){save(b.copy(level=it));choose=false}
@@ -136,18 +136,18 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
                 Title("Out twice")
                 Copy("You get one rethrow. Miss again and your opponent places the kubb, at least a baton away from the king and corner stakes.")
             }
-            if(g.pitch==null) Act("Go to practice",color=Gold){g.practice()}
+            if(g.pitch==null) Act("Go to practice",id="go-to-practice",color=Gold){g.practice()}
         }
         else -> {
             val online=s.mode==Session.Mode.ONLINE
             val practice=s.mode==Session.Mode.PRACTICE
             Heading("Menu")
-            Act("Back to the pitch",color=Gold){g.back()}
-            MenuRow("Settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow("Score sheet"){g.runTask {g.sheet=g.engine.call("sheet");g.push(Page.SHEET)}}
-            MenuRow("How to throw"){g.push(Page.GUIDE)}
-            MenuRow("Feedback"){g.push(Page.FEEDBACK)}
-            if(online)MenuRow("Invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
+            Act("Back to the pitch",id="back-to-the-pitch",color=Gold){g.back()}
+            MenuRow("Settings",id="settings"){g.push(Page.SETTINGS)}
+            if(!practice)MenuRow("Score sheet",id="score-sheet"){g.runTask {g.sheet=g.engine.call("sheet");g.push(Page.SHEET)}}
+            MenuRow("How to throw",id="how-to-throw"){g.push(Page.GUIDE)}
+            MenuRow("Feedback",id="feedback"){g.push(Page.FEEDBACK)}
+            if(online)MenuRow("Invite",id="invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
             if(practice) {
                 var level by remember {mutableStateOf(s.stroke.level)}
                 if(s.ready)ThrowRow(level) {
@@ -167,8 +167,8 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
     val end=s.kind=="over"
     var resign by remember {mutableStateOf(false)}
     Line {
-        if(!end && (s.mode==Session.Mode.BACKYARD || online && s.local))Quiet("Resign",enabled=!s.busy){resign=true}
-        if(practice)Quiet("Reset"){g.practice(s.scene)}
+        if(!end && (s.mode==Session.Mode.BACKYARD || online && s.local))Quiet("Resign",id="resign",enabled=!s.busy){resign=true}
+        if(practice)Quiet("Reset",id="reset"){g.practice(s.scene)}
         Spacer(Modifier.weight(1f))
         Quiet(if(online)"Leave pitch" else "Home"){g.home()}
     }

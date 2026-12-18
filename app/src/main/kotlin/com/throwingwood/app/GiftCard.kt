@@ -58,8 +58,8 @@ private val BatonColor=Color(0xfffbf6ea)
                     }
                     if(view.chips) g.giftBalance?.let { Balance(it) }
                     Row(Modifier.fillMaxWidth().padding(top=8.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-                        Quiet(Gifts.LATER,Modifier.widthIn(min=88.dp)) { g.giftChosen(view,null) }
-                        Act(Gifts.GO.getValue(view.go),Modifier.weight(1f),Gold) { g.giftChosen(view,view.go) }
+                        Quiet(Gifts.LATER,"gift-later",Modifier.widthIn(min=88.dp)) { g.giftChosen(view,null) }
+                        Act(Gifts.GO.getValue(view.go),"gift-go",Modifier.weight(1f),Gold) { g.giftChosen(view,view.go) }
                     }
                 }
             }

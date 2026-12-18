@@ -38,7 +38,7 @@ class OnlineTest {
                 val r=Pitch(source,e,scope,code,false,if(host)"Giddy Ginkgo" else "Brisk Juniper","standard","",host)
                 init {
                     r.installed={s.open(Session.Mode.ONLINE);loaded++}
-                    r.onMove={s.remote(it)}
+                    r.onMove={result,action->s.remote(result,action)}
                     r.controlChanged={if(!s.busy)s.refresh()}
                     r.available={!s.busy}
                     s.gate=r::permission

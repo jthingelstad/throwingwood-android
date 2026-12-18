@@ -120,26 +120,26 @@ fun EndCard(g:Game) {
                 if(!g.signed && pitch?.observer!=true && g.enabled("accounts"))
                     Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
                         Copy("Sign in and games like this earn badges.",Modifier.weight(1f))
-                        Act("Sign in",Modifier) { g.push(Page.ACCOUNT) }
+                        Act("Sign in",id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
                     }
                 if (pitch==null) {
-                    Act("Play again",color=Gold) {g.play(false)}
+                    Act("Play again",id="play-again",color=Gold) {g.play(false)}
                     Line {
-                        Act("Replay",Modifier.weight(1f)) {g.runTask {g.replay()}}
-                        if(g.feature("share"))Act("Share",Modifier.weight(1f)) {g.shareGame(ctx)}
+                        Act("Replay",id="replay",Modifier.weight(1f)) {g.runTask {g.replay()}}
+                        if(g.feature("share"))Act("Share",id="share",Modifier.weight(1f)) {g.shareGame(ctx)}
                     }
                 } else {
                     // PLAY AGAIN and LOBBY are every player's (engine 1.13.1): AGAIN asks the
                     // host to start the next match at once, as on the web and the iPhone
                     if(!pitch.observer) {
-                        Act("Play again",color=Gold) {
+                        Act("Play again",id="play-again",color=Gold) {
                             pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner,"again" to true))
                         }
-                        Act("Lobby") { pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner)) }
+                        Act("Lobby",id="lobby") { pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner)) }
                     } else Copy("The players start the next game.")
-                    Act("Share game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
+                    Act("Share game",id="share-game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
                 }
-                Act("Home") {g.home()}
+                Act("Home",id="home") {g.home()}
             }
         }
         g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {

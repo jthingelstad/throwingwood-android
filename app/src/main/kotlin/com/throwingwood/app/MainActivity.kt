@@ -74,8 +74,8 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Copy(t:String,mod:Modifier=Modifier,color:Color=Ink,size:Int=15) {
     Text(t,mod,fontFamily=Body,fontSize=size.sp,lineHeight=(size+5).sp,color=color)
 }
-@Composable fun Act(t:String,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,onTap:()->Unit) {
-    Box(mod.heightIn(min=48.dp).press(enabled,onTap).plateShadow(6,3)
+@Composable fun Act(t:String,id:String?=null,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,onTap:()->Unit) {
+    Box(mod.heightIn(min=48.dp).press(enabled,id,onTap).plateShadow(6,3)
         .outline(if(enabled)color else LocalSkin.current.header,6).padding(11.dp,8.dp),Alignment.Center) {
         Text(t.uppercase(),fontFamily=Head,fontSize=21.sp,lineHeight=22.sp,textAlign=TextAlign.Center,
             color=if(!enabled) Ink.copy(alpha=.55f) else if(color==Gold) LocalSkin.current.onGold else if(color==Ink || color==Red) Paper else Ink)
@@ -93,15 +93,15 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Choice(name:String,active:String,values:List<String>,change:(String)->Unit) {
     if(name.isNotEmpty()) Title(name,20)
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        values.forEach { v-> Act(v,Modifier,if(active==v) Gold else Paper){change(v)} }
+        values.forEach { v-> Act(v,mod=Modifier,color=if(active==v) Gold else Paper){change(v)} }
     }
 }
 @Composable fun Toggle(t:String,value:Boolean,onTap:(Boolean)->Unit) {
     Line { Copy(t,Modifier.weight(1f)); Switch(value,onTap) }
 }
 @Composable fun Confirm(question:String,detail:String,label:String,no:()->Unit,yes:()->Unit) {
-    AlertDialog(no,title={Title(question)},text={Copy(detail)},confirmButton={Act(label,Modifier,Gold){no();yes()}},
-        dismissButton={Act("Cancel",Modifier,onTap=no)})
+    AlertDialog(no,title={Title(question)},text={Copy(detail)},confirmButton={Act(label,"confirm",Modifier,Gold){no();yes()}},
+        dismissButton={Act("Cancel",id="cancel",Modifier,onTap=no)})
 }
 fun android.content.Context.share(t:String) {
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, "Share"))
@@ -185,17 +185,17 @@ fun android.content.Context.share(t:String) {
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 if(!root) {
-                    Quiet("‹ Back",Modifier){g.back()}
+                    Quiet("‹ Back",id="back",Modifier){g.back()}
                     if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->"Player card";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";else->g.page.name.lowercase().title()},27,Modifier.weight(1f))
                 } else {
                     Art("Opening.png",Modifier.size(if(compactBar)80.dp else 104.dp,48.dp),"Throwing Wood")
                     if(compactBar) {
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),gap) {
-                            for(p in tabs)Act(p.name,Modifier,if(g.page==p)Gold else Paper){g.tab(p)}
+                            for(p in tabs)Act(p.name,"tab-"+p.name.lowercase(),Modifier,if(g.page==p)Gold else Paper){g.tab(p)}
                         }
                     }
                     if(!compactBar)Spacer(Modifier.weight(1f))
-                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",Modifier){g.push(Page.ACCOUNT)}}
+                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).clickable{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
                         Art("chip.png",Modifier.size(32.dp));Title(g.chips.optInt("balance").toString(),19)
                     }
@@ -220,7 +220,7 @@ fun android.content.Context.share(t:String) {
         // the gift card: over the home only, never a match, once nothing else is over it
         if(g.page==Page.PLAY && g.error.isBlank() && g.pendingPitch.isEmpty() && g.signed)
             g.giftView()?.let { GiftCard(g,it) }
-        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",Modifier,Gold){g.error=""}})
+        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",id="ok",Modifier,Gold){g.error=""}})
         if(g.pendingPitch.isNotEmpty()) {
             val pending=g.pendingPitch
             Confirm("Open link?","Leave the current pitch and open this Throwing Wood link?","Leave",{g.pendingPitch=""}) {
