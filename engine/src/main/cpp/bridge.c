@@ -3,6 +3,7 @@
 #include <jni.h>
 #include <stdint.h>
 #include <limits.h>
+#include <string.h>
 #include <time.h>
 #include "lua.h"
 #include "lualib.h"
@@ -24,10 +25,23 @@ static int push(JNIEnv *e, lua_State *L, jbyteArray a) {
     (*e)->ReleaseByteArrayElements(e, a, bytes, JNI_ABORT);
     return 1;
 }
+// The Lua error says where in the engine it failed ("session/api:88: ..."): keep its first
+// 240 bytes so a report can name the place. ThrowNew takes modified UTF-8, so anything but
+// printable ASCII becomes '?'.
 static void fail(JNIEnv *e, lua_State *L) {
+    char text[300] = "Kubb engine execution failed";
+    const char *why = lua_gettop(L) > 0 ? lua_tostring(L, -1) : NULL;
+    if (why) {
+        size_t n = strlen(why);
+        if (n > 240) n = 240;
+        memcpy(text + 28, ": ", 2);
+        memcpy(text + 30, why, n);
+        text[30 + n] = 0;
+        for (size_t i = 30; i < 30 + n; i++)
+            if ((unsigned char)text[i] < 0x20 || (unsigned char)text[i] > 0x7E) text[i] = '?';
+    }
     lua_settop(L, 0);
-    (*e)->ThrowNew(e, (*e)->FindClass(e, "java/lang/IllegalStateException"),
-                   "Kubb engine execution failed");
+    (*e)->ThrowNew(e, (*e)->FindClass(e, "java/lang/IllegalStateException"), text);
 }
 
 JNIEXPORT jlong JNICALL ENGINE(create)(JNIEnv *e, jobject self) {

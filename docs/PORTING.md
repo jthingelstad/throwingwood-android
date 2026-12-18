@@ -139,3 +139,14 @@ Release builds on physical devices can submit only the fixed screen and
 action counts in Counts.kt. The collector, three-minute batch and daily
 in-memory random ID follow the Apple analytics rules. No player or pitch
 values are accepted. Debug, emulator and instrumentation runs disable it.
+
+The same builds report the app's own errors as the Apple apps do: `POST
+/api/report` with `kind: "error"` and `client: "android"` (the web's API.md,
+"An error report from an app"). A caught error that is not a refusal, a
+network failure or a cancellation is sent with its type, message and the
+app's own `module/File.kt:line` frames, scrubbed of addresses' queries,
+pitch codes, tags, UUIDs and home folders. A JSON error sends only its type.
+A crash is written to a private file and sent at the next launch. Each
+distinct error goes once a launch, at most 5 a launch and 20 a UTC day,
+never retried, and only while versions.json's `features.errorReports` is not
+false. A Lua failure keeps the engine's error text, printable ASCII only.
