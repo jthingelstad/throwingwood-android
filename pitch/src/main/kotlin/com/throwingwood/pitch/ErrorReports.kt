@@ -158,8 +158,12 @@ class ErrorReporter(
     fun report(error: Throwable, engine: String? = null, mode: ErrorMode? = null) =
         worth(error) && report(ErrorReport.describe(error), ErrorReport.frames(error), engine, mode)
 
-    /** Reports a message (a crash kept from the last run, for one), within the caps. */
-    @Synchronized fun report(message: String, stack: List<String>, engine: String? = null, mode: ErrorMode? = null): Boolean {
+    /**
+     * Reports a message (a crash kept from the last run, for one), within the caps. A kept
+     * crash passes the version and build it happened on, which an update may have changed.
+     */
+    @Synchronized fun report(message: String, stack: List<String>, engine: String? = null, mode: ErrorMode? = null,
+                             version: String? = this.version, build: String? = this.build): Boolean {
         if (!allowed || !runCatching { isOn() }.getOrDefault(false)) return false
         val r = ErrorReport.make(message, stack, version, build, engine, mode) ?: return false
         if (r.key in sent || launchCount >= PER_LAUNCH) return false

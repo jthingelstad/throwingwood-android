@@ -29,7 +29,8 @@ object Crashes {
         override fun set(day: String, count: Int) { prefs.edit().putString("day", day).putInt("count", count).apply() }
     }
 
-    fun install(context: Context, mode: () -> ErrorMode) {
+    /** `version`, `build` and `engine` are this run's, kept with a crash for the next run to send. */
+    fun install(context: Context, version: String, build: String, engine: String, mode: () -> ErrorMode) {
         if (installed) return
         installed = true
         val file = File(context.noBackupFilesDir, FILE)
@@ -39,7 +40,8 @@ object Crashes {
                 val frames = ErrorReport.frames(error)
                 Log.e("ThrowingWood", "Crash ${error.javaClass.simpleName} " + frames.take(3).joinToString(" "))
                 val kept = obj("message" to ErrorReport.describe(error), "stack" to JSONArray(frames),
-                    "mode" to runCatching { mode().label }.getOrNull())
+                    "mode" to runCatching { mode().label }.getOrNull(),
+                    "version" to version, "build" to build, "engine" to engine)
                 val atomic = AtomicFile(file)
                 val out = atomic.startWrite()
                 try { out.write(kept.toString().encodeToByteArray()); atomic.finishWrite(out) }
@@ -50,7 +52,7 @@ object Crashes {
     }
 
     /** Sends the last run's crash, if one was kept, and forgets it whether or not it went. */
-    fun sendKept(context: Context, reports: ErrorReporter, engine: String) {
+    fun sendKept(context: Context, reports: ErrorReporter) {
         val file = File(context.noBackupFilesDir, FILE)
         if (!file.isFile) return
         val kept = runCatching { JSONObject(AtomicFile(file).readFully().decodeToString()) }.getOrNull()
@@ -58,6 +60,8 @@ object Crashes {
         if (kept == null) return
         val mode = ErrorMode.entries.find { it.label == kept.optString("mode") }
         val stack = kept.optJSONArray("stack")?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
-        reports.report("Crash " + kept.optString("message"), stack, engine, mode)
+        fun field(k: String) = kept.optString(k).ifBlank { null }
+        // the crashing run's version, build and engine, not this run's
+        reports.report("Crash " + kept.optString("message"), stack, field("engine"), mode, field("version"), field("build"))
     }
 }

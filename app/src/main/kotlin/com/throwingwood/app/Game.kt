@@ -123,7 +123,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         else->ErrorMode.OTHER
     }
     init {
-        Crashes.install(context) { errorMode() }
+        Crashes.install(context,BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE.toString(),engine.version) { errorMode() }
         if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             revision++
@@ -167,7 +167,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                         when(path) {
                             "versions.json" -> {
                                 if (data.optInt("schema")==1) versions=data
-                                Crashes.sendKept(context,reports,engine.version)
+                                Crashes.sendKept(context,reports)
                             }
                             "badges.json" -> definitions=data
                             "art/emotes/catalog.json" -> if (data.optInt("schemaVersion")==1) catalog=data
