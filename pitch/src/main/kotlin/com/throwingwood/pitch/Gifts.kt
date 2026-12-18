@@ -41,6 +41,9 @@ object Gifts {
     private fun text(g:JSONObject,k:String)=(g.opt(k) as? String) ?: ""
     private fun whole(g:JSONObject)=g.opt("chips").let { if(it is Int && it>0) it else if(it is Long && it in 1..Int.MAX_VALUE) it.toInt() else 0 }
 
+    /** A gift names an emote, so the card waits until the emote catalog has loaded. */
+    fun needsCatalog(gifts:List<JSONObject>)=gifts.any { text(it,"emote").isNotEmpty() }
+
     /** What the card shows: one gift with an emote the catalog knows is the emote card, one
      *  gift otherwise the chips card, more the list; null when there is nothing to show. The
      *  go button opens the Shop, or puts the emote in the favorites; GOT IT where neither can
