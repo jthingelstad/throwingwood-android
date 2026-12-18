@@ -89,6 +89,15 @@ class ErrorReportsTest {
         assertTrue(sent.single().getJSONObject("r").getString("stack").startsWith("pitch/ErrorReportsTest.kt:"))
     }
 
+    @Test fun keptCrashKeepsItsOwnVersion() {
+        val sent = mutableListOf<JSONObject>()
+        assertTrue(reporter(sent = sent).report("Crash X", emptyList(), "3.1.1", null, "3.1.0", "7"))
+        val r = sent.single().getJSONObject("r")
+        assertEquals("3.1.0", r.getString("version"))
+        assertEquals("7", r.getString("build"))
+        assertEquals("3.1.1", r.getString("engine"))
+    }
+
     @Test fun jsonErrorsSayOnlyTheirType() {
         assertEquals("JSONException", ErrorReport.describe(org.json.JSONException("Value Sneaky Name at 0")))
     }
