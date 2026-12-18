@@ -257,10 +257,10 @@ internal fun directoryAction(p:JSONObject):String {
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
         CardBox {
             for((key,values) in mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
-                "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"series" to listOf("1","3","5"))){
-                // a series under way plays on; the switch only hides the choice
-                if(key=="series" && !g.feature("bestOf")) continue
-                Label(if(key=="togo")"Throw for first" else if(key=="series")"Best of" else key)
+                "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"))){
+                // no Games row: every start is one game, as on the web and the iPhone
+                // (their HIDDEN_ROWS, since 2.1.2)
+                Label(if(key=="togo")"Throw for first" else key)
                 Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
                     r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
                 }

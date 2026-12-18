@@ -242,7 +242,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun home() {
         pitch?.leave(); pitch=null; display=false;session.abandon()
-        session.gate={true}; session.commit={_,_->}; session.held={}
+        session.gate={true}; session.allowed={true}; session.commit={_,_->}; session.held={}
         session.stroke.cancel(); bubble=null
         tab(Page.PLAY)
     }
@@ -450,7 +450,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                 lastMatch=r.n;earnedBefore=levelKeys();prize=obj()
                 if(!watch)counts.add(Event.START_ONLINE)
             }
-            session.gate=r::permission; session.commit=r::act; session.held=r::remember
+            session.gate=r::permission; session.allowed={ r.shown }; session.commit=r::act; session.held=r::remember
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
         }
