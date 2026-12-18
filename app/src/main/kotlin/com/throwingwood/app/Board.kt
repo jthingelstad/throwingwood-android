@@ -182,13 +182,18 @@ import kotlin.math.*
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
                 s.kind=="raise" -> {
                     val lying=n.items("lying")
+                    // AUTO first, so it stays in reach however many ends follow it (the
+                    // web's and the iPhone's AUTO: this kubb on the end the game chooses)
                     Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
+                        Act("Auto",Modifier.semantics {contentDescription="Auto. Stand this kubb on the end the game chooses"},Gold){
+                            s.act(obj("type" to "raise","at" to stamp()))
+                        }
                         lying.forEach {k-> k.items("choices").forEach { c->
-                            Act("${k.str("id")} · ${c.str("which")}",Modifier){
+                            Act("${k.str("id")} · ${c.str("which")}",Modifier.clearAndSetSemantics {
+                                contentDescription="Stand ${k.str("id")} on end ${c.str("which")}";role=Role.Button}){
                                 s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))
                             }
                         }}
-                        Act("Raise",Modifier,Gold){s.act(obj("type" to "raise","at" to stamp()))}
                     }
                 }
                 s.kind=="punish" -> Act("Tap field to place · Confirm",color=Gold){
@@ -211,7 +216,10 @@ import kotlin.math.*
 @NonSkippableComposable
 @Composable fun Speed(g:Game) {
     val s=g.session
-    Act("${s.speed}×",Modifier){s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+    // "1x" as the iPhone writes it: the display face has no ×
+    Act("${s.speed}x",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button}){
+        s.speed=if(s.speed==4)1 else s.speed*2;g.revision++
+    }
 }
 
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */

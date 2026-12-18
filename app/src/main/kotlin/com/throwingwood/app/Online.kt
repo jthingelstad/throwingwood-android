@@ -258,6 +258,8 @@ internal fun directoryAction(p:JSONObject):String {
         CardBox {
             for((key,values) in mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
                 "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"series" to listOf("1","3","5"))){
+                // a series under way plays on; the switch only hides the choice
+                if(key=="series" && !g.feature("bestOf")) continue
                 Label(if(key=="togo")"Throw for first" else if(key=="series")"Best of" else key)
                 Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
                     r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
