@@ -59,7 +59,9 @@ class Session(val engine: Engine) {
     val isCpu get() = need.optBoolean("cpu")
     val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true)
     val ready get() = local && !busy && (kind=="throw" || kind=="togo")
-    val busy get() = pending || playing || pause > 0
+    val busy get() = pending || playing || pause > 0 || skipping
+    /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
+    private var skipping = false
     var planning=false
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
@@ -110,7 +112,7 @@ class Session(val engine: Engine) {
         playback.clear()
         openedAt=android.os.SystemClock.uptimeMillis();sceneryTime=0.0
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
-        pending=false; playing=false; paused=false; pause=0.0; completed=false; replayDone=false
+        pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         when (mode) {
             Mode.REPLAY -> engine.call("replayLoad",args)
@@ -230,6 +232,13 @@ class Session(val engine: Engine) {
         if (!playing) refresh() else changed()
     }
     fun tick(seconds: Double) {
+        if (skipping) {
+            // a frame's slice, never the whole turn on the main thread: a long computer
+            // turn would stop the app answering touches (an ANR) in one call
+            val f=engine.call("advance",obj("budgetMs" to 12))
+            if (!f.optBoolean("inFlight")) skipped(f)
+            return
+        }
         if (paused) return
         if(playing || pause>0)playback.hits.tick(seconds)
         if (movingCamera) {
@@ -286,18 +295,26 @@ class Session(val engine: Engine) {
         if(busy)skip()
         else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
     }
-    fun abandon() { pending=false;playing=false;pause=0.0;stroke.cancel() }
+    fun abandon() { skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel() }
     fun skip() {
+        if (skipping) return
         dismissVerdict()
         if (pending) accept(engine.call("finish"))
         playing=false; pause=0.0
         if (isCpu && mode==Mode.BACKYARD) {
-            val r=engine.call("cpuPlay")
-            for (step in r.items("steps")) {
-                track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
-            }
-            checkpoint(null,engine.call("snapshotWithHash"))
+            val r=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
+            if (r.optBoolean("inFlight")) { skipping=true; changed(); return }
+            skipped(r)
+            return
         }
+        refresh()
+    }
+    private fun skipped(r: JSONObject) {
+        skipping=false
+        for (step in r.items("steps")) {
+            track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
+        }
+        checkpoint(null,engine.call("snapshotWithHash"))
         refresh()
     }
 }
