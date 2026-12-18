@@ -157,4 +157,47 @@ message the app cannot apply) is reported too. A crash is written to a
 private file, with its version, build and engine, and sent at the next launch. Each
 distinct error goes once a launch, at most 5 a launch and 20 a UTC day,
 never retried, and only while versions.json's `features.errorReports` is not
-false. A Lua failure keeps the engine's error text, printable ASCII only.
+false. A Lua failure keeps the engine's error text, printable ASCII only. The
+stack is at most 60 lines and 8000 characters, the whole report 200 KB.
+
+### Error reports, version 2
+
+A report carries `v: 2` and what leads to the cause (the web's API.md "An
+error report", "Version 2"; Jamie, 2026-12-18), ported from the web's
+`src/net/error-detail.js` and `src/net/crumbs.js` into
+`pitch/.../ErrorDetail.kt` with the web's own test cases:
+
+- `context`, the moment: time since launch, in the background or not, online,
+  the pitch connection, the screen, the board's phase and need, whose turn,
+  the turn, the actions so far, the computer's level, the scene, the settings
+  that change play, Android's version (`15`), the device's class (phone or
+  tablet, never its model), the window in dp, the density, the memory in use
+  and the last `onTrimMemory` warning (`ErrorMoment.kt`).
+- `crumbs`, the last 30 things that happened: screens (the counts' names, and
+  `/<page>` for the rest), buttons pressed (an `id` given in code on `Act`,
+  `Quiet`, `MenuRow` and `SmallAction`, never their words; a button without one
+  leaves no crumb), the engine's action types, counted actions, the pitch
+  connection, the app going to the background and back, the network and
+  memory warnings, and an earlier error's type. A name that is not a short
+  token, or is shaped like a pitch code, is dropped.
+- `game`, the session's trail (`Session.trail()`): solo from its track, online
+  from the snapshot when the match was installed here with every action since,
+  practice as its options and steps. Every team and player name becomes
+  `Team A` or `Player A1`, every player id `paa`, every member id `member1`;
+  a part that still holds a name is left out and listed in `cut`, and the
+  whole is at most 180 KB. A crash keeps the detail as it stood at the crash.
+  `ErrorReportsTest` on a device plays the placeholder start through its
+  actions on the native engine and reaches the placeholder snapshot's hash.
+
+Over 200 KB the game goes first, then the crumbs, then the stack. The api
+checks each part and drops one that is not as specified; the error is kept.
+
+The release is not minified (`isMinifyEnabled = false`), so its frames are
+the source's own `module/File.kt:line` and there is no R8 mapping to keep. If
+minify is ever turned on, keep each build's `mapping.txt` with its version
+and build number, as the iPhone app keeps its dSYMs, or the frames cannot be
+read.
+
+Play's Data safety answers are unchanged: diagnostics (crash logs and other
+diagnostic data), collected, not linked to the player, not shared, and none
+of it is a name, an id or anything typed.

@@ -41,7 +41,7 @@ import java.io.File
                         Copy("Win streak · ${g.chips.optInt("streak")}")
                     }
                 }
-                if(g.enabled("emotes"))Act("Emote shop",color=Gold){g.push(Page.SHOP)}
+                if(g.enabled("emotes"))Act("Emote shop",id="emote-shop",color=Gold){g.push(Page.SHOP)}
             }
             CardBox {
                 Title("Quick eight")
@@ -74,7 +74,7 @@ import java.io.File
                 Title(item.str("name"))
                 Copy(item.str("motion"))
                 key(attempt){Emote(g,item,"collection",true,Modifier.fillMaxWidth())}
-                Act("Preview again"){attempt++}
+                Act("Preview again",id="preview-again"){attempt++}
                 if(owned) {
                     val selected=id in fav
                     if(!selected && fav.size>=8) Copy("Remove a favorite to make room in your quick eight.")
@@ -82,7 +82,7 @@ import java.io.File
                         val next=if(selected) fav-id else fav+id
                         g.runTask{g.api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(next)));g.emotes=g.api.send("account/emotes")}
                     }
-                    if(selected && fav.first()!=id) Act("Move to front"){
+                    if(selected && fav.first()!=id) Act("Move to front",id="move-to-front"){
                         g.runTask {g.api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(listOf(id)+(fav-id))));g.emotes=g.api.send("account/emotes")}
                     }
                     Copy("Used ${g.emotes.child("used").optInt(id)} times")
@@ -156,7 +156,7 @@ import java.io.File
                     }
                 }
             }
-        }, confirmButton={Act("Done",Modifier,Gold){picked=null}})
+        }, confirmButton={Act("Done",id="done",Modifier,Gold){picked=null}})
     }
 }
 @Composable private fun Grid(g:Game,list:List<JSONObject>){

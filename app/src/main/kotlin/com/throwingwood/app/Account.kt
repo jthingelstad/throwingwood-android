@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
                 Line {
                     Art("Art/avatars/${g.face}-256.png",Modifier.size(40.dp))
                     Heading(g.guest,25,Modifier.weight(1f))
-                    Act("Shuffle",Modifier){g.guest=g.randomName();g.persist()}
+                    Act("Shuffle",id="shuffle",Modifier){g.guest=g.randomName();g.persist()}
                 }
                 Copy("A name we picked for you. Players see it on the pitch.",color=Muted,size=14)
                 HorizontalDivider(color=Ink.copy(.2f),thickness=2.dp)
@@ -48,19 +48,19 @@ import kotlinx.coroutines.withContext
             Copy("Easy swings slower. Hard has smaller targets.",color=Muted,size=14)
             SwitchRow("Reduce motion",g.reduced){g.reduced=it;g.persist()}
             SwitchRow("Left hand",g.left){g.left=it;g.persist()}
-            if(!g.signed && g.pitch==null)MenuRow("Sign in"){g.push(Page.ACCOUNT)}
-            if(g.signed)MenuRow("Pitch alerts"){g.push(Page.ALERTS)}
-            MenuRow("How to throw"){g.push(Page.GUIDE)}
-            MenuRow("Feedback"){g.push(Page.FEEDBACK)}
+            if(!g.signed && g.pitch==null)MenuRow("Sign in",id="sign-in"){g.push(Page.ACCOUNT)}
+            if(g.signed)MenuRow("Pitch alerts",id="pitch-alerts"){g.push(Page.ALERTS)}
+            MenuRow("How to throw",id="how-to-throw"){g.push(Page.GUIDE)}
+            MenuRow("Feedback",id="feedback"){g.push(Page.FEEDBACK)}
             if(g.local)Copy("Local play · services on this computer only",color=Muted)
-            else MenuRow("Privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
+            else MenuRow("Privacy",id="privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
         }
         Page.FEEDBACK -> {
             var msg by remember {mutableStateOf("")}
             Column(verticalArrangement=gap) {
                 Field("What happened?",msg,5){msg=it.take(1000)}
                 Copy("Please leave out personal details.")
-                Act("Send",color=Gold,enabled=msg.isNotBlank() && !g.busy) {
+                Act("Send",id="send",color=Gold,enabled=msg.isNotBlank() && !g.busy) {
                     val mode=if(g.pitch!=null)"pitch" else if(g.session.mode==Session.Mode.PRACTICE)"practice" else "solo"
                     g.runTask {
                         g.api.send("report","POST",obj("r" to obj("kind" to "feedback","mode" to mode,"text" to msg.trim(),"engine" to g.engine.version,"client" to "android")))
@@ -87,13 +87,13 @@ import kotlinx.coroutines.withContext
             Copy("Use the same email on every device to keep your chips, badges and pitches together.")
             Field("Email",email){email=it.trim()}
             Toggle("Send me Throwing Wood news",news){news=it}
-            Act("Email a code",color=Gold,enabled='@' in email && !g.busy) {
+            Act("Email a code",id="email-a-code",color=Gold,enabled='@' in email && !g.busy) {
                 g.runTask {g.api.send("account/start","POST",obj("email" to email,"newsletter" to news));sent=true}
             }
         } else {
             Copy("Enter the code sent to $email. Signing in ends your other session.")
             Field("Sign-in code",code){code=it.trim()}
-            Act("Sign in",color=Gold,enabled=code.isNotBlank() && !g.busy) {
+            Act("Sign in",id="sign-in",color=Gold,enabled=code.isNotBlank() && !g.busy) {
                 g.runTask {
                     val result=g.api.send("account/verify","POST",obj("email" to email,"code" to code))
                     if(result.optBoolean("made"))g.counts.add(Event.ACCOUNT)
@@ -103,7 +103,7 @@ import kotlinx.coroutines.withContext
                     if(g.card.length()==0) g.push(Page.EDIT)
                 }
             }
-            Act("Request a new code"){sent=false;code=""}
+            Act("Request a new code",id="request-a-new-code"){sent=false;code=""}
         }
     }
 }
@@ -117,7 +117,7 @@ import kotlinx.coroutines.withContext
     CardBox {
         Title("Player card")
         if(g.enabled("typedNames")) Field("Player name",name){name=it.take(36)} else Copy(name)
-        Act("Roll another name"){name=g.randomName()}
+        Act("Roll another name",id="roll-another-name"){name=g.randomName()}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             faces.forEach {f->
                 val id=f.str("id")
@@ -128,12 +128,12 @@ import kotlinx.coroutines.withContext
         if(city.has("name")) Act(city.str("name")+" · Remove"){city=obj()}
         else {
             Field("City (optional)",query){query=it}
-            Act("Find city",enabled=query.trim().length>=2){
+            Act("Find city",id="find-city",enabled=query.trim().length>=2){
                 g.runTask {results=g.api.send("places?q="+Uri.encode(query.trim())).items("places"); if(results.isEmpty())g.toast="No cities found."}
             }
             results.forEach { c->Act(c.str("name")+", "+c.str("region")+" "+c.str("country")){city=c;results=emptyList()} }
         }
-        Act("Save card",color=Gold,enabled=name.isNotBlank() && !g.busy){
+        Act("Save card",id="save-card",color=Gold,enabled=name.isNotBlank() && !g.busy){
             g.runTask {
                 val data=obj("name" to name.trim(),"king" to avatar,"city" to if(city.has("name")) city else JSONObject.NULL)
                 g.account=g.api.send("account/card","PUT",data).getJSONObject("account");g.back();g.loadRewards()
@@ -157,15 +157,15 @@ import kotlinx.coroutines.withContext
             Art("Art/avatars/${g.face}-256.png",Modifier.size(86.dp))
             Column(Modifier.weight(1f)) {Title(g.name);Copy(g.account.str("tag")+" "+g.card.child("city").str("name"))}
         }
-        Act("Edit player card",color=Gold){g.push(Page.EDIT)}
-        Act("Share card"){ctx.share(g.tagLink(g.account.str("tag")))}
-        Act("Your games"){g.runTask{g.games=g.api.send("account/games");g.push(Page.GAMES)}}
-        Act("Pitch alerts"){g.push(Page.ALERTS)}
+        Act("Edit player card",id="edit-player-card",color=Gold){g.push(Page.EDIT)}
+        Act("Share card",id="share-card"){ctx.share(g.tagLink(g.account.str("tag")))}
+        Act("Your games",id="your-games"){g.runTask{g.games=g.api.send("account/games");g.push(Page.GAMES)}}
+        Act("Pitch alerts",id="pitch-alerts"){g.push(Page.ALERTS)}
     }
     CardBox {
         Title("Sign in on TV")
         Field("TV code",tv){tv=it.uppercase().trim()}
-        Act("Confirm TV",enabled=tv.isNotEmpty()){confirm="Confirm TV"}
+        Act("Confirm TV",id="confirm-tv",enabled=tv.isNotEmpty()){confirm="Confirm TV"}
     }
     CardBox {
         Title("Account")
@@ -173,10 +173,10 @@ import kotlinx.coroutines.withContext
         Toggle("Throwing Wood news",g.account.optBoolean("newsletter")) {
             g.runTask {g.account=g.api.send("account/newsletter","PUT",obj("on" to it)).getJSONObject("account")}
         }
-        Act("Export account"){export.launch("throwing-wood.json")}
-        Act("Sign out"){confirm="Sign out"}
-        Act("Sign out everywhere"){confirm="Sign out everywhere"}
-        Act("Delete account",color=Red){confirm="Delete account"}
+        Act("Export account",id="export-account"){export.launch("throwing-wood.json")}
+        Act("Sign out",id="sign-out"){confirm="Sign out"}
+        Act("Sign out everywhere",id="sign-out-everywhere"){confirm="Sign out everywhere"}
+        Act("Delete account",id="delete-account",color=Red){confirm="Delete account"}
     }
     if(confirm.isNotEmpty()) {
         val action=confirm

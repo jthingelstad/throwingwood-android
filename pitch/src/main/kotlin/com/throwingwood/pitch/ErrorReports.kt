@@ -13,8 +13,11 @@ import java.util.concurrent.TimeUnit
 // report` with `kind: "error"` (the web's backend/api/API.md "An error report from an
 // app"). Each distinct error once a launch, at most 5 a launch and 20 a UTC day on the
 // device, never retried, from a release device build alone (never a test run), and only
-// while versions.json's `features.errorReports` is not false. Nothing of the player's
-// goes: no name, member id, pitch code, device model, OS version, locale or anything typed.
+// while versions.json's `features.errorReports` is not false. Version 2 adds what leads to
+// the cause (ErrorDetail.kt): the moment's `context`, the last `crumbs` and the `game` with
+// every name a placeholder; over REPORT_BYTES the game goes first, then the crumbs, then the
+// stack. Nothing of the player's goes: no name, member id, pitch code, device model, locale
+// or anything typed (the OS's version only as `context.osVersion`).
 
 /** Where in the app an error happened (the API's `mode`). */
 enum class ErrorMode { HOME, PRACTICE, SOLO, WATCH, PITCH, OBSERVE, SETTINGS, OTHER;
@@ -23,7 +26,8 @@ enum class ErrorMode { HOME, PRACTICE, SOLO, WATCH, PITCH, OBSERVE, SETTINGS, OT
 
 /** One report's `r`: the API's fields for an app, and no others. */
 class ErrorReport private constructor(val message: String, val stack: List<String>, val version: String?,
-                                      val build: String?, val engine: String?, val mode: ErrorMode?) {
+                                      val build: String?, val engine: String?, val mode: ErrorMode?,
+                                      val detail: JSONObject? = null) {
     /** What makes two reports the same error: its source, message and first frame. */
     val key get() = listOf("error", message, stack.firstOrNull().orEmpty()).joinToString("\n")
 
@@ -36,20 +40,33 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
         r.put("client", CLIENT)
         mode?.let { r.put("mode", it.label) }
         r.put("os", CLIENT)
-        return obj("r" to r)
+        if (detail != null) {
+            r.put("v", ErrorDetail.VERSION)
+            for (k in listOf("context", "crumbs", "game")) detail.opt(k)?.let { r.put(k, it) }
+        }
+        // over the limit: the game goes first, then the crumbs, then the stack
+        var body = obj("r" to r)
+        for (k in listOf("game", "crumbs", "stack")) {
+            if (body.toString().encodeToByteArray().size <= REPORT_BYTES) break
+            r.remove(k)
+            body = obj("r" to r)
+        }
+        return body
     }
 
     companion object {
         const val CLIENT = "android"
         const val MESSAGE_MAX = 300
-        const val STACK_LINES = 20
-        const val STACK_MAX = 3000
+        const val STACK_LINES = 60
+        const val STACK_MAX = 8000
+        /** A whole report, as UTF-8 JSON (the web's ERROR_LIMITS.bytes). */
+        const val REPORT_BYTES = 200 * 1024
         private val VERSION = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
         private val BUILD = Regex("[0-9]{1,6}")
 
         /** The report, or null for a message that is blank once scrubbed. */
         fun make(message: String, stack: List<String>, version: String?, build: String?, engine: String?,
-                 mode: ErrorMode?): ErrorReport? {
+                 mode: ErrorMode?, detail: JSONObject? = null): ErrorReport? {
             val text = ErrorScrub.message(message).trim().let { it.take(it.offsetByCodePoints(0, minOf(MESSAGE_MAX, it.codePointCount(0, it.length)))) }
             if (text.isEmpty()) return null
             val frames = mutableListOf<String>()
@@ -62,7 +79,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
                 frames += f
             }
             return ErrorReport(text, frames, version?.takeIf(VERSION::matches), build?.takeIf(BUILD::matches),
-                engine?.takeIf(VERSION::matches), mode)
+                engine?.takeIf(VERSION::matches), mode, detail)
         }
 
         /**
@@ -151,6 +168,11 @@ class ErrorReporter(
 ) {
     /** versions.json's `features.errorReports`, asked at each report. */
     @Volatile var isOn: () -> Boolean = { true }
+    /**
+     * Version 2's detail for a report made now: { context?, crumbs?, game? }
+     * ([Crumbs.detail]). Null sends a version 1 report.
+     */
+    @Volatile var detail: (() -> JSONObject?)? = null
     private val sent = mutableSetOf<String>()
     private var launchCount = 0
 
@@ -160,13 +182,17 @@ class ErrorReporter(
 
     /**
      * Reports a message (a crash kept from the last run, for one), within the caps. A kept
-     * crash passes the version and build it happened on, which an update may have changed.
+     * crash passes the version and build it happened on, which an update may have changed,
+     * and the detail kept at the crash ([kept]), not this run's.
      */
     @Synchronized fun report(message: String, stack: List<String>, engine: String? = null, mode: ErrorMode? = null,
-                             version: String? = this.version, build: String? = this.build): Boolean {
+                             version: String? = this.version, build: String? = this.build,
+                             kept: JSONObject? = null): Boolean {
         if (!allowed || !runCatching { isOn() }.getOrDefault(false)) return false
-        val r = ErrorReport.make(message, stack, version, build, engine, mode) ?: return false
-        if (r.key in sent || launchCount >= PER_LAUNCH) return false
+        if (ErrorReport.make(message, stack, version, build, engine, mode)?.key.let { it == null || it in sent }) return false
+        if (launchCount >= PER_LAUNCH) return false
+        val detail = kept ?: detail?.let { runCatching { it() }.getOrNull() ?: JSONObject() }
+        val r = ErrorReport.make(message, stack, version, build, engine, mode, detail) ?: return false
         val day = utcDay(now())
         val today = if (tally.day() == day) tally.count() else 0
         if (today >= PER_DAY) return false

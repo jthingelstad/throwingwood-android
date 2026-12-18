@@ -72,7 +72,7 @@ suspend fun Game.disablePush() {
         watching.items("watching").forEach {p->
             Line {
                 Copy(p.label(),Modifier.weight(1f))
-                Act("Unfollow",Modifier){g.runTask{g.api.send("account/watch/${p.str("code")}","DELETE");reload()}}
+                Act("Unfollow",id="unfollow",Modifier){g.runTask{g.api.send("account/watch/${p.str("code")}","DELETE");reload()}}
             }
         }
     }

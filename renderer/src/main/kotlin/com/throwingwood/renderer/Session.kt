@@ -90,6 +90,46 @@ class Session(val engine: Engine) {
     var cursor: JSONObject? = null
     var track = JSONObject()
         private set
+    /** The computer's level, from a new solo match's options (its snapshot does not keep it). */
+    var computer: String? = null
+        private set
+    /** Each action the engine applies, by its type: an error report's breadcrumb. */
+    var acted: (String) -> Unit = {}
+    /** Online and practice: what an error report replays from (see [trail]). */
+    private var reportTrail: JSONObject? = null
+    /**
+     * What an error report replays from, as the web's game.trail: a match's { kind: "match",
+     * start, actions, now } (solo from [track]; online from the snapshot when the match was
+     * installed here, with every action since) or practice's { kind: "practice", opts, ops }.
+     * Null for a replay. The snapshots are the ones already taken: reading it calls no Lua.
+     */
+    fun trail(): JSONObject? = when (mode) {
+        Mode.BACKYARD -> if (!track.has("start")) null else obj("kind" to "match", "start" to track.str("start"),
+            "actions" to JSONArray(track.optJSONArray("log")?.objects()?.map { it.opt("a") }.orEmpty()),
+            "now" to track.str("snap").ifEmpty { null })
+        Mode.ONLINE, Mode.PRACTICE -> reportTrail
+        Mode.REPLAY -> null
+    }
+    /** The board's phase, as the web's: aim, play, raise, punish, over, wait or idle. */
+    val phase get() = when {
+        skipping || pending || playing -> "play"
+        pause > 0 -> "wait"
+        kind == "over" || kind == "raise" || kind == "punish" -> kind
+        kind == "throw" || kind == "togo" -> "aim"
+        else -> "idle"
+    }
+    private fun tracked(action: JSONObject, snap: String?) {
+        acted(action.str("type"))
+        val t = reportTrail ?: return
+        if (t.str("kind") == "practice") {
+            val ops = t.getJSONArray("ops").put(action)
+            // one more than an error report keeps, so it says the oldest were left out
+            if (ops.length() > OPS_KEPT) ops.remove(0)
+        } else {
+            t.getJSONArray("actions").put(action)
+            t.put("now", snap)
+        }
+    }
     private var pause = 0.0
     private var elapsed = 0.0
     private var pending = false
@@ -118,6 +158,8 @@ class Session(val engine: Engine) {
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
+        reportTrail=null
+        computer=args.str("computer").ifEmpty { null }
         when (mode) {
             Mode.REPLAY -> engine.call("replayLoad",args)
             Mode.ONLINE -> Unit
@@ -135,9 +177,15 @@ class Session(val engine: Engine) {
                     checkpoint(null,start)
                 }
             }
-            Mode.PRACTICE -> engine.call("new",args.put("mode","practice").apply {
-                if (level!="standard") put("throw",level)
-            })
+            Mode.PRACTICE -> {
+                engine.call("new",args.put("mode","practice").apply {
+                    if (level!="standard") put("throw",level)
+                })
+                reportTrail=obj("kind" to "practice","opts" to JSONObject(args.toString()),"ops" to JSONArray())
+            }
+        }
+        if (mode == Mode.ONLINE) runCatching { engine.call("snapshotWithHash").str("snap") }.getOrNull()?.let {
+            reportTrail=obj("kind" to "match","start" to it,"actions" to JSONArray(),"now" to it)
         }
         if (mode != Mode.ONLINE) {
             engine.call("setWide",obj())
@@ -201,10 +249,11 @@ class Session(val engine: Engine) {
             if (isCpu) changed()
         }
     }
-    fun remote(f: JSONObject) {
+    /** Another device's action, applied: its result, and the action for the report's trail. */
+    fun remote(f: JSONObject, action: JSONObject? = null) {
         playback.clear()
         elapsed=0.0; previousTime=-1.0
-        accept(f, remote=true)
+        accept(f, action, remote=true)
     }
     private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false) {
         pending=false
@@ -217,11 +266,15 @@ class Session(val engine: Engine) {
             return
         }
         val a=f.optJSONObject("action") ?: action
-        if (a!=null && !remote) when(mode) {
-            Mode.BACKYARD -> checkpoint(a,engine.call("snapshotWithHash"))
-            Mode.ONLINE -> commit(a,engine.call("snapshotWithHash"))
-            else -> Unit
-        }
+        if (a!=null && mode!=Mode.REPLAY) {
+            val snap=if (mode==Mode.BACKYARD && !remote || mode==Mode.ONLINE) engine.call("snapshotWithHash") else null
+            if (!remote) when(mode) {
+                Mode.BACKYARD -> checkpoint(a,snap!!)
+                Mode.ONLINE -> commit(a,snap!!)
+                else -> Unit
+            }
+            tracked(a,snap?.str("snap"))
+        } else if (a!=null) acted(a.str("type"))
         if (mode==Mode.REPLAY) {
             val replay=f.child("replay")
             require(!replay.optBoolean("differs")) { "Replay differs" }
@@ -317,8 +370,14 @@ class Session(val engine: Engine) {
         skipping=false
         for (step in r.items("steps")) {
             track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
+            acted(step.getJSONObject("a").str("type"))
         }
         checkpoint(null,engine.call("snapshotWithHash"))
         refresh()
+    }
+
+    companion object {
+        /** Practice steps kept for a report: one more than it carries (ErrorDetail.OPS). */
+        const val OPS_KEPT = 2001
     }
 }

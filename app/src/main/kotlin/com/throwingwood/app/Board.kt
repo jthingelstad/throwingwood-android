@@ -163,20 +163,20 @@ import kotlin.math.*
         if(g.page==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
             Row(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
                 .padding(bottom=if(wide)6.dp else 74.dp),gap) {
-                Act("Skip",Modifier.width(108.dp)){g.runTask{s.skip()}}
+                Act("Skip",id="skip",Modifier.width(108.dp)){g.runTask{s.skip()}}
                 if(s.isCpu)Speed(g)
             }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
             when {
                 s.mode==Session.Mode.REPLAY -> Line {
-                    Act(if(s.replayDone && !s.busy)"Again" else if(s.paused)"Play" else "Pause",Modifier.weight(1f),Gold) {
+                    Act(if(s.replayDone && !s.busy)"Again" else if(s.paused)"Play" else "Pause","replay-play",Modifier.weight(1f),Gold) {
                         if(s.replayDone && !s.busy) g.replay() else {s.paused=!s.paused;g.revision++}
                     }
                     Speed(g)
-                    Act("Back",Modifier,enabled=!s.busy){s.replayBack()}
-                    Act("Next",Modifier){s.replayNext()}
-                    Act("Done",Modifier){g.runTask{g.finishReplay()}}
+                    Act("Back",id="back",Modifier,enabled=!s.busy){s.replayBack()}
+                    Act("Next",id="next",Modifier){s.replayNext()}
+                    Act("Done",id="done",Modifier){g.runTask{g.finishReplay()}}
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
@@ -185,19 +185,19 @@ import kotlin.math.*
                     // AUTO first, so it stays in reach however many ends follow it (the
                     // web's and the iPhone's AUTO: this kubb on the end the game chooses)
                     Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
-                        Act("Auto",Modifier.semantics {contentDescription="Auto. Stand this kubb on the end the game chooses"},Gold){
+                        Act("Auto",id="auto",Modifier.semantics {contentDescription="Auto. Stand this kubb on the end the game chooses"},Gold){
                             s.act(obj("type" to "raise","at" to stamp()))
                         }
                         lying.forEach {k-> k.items("choices").forEach { c->
                             val stand={s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))}
                             // TalkBack hears the whole choice and can still press it
-                            Act("${k.str("id")} · ${c.str("which")}",Modifier.clearAndSetSemantics {
+                            Act("${k.str("id")} · ${c.str("which")}",mod=Modifier.clearAndSetSemantics {
                                 contentDescription="Stand ${k.str("id")} on end ${c.str("which")}";role=Role.Button
                                 onClick {stand();true}}){stand()}
                         }}
                     }
                 }
-                s.kind=="punish" -> Act("Tap field to place · Confirm",color=Gold){
+                s.kind=="punish" -> Act("Tap field to place · Confirm",id="tap-field-to-place-confirm",color=Gold){
                     s.cursor?.let {s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),"frame" to n.opt("frame"),"at" to stamp()))}
                 }
             }
@@ -219,7 +219,7 @@ import kotlin.math.*
     val s=g.session
     // "1x" as the iPhone writes it: the display face has no ×
     val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
-    Act("${s.speed}x",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button
+    Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button
         onClick {faster();true}}){faster()}
 }
 

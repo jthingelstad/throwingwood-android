@@ -27,6 +27,8 @@ class Counts(private val enabled:Boolean,private val version:String) {
     private val http by lazy {OkHttpClient.Builder().callTimeout(10,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).build()}
     fun add(event:Event) {
+        // an error report's breadcrumb: the counted action's name (its screens are crumbs of their own)
+        if(!event.label.startsWith("/"))Crumbs.add("count",event.label)
         if(!enabled)return
         val today=System.currentTimeMillis()/86400000
         if(day!=today){flush();day=today;client=UUID.randomUUID().toString()}

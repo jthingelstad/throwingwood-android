@@ -104,7 +104,7 @@ class GameTest {
                 assertEquals("A",r.playingSide)
                 watch.connect()
                 var seen=false
-                watch.onMove={seen=true}
+                watch.onMove={_,_->seen=true}
                 waitFor("watch"){watch.n==1}
                 assertNull(watch.playingSide)
                 s.throwOnce()

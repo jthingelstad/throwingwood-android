@@ -23,6 +23,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.ImageView
 import com.github.penfeizhou.animation.apng.APNGDrawable
 import kotlin.math.pow
+import com.throwingwood.pitch.Crumbs
 
 internal data class Skin(
     val ink:Color=Color(0xff16130f),val paper:Color=Color(0xfff7f0de),val gold:Color=Color(0xfff2b705),
@@ -62,13 +63,17 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     val shape=RoundedCornerShape(r.dp)
     return clip(shape).background(bg).border(weight.dp,Ink,shape)
 }
-@Composable internal fun Modifier.press(enabled:Boolean=true,onClick:()->Unit):Modifier {
+/** A button. `id` names it in code for an error report's breadcrumb (the web's data-test), never its words. */
+@Composable internal fun Modifier.press(enabled:Boolean=true,id:String?=null,onClick:()->Unit):Modifier {
     val source=remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val down=pressed && !LocalStill.current
     val y by animateFloatAsState(if(down)2f else 0f,tween(75),label="Press")
     return graphicsLayer {translationX=y*density;translationY=y*density}
-        .clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button,onClick=onClick)
+        .clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
+            if(id!=null) Crumbs.add("tap",id)
+            onClick()
+        }
 }
 @Composable fun Heading(t:String,size:Int=32,modifier:Modifier=Modifier,color:Color=Ink) {
     Text(t,modifier,fontFamily=Head,fontSize=size.sp,lineHeight=(size+3).sp,color=color)
@@ -86,13 +91,13 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Text(t,Modifier.fillMaxWidth(),color=Paper,style=style)
     }
 }
-@Composable fun Quiet(t:String,modifier:Modifier=Modifier,enabled:Boolean=true,action:()->Unit) {
-    Box(modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,action),Alignment.Center) {
+@Composable fun Quiet(t:String,id:String?=null,modifier:Modifier=Modifier,enabled:Boolean=true,action:()->Unit) {
+    Box(modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,id,action),Alignment.Center) {
         Text(t.uppercase(),fontFamily=Head,fontSize=19.sp,color=Ink.copy(if(enabled)1f else .55f),textDecoration=TextDecoration.Underline)
     }
 }
-@Composable fun MenuRow(t:String,action:()->Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min=50.dp).press(onClick=action).outline(Paper).padding(15.dp,9.dp),
+@Composable fun MenuRow(t:String,id:String?=null,action:()->Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min=50.dp).press(id=id,onClick=action).outline(Paper).padding(15.dp,9.dp),
         Alignment.CenterStart) {Strong(t,size=17)}
 }
 @Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,change:(String)->Unit) {

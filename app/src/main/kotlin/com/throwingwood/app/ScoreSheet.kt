@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
             fontSize=14.sp,lineHeight=16.sp,color=Ink)
     }
     SwitchRow("Show positions",positions){positions=it}
-    Act("Share score sheet",Modifier){ctx.share(full)}
+    Act("Share score sheet",id="share-score-sheet",Modifier){ctx.share(full)}
 }
 
 @Composable internal fun SheetActions(g:Game) {
@@ -48,11 +48,11 @@ import kotlinx.coroutines.withContext
         }
     }
     Line {
-        Act(if(copied)"Copied" else "Copy",Modifier.weight(1.2f)){
+        Act(if(copied)"Copied" else "Copy","copy",Modifier.weight(1.2f)){
             ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Score sheet",full))
             copied=true
         }
-        Act("Save",Modifier.weight(1f)){save.launch(g.sheet.str("name","game.txt"))}
-        Act("Back",Modifier.weight(1f),Gold){g.back()}
+        Act("Save",id="save",Modifier.weight(1f)){save.launch(g.sheet.str("name","game.txt"))}
+        Act("Back",id="back",Modifier.weight(1f),Gold){g.back()}
     }
 }

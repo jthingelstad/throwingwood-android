@@ -43,7 +43,7 @@ import kotlin.random.Random
                     Act((if(game.str("kind")=="watched") "Watched" else if(game.isNull("won"))"Played" else if(game.optBoolean("won"))"Won" else "Lost")+" · $title $tag",enabled=tag.isNotEmpty()){g.byTag(tag)}
                 }
                 val next=g.games.str("next")
-                if(next.isNotEmpty()) Act("More games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
+                if(next.isNotEmpty()) Act("More games",id="more-games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
             }
         }
         else->Unit
@@ -58,7 +58,7 @@ import kotlin.random.Random
             if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else g.error="No location yet. Try setting your city on your player card."
         } else g.error="Allow approximate location or set a city on your player card."
     }
-    Act("Use approximate location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
+    Act("Use approximate location",id="use-approximate-location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
 }
 @Composable fun Directory(g:Game) {
     var query by remember {mutableStateOf("")}
@@ -66,7 +66,7 @@ import kotlin.random.Random
     var coords by remember {mutableStateOf("")}
     val filters=listOf("all","playing","need")+(if(g.signed)listOf("yours","following","played") else emptyList())+listOf("near","new","house")
     fun load(cursor:String=""){g.listPitches(filter,query.trim(),cursor,if(filter=="near")coords else "")}
-    Line { PopTitle("Pitches",43,Modifier.weight(1f));Act("New pitch",Modifier){g.push(Page.MAKE)} }
+    Line { PopTitle("Pitches",43,Modifier.weight(1f));Act("New pitch",id="new-pitch",Modifier){g.push(Page.MAKE)} }
     CardBox {
         Field("Name, code or #tag",query){query=it.take(40)}
         Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
@@ -80,7 +80,7 @@ import kotlin.random.Random
             }
         }
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
-        if(query.isNotBlank()) Act("Find",color=Gold) {
+        if(query.isNotBlank()) Act("Find",id="find",color=Gold) {
             g.findPitch(query,filter,if(filter=="near")coords else "")
         }
         HorizontalDivider(thickness=3.dp,color=Ink)
@@ -103,8 +103,8 @@ import kotlin.random.Random
                 if(action=="OPEN") open() else enter(action=="WATCH")
             }
         }
-        if(g.pitches.str("next")!="") Act("More"){load(g.pitches.str("next"))}
-        Act("Refresh"){load()}
+        if(g.pitches.str("next")!="") Act("More",id="more"){load(g.pitches.str("next"))}
+        Act("Refresh",id="refresh"){load()}
     }
 }
 // The iPhone directory separates the row (pitch card) from its live action.
@@ -135,7 +135,7 @@ internal fun directoryAction(p:JSONObject):String {
     var pin by g::draftPin
     var point by remember {mutableStateOf(g.card.child("city"))}
     Banner(scene,g.sceneName(scene))
-    Act("Change scene"){g.chooseScene {g.draftScene=it}}
+    Act("Change scene",id="change-scene"){g.chooseScene {g.draftScene=it}}
     CardBox {
         Field("Pitch name (optional)",title){title=it.take(40)}
         if(g.signed) Choice("Who can join?",mode,listOf("open","invite","nearby","quick")){mode=it}
@@ -146,7 +146,7 @@ internal fun directoryAction(p:JSONObject):String {
         }
         if(mode=="quick") Copy("Quick Pitch · today only. Send friends the link to play.")
         else Field("Four-digit PIN (optional)",pin){pin=it.filter(Char::isDigit).take(4)}
-        Act("Make pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
+        Act("Make pitch",id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
             g.runTask {
                 val quick=mode=="quick"
                 val data=obj("name" to if(title.isBlank())JSONObject.NULL else title.trim(),"scene" to scene,
@@ -178,21 +178,21 @@ internal fun directoryAction(p:JSONObject):String {
         if(code.isBlank()) { Copy("An invitation is needed to join this pitch.");return@CardBox }
         if(p.optBoolean("pin")) Field("Pitch PIN",pin){pin=it.take(4)}
         if(p.isNull("faded") || p.opt("faded")==false || p.optBoolean("house")) Line {
-            Act("Join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
-            Act("Watch",Modifier.weight(1f)){g.join(code,true,pin)}
+            Act("Join",id="join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
+            Act("Watch",id="watch",Modifier.weight(1f)){g.join(code,true,pin)}
         }
-        Act("Invite"){ctx.share("https://play.throwingwood.com/p/$code")}
+        Act("Invite",id="invite"){ctx.share("https://play.throwingwood.com/p/$code")}
         if(g.signed) Act(if(follow)"Unfollow" else "Follow"){g.runTask{
             g.api.send("account/watch/$code",if(follow)"DELETE" else "PUT");follow=!follow
         }}
-        Act("Who played here"){g.runTask {players=g.api.send("pitch/$code/players?sort=games")}}
+        Act("Who played here",id="who-played-here"){g.runTask {players=g.api.send("pitch/$code/players?sort=games")}}
         if(players.has("total")) Copy("${players.optInt("total")} players")
         players.items("players").forEach {u->Act(u.label()+" · "+u.optInt("games"),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
-        if(p.optInt("games")>0) Act("Watch last game"){g.fetchReplay(code)}
+        if(p.optInt("games")>0) Act("Watch last game",id="watch-last-game"){g.fetchReplay(code)}
         if(owner) {
-            if(!p.isNull("faded"))Act("Open again"){g.runTask{g.detail=g.api.send("pitch/$code/open-again","POST").child("pitch")}}
-            Act("Change scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
-            Act("Pull up stakes",color=Red){remove=true}
+            if(!p.isNull("faded"))Act("Open again",id="open-again"){g.runTask{g.detail=g.api.send("pitch/$code/open-again","POST").child("pitch")}}
+            Act("Change scene",id="change-scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
+            Act("Pull up stakes",id="pull-up-stakes",color=Red){remove=true}
         }
     }
     if(remove)Confirm("Pull up stakes?","This removes the pitch from the directory.","Remove",{remove=false}){
@@ -216,13 +216,13 @@ internal fun directoryAction(p:JSONObject):String {
         "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})
     Strong(facts.joinToString(" · "),Modifier.outline(Paper,20).padding(13.dp,7.dp))
     if(r.status.isNotBlank()) Copy(r.status)
-    if(!r.connected) { Act("Reconnect"){r.connect()};return }
+    if(!r.connected) { Act("Reconnect",id="reconnect"){r.connect()};return }
 
     val play=r.canWrite
     CardBox {
         Line {
             Copy("${g.sceneName(scene)} · ${people.size} here",Modifier.weight(1f))
-            Act("Invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
+            Act("Invite",id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
         }
         if(!r.observer) Copy("Tap a seat to play")
         for(side in listOf("A","B")){
@@ -239,21 +239,21 @@ internal fun directoryAction(p:JSONObject):String {
                     Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png",Modifier.size(40.dp))
                     Strong(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "",Modifier.weight(1f))
                     if(bot.length()>0 && r.mine) {
-                        if(houseLevel.isEmpty()) Act(level,Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
-                        Act("−",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
+                        if(houseLevel.isEmpty()) Act(level,"computer-level",Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
+                        Act("−","remove-computer",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
                     }
                 }
             }
             if(!r.observer) Line {
-                if(r.you !in teams.strings(side))Act("Tap to sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
-                if(r.mine && g.enabled("bots"))Act("+ Bot",Modifier.weight(1f),Paper,play){
+                if(r.you !in teams.strings(side))Act("Tap to sit",id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
+                if(r.mine && g.enabled("bots"))Act("+ Bot",id="bot",Modifier.weight(1f),Paper,play){
                     r.edit("addComputer",obj("side" to side,"level" to houseLevel.ifEmpty{"club"},"seed" to Random.nextInt(Int.MAX_VALUE)))
                 }
             }
         }
     }
     if(r.mine) {
-        Act("Play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
+        Act("Play",id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
         CardBox {
             for((key,values) in mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
@@ -267,7 +267,7 @@ internal fun directoryAction(p:JSONObject):String {
             }
         }
     } else Strong("The host starts the game.",Modifier.outline(Paper,20).padding(12.dp))
-    Act("Leave pitch"){g.home()}
+    Act("Leave pitch",id="leave-pitch"){g.home()}
 }
 @Composable fun Lookup(g:Game) {
     val result=g.lookup
@@ -287,9 +287,9 @@ internal fun directoryAction(p:JSONObject):String {
         } else {
             Copy(p.child("pitch").label())
             p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
-            if(result.isNull("replay")) Copy("Replay unavailable") else Act("Watch replay",color=Gold){g.runTask{g.watch(result.child("replay"))}}
+            if(result.isNull("replay")) Copy("Replay unavailable") else Act("Watch replay",id="watch-replay",color=Gold){g.runTask{g.watch(result.child("replay"))}}
         }
-        Act("Share"){ctx.share(g.tagLink(result.str("tag")))}
+        Act("Share",id="share"){ctx.share(g.tagLink(result.str("tag")))}
     }
 }
 fun Game.watch(r:JSONObject) {
