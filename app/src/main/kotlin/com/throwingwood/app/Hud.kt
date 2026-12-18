@@ -98,7 +98,9 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             }
         }
         if(s.kind=="over")return@Column
-        if(!practice)Box(Modifier.background(DarkPlate,Round).padding(11.dp,4.dp)){Title(label,15,skin.plateText)}
+        if(!practice)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
+            Title(label,15,if(skin.dark)Paper else skin.plateText)
+        }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
                 if(practice && aiming) {
@@ -228,6 +230,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val hint:@Composable (Modifier)->Unit={m->
         val words=if(!running && last.isNotBlank())last else phase.name
         Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
+            .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
             .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {open("");press(it.eventTime/1000.0)};true },Alignment.Center){
             Title(words,if(words.length>9)15 else if(wide)19 else 18,if(running)skin.onGold else Ink)
