@@ -129,9 +129,14 @@ fun EndCard(g:Game) {
                         if(g.feature("share"))Act("Share",Modifier.weight(1f)) {g.shareGame(ctx)}
                     }
                 } else {
-                    if(pitch.mine) Act("Lobby",color=Gold) {
-                        pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner))
-                    }
+                    // PLAY AGAIN and LOBBY are every player's (engine 1.13.1): AGAIN asks the
+                    // host to start the next match at once, as on the web and the iPhone
+                    if(!pitch.observer) {
+                        Act("Play again",color=Gold) {
+                            pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner,"again" to true))
+                        }
+                        Act("Lobby") { pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner)) }
+                    } else Copy("The players start the next game.")
                     Act("Share game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
                 }
                 Act("Home") {g.home()}

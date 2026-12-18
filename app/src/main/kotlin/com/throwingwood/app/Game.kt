@@ -461,6 +461,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             }
         }
         r.onMove={ session.stroke.cancel();session.remote(it) }
+        r.startAgain={ runTask { r.start(stamp()) } }
         r.onEmote=::showEmote
         counts.add(when{make->Event.CREATED;watch->Event.WATCHED;else->Event.JOINED})
         tab(Page.LOBBY)
