@@ -177,7 +177,7 @@ import java.io.File
         }
     }}
 }
-@Composable private fun Still(g:Game,path:String,desc:String?) {
+@Composable internal fun Still(g:Game,path:String,desc:String?) {
     val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,path) {
         value=runCatching {
             val file=g.api.file(g.art,"art/emotes/$path")

@@ -217,6 +217,9 @@ fun android.content.Context.share(t:String) {
             }
             if(root && !compactBar) HomeBar(g,tabs)
         }
+        // the gift card: over the home only, never a match, once nothing else is over it
+        if(g.page==Page.PLAY && g.error.isBlank() && g.pendingPitch.isEmpty() && g.signed)
+            g.giftView()?.let { GiftCard(g,it) }
         if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",Modifier,Gold){g.error=""}})
         if(g.pendingPitch.isNotEmpty()) {
             val pending=g.pendingPitch
