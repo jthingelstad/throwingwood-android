@@ -141,11 +141,11 @@ import kotlin.math.*
             } while(!g.reduced)
         }
         if(throwNow && wide && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ FixedType {
                 TimedThrow.Phase.entries.forEachIndexed{i,x->
                     Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${x.name}",15,if(x==phase)LocalSkin.current.onGold else Ink)}
                 }
-            }
+            } }
         }
         if(throwNow || s.isCpu && !s.busy) {
             val watching=!throwNow

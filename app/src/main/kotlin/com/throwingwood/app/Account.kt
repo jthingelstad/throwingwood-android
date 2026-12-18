@@ -113,7 +113,7 @@ import kotlinx.coroutines.withContext
     var city by remember {mutableStateOf(g.card.child("city"))}
     var query by remember {mutableStateOf("")}
     var results by remember {mutableStateOf(listOf<JSONObject>())}
-    val faces=remember {g.context.assets.open("Art/manifest.json").bufferedReader().use{JSONObject(it.readText()).items("avatars")}}
+    val faces=remember {avatarChoices(g.context.assets.open("Art/manifest.json").bufferedReader().use{JSONObject(it.readText()).items("avatars")})}
     CardBox {
         Title("Player card")
         if(g.enabled("typedNames")) Field("Player name",name){name=it.take(36)} else Copy(name)
@@ -121,7 +121,8 @@ import kotlinx.coroutines.withContext
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             faces.forEach {f->
                 val id=f.str("id")
-                Art("Art/avatars/$id-256.png",Modifier.size(55.dp).boxed(if(avatar==id) Gold else Paper).clickable {avatar=id}.padding(4.dp),id.title())
+                Art("Art/avatars/$id-256.png",Modifier.size(55.dp).boxed(if(avatar==id) Gold else Paper).clickable {avatar=id}.padding(4.dp),
+                    listOfNotNull(g.sceneName(f.str("scene")),f.str("piece"),f.optString("team").ifEmpty{null}).joinToString(" "))
             }
         }
         if(city.has("name")) Act(city.str("name")+" · Remove"){city=obj()}
@@ -195,3 +196,9 @@ import kotlinx.coroutines.withContext
     }
 }
 fun Game.tagLink(tag:String)="https://play.throwingwood.com/t/"+tag.removePrefix("#")
+/** The picker's order, the web's and the iPhone's: a scene's king, kubb and baton together,
+ *  and Techno, the one scene with two kubbs, last so its kubbs stand side by side. */
+fun avatarChoices(all:List<JSONObject>):List<JSONObject> {
+    val four=all.filter{it.has("team")}.map{it.str("scene")}.toSet()
+    return all.filter{it.str("scene") !in four}+all.filter{it.str("scene") in four}
+}

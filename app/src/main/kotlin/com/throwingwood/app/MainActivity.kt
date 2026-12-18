@@ -256,3 +256,10 @@ fun android.content.Context.share(t:String) {
                 }
             }
 }
+/** Words in a fixed-size board control: the system's font scale up to [max], so a large
+ *  font never pushes a value out of its tile (the iPhone caps its step chips the same way). */
+@Composable fun FixedType(max:Float=1f,content:@Composable ()->Unit) {
+    val d=androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+        androidx.compose.ui.unit.Density(d.density,minOf(d.fontScale,max)),content=content)
+}
