@@ -24,23 +24,24 @@ class GiftsTest {
     }
 
     @Test fun oneChipsGiftIsTheChipsCardWithTheShop() {
-        val v=Gifts.view(Gifts.of(answer(chips)),known,shop=true,favorites=true)!!
+        val v=Gifts.view(Gifts.of(answer(chips)),known,shop=true,locker=true)!!
         assertEquals(Gifts.Kind.CHIPS,v.kind)
         assertEquals(Gifts.Go.SHOP,v.go)
         assertTrue(v.chips)
         assertEquals("A gift from Throwing Wood",v.band)
         assertEquals("Merry Christmas",v.items[0].title)
         assertEquals("A thousand chips.",v.items[0].message)
-        assertEquals(Gifts.Go.OK,Gifts.view(Gifts.of(answer(chips)),known,shop=false,favorites=true)!!.go)
+        assertEquals(Gifts.Go.OK,Gifts.view(Gifts.of(answer(chips)),known,shop=false,locker=true)!!.go)
     }
 
     @Test fun oneKnownEmoteIsTheEmoteCard() {
-        val v=Gifts.view(Gifts.of(answer(emote)),known,shop=true,favorites=true)!!
+        val v=Gifts.view(Gifts.of(answer(emote)),known,shop=true,locker=true)!!
         assertEquals(Gifts.Kind.EMOTE,v.kind)
         assertEquals("popcorn-kubb",v.items[0].emote)
-        assertEquals(Gifts.Go.FAVORITES,v.go)
+        assertEquals(Gifts.Go.LOCKER,v.go)
+        assertEquals("See it in the Locker",Gifts.GO.getValue(v.go))
         assertFalse(v.chips)
-        assertEquals(Gifts.Go.OK,Gifts.view(Gifts.of(answer(emote)),known,shop=true,favorites=false)!!.go)
+        assertEquals(Gifts.Go.OK,Gifts.view(Gifts.of(answer(emote)),known,shop=true,locker=false)!!.go)
     }
 
     @Test fun anEmoteTheCatalogDoesNotKnowShowsOnlyItsChips() {

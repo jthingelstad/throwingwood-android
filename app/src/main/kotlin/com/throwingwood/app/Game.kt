@@ -394,27 +394,21 @@ class Game(val context: Application): AndroidViewModel(context) {
     /** What the gift card shows now, or null. A gift with an emote waits for the catalog,
      *  so the card never shows it as chips alone and marks it seen. */
     fun giftView()=if(Gifts.needsCatalog(gifts) && !catalog.has("emotes")) null else Gifts.view(gifts,{ id-> known.any { it.str("id")==id } },
-        shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),favorites=enabled("emotes"))
+        shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),locker=enabled("emotes"))
     /** Either button or back: every gift the card showed is seen, on every device. */
     fun giftChosen(view:Gifts.View,go:Gifts.Go?) {
         gifts=emptyList()
         runTask(false) { api.send("account/news/seen","POST",obj("ids" to JSONArray(view.ids))) }
         when (go) {
             Gifts.Go.SHOP -> { tab(Page.LOCKER); push(Page.SHOP) }
-            Gifts.Go.FAVORITES -> {
+            Gifts.Go.LOCKER -> {
+                // the Locker on the emote's own page: it plays, owned; back leaves the Locker.
+                // It stars nothing: every player starts with the free eight as the favorites.
                 val id=view.items.first().emote ?: return
                 tab(Page.LOCKER)
                 runTask {
                     emotes=api.send("account/emotes")
-                    val fav=favorites
-                    if (id !in fav && fav.size<8) {
-                        api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(fav+id)))
-                        emotes=api.send("account/emotes")
-                        toast="Added to your favorites"
-                    } else if (id !in fav) {
-                        // the quick eight is full: its page says to take one off first
-                        known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
-                    }
+                    if (page==Page.LOCKER) known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
                 }
             }
             else -> Unit
