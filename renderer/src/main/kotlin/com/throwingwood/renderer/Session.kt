@@ -42,6 +42,7 @@ data class Backyard(
 class Session(val engine: Engine) {
     init { engine.call("setImpacts",obj("on" to true)) }
     internal val playback=PlaybackArt()
+    private var viewer:String?=null
     var kingMoment=0
         private set
     enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
@@ -100,7 +101,12 @@ class Session(val engine: Engine) {
     private var previousTime = -1.0
     private var completed = false
 
-    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard") {
+    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null) {
+        viewer=when(mode) {
+            Mode.BACKYARD -> "A"
+            Mode.ONLINE -> viewerSide
+            else -> null
+        }
         playback.clear()
         openedAt=android.os.SystemClock.uptimeMillis();sceneryTime=0.0
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
@@ -225,6 +231,7 @@ class Session(val engine: Engine) {
     }
     fun tick(seconds: Double) {
         if (paused) return
+        if(playing || pause>0)playback.hits.tick(seconds)
         if (movingCamera) {
             begin("frame",obj("dt" to if(reduced) .4 else seconds,"plan" to planning))
             return
@@ -248,8 +255,9 @@ class Session(val engine: Engine) {
                 hits.filter { it.num("t")>previousTime && it.num("t")<=time }
                     .forEach { feedback("knock",it.num("strength",1.0)) }
                 for (burst in bursts) {
-                    if (burst.num("start")>previousTime && burst.num("start")<=time &&
-                        burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
+                    if(burst.num("start")<=previousTime || burst.num("start")>time)continue
+                    if(!reduced)playback.hits.add(burst)
+                    if (burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
                         kingMoment++; feedback("king",1.0); changed()
                     }
                 }
@@ -259,7 +267,7 @@ class Session(val engine: Engine) {
                     playing=false
                     pause=.8/speed
                     notice=engine.call("need").child("last").str("short")
-                    verdict=Verdict.from(recording.child("result"),notice)
+                    verdict=Verdict.from(recording.child("result"),notice,viewer)
                     changed()
                 }
             }

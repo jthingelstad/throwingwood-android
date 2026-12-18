@@ -101,10 +101,12 @@ class GameTest {
                 waitFor("options"){r.canWrite}
                 r.start(stamp())
                 waitFor("start"){loaded}
+                assertEquals("A",r.playingSide)
                 watch.connect()
                 var seen=false
                 watch.onMove={seen=true}
                 waitFor("watch"){watch.n==1}
+                assertNull(watch.playingSide)
                 s.throwOnce()
                 waitFor("move"){r.seq>0 && seen}
                 assertEquals(e.call("hash").str("hash"),other.call("hash").str("hash"))

@@ -103,7 +103,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
             val isOn=selected==v
             Box(Modifier.weight(if(v=="standard")1.62f else 1f).fillMaxHeight().background(if(isOn)Ink else skin.field)
                 .semantics { this.selected=isOn }.clickable {change(v)}.padding(3.dp),Alignment.Center) {
-                Text(v.title(),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
+                Text(v.replaceFirstChar {it.uppercase()},fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
                     textAlign=TextAlign.Center,color=if(isOn)Paper else Ink)
             }
         }

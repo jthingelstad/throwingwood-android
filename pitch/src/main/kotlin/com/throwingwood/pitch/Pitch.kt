@@ -40,6 +40,10 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     val mine get()=host==member
     val you get()=member
     val match get()=doc.child("match")
+    // The host can drive both sides. Only a player in the lineup has a grade.
+    val playingSide:String? get()=if(observer)null else listOf("A","B").firstOrNull { side->
+        match.child("players").items(side).any {it.str("id")==member && !it.optBoolean("cpu")}
+    }
     val n get()=match.optInt("n")
     var seq=0
         private set

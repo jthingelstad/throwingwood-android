@@ -9,6 +9,7 @@ import kotlin.math.*
  * age the final particles over the rest. Never write poses back to the game. */
 class PlaybackArt {
     private data class Sample(val id:String,val time:Double,val point:V)
+    internal val hits=HitArt()
     private val trail=ArrayDeque<Sample>()
     private var impacts=emptyList<JSONObject>()
     private var t=0.0
@@ -17,7 +18,7 @@ class PlaybackArt {
     private val sand=intArrayOf(0xe8cf98,0xdcbd80,0xf3e2b8)
     private val dust=intArrayOf(0xdfa07b,0xebbd96,0xc98766)
     private val snow=intArrayOf(0xffffff,0xeef4fb,0xdfe9f4)
-    internal fun clear() {trail.clear();impacts=emptyList();t=0.0}
+    internal fun clear() {hits.clear();trail.clear();impacts=emptyList();t=0.0}
     internal fun watch(timeline:JSONObject) { impacts=timeline.items("impacts") }
     internal fun rest(seconds:Double) { t+=seconds }
     internal fun observe(frame:JSONObject,scene:String,reduced:Boolean) {
