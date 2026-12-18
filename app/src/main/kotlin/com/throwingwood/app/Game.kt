@@ -430,6 +430,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
+        r.problem={ reports.report(it,engine.version,errorMode()) }
         var lastMatch=0
         r.installed={
             if(lastMatch!=r.n) {
