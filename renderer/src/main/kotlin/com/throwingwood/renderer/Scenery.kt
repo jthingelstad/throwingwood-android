@@ -26,6 +26,8 @@ internal class Scenery {
     private var near=0.0
     private var ground=JSONObject()
     private var scene="day"
+    var turned=false
+    private val arena by lazy { Arena() }
     private val mono by lazy {
         val rows=intArrayOf(255,159,255,255,255,249,255,255)
         val tile=Bitmap.createBitmap(IntArray(64){i->
@@ -168,14 +170,29 @@ internal class Scenery {
         near=max(2.6,cam.depth(V(0.0,4.0)))
         val sky=colors.child("sky")
         horizon=cam.screen(cam.eye+V(cam.front.x,cam.front.y)*1000.0).y.toFloat()
-        val top=when(id){"mars"->0xd79e84;"neon"->0x020309;else->sky.optInt("top",ground.optInt("sky"))}
-        val low=when(id){"mars"->0xf0cbaa;"neon"->0x14788e;else->sky.optInt("low",ground.optInt("haze"))}
+        if(id=="neon") {
+            val level=if(hypot(cam.front.x,cam.front.y)<.05)-2f else horizon
+            arena.paint(c,cam,dp,level,t,turned)
+            return
+        }
+        val top=if(id=="mars")0xd79e84 else sky.optInt("top",ground.optInt("sky"))
+        val low=if(id=="mars")0xf0cbaa else sky.optInt("low",ground.optInt("haze"))
         fill(0xffffff)
-        p.shader=LinearGradient(0f,if(id=="night" || id=="neon")0f else min(0f,horizon-cam.h),0f,max(1f,horizon),top or Color.BLACK,low or Color.BLACK,Shader.TileMode.CLAMP)
+        p.shader=if(id=="night") {
+            val below=sky(Math.toDegrees(atan2(-cam.front.x,cam.front.y)),-3.0)
+            LinearGradient(0f,0f,0f,max(20f,min(cam.h,below.y.toFloat())),
+                intArrayOf(0xff02040b.toInt(),0xff081127.toInt(),0xff16264a.toInt()),
+                floatArrayOf(0f,.6f,1f),Shader.TileMode.CLAMP)
+        } else LinearGradient(0f,min(0f,horizon-cam.h),0f,max(1f,horizon),top or Color.BLACK,low or Color.BLACK,Shader.TileMode.CLAMP)
         c.drawPaint(p);p.shader=null
         when(id) {
             "day","tournament","bw","beach"->clouds()
-            "night"->stars()
+            "night"->{
+                stars()
+                flat(0x050b0c,-13.9,-14.4,27.8,32.4)
+                flat(ground.optInt("rough"),-6.5,-7.0,13.0,17.6)
+                return
+            }
         }
         face(ground.optInt("rough"),listOf(V(-450.0,-440.0),V(450.0,-440.0),V(450.0,450.0),V(-450.0,450.0)),pattern=id=="bw")
         if(id=="day" || id=="tournament") {
@@ -193,7 +210,6 @@ internal class Scenery {
             "tournament"->tournament()
             "court"->court()
             "mars"->mars()
-            "neon"->arena()
             "bw"->ridge(110.0,9.0,17,0xffffff)
         }
     }
@@ -324,28 +340,92 @@ internal class Scenery {
             dot(0xffffff,x,y,size*dp*.75,.86)
         }
     }
-    private fun stars() {
-        for(i in 0..860) {
-            val s=sky(woodHash(i*11)*360,woodHash(i*7+4)*36)
-            if(s.z>.05 && s.x in 0.0..cam.w.toDouble() && s.y>0)
-                dot(0xffffff,s.x,s.y,dp*(.42+.55*woodHash(i)),.62+.33*sin(t*1.1+i))
+    // SceneRenderer's band crosses the sky below horizontal in the aiming view.
+    private data class Star(val dir:V,val magnitude:Double,val rgb:Int,val speed:Double)
+    private val stars by lazy {
+        val u=V(0.0,1.0,-.21).unit()
+        val n=u.cross(V(-1.0,.25,-.46)).unit()
+        val v=n.cross(u)
+        val colors=intArrayOf(0xffffff,0xfff1d2,0xd6e4ff,0xc9d8ff)
+        List(5200){i->
+            val dir:V
+            val m:Double
+            if(woodHash(i*7+3)<.38) {
+                val a=woodHash(i*11+1)*PI*2
+                val off=(woodHash(i*13+2)+woodHash(i*17+5)+woodHash(i*19+7)-1.5)*.22
+                dir=u*cos(a)+v*sin(a)+n*off
+                m=.15+.5*woodHash(i*23+9).pow(3)
+            } else {
+                val z= -.75+woodHash(i*29+4)*1.7
+                val r=sqrt(1-z*z)
+                val a=woodHash(i*31+6)*PI*2
+                dir=V(r*cos(a),r*sin(a),z)
+                m=.12+.88*woodHash(i*37+8).pow(5)
+            }
+            Star(dir.unit(),m,colors[(woodHash(i*41+3)*4).toInt()],
+                if(woodHash(i*43+1)<.025)2*PI/(3+woodHash(i*47+2)*4) else 0.0)
         }
-        val moon=sky(-21.0,11.0)
+    }
+    private fun stars() {
+        for(star in stars) {
+            val z=star.dir.dot(cam.front)
+            if(z<.05 || abs(star.dir.dot(cam.right))*cam.focal>cam.w*z)continue
+            val s=cam.screen(cam.eye+star.dir)
+            if(s.x !in 0.0..cam.w.toDouble() || s.y !in 0.0..cam.h.toDouble())continue
+            val m=star.magnitude
+            val strength=if(star.speed>0).6+.37*sin(t*star.speed) else if(m<.3).38 else if(m<.6).65 else .95
+            dot(star.rgb,s.x,s.y,dp*max(.45,.35+1.3*m*m),strength)
+        }
+        val moon=sky(4.5,-12.4)
         if(moon.z>.05) {
-            val r=cam.focal*.027
+            val r=cam.focal*.011
             for(i in 4 downTo 1)dot(0xc9d8ff,moon.x,moon.y,r*i,.07)
             dot(0xf6f3e4,moon.x,moon.y,r);dot(0xcfc7ad,moon.x-r*.4,moon.y-r*.31,.18*r)
         }
     }
+    // Three staggered rows round the 13 × 17.6 m clearing in FullerScenes.
+    private data class Fir(val base:V,val h:Double,val row:Int)
+    private val forest by lazy {
+        buildList {
+            var n=0
+            for(row in 0..2) {
+                val off=.8+row*2.2
+                val x=6.5+off;val y0=-7-off;val y1=10.6+off
+                val rim=listOf(V(-x,y1),V(x,y1),V(x,y0),V(-x,y0))
+                for(i in rim.indices) {
+                    val a=rim[i];val d=rim[(i+1)%4]-a
+                    val len=hypot(d.x,d.y)
+                    val count=ceil(len/1.7).toInt()
+                    for(k in 0 until count) {
+                        n++
+                        val u=(k+.3+woodHash(n*7+1)*.4)/count
+                        val jitter=(woodHash(n*11+2)-.5)*.9/len
+                        add(Fir(a+d*u+V(-d.y,d.x)*jitter,2.4+1.8*woodHash(n*13+3)+row*.5,row))
+                    }
+                }
+            }
+        }.asReversed()
+    }
     private fun woods() {
-        for(i in 0..107) {
-            val a=i*2*PI/54
-            val r=if(i<54)28.0 else 18.0
-            stand(cos(a)*r,4+sin(a)*r,8.0) {
-                pine(3.6+woodHash(i*9+2)*4.0,if(i<54)0x08110f else 0x050b0c,outline=false)
+        val fire=if(turned)3.8 else -3.8
+        val light=cam.screen(V(fire,4.0,.85))
+        for(tree in forest) {
+            val (base,h,row)=tree
+            val depth=cam.depth(base)
+            if(depth<near || h*cam.focal/depth>cam.scale*200)continue
+            stand(base.x,base.y,h) {
+                val rgb=if(row==0)0x050b0c else 0x08110f
+                val warm=row==0 && light.z>0 && hypot(base.x-fire,base.y-4)<8
+                val side=if(light.x<cam.screen(base).x)-1 else 1
+                box(rgb,-.05*h,0.0,.1*h,.16*h,false)
+                for(i in 0..2) {
+                    val w=h*(.3-i*.07)
+                    val y=h*(.1+i*.26)
+                    poly(rgb,-w,y,w,y,0.0,y+h*.44,border=false)
+                    if(warm)poly(0x0d0e0d,0.0,y,side*w,y,0.0,y+h*.44,border=false)
+                }
             }
         }
-        val fire=if(cam.front.y<0)3.8 else -3.8
         for(i in 8 downTo 1)face(0xffae64,(0..31).map {
             val a=it*PI/16
             V(fire+i*.75*cos(a),4+i*.75*sin(a))
@@ -455,7 +535,7 @@ internal class Scenery {
         for(i in 0..47) {
             val a=point(i);val b=point(i+1)
             face(rgb,listOf(a.copy(z=0.0),b.copy(z=0.0),b,a),pattern=scene=="bw")
-            if(scene=="bw" || scene=="neon")beam(if(scene=="bw")0 else 0xff3df0,a,b,1.3f)
+            if(scene=="bw")beam(0,a,b,1.3f)
         }
     }
     private fun mars() {
@@ -487,26 +567,6 @@ internal class Scenery {
             for(i in -1..1){dot(0x30282a,i*.69,.25,.25);dot(0x79716f,i*.69,.25,.11)}
             box(0xc9b6a1,-.49,.97,.09,.81);box(0xf0e8dd,-.67,1.7,.55,.29)
             for(j in 0..1)dot(0x343c42,-.52+j*.25,1.85,.085)
-        }
-    }
-    private fun arena() {
-        ridge(85.0,7.0,12,0x020308)
-        for(i in -17..17) {
-            val x=i.toDouble()
-            for(j in -2..2) {
-                val a=j*9.0
-                beam(0x1fd7ee,V(x,a),V(x,a+9),.7f,.21)
-                beam(0x1fd7ee,V(a,x),V(a+9,x),.7f,.21)
-            }
-        }
-        for(i in 0..17) {
-            val a=2*PI*i/18
-            val v=V(14*cos(a),4+14*sin(a))
-            val rgb=if(v.y>4)0x2f8aff else 0xff2a55
-            val u=v.copy(z=3.2)
-            for(j in 0..5)beam(rgb,v.copy(z=j*.52),V(14*cos(a+PI/9),4+14*sin(a+PI/9),j*.52),1f,.65)
-            beam(rgb,v,u,4.5f,.37);beam(0x92ffff,v,u,1.25f)
-            halo(u,.42+.1*sin(t*3+i),0x5ff0ff,.78)
         }
     }
 }

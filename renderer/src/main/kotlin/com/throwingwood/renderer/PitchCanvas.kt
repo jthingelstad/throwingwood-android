@@ -86,6 +86,7 @@ class PitchCanvas(engine: Engine) {
         path.rewind()
         var count = 0
         for (m in if (turf) grass else grains) {
+            if (night && (abs(m.x)>6.5 || m.y !in -7.0..10.6)) continue
             val pt = cam.screen(V(m.x,m.y))
             if (pt.z !in .3..30.0 || pt.x !in -10.0..cam.w+10.0 || pt.y !in -10.0..cam.h+10.0) continue
             val x = pt.x.toFloat()
@@ -121,7 +122,6 @@ class PitchCanvas(engine: Engine) {
         scenery.background(c,cam,id,colors,time,density)
         if (!ground.optBoolean("noSpeck") && !neon)
             rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
-        if(neon)scenery.surroundings()
         quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
         when(id) {
             "tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
@@ -187,9 +187,10 @@ class PitchCanvas(engine: Engine) {
         scenery.weather()
         canvas.restore()
     }
-    private fun prepare(canvas:Canvas,camera:Camera,scene:String,setId:String,scale:Float,time:Double) {
+    private fun prepare(canvas:Canvas,camera:Camera,scene:String,setId:String,scale:Float,time:Double,turned:Boolean=false) {
         c=canvas;cam=camera;id=scene;density=scale
         colors=palette.child(scene);set=sets.child(setId);ink=colors.rgb("ink")
+        scenery.turned=turned
         landscape(time)
     }
     private fun wood(pieces:List<JSONObject>) {
@@ -309,7 +310,7 @@ class PitchCanvas(engine: Engine) {
              playback:PlaybackArt?=null,reduced:Boolean=false) {
         val camera = frame.optJSONObject("camera") ?: return
         val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming)
-        prepare(canvas,cameraView,scene,setId,density,time)
+        prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,frame.str("view")=="B")
         val pieces=frame.items("items")
         if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
         wood(pieces)
@@ -320,6 +321,7 @@ class PitchCanvas(engine: Engine) {
         }
         val aim = frame.child("aim")
         if (aiming) {
+            val rim=if(night || neon)0xff02050a.toInt() else ink
             val trajectory=aim.items("arc")
             if(aim.num("mix")>.01) {
                 for(i in trajectory.indices step 2) {
@@ -330,7 +332,7 @@ class PitchCanvas(engine: Engine) {
             val arc=trajectory.map { cam.screen(V(it)) }
             p.pathEffect = DashPathEffect(floatArrayOf(6*density,5*density),0f)
             for ((a,b) in arc.zipWithNext()) {
-                line(a,b,ink,4.2f*density)
+                line(a,b,rim,4.2f*density)
                 line(a,b,Color.WHITE,2.2f*density)
             }
             p.pathEffect = null
@@ -339,7 +341,7 @@ class PitchCanvas(engine: Engine) {
                 val at = V(m)
                 val radius = m.num("r",.20)
                 val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
-                for ((a,b) in ring.zipWithNext()) line(a,b,ink,4*density)
+                for ((a,b) in ring.zipWithNext()) line(a,b,rim,4*density)
                 for ((a,b) in ring.zipWithNext()) line(a,b,0xfffff6dd.toInt(),1.8f*density)
                 if (lens) {
                     val x=cam.w*.50f
