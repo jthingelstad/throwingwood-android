@@ -70,15 +70,15 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     return graphicsLayer {translationX=y*density;translationY=y*density}
         .clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button,onClick=onClick)
 }
-@Composable fun Heading(t:String,size:Int=32,mod:Modifier=Modifier,color:Color=Ink) {
-    Text(t,mod,fontFamily=Head,fontSize=size.sp,lineHeight=(size+3).sp,color=color)
+@Composable fun Heading(t:String,size:Int=32,modifier:Modifier=Modifier,color:Color=Ink) {
+    Text(t,modifier,fontFamily=Head,fontSize=size.sp,lineHeight=(size+3).sp,color=color)
 }
-@Composable fun Strong(t:String,mod:Modifier=Modifier,size:Int=16,color:Color=Ink) {
-    Text(t,mod,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size+4).sp,color=color)
+@Composable fun Strong(t:String,modifier:Modifier=Modifier,size:Int=16,color:Color=Ink) {
+    Text(t,modifier,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size+4).sp,color=color)
 }
-@Composable fun PopTitle(t:String,size:Int,mod:Modifier=Modifier,align:TextAlign=TextAlign.Start) {
+@Composable fun PopTitle(t:String,size:Int,modifier:Modifier=Modifier,align:TextAlign=TextAlign.Start) {
     val edge=with(LocalDensity.current){5.5.dp.toPx()}
-    Box(mod) {
+    Box(modifier) {
         val style=TextStyle(fontFamily=Head,fontSize=size.sp,lineHeight=(size+5).sp,textAlign=align)
         val m=Modifier.matchParentSize().clearAndSetSemantics {}
         Text(t,m.offset(2.dp,3.dp),color=Ink,style=style.copy(drawStyle=Stroke(edge,join=StrokeJoin.Round)))
@@ -86,8 +86,8 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Text(t,Modifier.fillMaxWidth(),color=Paper,style=style)
     }
 }
-@Composable fun Quiet(t:String,mod:Modifier=Modifier,enabled:Boolean=true,action:()->Unit) {
-    Box(mod.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,action),Alignment.Center) {
+@Composable fun Quiet(t:String,modifier:Modifier=Modifier,enabled:Boolean=true,action:()->Unit) {
+    Box(modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,action),Alignment.Center) {
         Text(t.uppercase(),fontFamily=Head,fontSize=19.sp,color=Ink.copy(if(enabled)1f else .55f),textDecoration=TextDecoration.Underline)
     }
 }
@@ -95,9 +95,9 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     Box(Modifier.fillMaxWidth().heightIn(min=50.dp).press(onClick=action).outline(Paper).padding(15.dp,9.dp),
         Alignment.CenterStart) {Strong(t,size=17)}
 }
-@Composable fun Segments(values:List<String>,selected:String,mod:Modifier=Modifier,change:(String)->Unit) {
+@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,change:(String)->Unit) {
     val skin=LocalSkin.current
-    Row(mod.height(IntrinsicSize.Min).heightIn(min=48.dp).outline(skin.field,6),verticalAlignment=Alignment.CenterVertically) {
+    Row(modifier.height(IntrinsicSize.Min).heightIn(min=48.dp).outline(skin.field,6),verticalAlignment=Alignment.CenterVertically) {
         values.forEachIndexed {i,v->
             if(i>0)Spacer(Modifier.fillMaxHeight().width(2.dp).background(Ink))
             val isOn=selected==v
@@ -109,8 +109,8 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         }
     }
 }
-@Composable fun Label(t:String,mod:Modifier=Modifier) {
-    Text(t.uppercase(),mod,fontFamily=Body,fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=.75.sp,color=Ink)
+@Composable fun Label(t:String,modifier:Modifier=Modifier) {
+    Text(t.uppercase(),modifier,fontFamily=Body,fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=.75.sp,color=Ink)
 }
 @Composable fun SwitchRow(t:String,active:Boolean,change:(Boolean)->Unit) {
     Line {
@@ -139,15 +139,15 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Copy("Engine "+g.engine.version,color=Muted,size=14)
     }
 }
-@Composable fun SceneArt(id:String,mod:Modifier) {
+@Composable fun SceneArt(id:String,modifier:Modifier) {
     val game=LocalGame.current
-    Canvas(mod.clip(RoundedCornerShape(5.dp))) {
+    Canvas(modifier.clip(RoundedCornerShape(5.dp))) {
         drawIntoCanvas {game.drawing.preview(it.nativeCanvas,size.width,size.height,id,tile=true)}
     }
 }
-@Composable fun Park(mod:Modifier,elapsed:()->Double={2.94}) {
+@Composable fun Park(modifier:Modifier,elapsed:()->Double={2.94}) {
     val game=LocalGame.current
-    Canvas(mod) {
+    Canvas(modifier) {
         drawIntoCanvas {game.drawing.preview(it.nativeCanvas,size.width,size.height,seconds=elapsed())}
     }
 }
