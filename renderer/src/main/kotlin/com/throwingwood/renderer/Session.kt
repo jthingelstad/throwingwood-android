@@ -40,6 +40,10 @@ data class Backyard(
 
 /** Owned and advanced by the board's UI thread. Lua is never called while drawing. */
 class Session(val engine: Engine) {
+    init { engine.call("setImpacts",obj("on" to true)) }
+    internal val playback=PlaybackArt()
+    var kingMoment=0
+        private set
     enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
     var mode = Mode.PRACTICE
         private set
@@ -65,6 +69,10 @@ class Session(val engine: Engine) {
     var speed = 1
     var replayDone = false
     var reduced = false
+    internal var openedAt=0L
+        private set
+    var sceneryTime=0.0
+        internal set
     var gate: () -> Boolean = { true }
     var changed: () -> Unit = {}
     var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
@@ -81,11 +89,21 @@ class Session(val engine: Engine) {
     private var playing = false
     private var recording = JSONObject()
     private var hits = listOf<JSONObject>()
+    internal var bursts=listOf<JSONObject>()
+        private set
+    var verdict:Verdict?=null
+        private set
+    fun dismissVerdict() {
+        if(verdict==null)return
+        verdict=null;notice="";changed()
+    }
     private var previousTime = -1.0
     private var completed = false
 
     fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard") {
-        this.mode = mode;planning=false;speed=1
+        playback.clear()
+        openedAt=android.os.SystemClock.uptimeMillis();sceneryTime=0.0
+        this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         when (mode) {
@@ -133,11 +151,13 @@ class Session(val engine: Engine) {
     }
     fun aim(method: String, args: JSONObject = obj()) {
         if (!ready || stroke.phase!=TimedThrow.Phase.THROW) return
+        dismissVerdict()
         engine.call(method,args)
         refresh()
     }
     fun tap(seconds: Double) {
         if (!ready || !gate()) return
+        dismissVerdict()
         planning=false
         val samples=stroke.tap(seconds,state.child("dial"))
         if (samples!=null) {
@@ -159,7 +179,8 @@ class Session(val engine: Engine) {
         if (f.has("action") || f.has("held") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
             elapsed=0.0
             previousTime=-1.0
-            recording=obj(); hits=emptyList()
+            playback.clear()
+            recording=obj();hits=emptyList();bursts=emptyList();verdict=null
             pending=f.optBoolean("inFlight")
             if (pending) { playing=true; changed() } else accept(f)
         } else {
@@ -169,6 +190,7 @@ class Session(val engine: Engine) {
         }
     }
     fun remote(f: JSONObject) {
+        playback.clear()
         elapsed=0.0; previousTime=-1.0
         accept(f, remote=true)
     }
@@ -193,7 +215,10 @@ class Session(val engine: Engine) {
             require(!replay.optBoolean("differs")) { "Replay differs" }
             replayDone=replay.optBoolean("done")
         }
+        verdict=null
         recording=f.child("recording")
+        playback.watch(recording.child("timeline"))
+        bursts=recording.child("timeline").items("bursts")
         playing=recording.length()>0
         hits=recording.child("timeline").items("contacts")
         if (!playing) refresh() else changed()
@@ -205,6 +230,7 @@ class Session(val engine: Engine) {
             return
         }
         if (pause>0) {
+            playback.rest(seconds)
             pause-=seconds
             if (pause<=0) refresh()
             return
@@ -218,13 +244,13 @@ class Session(val engine: Engine) {
             val shown=engine.call("showAt",obj("t" to elapsed))
             if (!shown.optBoolean("pending")) {
                 val time=shown.num("t",elapsed)
-                if (shown.has("items")) picture=shown
+                if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced)}
                 hits.filter { it.num("t")>previousTime && it.num("t")<=time }
                     .forEach { feedback("knock",it.num("strength",1.0)) }
-                for (burst in recording.child("timeline").items("bursts")) {
+                for (burst in bursts) {
                     if (burst.num("start")>previousTime && burst.num("start")<=time &&
                         burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
-                        notice="KING!"; feedback("king",1.0); changed()
+                        kingMoment++; feedback("king",1.0); changed()
                     }
                 }
                 previousTime=time
@@ -232,7 +258,8 @@ class Session(val engine: Engine) {
                 if (!pending && (shown.optBoolean("done") || elapsed>recording.num("duration",60.0)+.1)) {
                     playing=false
                     pause=.8/speed
-                    notice=engine.call("need").child("last").str("short",notice)
+                    notice=engine.call("need").child("last").str("short")
+                    verdict=Verdict.from(recording.child("result"),notice)
                     changed()
                 }
             }
@@ -253,6 +280,7 @@ class Session(val engine: Engine) {
     }
     fun abandon() { pending=false;playing=false;pause=0.0;stroke.cancel() }
     fun skip() {
+        dismissVerdict()
         if (pending) accept(engine.call("finish"))
         playing=false; pause=0.0
         if (isCpu && mode==Mode.BACKYARD) {

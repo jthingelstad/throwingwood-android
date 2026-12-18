@@ -38,8 +38,20 @@ import kotlin.math.*
     var active by remember {mutableStateOf(true)}
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();g.revision++}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true}
-    AndroidView({ BoardView(it,s,g.drawing) },Modifier.fillMaxSize(),onRelease={it.dispose()}) { board->
-        board.running=active && revision>=0
+    var kingTime by remember {mutableFloatStateOf(1f)}
+    var seen by remember {mutableIntStateOf(s.kingMoment)}
+    val still=LocalStill.current
+    LaunchedEffect(s.kingMoment) {
+        if(seen!=s.kingMoment) {
+            seen=s.kingMoment
+            val start=withFrameNanos {it}
+            kingTime=0f
+            if(still){kotlinx.coroutines.delay(1000);kingTime=1f}
+            else while(kingTime<1f)kingTime=(withFrameNanos {it}-start)*1e-9f
+        }
+    }
+    AndroidView({ BoardView(it,s,g.drawing) },Modifier.fillMaxSize().kingShake { if(still)1f else kingTime },onRelease={it.dispose()}) { board->
+        board.running=active && revision>=0 && g.page==Page.BOARD
         board.error=g::problem
         board.progress={arm=it}
         board.sound=g.sound
@@ -47,17 +59,14 @@ import kotlin.math.*
         board.invalidate()
     }
     val n=s.need
-    SideEffect {g.drawing.left=g.left}
-    var released by remember {mutableStateOf(false)}
+    SideEffect {g.drawing.left=g.left;s.reduced=still}
     var last by remember {mutableStateOf("")}
     val phase=s.stroke.phase
     LaunchedEffect(phase,s.stroke.message) {
-        if (phase!=TimedThrow.Phase.THROW) { released=false;last="" }
+        if (phase!=TimedThrow.Phase.THROW) { last="" }
         else if(s.stroke.message.isNotEmpty()) {
-            last=s.stroke.message
-            released=last.contains(" MS ") || last=="RIGHT ON TIME"
-            kotlinx.coroutines.delay(1600);released=false
-            kotlinx.coroutines.delay(1400);last=""
+            last=if(s.busy)"" else s.stroke.message
+            kotlinx.coroutines.delay(1600);last=""
         }
     }
     fun press(time:Double){
@@ -74,7 +83,14 @@ import kotlin.math.*
             Modifier.widthIn(max=maxWidth-minOf(390.dp,maxWidth*.49f)-14.dp).align(Alignment.TopStart)
             else if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
-        var opened by remember(throwNow,s.kind) { mutableStateOf("") }
+        var opened by remember(throwNow,s.kind,s.scene) { mutableStateOf("") }
+        LaunchedEffect(s.verdict,s.busy) {
+            if(s.verdict!=null && !s.busy) {
+                kotlinx.coroutines.delay(3500)
+                s.dismissVerdict()
+            }
+        }
+        LaunchedEffect(opened) {if(opened.isNotEmpty())s.dismissVerdict()}
         Score(g,header,wide,throwNow && opened.isEmpty())
         if (opened.isNotEmpty()) {
             Box(Modifier.matchParentSize().pointerInteropFilter {
@@ -128,18 +144,25 @@ import kotlin.math.*
                 }
             }
         }
-        if(throwNow || released || s.isCpu && !s.busy) {
-            val watching=!throwNow && !released
+        if(throwNow || s.isCpu && !s.busy) {
+            val watching=!throwNow
             val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
-            if(phase!=TimedThrow.Phase.THROW || released || watching || ghost) {
+            if(phase!=TimedThrow.Phase.THROW || watching || ghost) {
                 val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .47f).dp.coerceIn(390.dp,450.dp),maxHeight-350.dp)
                 Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
                     .width(if(wide) rail else (maxWidth*.2f).coerceIn(64.dp,96.dp)).height(height.coerceAtLeast(100.dp)),
-                    g.left,watching || ghost,if(ghost)demoStep else if(watching)"WATCH" else distance) {if(ghost)demo else if(released)s.stroke.stopAngle else if(watching)s.state.child("dial").num("arm") else arm}
+                    g.left,watching || ghost,if(ghost)demoStep else if(watching)"WATCH" else distance) {if(ghost)demo else if(watching)s.state.child("dial").num("arm") else arm}
             } else if(!wide) {
                 HudWords(distance,Modifier.align(side).padding(bottom=86.dp).graphicsLayer { alpha=.85f })
             }
             if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,opened,{opened=it},::press)
+        }
+        if(g.page==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
+            Row(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
+                .padding(bottom=if(wide)6.dp else 74.dp),gap) {
+                Act("Skip",Modifier.width(108.dp)){g.runTask{s.skip()}}
+                if(s.isCpu)Speed(g)
+            }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
             when {
@@ -152,10 +175,7 @@ import kotlin.math.*
                     Act("Next",Modifier){s.replayNext()}
                     Act("Done",Modifier){g.runTask{g.finishReplay()}}
                 }
-                s.isCpu || s.busy -> if(pitch==null) Line {
-                    Speed(g)
-                    Act("Skip",Modifier.weight(1f),Gold){g.runTask{s.skip()}}
-                }
+                s.isCpu || s.busy -> Unit
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
                 s.kind=="raise" -> {
                     val lying=n.items("lying")
@@ -173,6 +193,8 @@ import kotlin.math.*
                 }
             }
         }
+        val showKing by remember {derivedStateOf {kingTime<1f}}
+        if(showKing)KingWord(still){kingTime}
         if(g.page==Page.BOARD && !throwNow && g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).clickable{g.push(Page.PICK)},"Emotes")
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
@@ -187,4 +209,35 @@ import kotlin.math.*
 @Composable fun Speed(g:Game) {
     val s=g.session
     Act("${s.speed}×",Modifier){s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+}
+
+/** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
+private val shakeX=floatArrayOf(0f,6f,-5f,4f,-3f,2f,0f)
+private val shakeY=floatArrayOf(0f,-4f,3f,3f,-2f,1f,0f)
+private fun Modifier.kingShake(clock:()->Float)=graphicsLayer {
+    val f=clock()*6/.32f
+    if(f<6) {
+        val i=f.toInt()
+        fun lerp(a:FloatArray)=a[i]+(a[i+1]-a[i])*(f-i)
+        translationX=lerp(shakeX)*density
+        translationY=lerp(shakeY)*density
+        scaleX=1+.03f*minOf(1f,f,6-f)
+        scaleY=scaleX
+    } else {
+        translationX=0f;translationY=0f;scaleX=1f;scaleY=1f
+    }
+}
+@Composable private fun BoxWithConstraintsScope.KingWord(still:Boolean,clock:()->Float) {
+    val boardHeight=constraints.maxHeight
+    val spring=remember {androidx.compose.animation.core.CubicBezierEasing(.3f,1.6f,.5f,1f)}
+    PopTitle("KING!",66,Modifier.align(Alignment.Center).fillMaxWidth().graphicsLayer {
+        val f=clock()
+        val a=spring.transform((f/.14f).coerceIn(0f,1f))
+        val fade=((f-.8f)/.2f).coerceIn(0f,1f)
+        translationY=-.12f*boardHeight
+        rotationZ=if(still)-3f else -6f+3f*a
+        scaleX=when {still->1f;f<.14f->.5f+.62f*a;f<.24f->1.12f-1.2f*(f-.14f);else->1+.08f*fade}
+        scaleY=scaleX
+        alpha=if(still)1f else minOf(a,1-fade).coerceIn(0f,1f)
+    },androidx.compose.ui.text.style.TextAlign.Center)
 }
