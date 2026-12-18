@@ -105,6 +105,8 @@ class Game(val context: Application): AndroidViewModel(context) {
     val owned get() = emotes.strings("owned").toSet()
     val favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
     fun enabled(key:String)=versions.child("social").optBoolean(key,true)
+    /** versions.json's `features` switch for a riskier way in: off hides it, never stops what is under way. */
+    fun feature(key:String)=versions.child("features").optBoolean(key,true)
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
     private var bubbleJob: Job?=null
@@ -151,7 +153,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             left=config.optBoolean("left")
             backyard=Backyard(config.str("scene","day"),config.str("level","standard"),config.str("opening","2-4-6"),
                 config.str("raising","hand"),config.str("wind","off"),config.optBoolean("togo",true),
-                config.strings("a"),config.strings("b").ifEmpty { listOf("club") })
+                config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") })
             session.reduced=reduced
             loaded=true
             persist()
@@ -273,6 +275,18 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     private var currentReplay=obj()
+    /**
+     * The bot's level in the replay on the board, as the web's botLevelOf reads its start:
+     * the side named "Computer", or the options' `computer`. Null when no bot played.
+     */
+    fun replayBot():String? = runCatching {
+        val start=JSONObject(currentReplay.str("start"))
+        val o=start.optJSONObject("opts") ?: start
+        listOf("A","B").firstNotNullOfOrNull { side ->
+            o.optJSONObject("teams")?.optJSONObject(side)?.takeIf { it.str("name")=="Computer" }
+                ?.optJSONArray("players")?.optJSONObject(0)?.str("level")?.ifBlank { null }
+        } ?: o.str("computer").ifBlank { null }
+    }.getOrNull()?.takeIf { it in ranks }
     var replayReturn=false
     var earnedBefore=setOf<String>()
     fun levelKeys()=badges.items("badges").map { it.str("id")+"-"+it.str("level") }.toSet()

@@ -116,13 +116,17 @@ fun EndCard(g:Game) {
                         }
                     }
                 }
+                // a guest: one wood strip, the web's and the iPhone's words (EndWords.guest)
                 if(!g.signed && pitch?.observer!=true && g.enabled("accounts"))
-                    Act("Sign in to claim rewards") { g.push(Page.ACCOUNT) }
+                    Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
+                        Copy("Sign in and games like this earn badges.",Modifier.weight(1f))
+                        Act("Sign in",Modifier) { g.push(Page.ACCOUNT) }
+                    }
                 if (pitch==null) {
                     Act("Play again",color=Gold) {g.play(false)}
                     Line {
                         Act("Replay",Modifier.weight(1f)) {g.runTask {g.replay()}}
-                        Act("Share",Modifier.weight(1f)) {g.shareGame(ctx)}
+                        if(g.feature("share"))Act("Share",Modifier.weight(1f)) {g.shareGame(ctx)}
                     }
                 } else {
                     if(pitch.mine) Act("Lobby",color=Gold) {
