@@ -9,6 +9,29 @@
 #include "lualib.h"
 #include "lauxlib.h"
 
+// A desktop JVM may start in a localized environment. Lua uses strcoll
+// when sorting JSON keys, and strtod/printf for numbers. Run Lua under
+// the reference C locale without changing the process or the next JNI call.
+#if !defined(__ANDROID__) && !defined(_WIN32)
+#include <locale.h>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
+static locale_t engine_locale;
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    engine_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
+    return engine_locale ? JNI_VERSION_1_6 : JNI_ERR;
+}
+JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {
+    freelocale(engine_locale);
+}
+static void restore_locale(locale_t *previous) { uselocale(*previous); }
+#define LUA_LOCALE locale_t previous __attribute__((cleanup(restore_locale))) = uselocale(engine_locale)
+#else
+#define LUA_LOCALE ((void)0)
+#endif
+
 #define ENGINE(name) Java_com_throwingwood_engine_Engine_##name
 
 static int milliseconds(lua_State *L) {
@@ -45,6 +68,7 @@ static void fail(JNIEnv *e, lua_State *L) {
 }
 
 JNIEXPORT jlong JNICALL ENGINE(create)(JNIEnv *e, jobject self) {
+    LUA_LOCALE;
     lua_State *L = luaL_newstate();
     if (!L) return 0;
     luaL_openlibs(L);
@@ -57,6 +81,7 @@ JNIEXPORT jlong JNICALL ENGINE(create)(JNIEnv *e, jobject self) {
 
 JNIEXPORT void JNICALL ENGINE(module)(JNIEnv *e, jobject self, jlong p,
                                         jbyteArray key, jbyteArray text) {
+    LUA_LOCALE;
     lua_State *L = (lua_State *)(intptr_t)p;
     lua_getglobal(L, "__kubbSources");
     if (push(e, L, key) && push(e, L, text)) lua_rawset(L, -3);
@@ -65,6 +90,7 @@ JNIEXPORT void JNICALL ENGINE(module)(JNIEnv *e, jobject self, jlong p,
 
 JNIEXPORT jbyteArray JNICALL ENGINE(invoke)(JNIEnv *e, jobject self, jlong p,
                                              jbyteArray method, jbyteArray text) {
+    LUA_LOCALE;
     lua_State *L = (lua_State *)(intptr_t)p;
     if (method == NULL) {
         if (!push(e, L, text)) return NULL;
@@ -99,5 +125,6 @@ JNIEXPORT jbyteArray JNICALL ENGINE(invoke)(JNIEnv *e, jobject self, jlong p,
 }
 
 JNIEXPORT void JNICALL ENGINE(destroy)(JNIEnv *e, jobject self, jlong p) {
+    LUA_LOCALE;
     lua_close((lua_State *)(intptr_t)p);
 }
