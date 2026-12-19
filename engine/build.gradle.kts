@@ -32,7 +32,13 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    externalNativeBuild {
+    // AGP otherwise looks up the NDK during configuration, even for plain JVM
+    // tests. Without an SDK only the host tasks can run. Android compilation
+    // still requires the SDK and always builds its JNI library when configured.
+    val sdkConfigured = providers.environmentVariable("ANDROID_HOME").isPresent ||
+        providers.environmentVariable("ANDROID_SDK_ROOT").isPresent ||
+        rootProject.file("local.properties").isFile
+    if (sdkConfigured) externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "4.1.2"

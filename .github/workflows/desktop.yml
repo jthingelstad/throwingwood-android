@@ -28,7 +28,10 @@ jobs:
       - if: runner.os == 'macOS'
         run: which ninja || brew install ninja
       - run: python3 scripts/vendor.py check
-      - run: ./gradlew :engine:desktopTest
+      - name: Run JVM goldens without an Android SDK
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          ./gradlew :engine:desktopTest
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -40,7 +43,10 @@ jobs:
           version: 3.2.22
       - if: runner.os == 'macOS'
         run: brew install sdl3
-      - run: ./gradlew :input:desktopTest :desktop:test
+      - name: Build desktop and play through the window tests
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          ./gradlew :desktop:assemble :input:desktopTest :desktop:test
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
