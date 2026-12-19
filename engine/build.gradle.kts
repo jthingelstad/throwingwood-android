@@ -1,4 +1,22 @@
-plugins { id("com.android.library") }
+plugins { id("com.android.library"); kotlin("multiplatform") }
+kotlin {
+    androidTarget()
+    jvm("desktop")
+    sourceSets {
+        androidMain { kotlin.srcDir("src/shared/kotlin") }
+        androidInstrumentedTest { kotlin.srcDir("src/golden/kotlin") }
+        named("desktopMain") {
+            kotlin.srcDir("src/shared/kotlin")
+            resources.srcDir("src/main/assets")
+            dependencies { api("org.json:json:20250517") }
+        }
+        named("desktopTest") {
+            kotlin.srcDir("src/golden/kotlin")
+            resources.srcDir("src/androidTest/assets")
+            dependencies { implementation("junit:junit:4.13.2") }
+        }
+    }
+}
 android {
     namespace = "com.throwingwood.engine"
     compileSdk = 36
@@ -26,3 +44,21 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 android { testBuildType = providers.gradleProperty("engineTestType").getOrElse("debug") }
+
+val nativeDir = layout.buildDirectory.dir("desktop").get().asFile
+val configureDesktopLibrary by tasks.registering(Exec::class) {
+    commandLine("cmake", "-S", "src/main/cpp", "-B", nativeDir, "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_COMPILER=clang")
+}
+val buildDesktopLibrary by tasks.registering(Exec::class) {
+    inputs.dir("src/main/cpp")
+    outputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
+    dependsOn(configureDesktopLibrary)
+    commandLine("cmake", "--build", nativeDir)
+}
+tasks.named<Test>("desktopTest") {
+    if (System.getProperty("os.name").startsWith("Mac")) environment("LC_ALL", "de_DE.UTF-8")
+    dependsOn(buildDesktopLibrary)
+    inputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
+    systemProperty("java.library.path", nativeDir)
+}

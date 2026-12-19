@@ -1,0 +1,383 @@
+package com.throwingwood.renderer
+
+import com.throwingwood.engine.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.time.ZonedDateTime
+import kotlin.random.Random
+
+fun stamp(): JSONObject = ZonedDateTime.now().run {
+    obj("year" to year, "month" to monthValue, "day" to dayOfMonth, "hour" to hour, "min" to minute)
+}
+
+data class Backyard(
+    val scene: String = "day", val level: String = "standard",
+    val opening: String = "2-4-6", val raising: String = "hand",
+    val wind: String = "off", val togo: Boolean = true,
+    val a: List<String> = emptyList(), val b: List<String> = listOf("club")
+) {
+    fun options(player: String, seed: Int = Random.nextInt(Int.MAX_VALUE)): JSONObject {
+        val person = obj("name" to player, "throw" to level.takeUnless { it=="standard" })
+        val single = a.isEmpty() && b.size == 1
+        val counts = mutableMapOf<String, Int>()
+        fun bots(levels: List<String>) = levels.map { rank ->
+            val n = counts.getOrDefault(rank,0)+1
+            counts[rank] = n
+            obj("level" to rank,"cpu" to true, "name" to rank.replaceFirstChar { it.uppercase() }+
+                " Bot"+if (n>1) " $n" else "")
+        }
+        val teams = if (single) obj(
+            "A" to obj("name" to player,"players" to JSONArray(listOf(person))),
+            "B" to obj("name" to "Computer","players" to JSONArray(listOf(obj("name" to "Computer")))))
+        else obj("A" to obj("players" to JSONArray(listOf(person)+bots(a))),
+            "B" to obj("players" to JSONArray(bots(b))))
+        return obj("mode" to "match", "scene" to scene, "seed" to seed, "teams" to teams,
+            "opening" to opening,"raising" to raising,"wind" to wind,"togo" to togo,
+            "first" to "A", "computer" to b.first(), "cpu" to "B".takeIf { single }, "start" to stamp())
+    }
+}
+
+/** Owned and advanced by the board's UI thread. Lua is never called while drawing. */
+class Session(val engine: Engine) {
+    init { engine.call("setImpacts",obj("on" to true)) }
+    internal val playback=PlaybackArt()
+    private var viewer:String?=null
+    var kingMoment=0
+        private set
+    enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
+    var mode = Mode.PRACTICE
+        private set
+    val stroke = TimedThrow()
+    var state = JSONObject()
+        private set
+    var picture = JSONObject()
+        private set
+    val need get() = state.child("need")
+    val kind get() = need.str("kind")
+    val scene get() = state.str("scene","day")
+    val isCpu get() = need.optBoolean("cpu")
+    /** This device acts now: the engine's control (every side the host may stand in for)
+     *  and, online, the pitch's own say ([allowed]), as the web's mayAct decides. */
+    val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true) && (mode != Mode.ONLINE || allowed())
+    val ready get() = local && !busy && (kind=="throw" || kind=="togo")
+    val busy get() = pending || playing || pause > 0 || skipping
+    /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
+    private var skipping = false
+    var planning=false
+    private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
+        (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
+    val wantsFrame get() = movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+        mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
+        mode == Mode.REPLAY && !replayDone && !paused
+    var paused = false
+    var speed = 1
+    var replayDone = false
+    var reduced = false
+    internal var openedAt=0L
+        private set
+    var sceneryTime=0.0
+        internal set
+    var gate: () -> Boolean = { true }
+    /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
+    var allowed: () -> Boolean = { true }
+    var changed: () -> Unit = {}
+    var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
+    var save: (JSONObject) -> Unit = {}
+    var held: (JSONObject) -> Unit = {}
+    var feedback: (String, Double) -> Unit = { _,_ -> }
+    var notice = ""
+    var cursor: JSONObject? = null
+    var track = JSONObject()
+        private set
+    /** The computer's level, from a new solo match's options (its snapshot does not keep it). */
+    var computer: String? = null
+        private set
+    /** Each action the engine applies, by its type: an error report's breadcrumb. */
+    var acted: (String) -> Unit = {}
+    /** Online and practice: what an error report replays from (see [trail]). */
+    private var reportTrail: JSONObject? = null
+    /**
+     * What an error report replays from, as the web's game.trail: a match's { kind: "match",
+     * start, actions, now } (solo from [track]; online from the snapshot when the match was
+     * installed here, with every action since) or practice's { kind: "practice", opts, ops }.
+     * Null for a replay. The snapshots are the ones already taken: reading it calls no Lua.
+     */
+    fun trail(): JSONObject? = when (mode) {
+        Mode.BACKYARD -> if (!track.has("start")) null else obj("kind" to "match", "start" to track.str("start"),
+            "actions" to JSONArray(track.optJSONArray("log")?.objects()?.map { it.opt("a") }.orEmpty()),
+            "now" to track.str("snap").ifEmpty { null })
+        Mode.ONLINE, Mode.PRACTICE -> reportTrail
+        Mode.REPLAY -> null
+    }
+    /** The board's phase, as the web's: aim, play, raise, punish, over, wait or idle. */
+    val phase get() = when {
+        skipping || pending || playing -> "play"
+        pause > 0 -> "wait"
+        kind == "over" || kind == "raise" || kind == "punish" -> kind
+        kind == "throw" || kind == "togo" -> "aim"
+        else -> "idle"
+    }
+    private fun tracked(action: JSONObject, snap: String?) {
+        acted(action.str("type"))
+        val t = reportTrail ?: return
+        if (t.str("kind") == "practice") {
+            val ops = t.getJSONArray("ops").put(action)
+            // one more than an error report keeps, so it says the oldest were left out
+            if (ops.length() > OPS_KEPT) ops.remove(0)
+        } else {
+            t.getJSONArray("actions").put(action)
+            t.put("now", snap)
+        }
+    }
+    private var pause = 0.0
+    private var elapsed = 0.0
+    private var pending = false
+    private var playing = false
+    private var recording = JSONObject()
+    private var hits = listOf<JSONObject>()
+    internal var bursts=listOf<JSONObject>()
+        private set
+    var verdict:Verdict?=null
+        private set
+    fun dismissVerdict() {
+        if(verdict==null)return
+        verdict=null;notice="";changed()
+    }
+    private var previousTime = -1.0
+    private var completed = false
+
+    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null) {
+        viewer=when(mode) {
+            Mode.BACKYARD -> "A"
+            Mode.ONLINE -> viewerSide
+            else -> null
+        }
+        playback.clear()
+        openedAt=FrameClock.millis();sceneryTime=0.0
+        this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
+        pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
+        notice=""; cursor=null; stroke.cancel(); stroke.level=level
+        reportTrail=null
+        computer=args.str("computer").ifEmpty { null }
+        when (mode) {
+            Mode.REPLAY -> engine.call("replayLoad",args)
+            Mode.ONLINE -> Unit
+            Mode.BACKYARD -> {
+                if (args.has("snap")) {
+                    require(args.str("engine")==engine.version)
+                    engine.call("restore",obj("snap" to args.getString("snap"),"strict" to true,"names" to "check"))
+                    require(engine.call("hash").str("hash")==args.str("hash"))
+                    track=args
+                } else {
+                    engine.call("new",args)
+                    val start=engine.call("snapshotWithHash")
+                    track=obj("engine" to engine.version,"start" to start.str("snap"),
+                        "h0" to start.str("hash"),"log" to JSONArray())
+                    checkpoint(null,start)
+                }
+            }
+            Mode.PRACTICE -> {
+                engine.call("new",args.put("mode","practice").apply {
+                    if (level!="standard") put("throw",level)
+                })
+                reportTrail=obj("kind" to "practice","opts" to JSONObject(args.toString()),"ops" to JSONArray())
+            }
+        }
+        if (mode == Mode.ONLINE) runCatching { engine.call("snapshotWithHash").str("snap") }.getOrNull()?.let {
+            reportTrail=obj("kind" to "match","start" to it,"actions" to JSONArray(),"now" to it)
+        }
+        if (mode != Mode.ONLINE) {
+            engine.call("setWide",obj())
+            engine.call("setView",if (mode==Mode.PRACTICE) obj() else obj("side" to "A","watch" to "tv".takeUnless { reduced }))
+        }
+        refresh()
+    }
+    fun refresh() {
+        state=engine.call("view")
+        picture=state
+        cursor=need.optJSONObject("cursor")
+        if (kind=="over" && !completed && mode==Mode.BACKYARD && !track.optBoolean("done")) {
+            completed=true
+            track.put("winner",need.child("winner").str("winner")).put("done",true)
+            save(track)
+        }
+        changed()
+    }
+    private fun checkpoint(action: JSONObject?, snap: JSONObject) {
+        if (action!=null) track.getJSONArray("log").put(obj("a" to action,"h" to snap.str("hash")))
+        track.put("snap",snap.str("snap")).put("hash",snap.str("hash"))
+        save(track)
+    }
+    fun aim(method: String, args: JSONObject = obj()) {
+        if (!ready || stroke.phase!=TimedThrow.Phase.THROW) return
+        dismissVerdict()
+        engine.call(method,args)
+        refresh()
+    }
+    fun tap(seconds: Double, lag: Double = 0.0) {
+        if (!ready || !gate()) return
+        dismissVerdict()
+        planning=false
+        val samples=stroke.tap(seconds,state.child("dial"),lag)
+        if (samples!=null) {
+            notice=stroke.message
+            begin("frame",obj("dt" to 0,"touch" to samples))
+        } else {
+            notice=stroke.message
+            changed()
+        }
+    }
+    fun act(action: JSONObject) {
+        if (busy || !gate()) return
+        val result = engine.call("apply",action)
+        if (!result.optBoolean("ok",true)) { notice=result.str("label",result.str("why")); changed(); return }
+        accept(result,action)
+    }
+    private fun begin(method: String, args: JSONObject) {
+        val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
+        if (f.has("action") || f.has("held") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
+            elapsed=0.0
+            previousTime=-1.0
+            playback.clear()
+            recording=obj();hits=emptyList();bursts=emptyList();verdict=null
+            pending=f.optBoolean("inFlight")
+            if (pending) { playing=true; changed() } else accept(f)
+        } else {
+            for (k in listOf("aim","dial","camera","need")) if (f.has(k)) state.put(k,f.get(k))
+            picture=state
+            if (isCpu) changed()
+        }
+    }
+    /** Another device's action, applied: its result, and the action for the report's trail. */
+    fun remote(f: JSONObject, action: JSONObject? = null) {
+        playback.clear()
+        elapsed=0.0; previousTime=-1.0
+        accept(f, action, remote=true)
+    }
+    private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false) {
+        pending=false
+        if (f.has("held")) {
+            val salt=ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            val seal=engine.call("togoSeal",obj("salt" to salt))
+            check(seal.optBoolean("ok"))
+            held(seal.getJSONObject("reveal"))
+            accept(seal)
+            return
+        }
+        val a=f.optJSONObject("action") ?: action
+        if (a!=null && mode!=Mode.REPLAY) {
+            val snap=if (mode==Mode.BACKYARD && !remote || mode==Mode.ONLINE) engine.call("snapshotWithHash") else null
+            if (!remote) when(mode) {
+                Mode.BACKYARD -> checkpoint(a,snap!!)
+                Mode.ONLINE -> commit(a,snap!!)
+                else -> Unit
+            }
+            tracked(a,snap?.str("snap"))
+        } else if (a!=null) acted(a.str("type"))
+        if (mode==Mode.REPLAY) {
+            val replay=f.child("replay")
+            require(!replay.optBoolean("differs")) { "Replay differs" }
+            replayDone=replay.optBoolean("done")
+        }
+        verdict=null
+        recording=f.child("recording")
+        playback.watch(recording.child("timeline"))
+        bursts=recording.child("timeline").items("bursts")
+        playing=recording.length()>0
+        hits=recording.child("timeline").items("contacts")
+        if (!playing) refresh() else changed()
+    }
+    fun tick(seconds: Double) {
+        if (skipping) {
+            // a frame's slice, never the whole turn on the main thread: a long computer
+            // turn would stop the app answering touches (an ANR) in one call
+            val f=engine.call("advance",obj("budgetMs" to 12))
+            if (!f.optBoolean("inFlight")) skipped(f)
+            return
+        }
+        if (paused) return
+        if(playing || pause>0)playback.hits.tick(seconds)
+        if (movingCamera) {
+            begin("frame",obj("dt" to if(reduced) .4 else seconds,"plan" to planning))
+            return
+        }
+        if (pause>0) {
+            playback.rest(seconds)
+            pause-=seconds
+            if (pause<=0) refresh()
+            return
+        }
+        if (pending) {
+            val f=engine.call("advance",obj("budgetMs" to 4))
+            if (!f.optBoolean("inFlight")) { accept(f); if (!playing) return }
+            else if (kind=="togo") return
+        }
+        if (playing) {
+            val shown=engine.call("showAt",obj("t" to elapsed))
+            if (!shown.optBoolean("pending")) {
+                val time=shown.num("t",elapsed)
+                if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced)}
+                hits.filter { it.num("t")>previousTime && it.num("t")<=time }
+                    .forEach { feedback("knock",it.num("strength",1.0)) }
+                for (burst in bursts) {
+                    if(burst.num("start")<=previousTime || burst.num("start")>time)continue
+                    if(!reduced)playback.hits.add(burst)
+                    if (burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
+                        kingMoment++; feedback("king",1.0); changed()
+                    }
+                }
+                previousTime=time
+                elapsed=time + seconds*shown.num("speed",1.0)*if (isCpu || mode==Mode.REPLAY) speed else 1
+                if (!pending && (shown.optBoolean("done") || elapsed>recording.num("duration",60.0)+.1)) {
+                    playing=false
+                    pause=.8/speed
+                    notice=engine.call("need").child("last").str("short")
+                    verdict=Verdict.from(recording.child("result"),notice,viewer)
+                    changed()
+                }
+            }
+        } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
+        else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
+            begin("frame", obj("dt" to seconds,"speed" to speed))
+    }
+    fun replayBack(){
+        if(mode!=Mode.REPLAY || busy)return
+        engine.call("replayBack")
+        replayDone=false
+        refresh()
+    }
+    fun replayNext(){
+        if(mode!=Mode.REPLAY)return
+        if(busy)skip()
+        else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
+    }
+    fun abandon() { skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel() }
+    fun skip() {
+        if (skipping) return
+        dismissVerdict()
+        if (pending) accept(engine.call("finish"))
+        playing=false; pause=0.0
+        if (isCpu && mode==Mode.BACKYARD) {
+            val r=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
+            if (r.optBoolean("inFlight")) { skipping=true; changed(); return }
+            skipped(r)
+            return
+        }
+        refresh()
+    }
+    private fun skipped(r: JSONObject) {
+        skipping=false
+        for (step in r.items("steps")) {
+            track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
+            acted(step.getJSONObject("a").str("type"))
+        }
+        checkpoint(null,engine.call("snapshotWithHash"))
+        refresh()
+    }
+
+    companion object {
+        /** Practice steps kept for a report: one more than it carries (ErrorDetail.OPS). */
+        const val OPS_KEPT = 2001
+    }
+}
