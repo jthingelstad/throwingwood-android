@@ -156,7 +156,7 @@ class ErrorReportsTest {
     }
 
     @Test fun aNameThatIsAlsoTheEnginesOwnWordIsSwappedOnlyWhereAPlayerStands() {
-        // web #538 (Codex on throwingwood-ios#339): a player typed "Turn" has the id `turn`
+        // web #538 (Codex on throwingwood-apple#339): a player typed "Turn" has the id `turn`
         val sw = listOf("Turn" to "Player A1", "turn" to "paa")
         val text = """{"save":{"game":{"turn":2,"phase":"turn","inkast":{"turn":1},"teams":{"A":{"players":[{"id":"turn","name":"Turn"}]}}},"order":{"ids":["turn"]},"text":"Turn throws"}}"""
         val out = ErrorDetail.swapTokens(text, sw)

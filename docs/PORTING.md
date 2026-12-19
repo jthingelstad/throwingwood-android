@@ -3,8 +3,8 @@
 The source of truth for the interface is the iPhone app at 3.2.0. Compare the
 current Swift views and their review images, especially HomeShell, MatchLook,
 BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
-show retired controls. The web defines the [socket protocol](https://github.com/jthingelstad/kubb.thingelstad.xyz/blob/main/backend/pitch-server/PROTOCOL.md)
-and [HTTPS contracts](https://github.com/jthingelstad/kubb.thingelstad.xyz/blob/main/backend/api/API.md).
+show retired controls. The web defines the [socket protocol](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/pitch-server/PROTOCOL.md)
+and [HTTPS contracts](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/api/API.md).
 
 ## Layers
 

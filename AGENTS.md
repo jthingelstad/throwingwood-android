@@ -1,9 +1,9 @@
 # Throwing Wood for Android: agent guide
 
 Kubb: Throwing Wood for Android, a port of the iPhone app
-([throwingwood-ios](https://github.com/jthingelstad/throwingwood-ios)). The game itself is
+([throwingwood-apple](https://github.com/jthingelstad/throwingwood-apple)). The game itself is
 [kubb-engine](https://github.com/jthingelstad/kubb-engine). **The web is the reference
-client** (throwingwood.com, repository `kubb.thingelstad.xyz`): its words, numbers, layout
+client** (throwingwood.com, repository `throwingwood-web`): its words, numbers, layout
 and protocol come first, and this app follows them, as the Apple apps do. `README.md` is
 the overview for people; this file is the working rules; `docs/` is how things work.
 `CLAUDE.md` is a symlink to this file. The workstream's state is `STATE.md` in the private
@@ -28,7 +28,7 @@ the overview for people; this file is the working rules; `docs/` is how things w
 - **Never point a test or review tool at production**: no connection to throwingwood.com's
   pitch server or live api; everything local stays on 127.0.0.1.
 - **Counts, not analytics of people**, the same fixed list as the Apple apps
-  (throwingwood-ios docs/ANALYTICS.md). No analytics SDK.
+  (throwingwood-apple docs/ANALYTICS.md). No analytics SDK.
 - What the game is (levels, modes, how the throw works, when the app takes a new engine
   tag) is Jamie's call: bring options with a recommendation. So is anything in the Play
   Console: listings, testers, releases, price and account settings.

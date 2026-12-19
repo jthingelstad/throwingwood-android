@@ -1,7 +1,7 @@
 # Kubb: Throwing Wood for Android
 
 Play the Swedish lawn game on Android phones and tablets. Throw batons, clear the
-other side’s kubbs and knock over the king last. The [iPhone app](https://github.com/jthingelstad/throwingwood-ios)
+other side’s kubbs and knock over the king last. The [iPhone app](https://github.com/jthingelstad/throwingwood-apple)
 is the design reference. The [web game](https://play.throwingwood.com) defines the online protocol.
 
 This is the first Android development build, version 3.2.0. It runs the tagged
@@ -12,7 +12,7 @@ There is no Play distribution yet.
 
 You need Android 10 or later and a 64-bit device. If you have a test APK,
 open the file from Downloads. For a public preview, check the
-[GitHub Releases page](https://github.com/jthingelstad/throwingwood-android/releases)
+[GitHub Releases page](https://github.com/jthingelstad/throwingwood-kotlin/releases)
 for a signed `.apk` under **Assets**. The code archives and Play bundle
 cannot be installed directly. No computer or Play account is required.
 
