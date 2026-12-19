@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ThrowingWood"
 include(":app", ":engine", ":renderer", ":pitch")
+include(":input")
+include(":ui", ":desktop")

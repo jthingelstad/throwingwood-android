@@ -12,6 +12,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(project(":engine"))
+            implementation(project(":input"))
         }
     }
 }

@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+    sourceSets.getByName("main").res.setSrcDirs(emptyList<String>())
     namespace = "com.throwingwood.app"
     compileSdk = 36
     defaultConfig {
@@ -55,18 +56,12 @@ android {
     packaging.resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
 }
 dependencies {
-    implementation(project(":engine"))
-    implementation(project(":renderer"))
-    implementation(project(":pitch"))
+    implementation(project(":ui"))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
-    implementation("androidx.datastore:datastore-preferences:1.1.7")
-    implementation("com.google.firebase:firebase-messaging:24.1.2")
-    implementation("androidx.vectordrawable:vectordrawable-animated:1.2.0")
-    implementation("com.github.penfeizhou.android.animation:apng:3.0.5")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.01"))

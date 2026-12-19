@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.22)
+project(ThrowingWoodInput C)
+find_package(JNI REQUIRED)
+find_package(SDL3 3.2 REQUIRED CONFIG)
+add_library(gamepads SHARED gamepads.c)
+target_include_directories(gamepads PRIVATE ${JNI_INCLUDE_DIRS})
+target_link_libraries(gamepads PRIVATE SDL3::SDL3)
+
+add_library(virtualpad SHARED EXCLUDE_FROM_ALL ../../desktopTest/cpp/pad.c)
+target_include_directories(virtualpad PRIVATE ${JNI_INCLUDE_DIRS})
+target_link_libraries(virtualpad PRIVATE SDL3::SDL3)

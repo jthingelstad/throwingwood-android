@@ -1,0 +1,107 @@
+package com.throwingwood.input
+
+import java.awt.event.KeyEvent
+import java.awt.event.KeyEvent.*
+import com.throwingwood.input.Direction.*
+
+/** AWT reports epoch milliseconds. Convert the event, preserving time spent queued. */
+private val anchorMillis=System.currentTimeMillis()
+private val anchorSeconds=System.nanoTime()*1e-9
+fun eventSeconds(millis:Long) = anchorSeconds + (millis-anchorMillis)*.001
+fun mouse(millis:Long) = Press(Control.CLICK, Source.MOUSE, eventSeconds(millis))
+
+class Keyboard {
+    private val down = mutableSetOf<Int>()
+    fun reset() = down.clear()
+    fun dispatch(event:KeyEvent,accept:(Press)->Unit,fullscreen:()->Unit):Boolean {
+        val key=event.keyCode
+        if(key==VK_F11 || key==VK_ENTER && event.isAltDown) {
+            if(event.id==KEY_PRESSED && down.add(key))fullscreen()
+            if(event.id==KEY_RELEASED)down.remove(key)
+            return true
+        }
+        val releasing=event.id==KEY_RELEASED && key in down
+        val press=read(event) ?: return releasing
+        accept(press)
+        return true
+    }
+
+    private fun read(event: KeyEvent): Press? {
+        val key = event.keyCode
+        if (event.id == KEY_RELEASED) down.remove(key)
+        if (event.id != KEY_PRESSED || event.isMetaDown || event.isControlDown || event.isAltDown) return null
+        val control = when(key) {
+            VK_SPACE -> Control.SPACE
+            VK_ENTER -> Control.ENTER
+            VK_ESCAPE -> Control.ESC
+            VK_TAB -> Control.TAB
+            VK_PAGE_UP -> Control.PAGE_UP
+            VK_PAGE_DOWN -> Control.PAGE_DOWN
+            VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT -> Control.ARROWS
+            VK_W,VK_A,VK_S,VK_D -> Control.WASD
+            VK_R -> Control.R
+            VK_F -> Control.F
+            VK_Q -> Control.Q
+            VK_E -> Control.E
+            VK_V -> Control.V
+            else -> return null
+        }
+        val direction = when(key) {
+            VK_UP,VK_W -> UP
+            VK_DOWN,VK_S -> DOWN
+            VK_LEFT,VK_A -> LEFT
+            VK_RIGHT,VK_D -> RIGHT
+            else -> if(event.isShiftDown) BACKWARD else FORWARD
+        }
+        return Press(control,Source.KEYBOARD,eventSeconds(event.`when`),direction,!down.add(key))
+    }
+}
+
+class Gamepads : AutoCloseable {
+    private external fun start():Boolean
+    private external fun ticks():Long
+    private external fun next(event:LongArray):Boolean
+    private external fun stop()
+    init {
+        System.loadLibrary("gamepads")
+        check(start())
+    }
+    // SDL_GetTicksNS and SDL event timestamps have a common monotonic origin.
+    private val origin = System.nanoTime()-ticks()
+    private val event = LongArray(6)
+    private val axes = mutableMapOf<Long,Axes>()
+
+    fun poll(accept:(Press)->Unit) {
+        while (next(event)) {
+            val id=event[0]
+            val source=when(event[1].toInt()) {
+                -1 -> { axes.remove(id); continue }
+                1 -> Source.PLAYSTATION
+                2 -> Source.SWITCH
+                else -> Source.XBOX
+            }
+            val t=(origin+event[2])*1e-9
+            val code=event[4].toInt()
+            val press = if (event[3]!=0L) {
+                val control=when(code) {
+                    0,1 -> Control.LEFT_STICK
+                    2,3 -> Control.RIGHT_STICK
+                    5 -> Control.TRIGGER
+                    else -> continue
+                }
+                axes.getOrPut(id) { Axes() }.axis(control,code==1 || code==3,event[5]/32767f,source,t)
+            } else when(code) { // SDL_GamepadButton positions
+                0 -> Press(Control.SOUTH,source,t)
+                1 -> Press(Control.EAST,source,t)
+                3 -> Press(Control.NORTH,source,t)
+                6 -> Press(Control.START,source,t)
+                9 -> Press(Control.LB,source,t)
+                10 -> Press(Control.RB,source,t)
+                in 11..14 -> Press(Control.DPAD,source,t,listOf(UP,DOWN,LEFT,RIGHT)[code-11])
+                else -> null
+            }
+            if (press!=null) accept(press)
+        }
+    }
+    override fun close() = stop()
+}

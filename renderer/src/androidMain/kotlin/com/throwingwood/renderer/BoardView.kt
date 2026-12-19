@@ -5,7 +5,8 @@ import android.graphics.*
 import android.media.*
 import android.view.*
 import com.throwingwood.engine.*
-import kotlin.math.*
+import com.throwingwood.input.Touch
+import com.throwingwood.input.Action
 
 class BoardView(context: Context, val session: Session, private val pitch: PitchCanvas) : View(context) {
     var running = false
@@ -26,12 +27,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     private var sample=0
     private var previous=0L
     private var scheduled=false
-    private var drag=false
-    private var multi=false
-    private var ox=0f
-    private var oy=0f
-    private var lastX=0f
-    private var lastY=0f
+    private val touch=Touch()
     private val ambient=Runnable {
         if(running && isAttachedToWindow) {
             invalidate()
@@ -92,49 +88,43 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         if(session.reduced)session.sceneryTime=0.0
         else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0
         pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
-            resources.displayMetrics.density,drag && !multi,session.cursor,
+            resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,
             if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced)
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false
         if (session.planning) return false
-        val x=event.x
-        val y=event.y
-        val z=resources.displayMetrics.density
-        when(event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { ox=x; oy=y; drag=false; multi=false }
-            MotionEvent.ACTION_POINTER_DOWN -> multi=true
-            MotionEvent.ACTION_MOVE -> {
-                if (event.pointerCount>1) {
-                    val seat = session.state.child("aim").child("thrower")
-                    session.aim("setStance",obj("x" to seat.num("x")+(x-lastX)*5/width,"y" to seat.num("y")-(y-lastY)*5/width))
-                } else if (!multi && hypot(x-ox,y-oy)>5*z) {
-                    val before=pitch.hit(lastX,lastY)
-                    val at=pitch.hit(x,y)
-                    val target=session.state.child("aim").child("marker")
-                    if (at!=null && before!=null && session.ready && target.has("x")) {
-                        val delta=at-before
-                        val scale=if (target.has("on") || delta.dot(delta)<.005) .28 else 1.0
-                        session.aim("setTarget",obj("x" to target.num("x")+delta.x*scale,
-                            "y" to target.num("y")+delta.y*scale,"snap" to false))
-                    }
-                    drag=true
+        val move=touch.read(event,resources.displayMetrics.density,session.kind=="punish")
+        if(move!=null) {
+            val x=move.x
+            val y=move.y
+            when(move.action) {
+                Action.STAND -> {
+                    val seat=session.state.child("aim").child("thrower")
+                    session.aim("setStance",obj("x" to seat.num("x")+(x-move.fromX)*5/width,
+                        "y" to seat.num("y")-(y-move.fromY)*5/width))
                 }
-            }
-            MotionEvent.ACTION_UP -> {
-                if (!multi && (!drag || session.kind=="punish")) pitch.hit(x,y)?.let { at ->
-                    if (session.kind=="punish") {
+                Action.AIM -> if(move.snap) pitch.hit(x,y)?.let { at ->
+                    if(session.kind=="punish") {
                         session.cursor=obj("x" to at.x,"y" to at.y)
                         session.changed()
                     } else session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
+                } else {
+                    val before=pitch.hit(move.fromX,move.fromY)
+                    val at=pitch.hit(x,y)
+                    val target=session.state.child("aim").child("marker")
+                    if(at!=null && before!=null && session.ready && target.has("x")) {
+                        val delta=at-before
+                        val scale=if(target.has("on") || delta.dot(delta)<.005) .28 else 1.0
+                        session.aim("setTarget",obj("x" to target.num("x")+delta.x*scale,
+                            "y" to target.num("y")+delta.y*scale,"snap" to false))
+                    }
                 }
-                drag=false; multi=false
-                performClick()
+                else -> Unit
             }
-            MotionEvent.ACTION_CANCEL -> { drag=false; multi=false }
         }
-        lastX=x; lastY=y
+        if(event.actionMasked==MotionEvent.ACTION_UP)performClick()
         invalidate()
         return true
     }

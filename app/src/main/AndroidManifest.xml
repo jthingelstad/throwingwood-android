@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <application android:label="${launcherName}" android:icon="@drawable/king"
+    <application android:name=".WoodApplication" android:label="${launcherName}" android:icon="@drawable/king"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>

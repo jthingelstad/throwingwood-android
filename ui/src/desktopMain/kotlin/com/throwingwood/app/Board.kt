@@ -1,0 +1,173 @@
+package com.throwingwood.app
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.*
+import com.throwingwood.engine.*
+import com.throwingwood.input.*
+import com.throwingwood.renderer.*
+import java.awt.event.MouseEvent
+import kotlin.math.*
+
+private fun now()=System.nanoTime()*1e-9
+
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press) {
+    val event=it.nativeEvent as? MouseEvent
+    if(event?.button==MouseEvent.BUTTON1 && (g.check!=null || g.session.ready))
+        g.press(mouse(event.`when`))
+}
+
+@Composable fun DesktopBoard(g:Game) {
+    val s=g.session
+    val c=g.controls
+    var frame by remember { mutableLongStateOf(0L) }
+    var arm by remember { mutableDoubleStateOf(0.0) }
+    g.revision
+    LaunchedEffect(g.active,g.error) {
+        if(!g.active || g.error.isNotEmpty())return@LaunchedEffect
+        var previous=now()
+        while(true) {
+            withFrameNanos { }
+            val time=now()
+            val dt=(time-previous).coerceIn(.001,.1)
+            previous=time
+            if(s.stroke.expire(time-g.correction)) {
+                s.notice=s.stroke.message
+                s.changed()
+            }
+            if(s.stroke.phase!=TimedThrow.Phase.THROW) arm=s.stroke.arm(time)
+            if(s.wantsFrame) g.attempt { s.tick(dt) }
+            if(s.wantsFrame || !s.reduced) frame++
+        }
+    }
+    LaunchedEffect(s.verdict,s.busy) {
+        if(s.verdict!=null && !s.busy) { kotlinx.coroutines.delay(3500); s.dismissVerdict() }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val rail=236.dp
+        Canvas(Modifier.matchParentSize().pitchClick(g)) {
+            frame
+            g.revision
+            s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
+        }
+        Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
+        val keys=c.source.glyphs
+        val keyboard=c.source==Source.KEYBOARD
+        val phase=s.stroke.phase
+        val running=phase!=TimedThrow.Phase.THROW
+        if(s.ready) {
+            Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
+                TimedThrow.Phase.entries.forEachIndexed { index,step ->
+                    Box(Modifier.outline(if(step==phase)Gold else Paper.copy(.75f),20).padding(9.dp,6.dp)) {
+                        Title("${index+1} ${step.name}",16,if(step==phase) LocalSkin.current.onGold else Ink)
+                    }
+                }
+            }
+            if(running) {
+                val dist=s.state.child("aim").child("plan").num("dist").roundToInt().coerceAtLeast(1)
+                Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
+                    .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,"$dist M"){ arm }
+            }
+            Column(Modifier.align(Alignment.BottomEnd).padding(14.dp).width(rail),gap) {
+                val button=when {
+                    keys!=null -> "${keys.south} / ${keys.trigger}   "
+                    keyboard -> "Space   "
+                    else -> ""
+                }
+                if(!running && s.stroke.message.isNotBlank()) Plate(s.stroke.message)
+                Box(Modifier.fillMaxWidth().height(54.dp).plateShadow().outline(Gold)
+                    .pitchClick(g),Alignment.Center){Title(button+phase.name,24,LocalSkin.current.onGold)}
+                Row(Modifier.fillMaxWidth(),gap) {
+                    val side=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
+                    listOf("arc",side).forEachIndexed { i,key ->
+                        val v=s.control(key).value
+                        val value=if(key=="spin")"%.2f".format(v) else "${v.roundToInt()}°"
+                        Column(Modifier.weight(1f).background(DarkPlate,Corners)
+                            .border(2.dp,if(keys!=null && c.row==i)Gold else Paper,Corners).padding(5.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally) {
+                            Title(key,14,LocalSkin.current.plateText)
+                            Title(value,20,LocalSkin.current.plateText)
+                        }
+                    }
+                }
+            }
+            val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
+            when {
+                keys!=null -> Hints(position,"L" to "Aim",keys.shoulders to "Target","R" to "Stand",
+                    "D-pad" to "Plan",keys.north to "View",keys.menu to "Menu")
+                keyboard -> Hints(position,"Arrows" to "Aim","WASD" to "Stand","R F" to "Arc",
+                    "Q E" to "Side","V" to "View","Esc" to "Menu")
+                else -> Plate("Click the pitch to throw",position)
+            }
+        } else if((s.busy || s.isCpu) && g.pitch==null) {
+            Act(when { keys!=null -> "${keys.south}  Skip";keyboard -> "Space  Skip";else -> "Skip" },
+                mod=Modifier.align(Alignment.BottomStart).padding(14.dp).width(175.dp)){s.skip()}
+        } else if(!s.busy && s.local && !s.isCpu) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
+                when(s.kind) {
+                    "raise" -> {
+                        Act("Auto",mod=Modifier,color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
+                        for(k in s.need.items("lying")) for(choice in k.items("choices")) {
+                            Act("${k.str("id")} · ${choice.str("which")}",mod=Modifier) {
+                                s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to choice.optInt("which"),"at" to stamp()))
+                            }
+                        }
+                    }
+                    "punish" -> Act("Confirm placement",mod=Modifier,color=Gold) {
+                        s.cursor?.let { s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),
+                            "frame" to s.need.opt("frame"),"at" to stamp())) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun Game.calibrate() { check=LatencyCheck(now()) }
+
+@Composable fun Latency(g:Game,check:LatencyCheck) {
+    var time by remember(check) { mutableDoubleStateOf(now()) }
+    LaunchedEffect(check) { while(!check.done(time)) { withFrameNanos { }; time=now() } }
+    val done=check.done(time)
+    LaunchedEffect(done) {
+        g.controls.clear?.invoke()
+        if(done && g.controls.source!=Source.MOUSE)g.controls.move(Direction.FORWARD)
+    }
+    Box(Modifier.fillMaxSize().background(Ink).then(if(done)Modifier else Modifier.pitchClick(g)),Alignment.Center) {
+        Column(Modifier.width(450.dp),Arrangement.spacedBy(16.dp),Alignment.CenterHorizontally) {
+            Heading("Latency check",36,color=Paper)
+            if(done) {
+                val result=check.result()
+                if(result!=null) {
+                    Copy("Measured delay · ${(result.correction*1000).roundToInt()} ms",color=Paper)
+                    if(result.uneven) Copy("Uneven taps. Try game mode on your display.",color=Paper)
+                    Act("Use this delay",color=Gold){ g.correction=result.correction;g.persist();g.back() }
+                } else Copy("Tap at least six times near the mark.",color=Paper)
+                Act("Try again"){g.calibrate()}
+                Act("Back"){g.back()}
+            } else {
+                val tap=g.controls.source.glyphs?.south ?: "Space or click"
+                Copy("$tap when the ring crosses the gold line.",color=Paper)
+                val gold=Gold
+                Canvas(Modifier.size(120.dp,300.dp)) {
+                    val mid=center
+                    drawLine(Color.White.copy(.45f),Offset(mid.x,0f),Offset(mid.x,size.height),5.dp.toPx(),StrokeCap.Round)
+                    drawLine(gold,Offset(0f,mid.y),Offset(size.width,mid.y),5.dp.toPx())
+                    check.arm(time)?.let { angle ->
+                        drawCircle(Color.White,15.dp.toPx(),Offset(mid.x,mid.y-(angle-60).toFloat()*size.height/240),style=Stroke(4.dp.toPx()))
+                    }
+                }
+                Copy("${check.count} of 8 taps",color=Paper)
+                Act("Back"){g.back()}
+            }
+        }
+    }
+}
