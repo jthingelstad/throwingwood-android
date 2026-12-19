@@ -1,0 +1,78 @@
+package com.throwingwood.desktop
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.*
+import com.throwingwood.app.*
+import com.throwingwood.input.*
+import com.throwingwood.pitch.Endpoints
+import kotlinx.coroutines.delay
+import java.awt.Dimension
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.io.File
+
+internal fun appData(): File {
+    val home=File(System.getProperty("user.home"))
+    val os=System.getProperty("os.name")
+    val root=when {
+        os.startsWith("Mac") -> File(home,"Library/Application Support")
+        os.startsWith("Windows") -> System.getenv("LOCALAPPDATA")?.let(::File) ?: File(home,"AppData/Local")
+        else -> System.getenv("XDG_DATA_HOME")?.let(::File)?.takeIf { it.isAbsolute } ?: File(home,".local/share")
+    }
+    return File(root,"Throwing Wood")
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+fun main(args:Array<String>) = application {
+    val game=remember { Game(appData(),localPitches=Endpoints.debug.takeIf { "--local-pitches" in args }) }
+    val keyboard=remember { Keyboard() }
+    val state=rememberWindowState(width=1280.dp,height=800.dp)
+    LaunchedEffect(game.fullscreen) {
+        state.placement=if(game.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+    }
+    Window(onCloseRequest=::exitApplication,title="Kubb: Throwing Wood",state=state) {
+        DisposableEffect(window) {
+            window.minimumSize=Dimension(880,600)
+            val listener=object:WindowAdapter() {
+                override fun windowLostFocus(event:WindowEvent) {
+                    keyboard.reset()
+                    game.active=false
+                    game.session.stroke.cancel()
+                    game.revision++
+                }
+                override fun windowGainedFocus(event:WindowEvent) { game.active=true }
+            }
+            // Intercept AWT before Compose wraps the native event or moves Tab focus.
+            val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
+            val dispatcher=KeyEventDispatcher { event ->
+                manager.focusedWindow===window && keyboard.dispatch(event,game::press) {
+                    game.fullscreen=!game.fullscreen
+                }
+            }
+            manager.addKeyEventDispatcher(dispatcher)
+            window.addWindowFocusListener(listener)
+            onDispose {
+                manager.removeKeyEventDispatcher(dispatcher)
+                window.removeWindowFocusListener(listener)
+                game.close()
+            }
+        }
+        LaunchedEffect(Unit) {
+            Gamepads().use { pads ->
+                while(true) {
+                    pads.poll(game::press)
+                    delay(if(game.active)4 else 100)
+                }
+            }
+        }
+        DesktopUI(game,Modifier.onPointerEvent(PointerEventType.Press,PointerEventPass.Initial) {
+            game.controls.source=Source.MOUSE
+        })
+    }
+}

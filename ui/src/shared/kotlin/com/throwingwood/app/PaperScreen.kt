@@ -1,0 +1,216 @@
+package com.throwingwood.app
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.*
+import com.throwingwood.engine.*
+import com.throwingwood.renderer.*
+
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.GUIDE,Page.SHEET,Page.FEEDBACK)
+
+@Composable internal fun Modifier.appear():Modifier {
+    if(LocalStill.current)return this
+    val amount=remember {Animatable(0f)}
+    LaunchedEffect(Unit){amount.animateTo(1f,tween(180,easing=FastOutSlowInEasing))}
+    return graphicsLayer {
+        alpha=amount.value
+        scaleX=.96f+.04f*amount.value
+        scaleY=scaleX
+        translationY=(1-amount.value)*10.dp.toPx()
+    }
+}
+
+/** Behind a card the last camera and poses stay put. No second session, audio
+ * player or simulation tick runs here. Only the middle of the card scrolls. */
+@Composable fun PaperScreen(g:Game) {
+    val s=g.session
+    val page=g.page
+    val skin=LocalSkin.current
+    var replace by remember { mutableStateOf(false) }
+    var selection by remember {mutableStateOf(g.initialScene)}
+    if(g.overBoard) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
+                s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime) }
+        }
+    } else Park(Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
+        val portrait=maxHeight>maxWidth && maxHeight>540.dp
+        val scenePicker=page==Page.SCENES
+        val width=when(page){Page.SCENES->640.dp;Page.SETUP->460.dp;Page.MENU->400.dp;else->420.dp}
+        val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
+        val top=if(portrait)64.dp else 10.dp
+        val scroll=rememberScrollState()
+        // The guide and the score sheet can extend beyond their only button.
+        if(page==Page.GUIDE || page==Page.SHEET) DisposableEffect(scroll) {
+            g.controls.scrollPage={ forward ->
+                val step=scroll.viewportSize*.8f
+                scroll.dispatchRawDelta(if(forward) step else -step)!=0f
+            }
+            onDispose { g.controls.scrollPage=null }
+        }
+        Column(Modifier.align(if(portrait)Alignment.TopCenter else Alignment.Center)
+            .padding(top=top,bottom=16.dp).widthIn(max=width).fillMaxWidth()
+            .appear().plateShadow(8,5).outline(Paper).padding(20.dp),Arrangement.spacedBy(12.dp)) {
+            if(g.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.weight(1f,fill=false)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(scroll),
+                    Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
+                    when(page) {
+                        Page.MENU -> GamePages(g)
+                        Page.SHEET -> ScoreSheet(g)
+                        Page.SETTINGS -> Account(g)
+                        Page.SETUP -> Setup(g)
+                        Page.SCENES -> Scenes(g,selection){selection=it}
+                        else -> {
+                            Line {
+                                Heading(when(page){Page.FEEDBACK->"Feedback";else->"How to throw"},30,Modifier.weight(1f))
+                                Quiet("Back",id="back"){g.back()}
+                            }
+                            if(page==Page.FEEDBACK) Account(g) else GamePages(g)
+                        }
+                    }
+                    if(compact && (page==Page.MENU || page==Page.SETTINGS))Version(g)
+                }
+                if(scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
+                    .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
+            }
+            when(page) {
+                Page.SETUP -> Act("Play",id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
+                Page.SCENES -> Act("Done",id="done",color=Gold){g.back();g.sceneSelected(selection)}
+                Page.SETTINGS -> {
+                    if(!compact)Version(g)
+                    Act("Done",id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
+                }
+                Page.SHEET -> SheetActions(g)
+                Page.MENU -> {
+                    MenuFoot(g)
+                    if(!compact)Version(g)
+                }
+                else->Unit
+            }
+        }
+    }
+    if(replace) Confirm("Start a new game?","This replaces your saved Backyard game.","Start",{replace=false}){g.play(false)}
+}
+
+private val descriptions=mapOf(
+    "day" to ("forgiving" to "Forgiving and relaxed. A weekend pitch in the corner of the park."),
+    "beach" to ("casual" to "Casual. Kubbs are easy to place, and a kubb that has settled into the sand is hard to topple."),
+    "night" to ("magical" to "Magical, and the trickiest of the everyday three."),
+    "tournament" to ("fair" to "Fair. The pitch gives the least help and the least trouble."),
+    "court" to ("hard but readable" to "The hardest real ground in the game, and the easiest to read."),
+    "snow" to ("changes as you play" to "A pitch that is different at the end of the match from the start."),
+    "bw" to ("the gentlest" to "Simple, even, friendly. The gentlest scene."),
+    "neon" to ("wild" to "Wild and unfamiliar. Nothing learned on grass carries over."),
+    "mars" to ("the hardest" to "The strangest place to throw, and the last one to master.")
+)
+@Composable fun ScenePlate(g:Game,id:String,onChange:()->Unit) {
+    val group=g.scenes.firstOrNull{it.str("id")==id}?.str("group")?.title()
+    Line {
+        SceneArt(id,Modifier.size(94.dp,56.dp))
+        Column(Modifier.weight(1f)) {
+            Strong(g.sceneName(id),size=18)
+            Copy(listOfNotNull(group,descriptions[id]?.first).joinToString(" · "),color=Muted,size=14)
+        }
+        Quiet("Change",id="change",action=onChange)
+    }
+}
+@Composable fun Scenes(g:Game,picked:String,select:(String)->Unit) {
+    Line {Heading("Pick a scene",30,Modifier.weight(1f));Quiet("Cancel",id="cancel"){g.back()}}
+    for((group,choices) in g.scenes.groupBy {it.str("group")}) {
+        Label(group)
+        Line {
+            for(scene in choices) {
+                val id=scene.str("id")
+                val active=id==picked
+                Column(Modifier.weight(1f).semantics {selected=active}.press {select(id)}
+                    .outline(if(active)Gold else Paper,6,if(active)3 else 2),horizontalAlignment=Alignment.CenterHorizontally) {
+                    SceneArt(id,Modifier.fillMaxWidth().aspectRatio(1.72f))
+                    Heading(scene.str("name"),16,Modifier.padding(vertical=4.dp),if(active)LocalSkin.current.onGold else Ink)
+                }
+            }
+        }
+    }
+    Copy(descriptions[picked]?.second.orEmpty(),size=15)
+}
+
+@Composable private fun RowScope.SmallAction(t:String,id:String?=null,action:()->Unit) {
+    Box(Modifier.heightIn(min=48.dp).press(id=id,onClick=action),Alignment.Center) {
+        Text(t,fontSize=15.sp,lineHeight=17.sp,fontFamily=Body,fontWeight=FontWeight.Bold,color=Ink,textDecoration=TextDecoration.Underline)
+    }
+}
+@Composable fun TeamCard(g:Game,ours:Boolean,throwOptions:()->Unit,save:(Backyard)->Unit) {
+    val yard=g.backyard
+    val bots=if(ours)yard.a else yard.b
+    val skin=LocalSkin.current
+    val color=if(ours)Gold else Lilac
+    fun put(next:List<String>)=save(if(ours)yard.copy(a=next) else yard.copy(b=next))
+    Column(Modifier.fillMaxWidth().outline(skin.field,6)) {
+        Box(Modifier.fillMaxWidth().background(color).padding(12.dp,8.dp)) {
+            Heading(if(ours)"Team A" else "Team B",20,color=if(ours)skin.onGold else Color.White)
+        }
+        HorizontalDivider(thickness=3.dp,color=Ink)
+        Column(Modifier.padding(horizontal=12.dp)) {
+            if(ours) {
+                Line {
+                    Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
+                    Strong(g.name,Modifier.weight(1f))
+                    Copy("You",color=Muted)
+                    SmallAction(yard.level.title(),"throw-level",throwOptions)
+                }
+            }
+            for((i,rank) in bots.withIndex()) {
+                if(ours || i>0)HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
+                var choosing by remember {mutableStateOf(false)}
+                Line {
+                    Art("Art/bots/bot-$rank-256.png",Modifier.size(32.dp))
+                    Strong(rank.title()+" Bot",Modifier.weight(1f))
+                    Box {
+                        Row {SmallAction("Level",id="level"){choosing=true}}
+                        BotMenu(choosing, {choosing=false}, ours || bots.size>1) { next ->
+                            choosing=false
+                            if(next==null)put(bots.filterIndexed{j,_->j!=i})
+                            else put(bots.toMutableList().also{it[i]=next})
+                        }
+                    }
+                }
+            }
+            if(bots.size<(if(ours)5 else 6)) {
+                HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).press{put(bots+"club")},gap,Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).border(2.dp,Ink,CircleShape),Alignment.Center){Heading("+",19)}
+                    Text("Add a bot",fontFamily=Body,fontWeight=FontWeight.Bold,textDecoration=TextDecoration.Underline,fontSize=16.sp,color=Ink)
+                }
+            }
+        }
+    }
+}
+@Composable fun ThrowResult(result:Verdict,s:Session,wide:Boolean) {
+    val arrow=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH" to "↑",
+        "PULLED LEFT" to "←","PULLED RIGHT" to "→","SHAKY" to "≈","SLOW" to "◷","EARLY" to "◷","LATE" to "◷")
+    Column(Modifier.padding(horizontal=5.dp).widthIn(max=if(wide)390.dp else 276.dp).appear()
+        .plateShadow(6).outline(Paper,6).woodClick {s.dismissVerdict()}
+        .semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}.padding(9.dp),Arrangement.spacedBy(6.dp)) {
+        if(result.off.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            for(v in result.off)Strong(listOfNotNull(arrow[v],v).joinToString(" "),Modifier.background(Ink,Corners).padding(6.dp,3.dp),17,Paper)
+        }
+        if(result.flag.isNotBlank())Title(result.flag,if(wide)23 else 28)
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            for(v in result.on)Strong(v,Modifier.outline(Paper,6,2).padding(7.dp,2.dp),14)
+        }
+    }
+}
