@@ -13,7 +13,8 @@ against a bot. **Change** opens the scene, team and match options.
 Use JDK 21 for both Java and Gradle. Set `JAVA_HOME` to the JDK root so CMake
 can find JNI. Put clang, CMake 3.22 or newer and Ninja on PATH. Install SDL3
 3.2 or newer with development headers and its CMake package. The desktop
-tests and app build the native libraries automatically.
+tests and app build the native libraries automatically. A desktop-only
+build needs no Android SDK.
 
 On Apple silicon with Xcode command line tools and Homebrew, run
 
@@ -31,7 +32,7 @@ uses SDL 3.2.22. A graphical session is needed to open the window.
 From the repository root on either platform, run
 
 ```sh
-./gradlew :desktop:assemble :engine:buildDesktopLibrary :input:buildGamepads
+./gradlew :desktop:assemble
 ./gradlew :desktop:run
 ```
 

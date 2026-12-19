@@ -21,12 +21,18 @@ dependencies {
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
+tasks.assemble {
+    dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
+}
 tasks.named<JavaExec>("run") {
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
     systemProperty("java.library.path", libraries.asPath)
 }
 tasks.test {
     dependsOn(":input:buildVirtualPad")
+    inputs.file(project(":engine").layout.buildDirectory.file("desktop/"+System.mapLibraryName("kubb")))
+    for (lib in listOf("gamepads","virtualpad"))
+        inputs.file(project(":input").layout.buildDirectory.file("desktop/"+System.mapLibraryName(lib)))
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
     systemProperty("java.library.path", libraries.asPath)
 }
