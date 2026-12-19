@@ -12,7 +12,7 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
+        versionCode = 3
         manifestPlaceholders["launcherName"] = "Throwing Wood"
         manifestPlaceholders["verifyLinks"] = "true"
         buildConfigField("boolean", "BETA", "false")
