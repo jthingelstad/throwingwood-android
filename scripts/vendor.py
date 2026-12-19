@@ -29,7 +29,7 @@ def sync():
     for file in ("drive.lua","hashes.json"):
         install("kubb-engine",TAG,"tests/golden/"+file,GOLDEN+"/"+file)
     def apple(src, dst, *args):
-        install("throwingwood-ios",APPLE,src,dst,*args)
+        install("throwingwood-apple",APPLE,src,dst,*args)
     kit="ThrowingWoodKit/Sources/"
     for lib in ("CLua","CMusl"):
         apple(kit+lib,CPP+"/"+lib)
