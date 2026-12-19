@@ -15,7 +15,11 @@ update keep that data. Switching rows means a fresh install.
 Test and Preview use release libraries with debugging disabled. They talk
 to the real services on a phone, including the normal anonymous action
 counts. They do not request the Play beta bonus or include Firebase credentials.
-Verified links and push notifications are outside this preview. On the
+Pitch and tag links on play.throwingwood.com and throwingwood.com open
+Preview from Preview 3 on: the site's `/.well-known/assetlinks.json` names
+`com.throwingwood.app.preview` with the Preview certificate. Test is
+debug-signed and keeps opening them in the browser. Push notifications are
+outside this preview. On the
 emulator the game selects loopback. Use offline play for installation checks.
 Use the debug variant for the local HTTP and WebSocket integration suite.
 
@@ -56,7 +60,9 @@ shasum -a 256 "$out" > "$out.sha256"
 
 4. Install that exact APK from Downloads on an emulator. Open Practice,
    throw a baton and play Backyard. For an update, install over the
-   previous preview and check that a saved game survives.
+   previous preview and check that a saved game survives. Check the links:
+   `adb shell pm get-app-links com.throwingwood.app.preview` shows both hosts
+   `verified`, and a pitch link tapped in Messages opens the app.
 5. Prepare a [GitHub prerelease](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
    targeting the tested commit. Attach only the signed Preview APK and
    checksum. Include changes, minimum Android version, install steps,

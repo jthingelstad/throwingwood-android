@@ -29,13 +29,17 @@ android {
             applicationIdSuffix = ".preview"
             matchingFallbacks += "release"
             manifestPlaceholders["launcherName"] = "Throwing Wood Preview"
-            manifestPlaceholders["verifyLinks"] = "false"
+            // throwingwood.com's assetlinks.json names this package and the
+            // Preview key, so invite links open the app (Android 12+).
+            manifestPlaceholders["verifyLinks"] = "true"
             isDebuggable = false
         }
         create("selfBuilt") {
             initWith(getByName("preview"))
             applicationIdSuffix = ".selfbuilt"
             manifestPlaceholders["launcherName"] = "Throwing Wood Test"
+            // Debug-signed and not in assetlinks.json: never verifies.
+            manifestPlaceholders["verifyLinks"] = "false"
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
