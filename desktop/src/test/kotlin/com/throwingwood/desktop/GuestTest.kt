@@ -4,6 +4,9 @@ import com.throwingwood.app.Game
 import com.throwingwood.app.Page
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.Endpoints
+import com.throwingwood.app.strings
+import com.throwingwood.input.*
+import com.throwingwood.renderer.stamp
 import kotlinx.coroutines.*
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -64,5 +67,86 @@ class GuestTest {
             server.shutdown()
             dir.toFile().deleteRecursively()
         }
+    }
+
+    /** This relay only acknowledges and forwards packets. Each client owns a
+     * distinct engine and must independently accept the other player's throw. */
+    @Test fun onlyTheCurrentGuestCanThrowAfterTheOpeningPair() {
+        val dir=Files.createTempDirectory("guest-qa").toFile()
+        val server=MockWebServer()
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        val local=Endpoints(http,http.replace("http","ws"),http,true)
+        val sock=linkedMapOf<WebSocket,String>()
+        val members=JSONArray()
+        var seq=0
+        val handler=object:WebSocketListener() {
+            @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
+                val p=JSONObject(text)
+                when (val t=p.str("t")) {
+                    "join" -> {
+                        sock[webSocket]=p.str("member")
+                        members.put(obj("id" to p.str("member"), "me" to p.child("me"), "connected" to true,"role" to "player"))
+                        if (members.length()==2) for (ws in sock.keys) ws.send(obj("t" to "joined","host" to sock.values.first(),
+                            "s" to seq,"v" to seq,"members" to members,"doc" to obj()).toString())
+                    }
+                    "start","act","set" -> {
+                        seq++
+                        for(ws in sock.keys) {
+                            val body=if(ws===webSocket) obj("t" to "ok","id" to p.str("id")) else
+                                p.put("t",if(t=="set")"doc" else t).put("m",sock.getValue(webSocket))
+                            ws.send(body.put("s",seq).put("v",seq).toString())
+                        }
+                    }
+                }
+            }
+            override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+        }
+        repeat(2){server.enqueue(MockResponse().withWebSocketUpgrade(handler))}
+        try {
+            runBlocking {
+                withContext(Dispatchers.Main) {
+                    Game(dir.resolve("a"),local).use { one ->
+                        Game(dir.resolve("b"),local).use { two ->
+                            val games=listOf(one,two)
+                            one.join("abcdefgh",true)
+                            two.join("abcdefgh")
+                            suspend fun until(label:String,predicate:()->Boolean) {
+                                repeat(1000) {
+                                    for(g in games) if(g.session.busy) g.session.tick(.1)
+                                    if(predicate())return
+                                    delay(10)
+                                }
+                                error(label+" "+games.joinToString { "${it.page}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}" })
+                            }
+                            until("join"){games.all {it.pitch?.canWrite==true}}
+                            val host=games.first { it.pitch!!.mine }
+                            val other=games.first { !it.pitch!!.mine }
+                            for((side,g) in listOf("A" to host,"B" to other)) {
+                                g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
+                                until("seat") {games.all {it.pitch!!.canWrite && g.pitch!!.you in it.pitch!!.doc.child("teams").strings(side)}}
+                            }
+                            host.pitch!!.start(stamp())
+                            until("start"){games.all {it.page==Page.BOARD}}
+                            for (n in 1..3) {
+                                until("ready"){games.count { it.session.ready }==1}
+                                val player=games.first { it.session.ready }
+                                assertSame(if(n<=2)host else other,player)
+                                val s=player.session
+                                val dial=s.state.child("dial")
+                                val power=(dial.num("powerHi")+dial.num("powerLo"))/2
+                                val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
+                                fun tap(time:Double)=player.press(Press(Control.SPACE,Source.KEYBOARD,time))
+                                tap(10.0)
+                                tap(10+power/90)
+                                tap(10+power/90+(power+stop)/400)
+                                until("throw $n"){games.all {it.pitch!!.seq==n && !it.session.busy}}
+                                assertEquals(one.engine.call("hash").str("hash"),two.engine.call("hash").str("hash"))
+                            }
+                        }
+                    }
+                }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
     }
 }

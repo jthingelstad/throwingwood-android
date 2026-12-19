@@ -59,6 +59,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
 
     init {
         session.changed={
+            if(session.mode==Session.Mode.ONLINE && !session.busy)pitch?.playbackFinished()
             revision++
             if(session.kind=="over" && !session.busy && page==Page.BOARD) page=Page.END
         }
@@ -189,7 +190,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
         }
         r.installed={
             session.gate=r::permission
-            session.allowed={r.shown}
+            session.allowed={r.canWrite && r.shown}
             session.commit=r::act
             session.held=r::remember
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)

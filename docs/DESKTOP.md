@@ -120,8 +120,9 @@ emulator's port reversal applies only to the emulator. Run
 
 Use **Play a friend** to make a Quick Pitch or join by code. Choose a side
 and let the host start. This path uses the existing pitch client as a guest
-and has no sign-in. It is limited to loopback. The automated socket test uses
-a local mock. A full match against the development server remains to be checked.
+and has no sign-in. It is limited to loopback. The socket tests use a local mock
+to check reconnect and pass turns between two independent guest engines.
+A full match against the development server remains to be checked.
 
 ## Verify
 
