@@ -212,7 +212,17 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     }
     fun emote(id: String) { if (api.signedIn && connected) send(obj("t" to "emote","id" to id)) }
     fun remember(reveal: JSONObject) = api.vault.put("$memberKey.$n."+reveal.str("side"),reveal.toString())
+    // An acknowledgement can arrive while the engine is still showing
+    // the local throw. Re-evaluate the actor once playback releases the engine.
+    private var controlsDue=false
+    fun playbackFinished() {
+        if (controlsDue && connected && !rebuilding && available()) {
+            controls()
+            controlChanged()
+        }
+    }
     private fun controls() {
+        controlsDue=false
         if (n==0 || rebuilding) return
         val need=engine.call("need")
         val control=if (observer) obj("sides" to JSONArray(),"cpu" to false) else
@@ -318,7 +328,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 } else if (packet.str("t")=="act") {
                     seq=packet.getInt("seq")
                     if (packet.child("a").str("type")=="togoReveal") api.vault.put("$memberKey.$n."+packet.child("a").str("side"),null)
-                    if (available()) controls()
+                    if (available()) controls() else controlsDue=true
                 }
             }
             "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null; status="The pitch changed. Try again." }
