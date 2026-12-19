@@ -12,22 +12,30 @@ number, follow the web and say so in the pull request.
 
 ## Layers
 
-* **engine** embeds Lua 5.4.5 and renamed musl 1.2.5 math in an NDK shared
-  library, without FP contraction. Kotlin calls the session JSON API through
-  JNI. Snapshot strings and action hashes belong to the engine. Only v3.2.0
-  is carried, following the 3.2 cutoff on web and Apple.
-* **renderer** projects engine poses onto an Android Canvas. A Choreographer
-  callback drives sliced simulation, flight playback and the throw. A touch
-  timestamp determines the swing. The frame rate never determines its result.
-  The three taps follow the Apple power fixture. The animation controller
-  shares a single engine with match, practice, watch and replay.
-* **pitch** uses OkHttp for HTTPS and revision 3 sockets. The Lua reducers own
-  lobby rules. Credentials, reconnect keys and pending reveals are encrypted
-  using Android Keystore. The client checks transferred match hashes.
-* **app** uses Compose and an AndroidView for play, a lifecycle ViewModel,
-  coroutines and observable state. Preferences live in DataStore. Backyard
-  checkpoints and pending results use private atomic files. Android 10 is
-  the minimum. The two native targets are arm64-v8a and x86_64.
+The Android and desktop applications share five Kotlin Multiplatform
+libraries. See [Desktop](DESKTOP.md) for the desktop prerequisites,
+screenshots and test commands. The rest of this guide covers Android.
+
+* **engine** exposes one Engine API over JNI. The NDK and host clang both
+  build `engine/src/main/cpp` with Lua 5.4.5, renamed musl 1.2.5 math and
+  FP contraction disabled. Only v3.2.0 is carried. Both hosts load the
+  same assets and run the same golden suite.
+* **renderer** projects engine poses and draws the same scene into Android
+  Canvas or Skia. Android uses Choreographer for playback and animation.
+  TimedThrow measures the three input events against the Apple power fixture.
+* **pitch** shares OkHttp, revision 3 sockets, hash checks and the save
+  format. Its Android Vault uses Android Keystore for credentials, reconnect
+  keys and pending reveals. Checkpoints use AtomicFile.
+* **input** owns the [action table](../input/src/commonMain/kotlin/com/throwingwood/input/Actions.kt).
+  Android passes touch, gamepad KeyEvent and joystick MotionEvent timestamps
+  through it. Touch hides controller hints and focus rings.
+* **ui** holds the Compose screens. The shared Home cards, setup, scenes,
+  score, meter and menus use the same type and art on both platforms.
+  Android keeps its AndroidView, lifecycle ViewModel, DataStore and online
+  screens in `ui/src/androidMain`. Resources stay at their pinned paths.
+* **app** owns the Android entry point, manifest and build variants.
+  Android 10 is the minimum. The two native ABIs are arm64-v8a and x86_64.
+  **desktop** owns the JDK 21 window, event dispatch and app data location.
 
 ## Build and verify
 
@@ -43,6 +51,11 @@ scripts/check-native
 ./gradlew :engine:connectedDebugAndroidTest
 ./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release
 ```
+
+The Android build runs independently of SDL3. The current Android Gradle
+plugin uses the compatibility flags in `gradle.properties` to keep the KMP
+Android targets and the separate debug and release instrumented suites.
+Migrate those targets before upgrading to AGP 10.
 
 The engine tests compare the Apple math probe and all 32 golden matches
 (1,150 actions). Never refresh expected results to make these tests pass.

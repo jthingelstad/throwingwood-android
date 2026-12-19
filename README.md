@@ -1,12 +1,18 @@
-# Kubb: Throwing Wood for Android
+# Kubb: Throwing Wood for Android and desktop
 
-Play the Swedish lawn game on Android phones and tablets. Throw batons, clear the
+Play the Swedish lawn game on Android or in a desktop window. Throw batons, clear the
 other side’s kubbs and knock over the king last. The [iPhone app](https://github.com/jthingelstad/throwingwood-apple)
 is the design reference. The [web game](https://play.throwingwood.com) defines the online protocol.
 
-This is the first Android development build, version 3.2.0. It runs the tagged
-[kubb-engine](https://github.com/jthingelstad/kubb-engine) release directly.
+The Kotlin Multiplatform project runs the tagged
+[kubb-engine](https://github.com/jthingelstad/kubb-engine) 3.2.0 release directly.
 There is no Play distribution yet.
+
+## Try it on desktop
+
+Play Practice or a Backyard match against a bot with mouse and keyboard
+or an SDL3 gamepad. See [Desktop](docs/DESKTOP.md) for the JDK 21 build,
+controls, screenshots and test coverage on macOS and Linux.
 
 ## Try it on an Android phone
 
@@ -29,7 +35,7 @@ For feedback, include your phone model, Android version and the build number
 in Settings. Preview, Test and Play have separate saves. GitHub updates
 are manual. See [tester builds](docs/PREVIEW.md) for the differences.
 
-## Run the game
+## Build for Android
 
 Use JDK 21 with Android SDK 36, NDK 30.0.16248370 and CMake 4.1.2.
 Open the project in Android Studio or run the following commands.
