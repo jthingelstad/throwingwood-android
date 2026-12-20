@@ -108,7 +108,9 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
         save(b.copy(a=List(count-1){n->b.a.getOrNull(n)?:"club"},b=List(count){n->b.b.getOrNull(n)?:"club"}))
     }
     Label(com.throwingwood.pitch.LobbyWords.GAME)
-    Copy(listOf(b.opening,"raise by "+b.raising,"wind "+b.wind).joinToString(" · "),color=Muted)
+    // Kubb Stacking named only when on (the web's game line)
+    Copy((listOf(b.opening,"raise by "+b.raising,"wind "+b.wind)+
+        listOfNotNull(com.throwingwood.pitch.LobbyWords.LINE_ON.getValue("stacking").takeIf { b.stacking })).joinToString(" · "),color=Muted)
     Label(com.throwingwood.pitch.LobbyWords.ROWS.getValue("opening"))
     Segments(listOf("2-4-6","six"),b.opening,Modifier.fillMaxWidth()){save(b.copy(opening=it))}
     Label(com.throwingwood.pitch.LobbyWords.ROWS.getValue("raising"))
@@ -116,4 +118,7 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
     Label("Wind")
     Segments(listOf("off","light","strong"),b.wind,Modifier.fillMaxWidth()){save(b.copy(wind=it))}
     SwitchRow(com.throwingwood.pitch.LobbyWords.ROWS.getValue("togo"),b.togo){save(b.copy(togo=it))}
+    // Kubb Stacking (engine 3.3.0), off by default, with Jamie's words as its note
+    SwitchRow(com.throwingwood.pitch.LobbyWords.ROWS.getValue("stacking"),b.stacking){save(b.copy(stacking=it))}
+    Copy(com.throwingwood.pitch.LobbyWords.STACKING_NOTE,color=Muted,size=13)
 }

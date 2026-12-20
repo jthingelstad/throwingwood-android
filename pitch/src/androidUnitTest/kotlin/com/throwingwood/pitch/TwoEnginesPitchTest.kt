@@ -120,11 +120,12 @@ class TwoEnginesPitchTest {
     @Test fun aSettingTheRoomsEngineLacksIsShownWithItsNote() {
         val rig = Rig()
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
-        assertEquals(listOf(NewerRow("stacking", "STACKING", true), NewerRow("tilt", "TILT", false)), rig.pitch.newerRows("day"))
+        // a row LobbyWords names takes its word (the web's L.rows), another the engine's label
+        assertEquals(listOf(NewerRow("stacking", "Kubb Stacking", true), NewerRow("tilt", "TILT", false)), rig.pitch.newerRows("day"))
         assertEquals("Needs every player on version 3.3.", rig.pitch.newerNote())
         assertEquals("Needs every player on version 3.3.", rig.pitch.unavailable("stacking", "day"))
         assertNull(rig.pitch.unavailable("opening", "day"))
-        assertEquals("STACKING is off for this game: not every player has the newest Throwing Wood.", rig.pitch.newerOff("day"))
+        assertEquals("Kubb Stacking is off for this game: not every player has the newest Throwing Wood.", rig.pitch.newerOff("day"))
         // the newest for every player: nothing is missing
         newest.room = "3.3"
         rig.get("""{"t":"left","s":3,"host":"alice","id":"nobody"}""")

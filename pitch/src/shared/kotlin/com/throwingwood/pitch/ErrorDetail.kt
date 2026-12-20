@@ -469,7 +469,7 @@ object ErrorDetail {
                 if (v is Boolean || (v is Number && v.toDouble().isFinite()) || (v is String && LOWER.matches(v))) kept.put(k, v)
             }
             settings.forEach { (k, v) -> put(k, v) }
-            if (opts != null) for (k in listOf("raising", "wind", "surface", "set", "opening", "maxTurns", "togo")) if (opts.has(k)) put(k, opts.opt(k))
+            if (opts != null) for (k in listOf("raising", "wind", "surface", "set", "opening", "maxTurns", "togo", "stacking")) if (opts.has(k)) put(k, opts.opt(k))
             if (kept.length() > 0 && settingsProblem(kept) == null) context.put("settings", kept)
         }
         val out = JSONObject().put("context", context)
