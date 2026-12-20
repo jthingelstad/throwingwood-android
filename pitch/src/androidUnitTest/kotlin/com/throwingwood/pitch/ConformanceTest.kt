@@ -169,6 +169,21 @@ class ConformanceTest {
         assertTrue("a full join, so installed() brings the board back: $join",!join.has("n") && !join.has("seq"))
     }
 
+    @Test fun aResumeOnAnotherBranchAsksForTheWholePitch() {
+        // the host took seq 1 for this client while it was away; the board here has its own seq 1
+        val rig=Rig(listOf(a(2) to "elsewhere"))
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        rig.drop()
+        rig.get("""{"t":"joined","s":7,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":2,"h":"h2b","full":false,"hosts":["alice"],"acts":[""" +
+            """{"t":"act","m":"alice","s":6,"id":"a2","n":1,"seq":2,"a":${a(2)},"h":"h2b"}]}}""")
+        assertEquals("resync",rig.out.last().getString("t"))
+        assertEquals(null,rig.pitch.ended)
+        assertTrue(rig.pitch.connected)
+    }
+
     @Test fun nothingIsWrittenWhileAResyncIsOut() {
         val rig=Rig(emptyList())
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
@@ -235,7 +250,7 @@ class ConformanceTest {
                 "applyFrom" -> {
                     val a=argument!!.getJSONObject("a")
                     lastCtx=argument.optJSONObject("ctx")
-                    hash=hashes.first { same(it.first,a) }.second
+                    hash=hashes.firstOrNull { same(it.first,a) }?.second ?: return JSONObject().put("ok",false)
                     return JSONObject().put("ok",true)
                 }
                 "rebuild" -> {
