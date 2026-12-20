@@ -83,7 +83,9 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
         private set
     internal var serial=0
         private set
-    /** Joined once: a later join resumes with `v`, `n` and `seq` (PROTOCOL.md 7). */
+    /** The lobby, or a match installed here (rebuilt or resumed): a later join resumes from it
+     *  with `v`, `n` and `seq` (PROTOCOL.md 7). Not while a match's log is still coming: a join
+     *  then asks for the whole match again. */
     private var held=false
     /** A gap in `s` or a refusal asked for the whole pitch: stamped frames wait for its `state`. */
     private var resyncing=false
@@ -109,7 +111,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     private val inbound=ArrayDeque<JSONObject>()
     /** The ids of this member's writes not yet answered: one at most. */
     internal val outbox get()=listOfNotNull(sent?.str("id"))
-    val canWrite get()=connected && !rebuilding && sent==null && !observer
+    val canWrite get()=connected && !rebuilding && !resyncing && sent==null && !observer
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.str("t")=="act" }
     private var controlsSomething=false
@@ -406,7 +408,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
             "head" to obj("h" to head.str("h"),"snap" to head.opt("snap")))
         val result=engine.call("rebuild",args)
         require(result.optBoolean("ok") && result.str("hash")==head.str("h"))
-        seq=head.optInt("seq"); rebuilding=false; controls(); installed()
+        seq=head.optInt("seq"); rebuilding=false; held=true; controls(); installed()
     }
     private fun receive(f: JSONObject) {
         val type=f.str("t")
@@ -423,6 +425,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 // a resume (PROTOCOL.md 7): the actions missed, then every action not yet answered again
                 rebuilding=false
                 head=m
+                held=true
                 for (act in m.items("acts")) if (!applyAct(act)) break
                 sent?.let { send(it) }
                 // the host or a seat may have changed while away, missed actions or none
@@ -435,8 +438,8 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                     rebuilding=true; page=0; log=JSONArray()
                     if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
                 } else rebuilding=false
+                held=!rebuilding
             }
-            held=true
             // a PLAY AGAIN asked while this host was away is answered on its return
             if (n==0) checkAgain()
             update()
