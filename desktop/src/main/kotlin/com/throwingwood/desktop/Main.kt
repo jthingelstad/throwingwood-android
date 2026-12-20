@@ -64,9 +64,14 @@ fun main(args:Array<String>) = application {
             }
         }
         LaunchedEffect(Unit) {
-            Gamepads().use { pads ->
+            // Without SDL (missing library, no udev) the keyboard and mouse still play.
+            val pads = runCatching { Gamepads() }.getOrElse {
+                System.err.println("Controllers are off: ${it.message}")
+                return@LaunchedEffect
+            }
+            pads.use {
                 while(true) {
-                    pads.poll(game::press)
+                    it.poll(game::press)
                     delay(if(game.active)4 else 100)
                 }
             }
