@@ -125,9 +125,25 @@ written to a sibling temporary file, flushed and atomically renamed. Resume
 checks the engine version and snapshot hash. Completing the game removes
 the checkpoint.
 
-**Interim guest storage** uses plaintext owner-only files (0600) in
-`guests/`. The desktop Vault requires POSIX permissions. Replace it with
-platform credential storage before distributing an online build.
+**Keys** (the guest member id and key for each pitch, and an account's
+session) live in the operating system's secret store: generic password
+items named *Throwing Wood* in the login Keychain on macOS, generic
+credentials *Throwing Wood/…* in Credential Manager on Windows, and the
+Secret Service (GNOME Keyring, KWallet) over D-Bus on Linux. Each item is
+named by the SHA-256 of its key. The stores are reached through
+[JNA](https://github.com/java-native-access/jna), the only dependency
+added for them. The store is used only after a probe item is written, read
+and deleted within five seconds. On macOS a new Java runtime may ask once
+to use the items an earlier one made.
+
+With no store (Linux without a Secret Service, a headless box or CI, a
+locked Keychain over SSH) keys stay in owner-only files (0600, or an
+owner-only ACL on Windows) in `guests/`, and the app says so once on
+standard error. `-Dthrowingwood.keyring=off` chooses the files; the desktop
+tests use it so that no game under test touches a player's store. The first
+run with a store moves the files of earlier builds into it and deletes
+them. A key the store refuses stays in its file and is moved on a later
+run, so a member id is never dropped.
 
 ### Local guest experiment
 
@@ -162,7 +178,10 @@ play, finishing a Backyard match, restoring saves, guest reconnect and file
 permissions. WindowTest drives the Compose content offscreen with mouse and
 keyboard events and an SDL virtual gamepad: Start on Home, the lobby, the
 end card and the pitch menu; a held d-pad and left stick repeating; and a
-penalty kubb moved with the stick and the arrows, then confirmed with A. See `desktop/build/review/` for
+penalty kubb moved with the stick and the arrows, then confirmed with A.
+VaultTest moves keys from files into a fake store and checks the fallback,
+and on macOS writes, reads and deletes items under a separate *Throwing
+Wood Test* service. See `desktop/build/review/` for
 1280 × 800 and 1280 × 720 PNGs. CI publishes the captures for each OS.
 
 ## Before Steam
@@ -176,5 +195,7 @@ penalty kubb moved with the stick and the arrows, then confirmed with A. See `de
   aim and stand continuously by how far they are pushed.
 * Windows x64 clang stopped in Lua's POSIX code at the missing
   `sys/wait.h`. The Windows probe and goldens have yet to run.
+* Check the Credential Manager store on Windows and the Secret Service on a
+  Linux desktop and the Deck. CI exercises only the macOS Keychain.
 * Steamworks integration, packaging, signing and distribution are future work.
   The Steam Input action sets are written ([STEAM.md](STEAM.md)).

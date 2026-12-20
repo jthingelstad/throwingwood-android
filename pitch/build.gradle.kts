@@ -6,7 +6,8 @@ kotlin {
         androidMain { kotlin.srcDir("src/shared/kotlin") }
         named("desktopMain") {
             kotlin.srcDir("src/shared/kotlin")
-
+            // The OS secret store (Keychain, Credential Manager, Secret Service) without native code of our own.
+            dependencies { implementation("net.java.dev.jna:jna:5.19.1") }
         }
         commonMain.dependencies {
             implementation(project(":engine"))
