@@ -35,4 +35,6 @@ tasks.test {
         inputs.file(project(":input").layout.buildDirectory.file("desktop/"+System.mapLibraryName(lib)))
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
     systemProperty("java.library.path", libraries.asPath)
+    // Games under test keep keys in their temporary folders, never in the player's store.
+    systemProperty("throwingwood.keyring", "off")
 }
