@@ -84,6 +84,13 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     g.page==Page.END -> End(g)
                     else -> key(g.page) { PaperScreen(g) }
                 }
+                if(g.page==Page.BOARD || g.page==Page.END)g.bubble?.let { b->
+                    key(b) { ShowBubble(g,b,220.dp) }
+                }
+                if(g.toast.isNotEmpty()) {
+                    Plate(g.toast,Modifier.align(Alignment.BottomCenter).padding(14.dp))
+                    LaunchedEffect(g.toast) { kotlinx.coroutines.delay(2400);g.toast="" }
+                }
                 if(menu && g.check==null) {
                     val keys=c.source.glyphs
                     val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
@@ -158,6 +165,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable fun Account(g:Game) {
     Heading("Settings")
     SwitchRow("Reduce motion",g.reduced) { g.reduced=it;g.persist() }
+    if(g.friends)SwitchRow("Emote sounds",g.sound){g.sound=it;g.persist()}
     Label("Display")
     Act("Latency check  ·  ${(g.correction*1000).roundToInt()} ms"){ g.calibrate() }
     Act(if(g.fullscreen)"Windowed" else "Fullscreen"){g.fullscreen=!g.fullscreen}
@@ -179,6 +187,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     } else {
         Heading("Menu")
         Act("Back to the pitch",color=Gold){g.back()}
+        if(g.signed && g.enabled("emotes"))MenuRow("Emotes"){g.back();g.push(Page.PICK)}
         MenuRow("Settings"){g.push(Page.SETTINGS)}
         if(s.mode==Session.Mode.BACKYARD)MenuRow("Score sheet"){g.push(Page.SHEET)}
         MenuRow("How to throw"){g.push(Page.GUIDE)}
@@ -222,6 +231,11 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     CenterCard {
         Heading(if(won)"You won!" else "Game over")
         Copy(endSentence(n){if(g.pitch!=null)n.child("teams").str(it,"Team $it") else if(it=="A")"You" else g.backyard.b.first().title()+" Bot"})
+        if(g.prize.optInt("amount")>0)Title("+"+g.prize.optInt("amount")+" chips",21)
+        if(g.newBadges.isNotEmpty())Line {
+            g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
+        }
+        if(g.signed && g.enabled("emotes"))Act("Emotes"){g.push(Page.PICK)}
         if(g.pitch==null) Act("Play again",color=Gold){g.play(false)}
         Act("Score sheet"){g.push(Page.SHEET)}
         Act("Home"){g.home()}

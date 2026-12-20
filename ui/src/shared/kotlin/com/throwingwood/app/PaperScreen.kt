@@ -70,6 +70,10 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll),
                     Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
                     when(page) {
+                        in collectionPages -> {
+                            Quiet("Back",id="back"){g.back()}
+                            Collection(g)
+                        }
                         Page.MENU -> GamePages(g)
                         Page.SHEET -> ScoreSheet(g)
                         Page.SETTINGS -> Account(g)

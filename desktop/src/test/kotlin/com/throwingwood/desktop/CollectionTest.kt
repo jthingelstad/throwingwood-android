@@ -1,0 +1,209 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.input.*
+import com.throwingwood.pitch.*
+import kotlinx.coroutines.*
+import okhttp3.mockwebserver.*
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.util.concurrent.CopyOnWriteArrayList
+import com.throwingwood.renderer.Session
+import com.throwingwood.renderer.Backyard
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.InetAddress
+import java.nio.file.Files
+import kotlin.test.*
+
+class CollectionTest {
+    private class Site:okhttp3.mockwebserver.Dispatcher() {
+        @Volatile var count=72
+        @Volatile var soundCount=72
+        @Volatile var offline=false
+        @Volatile var broken=false
+        @Volatile var owner="first"
+        @Volatile var bought=false
+        @Volatile var favorite=false
+        @Volatile var leakedCookie=false
+        @Volatile var result:JSONObject?=null
+        val frames=CopyOnWriteArrayList<JSONObject>()
+        private fun inventory(mine:Boolean):JSONObject {
+            val owns=mine && bought
+            return obj("owned" to JSONArray((1..8).map { "wave-$it" }+if(owns)listOf("wave-73") else emptyList()),
+                "fav" to JSONArray(if(owns && favorite)listOf("wave-73") else emptyList()),
+                "prices" to obj("club" to 8),"balance" to if(owns)12 else 20)
+        }
+        @Synchronized override fun dispatch(request:RecordedRequest):MockResponse {
+            if(offline)return MockResponse().setResponseCode(503)
+            val path=request.path.orEmpty()
+            val cookie=request.getHeader("Cookie")
+            val mine=cookie=="tw_session=first"
+            if(!path.startsWith("/api/") && cookie!=null)leakedCookie=true
+            val res=MockResponse()
+            val data=when(path) {
+                "/api/account/card-token" -> obj("card" to if(bought)"new" else "old")
+                "/ws?pitch=abcdefgh" -> return res.withWebSocketUpgrade(object:WebSocketListener() {
+                    override fun onMessage(webSocket:WebSocket,text:String) {
+                        val frame=JSONObject(text)
+                        frames+=frame
+                        if(frame.str("t")=="join")webSocket.send(obj("t" to "joined","v" to 0,"s" to 1,
+                            "members" to JSONArray(),"host" to "bob").toString())
+                    }
+                    override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+                })
+                "/versions.json" -> obj("schema" to 1,"social" to obj("badges" to true,"emotes" to true))
+                "/badges.json" -> obj("v" to 1,"badges" to JSONArray(if(count==73)listOf("winner","newBadge") else listOf("winner")).let { ids->
+                    JSONArray(ids.strings().map { obj("id" to it,"name" to it,"levels" to obj("one" to 1),
+                        "icon" to "/art/badges/$it-{level}-{size}.png") })
+                })
+                "/art/badges/newBadge-one-256.png" -> return res.setBody("new icon")
+                "/art/emotes/catalog.json" -> if(broken)obj("schemaVersion" to 1) else obj("schemaVersion" to 1,
+                    "catalogRevision" to "rev-$count","emotes" to JSONArray((1..count).map {
+                        obj("id" to "wave-$it","n" to it,"tier" to "club","defaultAvailable" to (it<=8),
+                            "name" to "Wave $it","asset" to "$it.png","still" to "still-$it.png",
+                            "byteLength" to 100,"sha256" to "a".repeat(64),"revision" to "a")
+                    }))
+                "/art/emotes/sound-index.json" -> obj("schemaVersion" to 1,"catalogRevision" to "rev-$soundCount",
+                    "format" to "wav","emotes" to JSONObject().apply { for(i in 1..soundCount)put("wave-$i",
+                        obj("animationRevision" to "a","asset" to "$i.wav","byteLength" to 40,"sha256" to "b".repeat(64))) })
+                "/api/account/verify" -> {
+                    res.addHeader("Set-Cookie","tw_session=$owner; Path=/; HttpOnly")
+                    obj("account" to obj("id" to owner))
+                }
+                "/api/account/signout" -> obj()
+                "/api/account/chips" -> obj("balance" to inventory(mine).optInt("balance"))
+                "/api/account/badges" -> obj("badges" to JSONArray())
+                "/api/account/emotes" -> inventory(mine)
+                "/api/account/emotes/buy" -> {
+                    if(mine && JSONObject(request.body.readUtf8()).str("id")=="wave-73")bought=true
+                    inventory(mine)
+                }
+                "/api/account/emotes/fav" -> {
+                    favorite=mine && JSONObject(request.body.readUtf8()).strings("fav")==listOf("wave-73")
+                    inventory(mine)
+                }
+                "/api/game" -> {
+                    result=JSONObject(request.body.readUtf8())
+                    obj("reward" to obj("amount" to 4))
+                }
+                else -> return res.setResponseCode(404)
+            }
+            return res.setBody(data.toString())
+        }
+    }
+    private fun local(test:suspend (Site,Game)->Unit) {
+        val dir=Files.createTempDirectory("locker").toFile()
+        val site=Site()
+        val server=MockWebServer().apply { dispatcher=site;start(InetAddress.getByName("127.0.0.1"),0) }
+        try {
+            val http="http://127.0.0.1:${server.port}"
+            val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
+            runBlocking {
+                withContext(Dispatchers.Main) { Game(dir,endpoints,true).use { test(site,it) } }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+    private suspend fun until(check:()->Boolean)=withTimeout(8_000) { while(!check())delay(10) }
+
+    @Test fun sameCacheNewCatalogSoundSkewAndOfflineBadge()=local { site,g->
+        var clock=0L
+        val store=CatalogStore(g.api,g.art){clock}
+        assertEquals(72,store.refresh().entries.size)
+        site.count=73
+        assertEquals(72,store.refresh().entries.size)
+        val next=store.refresh("wave-73")
+        assertTrue(next.has("wave-73"))
+        assertNotEquals(next.catalog.str("catalogRevision"),next.sounds.str("catalogRevision"))
+        val path=assertNotNull(Catalogs.icon(next.badges,"newBadge","one"))
+        assertEquals("art/badges/newBadge-one-256.png",path)
+        assertEquals("new icon",g.api.file(g.art,path).readText())
+        site.soundCount=73
+        clock+=30_001
+        assertEquals("rev-73",store.refresh().sounds.str("catalogRevision"))
+        site.broken=true
+        clock+=300_001
+        assertTrue(store.refresh().has("wave-73"))
+        site.offline=true
+        val warm=CatalogStore(g.api,g.art).refresh()
+        assertTrue(warm.has("wave-73"))
+        assertEquals(path,Catalogs.icon(warm.badges,"newBadge","one"))
+        assertEquals("new icon",g.api.file(g.art,path).readText())
+    }
+
+    @Test fun buyingRenewsTheCardForPlayersAndSpectators() {
+        for(watch in listOf(false,true))local { site,g->
+            site.count=73;site.soundCount=73
+            g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+            until { g.known.size==73 && g.emotes.has("owned") }
+            g.join("abcdefgh",watch=watch)
+            until { g.pitch?.connected==true }
+            assertEquals("old",site.frames.first().str("card"))
+            g.buy("wave-73")
+            until { g.pitch?.connected==true && site.frames.size>=2 }
+            assertEquals("new",site.frames.last().str("card"))
+            g.sendEmote("wave-73")
+            until { site.frames.last().str("t")=="emote" }
+            assertEquals("wave-73",site.frames.last().str("id"))
+            assertEquals(if(watch)"spectator" else "you",g.bubble?.role)
+        }
+    }
+
+    @Test fun onlyTheStartingAccountGetsTheSoloResult()=local { site,g->
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("player@example.test","123456"))
+        until { g.emotes.has("owned") }
+        g.page=Page.BOARD
+        g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",12))
+        assertEquals("first",g.session.track.str("owner"))
+        g.session.act(obj("type" to "resign","side" to "A"))
+        until { g.prize.optInt("amount")==4 }
+        assertEquals("first",site.result?.str("forAccount"))
+        assertEquals("desktop",site.result?.child("g")?.str("client"))
+        assertEquals(Page.END,g.page)
+    }
+
+    @Test fun purchasesFollowTheAccountAndLocalReactionsStayLocal()=local { site,g->
+        site.count=73;site.soundCount=73
+        val login=assertNotNull(g.login)
+        suspend fun signIn(owner:String) {
+            site.owner=owner
+            g.setAccount(login.verify("player@example.test","123456"))
+            until { g.emotes.has("owned") && g.known.size==73 && g.chips.has("balance") }
+        }
+        signIn("first")
+        assertEquals(8,g.price(g.known.last()))
+        g.buy("wave-73")
+        g.buy("wave-73")
+        g.saveFavorites(listOf("wave-73"))
+        assertEquals(12,g.chips.optInt("balance"))
+        assertEquals(listOf("wave-73"),g.favorites)
+        g.practice()
+        g.sendEmote("wave-73")
+        assertNull(g.pitch)
+        assertEquals("wave-73",g.bubble?.id)
+        g.play(false)
+        g.sendEmote("wave-73")
+        assertEquals("you",g.bubble?.role)
+        assertNull(g.pitch)
+        g.home()
+        g.push(Page.PICK)
+        val turns=mutableListOf<Boolean>()
+        g.pickTurn={ turns+=it;true }
+        g.press(Press(Control.RB,Source.XBOX,1.0))
+        g.press(Press(Control.PAGE_UP,Source.KEYBOARD,2.0))
+        assertEquals(listOf(true,false),turns)
+        g.back()
+        login.signOut();g.setAccount(null)
+        assertTrue(g.owned.isEmpty())
+        signIn("second")
+        assertFalse("wave-73" in g.owned)
+        assertFalse("wave-73" in g.favorites)
+        login.signOut();g.setAccount(null)
+        signIn("first")
+        assertEquals(listOf("wave-73"),g.favorites)
+        assertTrue("wave-73" in g.owned)
+        assertFalse(site.leakedCookie)
+    }
+}

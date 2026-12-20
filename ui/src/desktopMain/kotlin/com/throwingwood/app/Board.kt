@@ -61,6 +61,8 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
+        if(g.signed && g.enabled("emotes") && s.stroke.phase==TimedThrow.Phase.THROW)
+            Act("Emotes",mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
         val keys=c.source.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase

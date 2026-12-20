@@ -18,7 +18,7 @@ object SoloGame {
     /** The api's limit on a recorded match's message (backend/api/checks.mjs LIMITS.gameBytes). */
     const val GAME_BYTES = 256 * 1024
 
-    fun message(track: JSONObject, engine: String): JSONObject {
+    fun message(track: JSONObject, engine: String, client:String="android"): JSONObject {
         val log = track.optJSONArray("log") ?: JSONArray()
         val actions = JSONArray()
         val hashes = JSONArray()
@@ -28,7 +28,7 @@ object SoloGame {
             hashes.put(step.optString("h"))
         }
         val g = JSONObject()
-            .put("mode", "solo").put("client", "android").put("engine", engine)
+            .put("mode", "solo").put("client", client).put("engine", engine)
             .put("start", track.optString("start")).put("actions", actions).put("hashes", hashes)
         val final = lastSnapshot(track, log)
         if (final != null) {

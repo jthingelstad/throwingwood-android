@@ -1,29 +1,17 @@
 package com.throwingwood.app
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-import android.graphics.BitmapFactory
-import android.media.MediaPlayer
-import android.widget.ImageView
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.viewinterop.AndroidView
-import com.github.penfeizhou.animation.apng.APNGDrawable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
@@ -33,8 +21,30 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.throwingwood.pitch.PitchSocial
-import kotlinx.coroutines.*
-import java.io.File
+
+internal val collectionPages=setOf(Page.LOCKER,Page.BADGES,Page.PICK,Page.EMOTE,Page.SHOP)
+data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
+val Game.catalog get()=lists.catalog
+val Game.soundIndex get()=lists.sounds
+val Game.definitions get()=lists.badges
+val Game.known get() = catalog.items("emotes")
+val Game.owned get() = emotes.strings("owned").toSet()
+val Game.favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
+
+fun Game.price(item:JSONObject)=emotes.child("prices").optInt(item.str("tier","flags"))
+
+suspend fun Game.saveFavorites(ids:List<String>) {
+    emotes=api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(ids)))
+}
+
+suspend fun Game.buy(id:String) {
+    emotes=api.send("account/emotes/buy","POST",obj("id" to id))
+    pitch?.refreshCard()
+    // The buy answer already carries the new balance, even if the ledger refresh fails.
+    if(emotes.has("balance"))chips=JSONObject(chips.toString()).put("balance",emotes.optInt("balance"))
+    toast="Added to your Locker"
+    runTask(false) { chips=api.send("account/chips") }
+}
 
 @Composable fun Collection(g:Game) {
     when(g.page) {
@@ -42,7 +52,7 @@ import java.io.File
         Page.LOCKER -> {
             CardBox {
                 Line {
-                    Art("chip.png",Modifier.size(66.dp))
+                    ChipIcon()
                     Column {
                         Title("${g.chips.optInt("balance")} chips",32)
                         val t=g.chips.child("today")
@@ -78,7 +88,7 @@ import java.io.File
             var attempt by remember {mutableIntStateOf(0)}
             var buy by remember {mutableStateOf(false)}
             val fav=g.favorites
-            val price=g.emotes.child("prices").optInt(item.str("tier","flags"))
+            val price=g.price(item)
             CardBox {
                 Title(item.str("name"))
                 Copy(item.str("motion"))
@@ -89,10 +99,10 @@ import java.io.File
                     if(!selected && fav.size>=8) Copy("Remove a favorite to make room in your quick eight.")
                     Act(if(selected)"Remove favorite" else "Add favorite",color=Gold,enabled=!g.busy && if(selected)fav.size>1 else fav.size<8) {
                         val next=if(selected) fav-id else fav+id
-                        g.runTask{g.api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(next)));g.emotes=g.api.send("account/emotes")}
+                        g.runTask{g.saveFavorites(next)}
                     }
                     if(selected && fav.first()!=id) Act("Move to front",id="move-to-front"){
-                        g.runTask {g.api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(listOf(id)+(fav-id))));g.emotes=g.api.send("account/emotes")}
+                        g.runTask {g.saveFavorites(listOf(id)+(fav-id))}
                     }
                     Copy("Used ${g.emotes.child("used").optInt(id)} times")
                 } else {
@@ -102,14 +112,12 @@ import java.io.File
             }
             if(buy)Confirm("Buy ${item.str("name")}?","Spend $price chips from your Locker.","Buy",{buy=false}){
                 g.runTask {
-                    try { g.emotes=g.api.send("account/emotes/buy","POST",obj("id" to id)) }
+                    try { g.buy(id) }
                     catch(e:com.throwingwood.pitch.Refusal) {
                         // one device in use: the Shop says so, never a sign-out
                         if(e.status==409 && e.payload.str("error")=="active-elsewhere") { g.toast=com.throwingwood.pitch.ACTIVE_SHOP; return@runTask }
                         throw e
                     }
-                    g.chips=g.api.send("account/chips")
-                    g.toast="Added to your Locker"
                 }
             }
         }
@@ -144,7 +152,7 @@ import java.io.File
                     val id=b.str("id")
                     val level=earned[id]?.str("level").orEmpty()
                     Column(Modifier.weight(1f).woodClick{picked=b},horizontalAlignment=Alignment.CenterHorizontally) {
-                        Art("Art/badges/$id-${level.ifBlank{if(b.child("levels").has("one"))"one" else "beginner"}}-256.png",Modifier.fillMaxWidth().aspectRatio(1f))
+                        BadgeImage(g,id,level.ifBlank{if(b.child("levels").has("one"))"one" else "beginner"},Modifier.fillMaxWidth().aspectRatio(1f))
                         Text(b.str("name"),fontFamily=Head,fontSize=17.sp)
                         Copy(level.ifEmpty{"Locked"}.title(),size=12)
                     }
@@ -160,7 +168,7 @@ import java.io.File
                 Copy(b.str("words"))
                 for(level in listOf("one")+ranks) if(b.child("levels").has(level)) {
                     Line {
-                        Art("Art/badges/$id-$level-256.png")
+                        BadgeImage(g,id,level)
                         Copy(level.title()+" · "+if(row.child("earned").has(level))"Earned" else "${row.optInt("count")} / ${b.child("levels").optInt(level)}")
                     }
                 }
@@ -180,20 +188,11 @@ import java.io.File
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
                     Text(e.str("name"),fontFamily=Head,fontSize=15.sp)
-                    if(g.page==Page.SHOP)Copy(if(id in g.owned)"Owned" else "${g.emotes.child("prices").optInt(e.str("tier","flags"))} chips",size=12)
+                    if(g.page==Page.SHOP)Copy(if(id in g.owned)"Owned" else "${g.price(e)} chips",size=12)
                 }
             }
         }
     }}
-}
-@Composable internal fun Still(g:Game,path:String,desc:String?) {
-    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,path) {
-        value=runCatching {
-            val file=g.api.file(g.art,"art/emotes/$path")
-            withContext(Dispatchers.IO) {BitmapFactory.decodeFile(file.path)?.asImageBitmap()}
-        }.getOrNull()
-    }
-    bmp?.let {Image(it,desc,Modifier.fillMaxSize())}
 }
 /**
  * The emote picker (web 3.2.22, PROTOCOL.md section 12 item 20b): the quick eight first,
@@ -255,41 +254,5 @@ import java.io.File
             .drawBehind { drawRoundRect(ink,cornerRadius=androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
                 style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(),pathEffect=dash)) }
             .padding(8.dp,2.dp),fontFamily=Head,fontSize=14.sp,color=Ink,maxLines=1)
-    }
-}
-@Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier,mirror:Boolean=false) {
-    val id=e.str("id")
-    val shell=g.catalog.child("bubbleShellsByTier").child(e.str("tier","flags")).str(role,g.catalog.child("bubbleShells").str(role))
-    val animate=play && !g.reduced
-    Box(mod.aspectRatio(164/124f)) {
-        // a left-hand crowd bubble: its tail to the left edge; the art moves with the shell, never mirrored
-        Box(Modifier.fillMaxSize().graphicsLayer { if(mirror) scaleX=-1f }) { Still(g,shell,null) }
-        Box(Modifier.fillMaxSize().graphicsLayer { if(mirror) translationX=size.width*52f/164f }) {
-        val file by produceState<File?>(null,id,animate){
-            if(animate)value=runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
-        }
-        if(file==null)Still(g,e.str("still"),e.str("name"))
-        else key(file) {
-            AndroidView({context->ImageView(context).apply {
-                contentDescription=e.str("name")
-                val apng=APNGDrawable.fromFile(file!!.path)
-                setImageDrawable(apng);apng.start()
-            }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.stop();it.setImageDrawable(null)})
-            val sound=g.soundIndex.child("emotes").child(id)
-            if(g.sound && role!="collection" && sound.str("animationRevision")==e.str("revision") &&
-                g.soundIndex.str("catalogRevision")==g.catalog.str("catalogRevision")) {
-                LaunchedEffect(file) {
-                    val audio=MediaPlayer()
-                    try {
-                        val source=g.api.file(g.art,"art/emotes/"+sound.str("asset"),sound.str("sha256"),sound.optLong("byteLength"))
-                        val v=if(role=="spectator").5f else 1f
-                        audio.setVolume(v,v);audio.setDataSource(source.path)
-                        audio.setOnPreparedListener{it.start()};audio.prepareAsync()
-                        awaitCancellation()
-                    } catch(_:java.io.IOException) {} catch(_:IllegalArgumentException) {} finally {audio.release()}
-                }
-            }
-        }
-        }
     }
 }

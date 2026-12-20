@@ -89,7 +89,7 @@ fun EndCard(g:Game) {
                             val id=badge.str("id")
                             val level=badge.str("level")
                             Column(Modifier.width(80.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                Art("Art/badges/$id-$level-256.png",Modifier.size(60.dp))
+                                BadgeImage(g,id,level,Modifier.size(60.dp))
                                 Text(g.definitions.items("badges").find {it.str("id")==id}?.str("name") ?: id.title(),
                                     fontFamily=Body,fontSize=14.sp,textAlign=TextAlign.Center)
                                 Copy(level.title(),size=13)
