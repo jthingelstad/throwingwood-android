@@ -121,6 +121,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         session.changed={
             if(session.mode==Session.Mode.ONLINE && !session.busy)pitch?.playbackFinished()
             revision++
+            // a bot's emote once the action has played (engine 3.2.1 `banter`)
+            session.banter()?.let(::botEmote)
             if(session.kind=="over" && !session.busy && page==Page.BOARD) {
                 page=Page.END
                 pitch?.let { payment(it) }
@@ -375,7 +377,28 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         }
     }
     fun sendEmote(id:String) {
-        if(signed && id in owned)react(id,pitch,::showEmote)
+        if(signed && id in owned) {
+            react(id,pitch,::showEmote)
+            if(pitch?.let { it.watching || it.observer } != true)session.banterAnswer(id,session.viewerSide)?.let(::botEmote)
+        }
+    }
+    private var botJob:Job?=null
+    /**
+     * A bot's emote (the web's docs/EMOTES.md "Bots"): after the engine's delay, at the bot's
+     * place with its name, unless a throw is playing by then. Shown whether signed in or not;
+     * never sent or counted.
+     */
+    fun botEmote(e:JSONObject) {
+        val id=e.str("id")
+        if(id.isEmpty() || !enabled("emotes")) return
+        botJob?.cancel()
+        botJob=scope.launch {
+            delay(e.optLong("delay").coerceAtLeast(0))
+            if(session.busy || page!=Page.BOARD && page!=Page.END || !lists.has(id)) return@launch
+            bubbleJob?.cancel()
+            bubble=Bubble(id,session.botRole(e),"",e.str("name"))
+            bubbleJob=scope.launch { delay(2500); bubble=null }
+        }
     }
     private fun showEmote(id:String,role:String,member:String) {
         val current=pitch

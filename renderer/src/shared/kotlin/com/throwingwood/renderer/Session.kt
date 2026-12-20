@@ -54,6 +54,8 @@ class Session(engine: Engine) {
     }
     internal val playback=PlaybackArt()
     private var viewer:String?=null
+    /** The side this device plays (the Backyard's A; online its seat's), or null. */
+    val viewerSide get()=viewer
     var kingMoment=0
         private set
     enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
@@ -132,7 +134,35 @@ class Session(engine: Engine) {
         kind == "throw" || kind == "togo" -> "aim"
         else -> "idle"
     }
+    /** Actions applied in this match: the bots' emotes ask the engine once each ([banter]). */
+    private var applied = 0
+    private var banterAt = -1
+    /**
+     * The bots' emotes (engine 3.2.1 `banter`, kubb-engine docs/SESSION.md "Banter"; the web's
+     * docs/EMOTES.md "Bots"): once each action has played, whether a bot reacts, as
+     * { side, withPerson, id, name, delay, moment }; null otherwise, in practice and in a
+     * replay, or on an engine without it. The draws are the engine's, so every client agrees.
+     */
+    fun banter(): JSONObject? {
+        if ((mode != Mode.BACKYARD && mode != Mode.ONLINE) || busy || applied == banterAt) return null
+        banterAt = applied
+        return runCatching { engine.call("banter", obj()) }.getOrNull()?.optJSONObject("emote")
+    }
+    /** A person's emote `id` (from `side`, or null for the side with a person): a bot's answer, or null. */
+    fun banterAnswer(id: String, side: String? = null, now: Long = System.currentTimeMillis()): JSONObject? {
+        if ((mode != Mode.BACKYARD && mode != Mode.ONLINE) || pending || skipping) return null
+        val args = obj("emote" to id, "now" to now)
+        if (side == "A" || side == "B") args.put("side", side)
+        return runCatching { engine.call("banter", args) }.getOrNull()?.optJSONObject("emote")
+    }
+    /** Where a bot's emote plays: "you" (the near place) for a bot on this device's side, else "opponent". */
+    fun botRole(e: JSONObject): String {
+        val mine = viewer
+        val near = if (mine != null) e.str("side") == mine else e.optBoolean("withPerson")
+        return if (near) "you" else "opponent"
+    }
     private fun tracked(action: JSONObject, snap: String?) {
+        applied++
         acted(action.str("type"))
         val t = reportTrail ?: return
         if (t.str("kind") == "practice") {
@@ -173,6 +203,7 @@ class Session(engine: Engine) {
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         reportTrail=null
+        applied=0; banterAt=-1
         computer=args.str("computer").ifEmpty { null }
         when (mode) {
             Mode.REPLAY -> engine.call("replayLoad",args)
