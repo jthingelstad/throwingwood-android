@@ -311,6 +311,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun home() {
+        botJob?.cancel()
         controls.reset()
         pitch?.leave(); pitch=null; display=false;session.abandon();useEngine(engine)
         session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
@@ -652,8 +653,10 @@ class Game(val context: Application): AndroidViewModel(context) {
         val id=e.str("id")
         if(id.isEmpty() || !enabled("emotes")) return
         botJob?.cancel()
+        val asked=session.matchKey()
         botJob=viewModelScope.launch {
             delay(e.optLong("delay").coerceAtLeast(0))
+            if(session.matchKey()!=asked) return@launch
             if(session.busy || page!=Page.BOARD && page!=Page.END) return@launch
             if(!lists.has(id) || known.none { it.str("id")==id }) return@launch
             bubbleJob?.cancel()

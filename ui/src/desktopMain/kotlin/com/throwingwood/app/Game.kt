@@ -195,6 +195,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     }
     fun home() {
         making?.cancel()
+        botJob?.cancel()
         bubbleJob?.cancel()
         bubble=null
         prize=obj()
@@ -392,8 +393,10 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         val id=e.str("id")
         if(id.isEmpty() || !enabled("emotes")) return
         botJob?.cancel()
+        val asked=session.matchKey()
         botJob=scope.launch {
             delay(e.optLong("delay").coerceAtLeast(0))
+            if(session.matchKey()!=asked) return@launch
             if(session.busy || page!=Page.BOARD && page!=Page.END || !lists.has(id)) return@launch
             bubbleJob?.cancel()
             bubble=Bubble(id,session.botRole(e),"",e.str("name"))
