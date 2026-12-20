@@ -19,7 +19,7 @@ TAG = "v3.2.0"
 OLDER = []
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: its words contract and the pitch server's conformance fixtures.
-WEB = "eba6debbc3d9810b5b728b920bebd78d206d16e6"
+WEB = "893f54184caf88cf88cfd68c105189fa3b9d58c9"
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
