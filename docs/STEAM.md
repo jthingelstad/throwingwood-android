@@ -9,7 +9,8 @@ sets (call 9), and Steam Input as the only rebinding (call 8).
 - **The action sets.** [`desktop/steam/game_actions.vdf`](../desktop/steam/game_actions.vdf)
   is the In-Game Actions file Steam reads: the `game` set (throw, aim, where you stand, the
   bumpers' previous and next kubb, the plan on the D-pad, view, back, menu) and the `menus`
-  set (up, down, left, right, select, back, menu, previous, next). `SteamActions`
+  set (the left stick, which moves a penalty kubb being placed; up, down, left, right, select,
+  back, menu, previous, next). `SteamActions`
   (`input/`) names the same actions, each standing for one control of the controller map,
   so a Steam press goes through the binding table an SDL press does: A throws on the
   pitch, skips a throw playing and selects in a menu. `SteamActionsTest` holds the file,
