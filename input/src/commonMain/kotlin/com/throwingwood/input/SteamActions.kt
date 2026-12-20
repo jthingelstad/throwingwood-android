@@ -6,7 +6,8 @@ package com.throwingwood.input
  * game an action's name; the player's own Steam bindings decide the button (call 8: Steam
  * Input is the rebinding, our map its default).
  *
- * Each Steam action stands for one control of the controller map and goes through the
+ * Each Steam action stands for one control of the controller map (the right trigger aside:
+ * the default bindings put it on `throw`, as A) and goes through the
  * same binding table as an SDL controller ([Press.resolve]), so A throws on the pitch,
  * skips during playback and selects in a menu, whichever way a press arrives. The game set
  * holds playback too: Steam swaps sets only between the pitch and the menus.
@@ -40,6 +41,8 @@ object SteamActions {
             b("menu", Control.START, "Menu"),
         ),
         Set.MENUS to listOf(
+            // the left stick, not the D-pad, moves a penalty kubb being placed (Game.press)
+            s("move", Control.LEFT_STICK, "Move"),
             b("up", Control.DPAD, "Up", Direction.UP),
             b("down", Control.DPAD, "Down", Direction.DOWN),
             b("left", Control.DPAD, "Left", Direction.LEFT),

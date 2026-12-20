@@ -1,6 +1,7 @@
 package com.throwingwood.desktop
 
 import com.throwingwood.input.Context
+import com.throwingwood.input.Control
 import com.throwingwood.input.Press
 import com.throwingwood.input.Source
 import com.throwingwood.input.SteamActions
@@ -54,13 +55,17 @@ class SteamActionsTest {
         }
     }
 
-    @Test fun everyControllerActionIsASteamAction() {
+    /** Every control the controller map uses in a context has a Steam action standing for it:
+     *  the game can act on which control it was (a penalty kubb moves with the left stick,
+     *  focus with the D-pad), so the action alone is not enough. The right trigger is A's
+     *  `throw` in the default bindings. */
+    @Test fun everyControllerControlIsASteamAction() {
         for (context in Context.entries) {
             val set = SteamActions.sets.getValue(SteamActions.setFor(context))
-            for (control in controllerControls) {
+            for (control in controllerControls - Control.TRIGGER) {
                 val wanted = Press(control, Source.XBOX, 0.0).resolve(context)?.action ?: continue
-                assertTrue(set.any { Press(it.control, Source.XBOX, 0.0, it.direction).resolve(context)?.action == wanted },
-                    "$control's ${wanted} in $context has no Steam action")
+                assertTrue(set.any { it.control == control },
+                    "$control ($wanted in $context) has no Steam action in ${SteamActions.setFor(context).id}")
             }
         }
     }

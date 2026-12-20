@@ -40,6 +40,11 @@
 			"title"	"#Set_menus"
 			"StickPadGyro"
 			{
+				"move"
+				{
+					"title"	"#Action_menus_move"
+					"input_mode"	"joystick_move"
+				}
 			}
 			"AnalogTrigger"
 			{
@@ -79,6 +84,7 @@
 			"Action_game_back"	"Back"
 			"Action_game_menu"	"Menu"
 			"Set_menus"	"Menus"
+			"Action_menus_move"	"Move"
 			"Action_menus_up"	"Up"
 			"Action_menus_down"	"Down"
 			"Action_menus_left"	"Left"
