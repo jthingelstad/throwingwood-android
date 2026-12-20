@@ -199,7 +199,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun newerRows(scene: String): List<NewerRow> {
         val mm=nextEngine
         val top=engines.carries.first()
-        if (!several || mm==null || mm==top) return emptyList()
+        // an engine this build does not carry (a watcher whose players share only a newer
+        // one): its rows cannot be read, and the lobby shows the old-match words instead
+        if (!several || mm==null || mm==top || mm !in engines.carries) return emptyList()
         val key=listOf(roomKey,scene)
         if (key==newerKey) return newerValue
         fun rows(lua: Lua)=(callOn(lua,"optionRows",obj("scene" to scene,"pitch" to true)) as JSONObject).getJSONArray("rows")

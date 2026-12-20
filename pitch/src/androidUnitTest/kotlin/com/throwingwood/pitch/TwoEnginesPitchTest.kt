@@ -137,6 +137,18 @@ class TwoEnginesPitchTest {
         assertEquals(emptyList<NewerRow>(), rig.pitch.newerRows("day"))
     }
 
+    /** A watcher whose players share only an engine this build does not carry (Codex, #38):
+     *  no rows to compare, and nothing thrown while the lobby draws. */
+    @Test fun aRoomOnAnEngineThisBuildDoesNotCarryHasNoNewerRows() {
+        val rig = Rig()
+        newest.room = "9.9"
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        assertEquals("9.9", rig.pitch.nextEngine)
+        assertEquals(emptyList<NewerRow>(), rig.pitch.newerRows("day"))
+        assertNull(rig.pitch.newerOff("day"))
+        assertNull(rig.pitch.unavailable("stacking", "day"))
+    }
+
     @Test fun aMatchOnAnEngineThisBuildDoesNotCarryIsShownNeverPlayed() {
         val rig = Rig()
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
