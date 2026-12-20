@@ -20,9 +20,9 @@ import java.nio.file.Files
 import kotlin.test.*
 
 /**
- * Two engines in one build (docs/ENGINES.md), with real engines: the build's newest and a
- * second made at test time (`twoEngines`: a relabelled copy one minor below, or with
- * TW_NEWER_ENGINE an untagged kubb-engine as the newest). A kept solo match reopens on its
+ * Two engines in one build (docs/ENGINES.md), with real engines (`twoEngines`): the build's
+ * own two, or while it carries one its newest and a relabelled copy one minor below, or with
+ * TW_NEWER_ENGINE an untagged kubb-engine as the newest. A kept solo match reopens on its
  * own engine, one this build does not carry is refused, and a pitch plays on the newest
  * engine its host and players share, each client on that engine's own Lua state.
  */
@@ -154,9 +154,16 @@ class TwoEnginesTest {
                             // each client works out the same next engine; the host's view counts
                             until("the pitch's engine") { one.pitch!!.nextEngine==expected &&
                                 one.pitch!!.members.objects().all { m -> EngineCatalog.majorMinor(m.child("me").str("engine"))==expected } }
-                            // the real engines' cards: a relabelled copy lacks nothing the newest has
-                            if (System.getenv("TW_NEWER_ENGINE").isNullOrBlank())
-                                for(g in games) assertEquals(emptyList(),g.pitch!!.newerRows("day"))
+                            // the real engines' cards: a relabelled copy lacks nothing the newest has; a
+                            // build's own older engine lacks the newest's new settings (3.2: Kubb Stacking),
+                            // shown to a client that carries both while the pitch plays the older, none on
+                            if (System.getenv("TW_NEWER_ENGINE").isNullOrBlank()) for(g in games) {
+                                val rows=g.pitch!!.newerRows("day")
+                                if (Supported.older.isNotEmpty() && g.engines.carries.size>1 && expected!=g.engines.newest) {
+                                    assertTrue(rows.isNotEmpty())
+                                    assertTrue(rows.none { it.on })
+                                } else assertEquals(emptyList(),rows)
+                            }
                             else for(g in games) g.pitch!!.newerRows("day")
                             one.pitch!!.start(stamp())
                             until("start"){games.all {it.page==Page.BOARD}}
