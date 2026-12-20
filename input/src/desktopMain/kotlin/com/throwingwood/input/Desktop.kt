@@ -63,6 +63,10 @@ class Gamepads : AutoCloseable {
     private external fun next(event:LongArray):Boolean
     private external fun stop()
     init {
+        // Windows resolves a DLL's imports from the program's folder and PATH, not from
+        // the folder of the DLL that imports them. Loading SDL3.dll from java.library.path
+        // first lets gamepads.dll bind to that copy, the one shipped beside it.
+        if (System.getProperty("os.name").startsWith("Windows")) runCatching { System.loadLibrary("SDL3") }
         System.loadLibrary("gamepads")
         check(start())
     }

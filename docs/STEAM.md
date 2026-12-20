@@ -16,6 +16,33 @@ sets (call 9), and Steam Input as the only rebinding (call 8).
   pitch, skips a throw playing and selects in a menu. `SteamActionsTest` holds the file,
   the table and the controller map together; change all three in one pull request.
 
+- **The app images.** `./gradlew :desktop:packageAppImage` builds what a depot holds,
+  one per OS, and CI builds and self-checks all three ([DESKTOP.md](DESKTOP.md#the-packaged-app)).
+
+## The depots
+
+One depot per OS, each the contents of `desktop/build/depot/<os>/` from that OS's CI
+artifact (`app-image-<runner>`, a `tar.gz` that keeps the files' permissions):
+
+```text
+macOS                         Windows                  Linux
+Throwing Wood.app/            Throwing Wood.exe        bin/Throwing Wood
+game_actions.vdf              app/  runtime/           lib/app/  lib/runtime/
+licenses/                     game_actions.vdf         game_actions.vdf
+                              licenses/                licenses/
+```
+
+At depot time `game_actions.vdf` is renamed `game_actions_<App ID>.vdf` (step 3 below);
+nothing else changes. No installer, no redistributables: the Java runtime is inside the
+image. The launch options to set: macOS `Throwing Wood.app`, Windows
+`Throwing Wood.exe`, Linux `bin/Throwing Wood`.
+
+What Jamie does in the partner site, once the App ID exists: create the three depots (one
+per OS) and their launch options as above; upload a build of the three (SteamPipe, with
+`steamcmd` or the ContentBuilder); set it live on a beta branch to test on a Mac, a PC
+and the Deck; and, before the macOS and Windows depots go to players, sign and notarize
+them (DESKTOP.md "Before Steam").
+
 ## Waiting on the SDK and the App ID
 
 Nothing here reads Steam yet. Once the Steamworks SDK and the App ID exist:

@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Check the packaged app image the way Steam would run it.
+
+Runs the image's own launcher with --self-check (no window: both native
+libraries load, the engine plays m01 to its first throw and checks the golden
+hashes, SDL3 starts its gamepads), runs check-desktop-native on the libraries
+as packaged, and checks the files the depot needs at its root.
+
+It does not hide a system SDL3: CI moves its SDL3 away first, so a stray
+copy cannot pass it. Locally, `otool -L` or `ldd` on native/ shows what loads.
+
+Usage: scripts/check-app-image [depot]   (default desktop/build/depot/<os>)
+"""
+import os, platform, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SYSTEM = platform.system()
+OS = {"Darwin": "macos", "Windows": "windows"}.get(SYSTEM, "linux")
+NAME = "Throwing Wood"
+
+def main():
+    depot = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "desktop", "build", "depot", OS)
+    launcher, native = {
+        "macos": (f"{NAME}.app/Contents/MacOS/{NAME}", f"{NAME}.app/Contents/app/native"),
+        "windows": (f"{NAME}.exe", "app/native"),
+        "linux": (f"bin/{NAME}", "lib/app/native"),
+    }[OS]
+    launcher, native = os.path.join(depot, launcher), os.path.join(depot, native)
+    failed = False
+    for need in ("game_actions.vdf", "licenses/SDL3.txt", "licenses/Lua.txt", "licenses/musl.txt"):
+        if not os.path.isfile(os.path.join(depot, need)):
+            print(f"{depot}: no {need}", file=sys.stderr)
+            failed = True
+    run = subprocess.run([launcher, "--self-check"], capture_output=True, text=True, timeout=120)
+    out = (run.stdout + run.stderr).strip()
+    print(out)
+    if run.returncode != 0 or not run.stdout.startswith("self-check ok"):
+        print(f"{launcher} --self-check exited {run.returncode}", file=sys.stderr)
+        failed = True
+    file = {"macos": "lib{}.dylib", "windows": "{}.dll"}.get(OS, "lib{}.so")
+    libs = [os.path.join(native, file.format(n)) for n in ("kubb", "gamepads")]
+    check = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check-desktop-native"), *libs])
+    failed |= check.returncode != 0
+    sys.exit(1 if failed else 0)
+
+main()
