@@ -101,3 +101,4 @@ jobs:
           path: |
             desktop/build/review/
             desktop/build/test-results/test/*.xml
+            desktop/hs_err_pid*.log
