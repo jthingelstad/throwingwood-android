@@ -100,6 +100,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
         pitch=null
         session.gate={true}
         session.allowed={true}
+        session.hurry={false}
         session.commit={_,_->}
         session.held={}
         session.abandon()
@@ -189,6 +190,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
             revision++
         }
         r.installed={
+            session.hurry={pitch===r && r.behind}
             session.gate=r::permission
             session.allowed={r.canWrite && r.shown}
             session.commit=r::act

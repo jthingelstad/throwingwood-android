@@ -1,0 +1,62 @@
+package com.throwingwood.pitch
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** A pitch match's chips row (PitchChips), as the web's tests/net/pitch-chips.test.mjs. */
+class PitchChipsTest {
+    private fun entry(pitch:String?,n:Int?,amount:Int=40,kind:String="match")=JSONObject()
+        .put("at",1).put("kind",kind).put("amount",amount).also { e ->
+            if (pitch!=null) e.put("pitch",pitch)
+            if (n!=null) e.put("n",n)
+        }
+    private fun answer(vararg recent:JSONObject,balance:Any=1240)=JSONObject()
+        .put("balance",balance).put("recent",JSONArray(recent.toList()))
+
+    @Test fun findsThisMatchsPaymentByPitchAndNumber() {
+        val paid=PitchChips.paymentFor(answer(entry("abc",2,amount=25),entry("abc",3),entry(null,null,amount=60)),"abc",3)!!
+        assertEquals(40,paid.getInt("amount"))
+        assertEquals(1240,paid.getInt("balance"))
+    }
+
+    @Test fun neverTakesAnotherMatchOrADeviceMatchOrNothingPaid() {
+        // the match before, verified late, and a solo match paid at the same moment
+        assertNull(PitchChips.paymentFor(answer(entry("abc",2),entry(null,null)),"abc",3))
+        assertNull(PitchChips.paymentFor(answer(entry("xyz",3)),"abc",3))
+        assertNull(PitchChips.paymentFor(answer(entry("abc",3,amount=0)),"abc",3))
+        assertNull(PitchChips.paymentFor(answer(entry("abc",3,kind="badge")),"abc",3))
+        assertNull(PitchChips.paymentFor(answer(entry("abc",3),balance=-1),"abc",3))
+        assertNull(PitchChips.paymentFor(answer(entry("abc",3),balance="12"),"abc",3))
+        assertNull(PitchChips.paymentFor(JSONObject(),"abc",3))
+    }
+
+    @Test fun asksAgainUntilTheVerifiedMatchIsPaid() = runBlocking {
+        var asked=0
+        val found=PitchChips.payment({
+            asked++
+            when (asked) {
+                1 -> answer(entry("abc",2))
+                2 -> throw java.io.IOException("offline")
+                else -> answer(entry("abc",3,amount=55),entry("abc",2))
+            }
+        },"abc",3,waits=List(8) { 0L })!!
+        assertEquals(3,asked)
+        assertEquals(55,found.first.getInt("amount"))
+    }
+
+    @Test fun stopsWhenSignedOutOrTheCardMovedOnOrNeverPaid() = runBlocking {
+        var asked=0
+        assertNull(PitchChips.payment({ asked++; null },"abc",3,waits=List(8) { 0L }))
+        assertEquals(1,asked)
+        asked=0
+        assertNull(PitchChips.payment({ asked++; answer() },"abc",3,still={ asked<2 },waits=List(8) { 0L }))
+        assertEquals(2,asked)
+        asked=0
+        assertNull(PitchChips.payment({ asked++; answer() },"abc",3,waits=List(8) { 0L }))
+        assertEquals(8,asked)
+    }
+}

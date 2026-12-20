@@ -178,6 +178,8 @@ class Game(val context: Application): AndroidViewModel(context) {
         Crashes.install(context,AndroidBuild.VERSION_NAME,AndroidBuild.VERSION_CODE.toString(),engine.version,{ errorMode() },::errorDetail)
         if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
+            // a player's controls held back by its own playback, and the next action waiting
+            if(session.mode==Session.Mode.ONLINE && !session.busy)pitch?.playbackFinished()
             revision++
             if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
                 page=Page.END
@@ -189,6 +191,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                         api.vault.put("claim",obj("pitch" to r.code,"n" to r.n,"proof" to proof).toString())
                     }
                     refreshAccount()
+                    if(r!=null) pitchPayment(r)
                 }
             }
         }
@@ -294,7 +297,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     fun home() {
         controls.reset()
         pitch?.leave(); pitch=null; display=false;session.abandon()
-        session.gate={true}; session.allowed={true}; session.commit={_,_->}; session.held={}
+        session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
         session.stroke.cancel(); bubble=null
         tab(Page.PLAY)
     }
@@ -401,6 +404,22 @@ class Game(val context: Application): AndroidViewModel(context) {
                     file.delete(); loadRewards()
                 } finally { pending-=file.name }
             }
+        }
+    }
+    /**
+     * A pitch match is paid when the api verifies it, after the end card is up: ask
+     * account/chips for the payment naming this pitch and match (PitchChips) and show it on
+     * the card, then load the badges, which the same verification counted. Signed in, a seat.
+     */
+    private fun pitchPayment(r:Pitch) {
+        if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
+        val n=r.n
+        val still={ pitch===r && r.n==n && session.mode==Session.Mode.ONLINE }
+        viewModelScope.launch {
+            val found=PitchChips.payment({ if(api.signedIn) api.send("account/chips") else null },r.code,n,still)
+            if(!still()) return@launch
+            found?.let { (paid,answer)-> prize=paid; chips=answer }
+            loadRewards()
         }
     }
     fun clearAccount() {
@@ -543,6 +562,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                 lastMatch=r.n;earnedBefore=levelKeys();prize=obj()
                 if(!watch)counts.add(Event.START_ONLINE)
             }
+            session.hurry={ pitch===r && r.behind }
             session.gate=r::permission; session.allowed={ r.shown }; session.commit=r::act; session.held=r::remember
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
