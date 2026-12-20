@@ -392,9 +392,9 @@ class PitchCanvas(engine: Engine) {
                 }
             }
             val m = cursor ?: aim.child("marker")
-            // (kubb-engine 3.3.0) a drill's marker is where the kubb first touches the
-            // ground: drawn as a landing spot, and the throw's dots are never drawn over it
-            val spot = aim.optBoolean("drill") && m.has("x") && m.optBoolean("shown", true)
+            // (kubb-engine 3.3.0, aim.landing) a drill's marker is where the kubb first touches the
+            // ground: a landing spot, the dots never over it. A 3.2 drill keeps its target ring.
+            val spot = aim.optBoolean("landing") && m.has("x") && m.optBoolean("shown", true)
             val spotRing = if (spot) {
                 val at = V(m)
                 val radius = m.num("r",.20)
