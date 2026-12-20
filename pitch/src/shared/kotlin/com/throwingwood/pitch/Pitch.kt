@@ -10,6 +10,14 @@ import kotlin.random.Random
 
 /** Revision 3 socket. State and Lua belong to the UI dispatcher. A reconnect
  * requests the full log and rebuilds it before accepting any input. */
+/** The words of `contract/words.json` `active`. */
+const val ACTIVE_TITLE="Playing on another device"
+const val ACTIVE_LINE="You are signed in here too. Use this device to play here; the other one stops."
+const val ACTIVE_USE_HERE="USE HERE"
+const val ACTIVE_HOME="HOME"
+const val ACTIVE_FAILED="That did not work. Try again in a moment."
+const val ACTIVE_SHOP="Playing on another device"
+
 class Pitch(private val api: Transport, private val engine: Engine, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
             level: String, private val pin: String, private val make: Boolean) {
@@ -43,6 +51,15 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         private set
     var status="Connecting…"
         private set
+    /**
+     * The account is in use on another device (API.md "The device in use", PROTOCOL.md 3b
+     * and 5 "release"): a player's card was refused or the pitch let this device go. Final
+     * until [useHere]; never a sign-out. A watcher watches on as a guest instead.
+     */
+    var elsewhere=false
+        private set
+    /** The hourly card ask while on this pitch: what keeps this device the one in use. */
+    private var renewal: Job?=null
     var host=""
         private set
     val mine get()=host==member
@@ -103,8 +120,16 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         Crumbs.add("net",if (retry>0) "reconnecting" else "connecting")
         update()
         wsJob=scope.launch {
-            val card=if (api.signedIn) runCatching { api.send("account/card-token","POST").getString("card") }.getOrNull() else null
+            val card=if (!api.signedIn) null else try { askCard() } catch (e: CancellationException) { throw e }
+                catch (e: Refusal) {
+                    if (e.status==409 && e.payload.str("error")=="active-elsewhere") {
+                        // a player waits for USE HERE rather than joining as a guest; a watcher watches on
+                        if (!observer) { if (epoch==generation && !left) inUseElsewhere(); return@launch }
+                    }
+                    null
+                } catch (e: Exception) { null }
             if (epoch!=generation || left) return@launch
+            keepCard()
             val me=(call("announce",obj("carries" to JSONArray(listOf("3.2")))) as JSONObject)
                 .put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
@@ -128,6 +153,31 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             })
         }
     }
+    private suspend fun askCard(): String? =
+        api.send("account/card-token","POST",obj("pitch" to code,"watch" to true.takeIf { observer })).optString("card").ifBlank { null }
+    /** Asks for the card again each hour while on this pitch, so this device stays the one in use. */
+    private fun keepCard() {
+        if (renewal?.isActive==true || !api.signedIn) return
+        renewal=scope.launch {
+            while (!left) {
+                delay(3_600_000)
+                if (left || elsewhere) break
+                runCatching { askCard() }
+            }
+        }
+    }
+    private fun inUseElsewhere() {
+        elsewhere=true
+        stop(ACTIVE_TITLE)
+    }
+    /** USE HERE: this device takes the account (`account/use-here`), then joins again with a new card. */
+    suspend fun useHere() {
+        try { api.send("account/use-here","POST") }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { status=ACTIVE_FAILED; update(); return }
+        elsewhere=false; retry=0
+        connect()
+    }
     private fun dropped(epoch: Int) {
         scope.launch {
             if (epoch!=generation || left) return@launch
@@ -143,7 +193,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     }
     fun leave() {
         inbound.clear()
-        left=true; generation++; wsJob?.cancel()
+        left=true; generation++; wsJob?.cancel(); renewal?.cancel()
         socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
         socket=null; connected=false
@@ -374,6 +424,12 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
+                if (f.str("code")=="elsewhere") {
+                    // the account went to another device: a watcher keeps watching without the card
+                    if (observer && connected) return
+                    sent=null
+                    return inUseElsewhere()
+                }
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))
                     return stop(f.str("code"))

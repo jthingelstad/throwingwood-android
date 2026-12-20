@@ -102,7 +102,12 @@ import java.io.File
             }
             if(buy)Confirm("Buy ${item.str("name")}?","Spend $price chips from your Locker.","Buy",{buy=false}){
                 g.runTask {
-                    g.emotes=g.api.send("account/emotes/buy","POST",obj("id" to id))
+                    try { g.emotes=g.api.send("account/emotes/buy","POST",obj("id" to id)) }
+                    catch(e:com.throwingwood.pitch.Refusal) {
+                        // one device in use: the Shop says so, never a sign-out
+                        if(e.status==409 && e.payload.str("error")=="active-elsewhere") { g.toast=com.throwingwood.pitch.ACTIVE_SHOP; return@runTask }
+                        throw e
+                    }
                     g.chips=g.api.send("account/chips")
                     g.toast="Added to your Locker"
                 }

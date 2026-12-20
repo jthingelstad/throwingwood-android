@@ -41,7 +41,9 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         withContext(Dispatchers.IO) {
             val cookie = session
             val req = request(endpoints.api+"/api/"+path)
+            // active: this app plays on one device at a time (API.md "The device in use")
             if (cookie!=null) req.header("Cookie",cookie).header("x-throwing-wood-tz",TimeZone.getDefault().id)
+                .header("x-throwing-wood-active","1")
             if (beta && !endpoints.local) req.header("x-throwing-wood-channel","play-beta")
             val data = if (method=="GET") null else (body ?: obj()).toString().toRequestBody("application/json".toMediaType())
             (if(path=="share") http.newBuilder().readTimeout(45,TimeUnit.SECONDS).build() else http).newCall(req.method(method,data).build()).execute().use { res ->
