@@ -37,12 +37,12 @@ import kotlin.random.Random
         Page.LOOKUP->Lookup(g)
         Page.GAMES->{
             CardBox {
-                Title("Your games")
-                if(g.games.items("games").isEmpty()) Copy("Your finished games will appear here.")
+                Title(GameLog.TITLE)
+                if(g.games.items("games").isEmpty()) Copy(GameLog.EMPTY)
                 g.games.items("games").forEach {game->
                     val tag=game.str("tag",game.str("gtag"))
-                    val title=game.child("pitch").label().takeIf{game.has("pitch") && !game.isNull("pitch")} ?: "Backyard"
-                    Act((if(game.str("kind")=="watched") "Watched" else if(game.isNull("won"))"Played" else if(game.optBoolean("won"))"Won" else "Lost")+" · $title $tag",enabled=tag.isNotEmpty()){g.byTag(tag)}
+                    // "Won with Kai · vs Jo, Noor", "Watched · Ana vs Lukas" (no win or loss), then where
+                    Act(GameLog.rowWords(game)+" · "+GameLog.pitchTitle(game),enabled=tag.isNotEmpty()){g.byTag(tag)}
                 }
                 val next=g.games.str("next")
                 if(next.isNotEmpty()) Act("More games",id="more-games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
@@ -223,6 +223,16 @@ fun directoryAction(p:JSONObject):String {
             val record=g.api.send("pitch/${r.code}").getJSONObject("pitch")
             if(g.pitch===r) g.detail=record
         }
+    }
+    if(r.elsewhere) {
+        // one device in use (API.md "The device in use"): this one may take it back
+        CardBox {
+            Title(ACTIVE_TITLE)
+            Copy(if(r.status==ACTIVE_FAILED) ACTIVE_FAILED else ACTIVE_LINE)
+            Act(ACTIVE_USE_HERE,id="use-here",color=Gold,enabled=!g.busy) { g.runTask { r.useHere() } }
+            Act(ACTIVE_HOME,id="home") { g.home() }
+        }
+        return
     }
     if(PitchSocial.followShown(g.signed,info,r.code)) FollowButton(g,r.code)
     if(r.status.isNotBlank()) Copy(r.status)

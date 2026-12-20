@@ -558,6 +558,8 @@ class Game(val context: Application): AndroidViewModel(context) {
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
             if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) tab(Page.LOBBY)
+            // the account went to another device: the lobby says so, with USE HERE
+            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { session.abandon(); tab(Page.LOBBY) }
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
