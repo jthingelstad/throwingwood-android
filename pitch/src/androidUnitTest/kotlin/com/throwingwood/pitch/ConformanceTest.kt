@@ -158,6 +158,17 @@ class ConformanceTest {
         assertTrue("no resume with the board ahead: $join",!join.has("n") && !join.has("seq"))
     }
 
+    @Test fun aJoinAfterTheAccountIsTakenInstallsTheMatchAgain() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.get("""{"t":"error","code":"replaced"}""")
+        rig.pitch.connect(); rig.scheduler.runCurrent()
+        val join=rig.out.last()
+        assertEquals("join",join.getString("t"))
+        assertTrue("a full join, so installed() brings the board back: $join",!join.has("n") && !join.has("seq"))
+    }
+
     @Test fun nothingIsWrittenWhileAResyncIsOut() {
         val rig=Rig(emptyList())
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")

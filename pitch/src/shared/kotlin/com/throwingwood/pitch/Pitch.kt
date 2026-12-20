@@ -236,6 +236,8 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
         ended=obj("code" to message,"why" to why.ifEmpty { null })
         generation++; socket?.cancel(); socket=null; connected=false
         Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
+        // the app leaves the board: a join after this (USE HERE) installs the whole match again
+        held=false
         status=message; sent=null; inbound.clear(); update()
     }
     fun leave() {
