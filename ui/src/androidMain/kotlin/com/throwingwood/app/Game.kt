@@ -91,9 +91,8 @@ class Game(val context: Application): AndroidViewModel(context) {
     var versions by mutableStateOf(obj())
     var chips by mutableStateOf(obj())
     var badges by mutableStateOf(obj())
-    var definitions by mutableStateOf(obj())
-    var catalog by mutableStateOf(obj())
-    var soundIndex by mutableStateOf(obj())
+    val store=CatalogStore(api,art)
+    var lists by mutableStateOf(Catalogs())
     var emotes by mutableStateOf(obj())
     var pitches by mutableStateOf(obj())
     var games by mutableStateOf(obj())
@@ -125,9 +124,6 @@ class Game(val context: Application): AndroidViewModel(context) {
     val card get() = account.child("card")
     val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
-    val known get() = catalog.items("emotes")
-    val owned get() = emotes.strings("owned").toSet()
-    val favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
     fun enabled(key:String)=ReleaseSettings.social(versions,key)
     /** versions.json's `features` switch for a riskier way in: off hides it, never stops what is under way. */
     fun feature(key:String)=ReleaseSettings.feature(versions,key)
@@ -214,7 +210,8 @@ class Game(val context: Application): AndroidViewModel(context) {
             session.reduced=reduced
             loaded=true
             persist()
-            for (path in listOf("versions.json","badges.json","art/emotes/catalog.json","art/emotes/sound-index.json","look.json","names-words.json")) {
+            refreshLists()
+            for (path in listOf("versions.json","look.json","names-words.json")) {
                 launch {
                     suspend fun load() = withContext(Dispatchers.IO) {
                         val entry=runCatching { api.file(art,path) }.getOrElse { File(art,path.encodeToByteArray().sha()) }
@@ -227,9 +224,6 @@ class Game(val context: Application): AndroidViewModel(context) {
                                 if (data.opt("schema")==1) versions=data
                                 Crashes.sendKept(context,reports)
                             }
-                            "badges.json" -> definitions=data
-                            "art/emotes/catalog.json" -> if (data.optInt("schemaVersion")==1) catalog=data
-                            "art/emotes/sound-index.json" -> soundIndex=data
                             "look.json" -> if (!session.busy) engine.call("look.apply",data)
                             "names-words.json" -> if (!session.busy) engine.call("names.extend",data)
                         }
@@ -281,7 +275,9 @@ class Game(val context: Application): AndroidViewModel(context) {
         reports.report(e,engine.version,errorMode())
         Crumbs.add("error",e.javaClass.simpleName)
     }
-    fun push(next:Page) { if(next==Page.MAKE) {
+    fun push(next:Page) {
+        if(next in collectionPages)refreshLists()
+        if(next==Page.MAKE) {
             draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
         }
         error=""; pages.add(page); page=next }
@@ -438,6 +434,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         api.vault.put("push",null)
     }
     fun refreshAccount() {
+        refreshLists()
         if (!api.signedIn || !enabled("accounts")) return
         runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards(); loadNews()
             api.vault.read("claim")?.let { saved->
@@ -601,18 +598,29 @@ class Game(val context: Application): AndroidViewModel(context) {
         tab(Page.LOBBY)
         r.connect()
     }
+    fun refreshLists() { viewModelScope.launch { lists=store.refresh() } }
     fun showEmote(id:String,role:String="you",member:String="") {
+        if(!lists.has(id)) {
+            val r=pitch
+            val match=r?.n
+            viewModelScope.launch {
+                lists=store.refresh(id)
+                if(pitch===r && match==r?.n && lists.has(id))display(id,role,member)
+            }
+        } else {
+            display(id,role,member)
+            if(soundIndex.str("catalogRevision")!=catalog.str("catalogRevision"))refreshLists()
+        }
+    }
+    private fun display(id:String,role:String,member:String) {
         if(known.none { it.str("id")==id }) return
         bubbleJob?.cancel()
         val name=pitch?.members?.objects()?.find { it.str("id")==member }?.child("me")?.str("name").orEmpty()
         bubble=Bubble(id,role,member,name)
         bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
     }
-    /** An emote this device sends: a watcher's own plays at the crowd's place, as the others see it. */
     fun sendEmote(id:String) {
-        val r=pitch ?: return
-        r.emote(id)
-        if(r.watching || r.observer) showEmote(id,"spectator",r.you) else showEmote(id)
+        if(signed && (id in owned || id in favorites))react(id,pitch,::showEmote)
     }
     /**
      * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),
@@ -633,7 +641,6 @@ internal val Game.accounts get() = true
 internal val Game.friends get() = true
 
 /** An emote on screen: its id, its place (you, opponent or spectator) and who sent it. */
-data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
 
 /** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
 fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->

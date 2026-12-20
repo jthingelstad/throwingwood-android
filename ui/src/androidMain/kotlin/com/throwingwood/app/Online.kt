@@ -308,7 +308,7 @@ fun directoryAction(p:JSONObject):String {
             if(p.has("withYou"))Copy("${p.optInt("withYou")} games with you")
             p.items("pitchList").forEach {q->Act(q.label()){g.pitchCard(q.str("code"))}}
             val levels=p.child("badges")
-            FlowRow {levels.keys().forEach {id->Art("Art/badges/$id-${levels.str(id)}-256.png",desc=id)}}
+            FlowRow {levels.keys().forEach {id->BadgeImage(g,id,levels.str(id))}}
         } else {
             Copy(p.child("pitch").label())
             p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}

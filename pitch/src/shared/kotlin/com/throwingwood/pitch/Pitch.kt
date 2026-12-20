@@ -340,6 +340,13 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
         level=next
         if (connected) send(obj("t" to "me","me" to obj("throw" to if (next=="standard") JSONObject.NULL else next)))
     }
+    private var nextCard=0L
+    fun refreshCard() {
+        if(connected && api.signedIn) {
+            nextCard=System.currentTimeMillis()+10_000
+            connect() // a join carries a fresh card with every purchase
+        }
+    }
     fun emote(id: String) { if (api.signedIn && connected) send(obj("t" to "emote","id" to id)) }
     fun remember(reveal: JSONObject) = api.vault.put("$memberKey.$n."+reveal.str("side"),reveal.toString())
     // An acknowledgement can arrive while the engine is still showing
@@ -520,6 +527,10 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
+                if(f.str("re")=="emote") {
+                    if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
+                    return // never clear an unrelated throw in flight
+                }
                 if (f.str("code")=="bad-key" && !renewed) {
                     // the key this member was given is not the pitch's: a new member, joined again on this socket
                     renewed=true

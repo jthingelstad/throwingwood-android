@@ -256,3 +256,18 @@ iPhone #341.
 Play's Data safety answers are unchanged: diagnostics (crash logs and other
 diagnostic data), collected, not linked to the player, not shared, and none
 of it is a name, an id or anything typed.
+
+## Served emotes and badges
+
+Android and desktop share the Locker, Shop, picker and badge progress. Their
+catalog reader uses the existing site endpoint and caches public assets without
+account cookies. Reopening the Locker after five minutes rechecks the three
+JSON files. An unknown reaction can ask sooner. A mismatched sound revision
+plays silently and is eligible for another check after thirty seconds.
+New badge levels use the served 256 px icon when the app has no bundled art.
+The public files contain no ownership information. Purchases and favorites come
+from the signed-in account, and a purchase rejoins an open pitch with a new card.
+
+Android Preview 3 reads catalogs on startup and uses bundled badge art. It needs
+one update for the icon fallback and in-session refresh. Subsequent additions
+using the current schema and media formats need no package changes.

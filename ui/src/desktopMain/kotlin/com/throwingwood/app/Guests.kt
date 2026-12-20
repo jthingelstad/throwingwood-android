@@ -27,6 +27,7 @@ import com.throwingwood.renderer.stamp
     Line {
         Quiet("Back"){g.back()}
         Quiet("Delete"){code=code.dropLast(1)}
+        Act("Watch",mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.join(code,watch=true)}
         Act("Join",mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.join(code)}
     }
 }
@@ -49,7 +50,7 @@ import com.throwingwood.renderer.stamp
                     // each person's throw on a line of its own, live with each `member`
                     if(player!=null) Copy(com.throwingwood.pitch.PitchSocial.throwLine(player.str("throw")),color=Muted,size=13)
                 }
-                if(r.you !in team) Act("Join team $side",enabled=r.canWrite) {
+                if(!r.observer && r.you !in team) Act("Join team $side",enabled=r.canWrite) {
                     g.attempt { r.edit("joinTeam",obj("id" to r.you,"side" to side)) }
                 }
             }

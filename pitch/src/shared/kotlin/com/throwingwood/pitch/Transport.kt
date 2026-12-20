@@ -78,7 +78,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         fun validCode(code:String)=Regex("^[2-9a-hjkmnp-z]{8,24}$").matches(code)
     }
     /** Only served artwork and configuration. No cookies, redirects or arbitrary origins. */
-    suspend fun file(dir: File, path: String, digest: String="", expected: Long=0): File = withContext(Dispatchers.IO) {
+    suspend fun file(dir: File, path: String, digest: String="", expected: Long=0, validate:(JSONObject)->Boolean={true}): File = withContext(Dispatchers.IO) {
         require(path.matches(Regex("[A-Za-z0-9_./-]{1,250}")) && ".." !in path && !path.startsWith('/'))
         val name=path.encodeToByteArray().sha()
         val file=File(dir,name)
@@ -86,7 +86,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         val json=path.endsWith(".json")
         if (!json && file.exists() && (digest.isBlank() || file.readBytes().sha()==digest)) return@withContext file
         val req=request(endpoints.site+"/"+path)
-        if (file.exists() && tag.exists()) req.header("If-None-Match",tag.readText())
+        if (json && file.exists() && tag.exists() && runCatching { validate(JSONObject(file.readText())) }.getOrDefault(false)) req.header("If-None-Match",tag.readText())
         http.newCall(req.build()).execute().use { response ->
             if (response.code==304 && file.exists()) return@withContext file
             check(response.isSuccessful)
@@ -95,7 +95,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
             val bytes=source.readByteArray()
             if (expected>0) require(expected==bytes.size.toLong())
             if (digest.isNotEmpty()) require(digest==bytes.sha())
-            if (json) JSONObject(bytes.decodeToString())
+            if (json) require(validate(JSONObject(bytes.decodeToString())))
             synchronized(monitor) {
                 writeAtomic(file, bytes)
                 tag.delete()

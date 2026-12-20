@@ -38,6 +38,8 @@ import kotlinx.coroutines.*
         Heading("Account")
         Copy(player.child("card").str("name","Signed in"))
         Copy(player.str("email"))
+        if(g.enabled("emotes")) Act("Locker · "+g.chips.optInt("balance")+" chips",enabled=!busy){g.push(Page.LOCKER)}
+        if(g.enabled("badges")) Act("Badges",enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
         if(login.available && linkCandidate==id) {
             Copy("Link the current Steam user to this account to use the same player with either sign-in.")
@@ -53,14 +55,14 @@ import kotlinx.coroutines.*
             request {
                 login.signOut()
                 linkCandidate=null
-                g.player=null
+                g.setAccount(null)
             }
         }
     } else {
         Heading("Sign in")
         if(!sent) {
             if(login.available) Act("Sign in with Steam",enabled=!busy) {
-                request { g.player=login.signIn(); linkCandidate=null }
+                request { g.setAccount(login.signIn()); linkCandidate=null }
             }
             Copy("Use your Throwing Wood email to keep your existing player.")
             Field("Email",address) { if(!busy)address=it.take(254) }
@@ -73,7 +75,7 @@ import kotlinx.coroutines.*
             Act("Verify",color=Gold,enabled=!busy && code.length==6) {
                 request {
                     val account=login.verify(address,code)
-                    g.player=account
+                    g.setAccount(account)
                     linkCandidate=account.getString("id")
                     sent=false
                     code=""
