@@ -15,6 +15,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.*
 
@@ -60,9 +62,7 @@ class GuestTest {
             assertTrue(first.optBoolean("create"))
             assertEquals(first.str("member"),second.str("member"))
             assertEquals("local-test",second.str("key"))
-            for (file in dir.resolve("guests").toFile().listFiles()!!) {
-                assertEquals("rw-------",PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
-            }
+            for (file in dir.resolve("guests").toFile().listFiles()!!) assertOwnerOnly(file.toPath())
         } finally {
             server.shutdown()
             dir.toFile().deleteRecursively()
@@ -148,5 +148,15 @@ class GuestTest {
                 }
             }
         } finally { server.shutdown();dir.deleteRecursively() }
+    }
+}
+
+/** 0600 where the file system is POSIX; on Windows an ACL that names only the owner. */
+private fun assertOwnerOnly(path: Path) {
+    if (Files.getFileStore(path).supportsFileAttributeView("posix")) {
+        assertEquals("rw-------",PosixFilePermissions.toString(Files.getPosixFilePermissions(path)))
+    } else {
+        val view=Files.getFileAttributeView(path,AclFileAttributeView::class.java)
+        assertEquals(listOf(view.owner),view.acl.map { it.principal() }.distinct())
     }
 }
