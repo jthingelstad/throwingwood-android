@@ -1,10 +1,14 @@
 # Porting and testing
 
-The source of truth for the interface is the iPhone app at 3.2.0. Compare the
+**The web is the reference client** (AGENTS.md): its words, numbers, rules on screen,
+[socket protocol](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/pitch-server/PROTOCOL.md)
+and [HTTPS contracts](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/api/API.md)
+come first, and its `docs/MULTIPLAYER.md` "What the iPhone app mirrors" applies here too.
+**The iPhone app at 3.2.0 is the model for the native layout and touch**: compare the
 current Swift views and their review images, especially HomeShell, MatchLook,
 BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
-show retired controls. The web defines the [socket protocol](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/pitch-server/PROTOCOL.md)
-and [HTTPS contracts](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/api/API.md).
+show retired controls. Where the iPhone and the web disagree on a word or a
+number, follow the web and say so in the pull request.
 
 ## Layers
 
