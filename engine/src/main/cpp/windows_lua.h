@@ -12,16 +12,17 @@
 #define TW_WINDOWS_LUA_H
 #define _WIN32_WCE 0
 
-// Lua raises errors with setjmp and longjmp (ldo.c). For the MSVC ABI, clang
-// passes the frame to _setjmp only when setjmp is a compiler builtin, and the
-// build's -fno-builtin turns that off: _setjmp then saves a garbage frame and
-// the UCRT's longjmp, which unwinds through it, stops the JVM with
-// STATUS_BAD_FUNCTION_TABLE (0xC00000FF) on the first Lua error. The
-// compiler's own setjmp saves the registers the Windows ABI preserves and
-// jumps back without unwinding, as longjmp does on macOS and Linux. Lua's
-// frames hold nothing to clean up. No number changes.
-typedef void *tw_jmpbuf[5];
-#define luai_jmpbuf tw_jmpbuf
-#define LUAI_THROW(L,c) __builtin_longjmp((c)->b, 1)
-#define LUAI_TRY(L,c,a) if (__builtin_setjmp((c)->b) == 0) { a }
+// Lua raises errors with setjmp and longjmp (ldo.c). For the MSVC ABI the
+// x64 _setjmp takes a second argument, the frame for longjmp to unwind to,
+// which clang supplies only while setjmp is a compiler builtin. The build's
+// -fno-builtin turns that off: _setjmp then saved whatever was in the
+// register, and the UCRT's longjmp, unwinding to it, stopped the JVM with
+// STATUS_BAD_FUNCTION_TABLE (0xC00000FF) on the first Lua error. Pass no
+// frame: the UCRT's longjmp then restores the saved registers without an
+// unwind, as longjmp does on macOS and Linux. Lua's C frames hold nothing to
+// clean up. ErrorTest raises errors through the bridge. No number changes.
+__attribute__((returns_twice)) int tw_setjmp(void *buffer, void *frame) __asm__("_setjmp");
+#define LUAI_THROW(L,c) longjmp((c)->b, 1)
+#define LUAI_TRY(L,c,a) if (tw_setjmp((c)->b, (void *)0) == 0) { a }
+#define luai_jmpbuf jmp_buf
 #endif

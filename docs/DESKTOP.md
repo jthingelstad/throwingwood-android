@@ -132,8 +132,9 @@ result to save it. Repeat after changing displays or docking.
   `math.log(x, 2)` differently; `windows_lua.h` keeps it C99 and
   `lua_check.c` fails the build otherwise. Without POSIX, `io.popen` and
   `os.tmpname` fall back to ISO C; the engine uses neither. Lua's errors
-  use the compiler's setjmp there, because `-fno-builtin` breaks the
-  frame the MSVC `_setjmp` needs (`ErrorTest`).
+  call `_setjmp` with no frame there, so `longjmp` jumps back without an
+  unwind as on macOS and Linux: `-fno-builtin` stops clang supplying the
+  frame itself (`ErrorTest`).
 * `renderer` shares projection, scene art, Session and TimedThrow. The
   drawing adapters use Android Canvas and org.jetbrains.skia.Canvas. A
   frame advances animation and sliced playback. TimedThrow uses the event
