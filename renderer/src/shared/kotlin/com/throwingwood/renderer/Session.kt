@@ -39,8 +39,19 @@ data class Backyard(
 }
 
 /** Owned and advanced by the board's UI thread. Lua is never called while drawing. */
-class Session(val engine: Engine) {
+class Session(engine: Engine) {
+    /** The engine the board plays and draws from: the newest, or a match's own (docs/ENGINES.md). */
+    var engine = engine
+        private set
     init { engine.call("setImpacts",obj("on" to true)) }
+    /** Play and draw from [next] from the next [open] on: a pitch's match engine, a kept
+     *  match's or a replay's. Each engine is its own Lua state; the old one is left as it is. */
+    fun use(next: Engine) {
+        if (next===engine) return
+        abandon()
+        next.call("setImpacts",obj("on" to true))
+        engine=next
+    }
     internal val playback=PlaybackArt()
     private var viewer:String?=null
     var kingMoment=0
@@ -168,7 +179,8 @@ class Session(val engine: Engine) {
             Mode.ONLINE -> Unit
             Mode.BACKYARD -> {
                 if (args.has("snap")) {
-                    require(args.str("engine")==engine.version)
+                    // the kept match's own engine (a patch of it reads the same snapshot)
+                    require(EngineCatalog.majorMinor(args.str("engine"))==engine.minor)
                     engine.call("restore",obj("snap" to args.getString("snap"),"strict" to true,"names" to "check"))
                     require(engine.call("hash").str("hash")==args.str("hash"))
                     track=args

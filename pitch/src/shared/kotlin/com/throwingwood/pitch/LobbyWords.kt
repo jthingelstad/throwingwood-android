@@ -17,5 +17,13 @@ object LobbyWords {
     const val US="Us"
     const val THEM="Them"
     /** The option rows, by the web's key. */
-    val ROWS=mapOf("opening" to "First turns","raising" to "Raising","togo" to "Throw for first")
+    val ROWS=mapOf("opening" to "First turns","raising" to "Raising","wind" to "Wind","togo" to "Throw for first")
+    /** A setting of the newest engine the pitch's engine lacks (Pitch.newerRows): its value. */
+    const val NEWER_VALUE="Not on this pitch"
+    /** ... and why, with the newest major.minor. */
+    fun newerNote(version:String)="Needs every player on version $version."
+    /** Under the seats while such a setting is on: no names, nobody at fault. */
+    fun newerOff(names:List<String>)=
+        "${andList(names)} ${if(names.size>1)"are" else "is"} off for this game: not every player has the newest Throwing Wood."
+    private fun andList(xs:List<String>)=if(xs.size<2) xs.firstOrNull().orEmpty() else xs.dropLast(1).joinToString(", ")+" and "+xs.last()
 }

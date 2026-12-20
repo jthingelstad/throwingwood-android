@@ -35,10 +35,17 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     val files = context.noBackupFilesDir
     val art = File(files,"art").apply { mkdirs() }
-    val engine = Engine(context.assets,AndroidBuild.VERSION_NAME)
+    /** Every engine this build carries (docs/ENGINES.md); each its own Lua state, an older one made when a match needs it. */
+    val engines = EngineCatalog(context.assets,AndroidBuild.VERSION_NAME)
+    /** The newest engine: new solo, practice and local matches, the lobby's reducers. */
+    val engine = engines.engine()
     val scenes=engine.call("scenes").items("scenes")
     val session=Session(engine)
-    val drawing by lazy { PitchCanvas(engine) }
+    private var canvas:PitchCanvas?=null
+    /** Made the first time the board or a preview draws, from the board's engine. */
+    val drawing get()=canvas ?: PitchCanvas(session.engine).also { canvas=it }
+    /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
+    fun useEngine(e:Engine) { session.use(e); canvas?.use(e) }
     var backyard by mutableStateOf(Backyard())
     var draftName by mutableStateOf("")
     var draftMode by mutableStateOf("quick")
@@ -150,7 +157,7 @@ class Game(val context: Application): AndroidViewModel(context) {
      */
     fun errorDetail():JSONObject {
         val extra=runCatching {
-            ErrorDetail.gameDetail(session.trail(),engine.version,session.phase,session.need,
+            ErrorDetail.gameDetail(session.trail(),session.engine.version,session.phase,session.need,
                 mapOf("cpuSpeed" to session.speed,"throwLevel" to session.stroke.level),session.scene,session.computer)
         }.getOrNull()
         runCatching {
@@ -268,6 +275,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             }
             is java.io.IOException -> "Can't connect. Check your connection and try again."
             is EngineException -> "The game couldn’t make that move."
+            is NotCarried -> EngineWords.OLD_REPLAY
             else -> "Something went wrong. Please try again."
         }
         // the type and where, never the message: it can quote what the player typed
@@ -302,7 +310,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun home() {
         controls.reset()
-        pitch?.leave(); pitch=null; display=false;session.abandon()
+        pitch?.leave(); pitch=null; display=false;session.abandon();useEngine(engine)
         session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
         session.stroke.cancel(); bubble=null
         tab(Page.PLAY)
@@ -330,6 +338,8 @@ class Game(val context: Application): AndroidViewModel(context) {
         home(); prize=obj(); receipt="";earnedBefore=levelKeys()
         runTask {
             val options=if (resume) checkpoints.read() else backyard.options(name)
+            // a kept match carries on on the engine it was made on; a new one is the newest's
+            if (resume) useEngine(engines.engineFor(options.str("engine")))
             session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else backyard.level)
             if(!resume){counts.add(Event.START_SOLO);counts.scene(session.scene);counts.opponent(backyard.b.first())}
             tab(if (session.kind=="over") Page.END else Page.BOARD)
@@ -360,8 +370,11 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun replay(t:JSONObject=if(session.mode==Session.Mode.REPLAY)currentReplay else session.track) {
         if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
+        // on the engine it was recorded with; one this build does not carry is a record only
+        val recorded=try { engines.engineFor(t.str("engine")) } catch(e:NotCarried) { error=EngineWords.OLD_REPLAY; return }
         counts.add(Event.OPENED)
         currentReplay=t
+        useEngine(recorded)
         session.open(Session.Mode.REPLAY,t)
         tab(Page.BOARD)
     }
@@ -382,7 +395,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         if(t.optBoolean("submitted")) return
         t.put("submitted",true)
         // with the last snapshot as `final` when it lines up and fits, so the api pays at once
-        val g=SoloGame.message(t,engine.version)
+        val g=SoloGame.message(t,t.str("engine").ifEmpty { engine.version })
         val key="result-"+t.str("uuid")
         store(key,obj("owner" to t.str("owner"),"g" to g,"at" to System.currentTimeMillis()).toString())
         checkpoints.clear(); saveExists=false
@@ -563,7 +576,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         require(Transport.validCode(id))
         pitch?.leave()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
-        val r=Pitch(api,engine,viewModelScope,id,watch,name,backyard.level,pin,make)
+        val r=Pitch(api,engines,viewModelScope,id,watch,name,backyard.level,pin,make)
         code=id; pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
@@ -582,6 +595,8 @@ class Game(val context: Application): AndroidViewModel(context) {
             }
             session.hurry={ pitch===r && r.behind }
             session.gate=r::permission; session.allowed={ r.shown }; session.commit=r::act; session.held=r::remember
+            // the match's own engine: a pitch on an older one plays on that Lua state
+            useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
         }
@@ -634,7 +649,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         backyard=backyard.copy(level=level);persist()
         pitch?.setThrow(level)
     }
-    override fun onCleared() { counts.flush();pitch?.leave();engine.close() }
+    override fun onCleared() { counts.flush();pitch?.leave();engines.close() }
 }
 
 internal val Game.accounts get() = true

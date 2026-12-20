@@ -25,7 +25,7 @@ class WordsContractTest {
         "follow" to PitchSocial.FOLLOW, "following" to PitchSocial.FOLLOWING, "followOn" to PitchSocial.FOLLOW_ON,
 "followQuiet" to PitchSocial.FOLLOW_QUIET,
         "unfollowed" to PitchSocial.UNFOLLOWED, "followTooMany" to PitchSocial.FOLLOW_TOO_MANY,
-        "followFailed" to PitchSocial.FOLLOW_FAILED,
+        "followFailed" to PitchSocial.FOLLOW_FAILED, "newerValue" to LobbyWords.NEWER_VALUE,
     )
     /** Web words the Android and desktop lobby does not show yet, and why. */
     private val notHere=mapOf(
@@ -40,7 +40,7 @@ class WordsContractTest {
         "Sides is the web's alone (Jamie, 2026-12-15)" to setOf("sidesChoice"),
         "the web's line sends a player to the browser's site settings; an app's to its own notification " +
             "settings (PitchSocial.FOLLOW_DENIED, as the iPhone's)" to setOf("followDenied"),
-        "checked below" to setOf("rows","values","throwLine"),
+        "checked below" to setOf("rows","values","throwLine","newerNote","newerOff"),
     )
 
     @Test fun everyWebWordIsTheAppsOrListed() {
@@ -74,6 +74,23 @@ class WordsContractTest {
             val c=cases.getJSONObject(i)
             assertEquals(c.getString("text"),PitchSocial.throwLine(c.getJSONArray("args").getString(0)))
         }
+    }
+
+    /** A setting the pitch's engine lacks (docs/ENGINES.md): its note and the line while one is on. */
+    @Test fun theNewerSettingWordsAreTheWebs() {
+        assertEquals(lobby.getString("newerValue"),LobbyWords.NEWER_VALUE)
+        val note=lobby.getJSONObject("newerNote").getJSONArray("cases")
+        for (i in 0 until note.length()) note.getJSONObject(i).let { c ->
+            assertEquals(c.getString("text"),LobbyWords.newerNote(c.getJSONArray("args").getString(0)))
+        }
+        val off=lobby.getJSONObject("newerOff").getJSONArray("cases")
+        assertTrue(off.length()>=2)
+        for (i in 0 until off.length()) off.getJSONObject(i).let { c ->
+            val names=c.getJSONArray("args").getJSONArray(0).let { a -> (0 until a.length()).map { a.getString(it) } }
+            assertEquals(c.getString("text"),LobbyWords.newerOff(names))
+        }
+        assertEquals("A, B and C are off for this game: not every player has the newest Throwing Wood.",
+            LobbyWords.newerOff(listOf("A","B","C")))
     }
 
     @Test fun theAccountInUseWordsAreTheWebs() {

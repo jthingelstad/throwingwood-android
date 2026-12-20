@@ -219,7 +219,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 
 @Composable fun ScoreSheet(g:Game) {
-    val text=remember { g.engine.call("sheet").str("text") }
+    val text=remember { g.session.engine.call("sheet").str("text") }
     Heading("Score sheet")
     Text(text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,fontSize=14.sp)
 }
