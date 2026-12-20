@@ -43,6 +43,20 @@ class WordsContractTest {
         "checked below" to setOf("rows","values","throwLine","newerNote","newerOff"),
     )
 
+    /** Rows newer than the contract vendored at `WEB`: Kubb Stacking (engine 3.3.0, Jamie
+     *  2026-12-20), whose words are the web's src/ui/lobby-words.js on its stacking change,
+     *  held meanwhile by the desktop StackingTest. Take it out when `WEB` moves to a commit
+     *  whose words.json has it; [theStackingWordsAreTheWebs] then holds the note and the line. */
+    private val newerThanContract=setOf("stacking")
+
+    @Test fun theStackingWordsAreTheWebs() {
+        if (!lobby.getJSONObject("rows").has("stacking")) return
+        val notes=lobby.getJSONObject("notes").getJSONObject("stacking")
+        for ((value,mine) in LobbyWords.NOTES.getValue("stacking")) assertEquals(value,notes.getString(value),mine)
+        assertEquals(lobby.getJSONObject("line").getJSONObject("stacking").getString("on"),LobbyWords.LINE_ON["stacking"])
+        assertEquals(lobby.getJSONObject("line").getJSONObject("togo").getString("on"),LobbyWords.LINE_ON["togo"])
+    }
+
     @Test fun everyWebWordIsTheAppsOrListed() {
         val listed=notHere.values.flatten().toSet()
         val unknown=lobby.keys().asSequence().filter { it !in plain && it !in listed }.toList()
@@ -65,7 +79,11 @@ class WordsContractTest {
 
     @Test fun rowsSidesAndTheThrowLineAreTheWebs() {
         val rows=lobby.getJSONObject("rows")
-        for ((key,mine) in LobbyWords.ROWS) assertEquals(key,rows.getString(key),mine)
+        for ((key,mine) in LobbyWords.ROWS) {
+            // a row newer than the vendored contract is listed, and leaves the list when it is in
+            assertEquals(key,key in newerThanContract,!rows.has(key))
+            if (rows.has(key)) assertEquals(key,rows.getString(key),mine)
+        }
         val sides=contract.getJSONObject("sides")
         assertEquals(sides.getString("us"),LobbyWords.US)
         assertEquals(sides.getString("them"),LobbyWords.THEM)

@@ -17,7 +17,17 @@ object LobbyWords {
     const val US="Us"
     const val THEM="Them"
     /** The option rows, by the web's key. */
-    val ROWS=mapOf("opening" to "First turns","raising" to "Raising","wind" to "Wind","togo" to "Throw for first")
+    val ROWS=mapOf("opening" to "First turns","raising" to "Raising","wind" to "Wind","togo" to "Throw for first",
+        "stacking" to "Kubb Stacking")
+    /** The options' order on the lobby's card (the web's LOBBY_ORDER, src/ui/lobby.js). */
+    val ORDER=listOf("opening","raising","wind","togo","stacking","computer")
+    /** Kubb Stacking's note (engine 3.3.0), Jamie's words for the setting (Jamie, 2026-12-20);
+     *  the web's lobby notes say it for on and off alike. */
+    const val STACKING_NOTE="When thrown kubbs touch in the opposing half, stand them together as a stack where they landed, making them easier to knock down."
+    /** A row's note by its value (the web's `lobby.notes`), where this app shows one. */
+    val NOTES=mapOf("stacking" to mapOf("on" to STACKING_NOTE,"off" to STACKING_NOTE))
+    /** The game line's word for a setting that is on (the web's `lobby.line`): named only when on. */
+    val LINE_ON=mapOf("togo" to "throw for first","stacking" to "kubb stacking")
     /** A setting of the newest engine the pitch's engine lacks (Pitch.newerRows): its value. */
     const val NEWER_VALUE="Not on this pitch"
     /** ... and why, with the newest major.minor. */

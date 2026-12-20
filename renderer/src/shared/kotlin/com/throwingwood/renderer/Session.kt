@@ -15,7 +15,9 @@ data class Backyard(
     val scene: String = "day", val level: String = "standard",
     val opening: String = "2-4-6", val raising: String = "hand",
     val wind: String = "off", val togo: Boolean = true,
-    val a: List<String> = emptyList(), val b: List<String> = listOf("club")
+    val a: List<String> = emptyList(), val b: List<String> = listOf("club"),
+    // Kubb Stacking (engine 3.3.0): off unless the player turns it on
+    val stacking: Boolean = false
 ) {
     fun options(player: String, seed: Int = Random.nextInt(Int.MAX_VALUE)): JSONObject {
         val person = obj("name" to player, "throw" to level.takeUnless { it=="standard" })
@@ -34,6 +36,8 @@ data class Backyard(
             "B" to obj("players" to JSONArray(bots(b))))
         return obj("mode" to "match", "scene" to scene, "seed" to seed, "teams" to teams,
             "opening" to opening,"raising" to raising,"wind" to wind,"togo" to togo,
+            // passed to newMatch only when on (the engine's snapshot keeps it only then)
+            "stacking" to true.takeIf { stacking },
             "first" to "A", "computer" to b.first(), "cpu" to "B".takeIf { single }, "start" to stamp())
     }
 }

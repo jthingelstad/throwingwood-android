@@ -284,14 +284,19 @@ fun directoryAction(p:JSONObject):String {
         Act("Play",id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
         CardBox {
-            for((key,values) in mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
-                "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"))){
+            val choices=mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
+                "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"stacking" to listOf("off","on"))
+            // in the web's lobby order; Kubb Stacking (engine 3.3.0) only while the next game's
+            // engine has it (otherwise NewerSettings says it is not on this pitch)
+            for(key in LobbyWords.ORDER.filter { it in choices && (it!="stacking" || r.unavailable(it,r.sceneOf())==null) }){
+                val values=choices.getValue(key)
                 // no Games row: every start is one game, as on the web and the iPhone
                 // (their HIDDEN_ROWS, since 2.1.2)
-                Label(if(key=="togo")"Throw for first" else key)
+                Label(LobbyWords.ROWS[key] ?: key)
                 Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
                     r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
                 }
+                LobbyWords.NOTES[key]?.get(options.str(key))?.let { Copy(it,color=Muted,size=13) }
             }
         }
     } else Strong(LobbyWords.HOST_STARTS,Modifier.outline(Paper,20).padding(12.dp))

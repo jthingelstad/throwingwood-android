@@ -215,7 +215,8 @@ class Game(val context: Application): AndroidViewModel(context) {
             left=config.optBoolean("left")
             backyard=Backyard(config.str("scene","day"),config.str("level","standard"),config.str("opening","2-4-6"),
                 config.str("raising","hand"),config.str("wind","off"),config.optBoolean("togo",true),
-                config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") })
+                config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") },
+                stacking=config.optBoolean("stacking"))
             session.reduced=reduced
             loaded=true
             persist()
@@ -252,7 +253,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         val b=backyard
         val data=obj("throws" to throwsMade,"guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,"reduced" to reduced,
             "scene" to b.scene,"level" to b.level,"raising" to b.raising,"wind" to b.wind,
-            "togo" to b.togo,"opening" to b.opening,"a" to JSONArray(b.a),"b" to JSONArray(b.b))
+            "togo" to b.togo,"stacking" to b.stacking,"opening" to b.opening,"a" to JSONArray(b.a),"b" to JSONArray(b.b))
         session.reduced=reduced
         viewModelScope.launch { context.preferences.edit { it[configKey]=data.toString() } }
     }

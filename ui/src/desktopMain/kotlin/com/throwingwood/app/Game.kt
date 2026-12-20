@@ -100,7 +100,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     var revision by mutableIntStateOf(0)
     var backyard by mutableStateOf(Backyard(config.str("scene","day"),config.str("level","standard"),
         config.str("opening","2-4-6"),config.str("raising","hand"),config.str("wind","off"),
-        config.optBoolean("togo",true),config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") }))
+        config.optBoolean("togo",true),config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") },
+        stacking=config.optBoolean("stacking")))
     var saveExists by mutableStateOf(checkpoints.exists)
     var correction by mutableDoubleStateOf(config.num("lag").coerceIn(0.0,.25))
     var reduced by mutableStateOf(config.optBoolean("reduced"))
@@ -168,7 +169,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     fun persist() {
         val b=backyard
         settings.save(obj("guest" to name,"scene" to b.scene,"level" to b.level,"opening" to b.opening,
-            "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"a" to JSONArray(b.a),
+            "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"stacking" to b.stacking,"a" to JSONArray(b.a),
             "b" to JSONArray(b.b),"lag" to correction,"sound" to sound,"reduced" to reduced))
     }
     fun push(next:Page) {
