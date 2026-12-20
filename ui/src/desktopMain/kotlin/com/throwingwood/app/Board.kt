@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -111,17 +113,24 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             Act(when { keys!=null -> "${keys.south}  Skip";keyboard -> "Space  Skip";else -> "Skip" },
                 mod=Modifier.align(Alignment.BottomStart).padding(14.dp).width(175.dp)){s.skip()}
         } else if(!s.busy && s.local && !s.isCpu) {
+            // As the web's panel: with a controller or the keys, its first button takes focus.
+            val first=remember { FocusRequester() }
+            val key="${s.kind}:${s.need.opt("kubb")}:${s.need.opt("n")}"
+            val pointing=c.source==Source.MOUSE
+            LaunchedEffect(key,pointing) {
+                if(!pointing && s.kind in listOf("raise","punish")) runCatching { first.requestFocus() }
+            }
             Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
                 when(s.kind) {
                     "raise" -> {
-                        Act("Auto",mod=Modifier,color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
+                        Act("Auto",mod=Modifier.focusRequester(first),color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
                         for(k in s.need.items("lying")) for(choice in k.items("choices")) {
                             Act("${k.str("id")} · ${choice.str("which")}",mod=Modifier) {
                                 s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to choice.optInt("which"),"at" to stamp()))
                             }
                         }
                     }
-                    "punish" -> Act("Confirm placement",mod=Modifier,color=Gold) {
+                    "punish" -> Act("Confirm placement",mod=Modifier.focusRequester(first),color=Gold) {
                         s.cursor?.let { s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),
                             "frame" to s.need.opt("frame"),"at" to stamp())) }
                     }

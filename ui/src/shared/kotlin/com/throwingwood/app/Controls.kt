@@ -54,7 +54,8 @@ class Controls(initial:Source) {
         when(event.action) {
             Action.THROW -> g.pressed(event.seconds)
             Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY) s.skip()
-            Action.MENU,Action.BACK -> g.back()
+            Action.MENU -> menu(g)
+            Action.BACK -> g.back()
             Action.VIEW -> if (s.ready && s.stroke.phase==TimedThrow.Phase.THROW) {
                 wide=!wide
                 s.aim("setWide",if(wide) obj("box" to obj("left" to 12,"top" to 42,"right" to 388,"bottom" to 222)) else obj())
@@ -70,6 +71,35 @@ class Controls(initial:Source) {
             Action.STEP_TARGET -> stepTarget(s,event.step)
             else -> Unit
         }
+    }
+
+    /** Start / Menu, as the web's: Home opens Settings (the web's gear), and so does the lobby,
+     *  which has no menu of its own here; the board and the end card open the pitch menu, and
+     *  Start again closes it. Elsewhere it does nothing (Back leaves). */
+    fun menu(g:Game) {
+        when(g.page) {
+            Page.PLAY,Page.PITCHES,Page.LOCKER,Page.BADGES,Page.YOU,Page.LOBBY -> g.push(Page.SETTINGS)
+            Page.BOARD,Page.MENU -> g.back()
+            Page.END -> g.push(Page.MENU)
+            else -> Unit
+        }
+    }
+
+    /** Moves the proposed penalty kubb one step (0.05 m) from where it is, starting at the
+     *  engine's proposal, within the need's bounds: the web's movePunishment. False when no
+     *  penalty kubb waits for this player. */
+    fun placePenalty(s:Session,dir:Direction):Boolean {
+        if (s.kind!="punish" || s.busy || !s.local || s.isCpu) return false
+        val at=s.cursor ?: return false
+        var x=at.num("x")+.05*dir.x
+        var y=at.num("y")+.05*dir.y
+        s.need.optJSONObject("bounds")?.let { b ->
+            x=x.coerceIn(b.num("xMin"),b.num("xMax"))
+            y=y.coerceIn(b.num("yMin"),b.num("yMax"))
+        }
+        s.cursor=obj("x" to x,"y" to y)
+        s.changed()
+        return true
     }
 
     private fun stepTarget(s:Session,step:Int) {

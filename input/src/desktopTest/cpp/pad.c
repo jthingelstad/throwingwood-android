@@ -18,6 +18,10 @@ JNIEXPORT jboolean JNICALL JNI(set)(JNIEnv *env, jobject self, jint id, jint but
         return SDL_SetJoystickVirtualAxis(stick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,down ? 32767 : -32768);
     return SDL_SetJoystickVirtualButton(stick,button,down);
 }
+JNIEXPORT jboolean JNICALL JNI(tilt)(JNIEnv *env, jobject self, jint id, jint axis, jint value) {
+    SDL_Joystick *stick = SDL_GetJoystickFromID(id);
+    return stick && SDL_SetJoystickVirtualAxis(stick,axis,(Sint16)value);
+}
 JNIEXPORT void JNICALL JNI(detach)(JNIEnv *env, jobject self, jint id) {
     SDL_DetachVirtualJoystick(id);
 }

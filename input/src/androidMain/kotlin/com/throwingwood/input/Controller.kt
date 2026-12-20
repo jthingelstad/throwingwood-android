@@ -13,7 +13,15 @@ private fun family(device: InputDevice?) = when (device?.vendorId) {
 }
 
 class Controller {
+    private val repeats = mutableMapOf<Int,Repeater>()
+    private fun repeater(id:Int) = repeats.getOrPut(id) { Repeater() }
     private val axes = mutableMapOf<Int,Axes>()
+    /** A direction is held: call [tick] each frame until this is false. */
+    val holding get() = repeats.values.any { it.holding }
+    /** The repeats of held directions that fell due, at uptime [seconds]. */
+    fun tick(seconds:Double,accept:(Press)->Unit) { for (r in repeats.values) r.due(seconds).forEach(accept) }
+    /** Ends every repeat: the window lost focus and may never see the release. */
+    fun release() = repeats.values.forEach { it.clear() }
     fun key(event:KeyEvent,accept:(Press)->Unit):Boolean {
         // A hardware keyboard's arrows also arrive as SOURCE_DPAD: those stay the keyboard's.
         val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK) ||
@@ -40,12 +48,18 @@ class Controller {
             KEYCODE_DPAD_RIGHT -> RIGHT
             else -> FORWARD
         }
-        if (event.action==ACTION_DOWN) accept(Press(control,family(event.device),event.eventTime*.001,dir,event.repeatCount>0))
+        // The d-pad repeats at the web's pace (Repeater), not the system's key repeat.
+        val held=control==Control.DPAD
+        if (held && event.action==ACTION_UP) repeater(event.deviceId).up(event.keyCode)
+        if (event.action!=ACTION_DOWN || held && event.repeatCount>0) return true
+        val press=Press(control,family(event.device),event.eventTime*.001,dir,event.repeatCount>0)
+        if (held) repeater(event.deviceId).down(event.keyCode,press)
+        accept(press)
         return true
     }
     fun motion(e:MotionEvent,accept:(Press)->Unit):Boolean {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.action!=MotionEvent.ACTION_MOVE) return false
-        val state=axes.getOrPut(e.deviceId) { Axes() }
+        val state=axes.getOrPut(e.deviceId) { Axes(repeater(e.deviceId)) }
         for (n in 0..e.historySize) {
             val latest=n==e.historySize
             val t=if(latest)e.eventTime else e.getHistoricalEventTime(n)

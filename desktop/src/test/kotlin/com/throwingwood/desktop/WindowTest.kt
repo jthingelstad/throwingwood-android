@@ -4,6 +4,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
+import com.throwingwood.engine.*
 import com.throwingwood.input.*
 import com.throwingwood.renderer.*
 import java.io.File
@@ -19,6 +20,7 @@ import kotlin.test.*
 private class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCloseable {
     private external fun attach():Int
     private external fun set(id:Int,button:Int,down:Boolean):Boolean
+    private external fun tilt(id:Int,axis:Int,value:Int):Boolean
     private external fun detach(id:Int)
     init { System.loadLibrary("virtualpad") }
     private val id=attach()
@@ -34,11 +36,198 @@ private class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCl
         check(set(id,button,false))
         pads.poll(game::press)
     }
+    /** Holds or lets go of a button, then reads the queue through [accept]. */
+    fun hold(button:Int,down:Boolean,accept:(Press)->Unit=game::press) {
+        check(set(id,button,down))
+        pads.poll(accept)
+    }
+    /** Sets a stick axis (SDL_GamepadAxis: 0 left x, 1 left y; y grows downward). */
+    fun stick(axis:Int,value:Int,accept:(Press)->Unit=game::press) {
+        check(tilt(id,axis,value))
+        pads.poll(accept)
+    }
     override fun close() = detach(id)
+}
+
+/** A computer's kubb throw, to replay boosted as Team B's (the web's pitch-frame test does
+ *  the same): thrown three times as hard, it lands out. */
+private fun computerKubbThrow():org.json.JSONObject {
+    val e=Engine()
+    try {
+        e.call("new",Backyard(togo=false).options("A",1).put("cpu","both"))
+        repeat(400) {
+            val n=e.call("view").child("need")
+            when(n.str("kind")) {
+                "raise" -> e.call("apply",obj("type" to "raise"))
+                "punish" -> e.call("apply",obj("type" to "punish","x" to n.child("cursor").num("x"),"y" to n.child("cursor").num("y")))
+                "throw" -> {
+                    var f=obj()
+                    for(j in 0..600) { f=e.call("frame",obj("dt" to 1/60.0)); if(f.has("action")) break }
+                    if(n.child("setup").str("projectile")=="kubb") return f.getJSONObject("action")
+                }
+                else -> fail(n.str("kind"))
+            }
+        }
+        fail("no kubb throw")
+    } finally { e.close() }
+}
+
+/** A Backyard match of two people on this screen, played until Team A places a penalty kubb. */
+private fun untilPenalty(g:Game) {
+    val s=g.session
+    val out=computerKubbThrow()
+    g.home()
+    s.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",1).put("cpu","none"))
+    g.page=Page.BOARD
+    fun tap(time:Double)=g.press(Press(Control.SOUTH,Source.XBOX,time))
+    var boosted=0
+    repeat(300) {
+        if(s.kind=="punish" && s.local && !s.busy) return
+        when {
+            s.busy -> repeat(2000) { if(s.busy)s.tick(.08) }
+            s.kind=="raise" -> s.act(obj("type" to "raise"))
+            s.ready && s.need.str("side")=="B" && s.need.child("setup").str("projectile")=="kubb" && boosted<4 -> {
+                val a=org.json.JSONObject(out.toString()).put("seq",s.need.opt("throws"))
+                a.getJSONObject("launch").put("speed",a.getJSONObject("launch").num("speed")*3)
+                s.act(a)
+                boosted++
+            }
+            s.ready -> {
+                val dial=s.state.child("dial")
+                val power=(dial.num("powerHi")+dial.num("powerLo"))/2
+                val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
+                tap(10.0); tap(10+power/90); tap(10+power/90+(power+stop)/400)
+            }
+            else -> fail(s.kind)
+        }
+        assertTrue(g.error.isEmpty(),g.error)
+    }
+    fail("no penalty kubb for Team A")
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 class WindowTest {
+    /** Start on Home, the lobby, the end card and the pitch menu; a held d-pad and stick
+     *  repeating at the web's pace; a penalty kubb placed with the stick and the arrows. */
+    @Test fun padsOnMenusAndPenalty() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("pads-test").toFile()
+        val out=File("build/review/1280x800").apply { mkdirs() }
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render(file:String?=null) {
+                    repeat(5) { i ->
+                        time+=100_000_000
+                        scene.render(time).use {
+                            if(i==4 && file!=null) File(out,"$file.png").writeBytes(it.encodeToData()!!.bytes)
+                        }
+                    }
+                }
+                val keyboard=Keyboard()
+                fun key(code:Int) {
+                    for(id in listOf(KeyEvent.KEY_PRESSED,KeyEvent.KEY_RELEASED))
+                        keyboard.dispatch(KeyEvent(Canvas(),id,System.currentTimeMillis(),0,code,KeyEvent.CHAR_UNDEFINED),g::press){}
+                }
+                try {
+                    Gamepads().use { pads ->
+                        VirtualPad(pads,g).use { pad ->
+                            render()
+                            // Start: Home opens Settings, as the web's gear; B comes back.
+                            pad.press(6)
+                            render()
+                            assertEquals(Page.SETTINGS,g.page)
+                            pad.press(1)
+                            render()
+                            assertEquals(Page.PLAY,g.page)
+                            // Esc on a menu stays Back: it opens nothing on Home.
+                            key(KeyEvent.VK_ESCAPE)
+                            assertEquals(Page.PLAY,g.page)
+
+                            // A held d-pad: one press, the first repeat at 340 ms, then one
+                            // each 110 ms (one per poll at most); letting go ends it.
+                            val seen=mutableListOf<Press>()
+                            fun record(p:Press) { seen.add(p); g.press(p) }
+                            pad.hold(12,true,::record) // D-pad down
+                            render()
+                            assertEquals(listOf(false),seen.map { it.repeat })
+                            Thread.sleep(150); pads.poll(::record)
+                            assertEquals(1,seen.size)
+                            Thread.sleep(300); pads.poll(::record)
+                            assertEquals(listOf(false,true),seen.map { it.repeat })
+                            Thread.sleep(120); pads.poll(::record)
+                            assertEquals(3,seen.size)
+                            assertTrue(seen.all { it.control==Control.DPAD && it.direction==Direction.DOWN })
+                            pad.hold(12,false,::record)
+                            Thread.sleep(400); pads.poll(::record)
+                            assertEquals(3,seen.size)
+                            render()
+                            assertNotNull(g.controls.select)
+                            // The left stick held down repeats the same way.
+                            seen.clear()
+                            pad.stick(1,32767,::record)
+                            Thread.sleep(450); pads.poll(::record)
+                            assertEquals(listOf(false,true),seen.map { it.repeat })
+                            assertTrue(seen.all { it.control==Control.LEFT_STICK && it.direction==Direction.DOWN })
+                            pad.stick(1,0,::record)
+                            Thread.sleep(400); pads.poll(::record)
+                            assertEquals(2,seen.size)
+                            render()
+
+                            // The lobby has no menu of its own here: Start opens Settings.
+                            g.page=Page.LOBBY
+                            pad.press(6)
+                            assertEquals(Page.SETTINGS,g.page)
+                            pad.press(1)
+                            assertEquals(Page.LOBBY,g.page)
+
+                            // A penalty kubb: the stick and the arrows move it 0.05 from the
+                            // engine's proposal, within the need's bounds; A confirms it.
+                            untilPenalty(g)
+                            val s=g.session
+                            render()
+                            assertNotNull(g.controls.select)
+                            val start=s.cursor!!
+                            val n=s.need.optInt("n")
+                            pad.stick(1,-32767) // up
+                            pad.stick(1,0)
+                            pad.stick(0,32767) // right
+                            pad.stick(0,0)
+                            val b=s.need.child("bounds")
+                            assertEquals(start.num("x")+.05,s.cursor!!.num("x"),1e-9)
+                            assertEquals((start.num("y")+.05).coerceIn(b.num("yMin"),b.num("yMax")),s.cursor!!.num("y"),1e-9)
+                            key(KeyEvent.VK_LEFT)
+                            key(KeyEvent.VK_LEFT)
+                            val x=start.num("x")-.05
+                            val y=s.cursor!!.num("y")
+                            assertEquals(x,s.cursor!!.num("x"),1e-9)
+                            assertEquals(Source.KEYBOARD,g.controls.source)
+                            render("penalty")
+                            // so far it has only moved: nothing placed, focus still on Confirm
+                            assertEquals("punish",s.kind)
+                            assertEquals(n,s.need.optInt("n"))
+                            pad.press(0)
+                            repeat(2000) { if(s.busy)s.tick(.08) }
+                            val placed=s.track.items("log").last().child("a")
+                            assertEquals("punish",placed.str("type"))
+                            assertEquals(x,placed.num("x"),1e-9)
+                            assertEquals(y,placed.num("y"),1e-9)
+                            assertTrue(s.kind!="punish" || s.need.optInt("n")>n)
+
+                            // The end card: Start opens the pitch menu, and Start closes it.
+                            g.page=Page.END
+                            render()
+                            pad.press(6)
+                            assertEquals(Page.MENU,g.page)
+                            pad.press(6)
+                            assertEquals(Page.END,g.page)
+                        }
+                    }
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun deck() = review(1280,800)
     @Test fun wide() = review(1280,720)
 

@@ -29,9 +29,21 @@ class MainActivity:ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
     override fun dispatchKeyEvent(event: KeyEvent) =
-        controller.key(event,::press) || super.dispatchKeyEvent(event)
+        controller.key(event,::press).also { repeat() } || super.dispatchKeyEvent(event)
     override fun dispatchGenericMotionEvent(event: MotionEvent) =
-        controller.motion(event,::press) || super.dispatchGenericMotionEvent(event)
+        controller.motion(event,::press).also { repeat() } || super.dispatchGenericMotionEvent(event)
+    // While a stick or the d-pad is held, its direction repeats each frame it falls due.
+    private var ticking=false
+    private val tick=object:Runnable {
+        override fun run() {
+            controller.tick(android.os.SystemClock.uptimeMillis()*.001,::press)
+            ticking=controller.holding
+            if(ticking) window.decorView.postOnAnimation(this)
+        }
+    }
+    private fun repeat() {
+        if(!ticking && controller.holding) { ticking=true; window.decorView.postOnAnimation(tick) }
+    }
 
     private fun press(press: Press) {
         val c=game.controls
@@ -48,6 +60,9 @@ class MainActivity:ComponentActivity() {
             }
             else -> null
         }
+        // The left stick moves a penalty kubb waiting to be placed; the d-pad keeps focus.
+        if (input.action==Action.FOCUS && press.control==Control.LEFT_STICK && game.page==Page.BOARD &&
+            c.placePenalty(game.session,input.direction)) return
         if (scroll!=null && c.scrollPage?.invoke(scroll)==true) return
         // Send focus and select to the current Android focus owner, including text fields.
         val key=when(input.action) {
@@ -86,6 +101,10 @@ class MainActivity:ComponentActivity() {
         if(savedInstanceState==null) game.link(intent.data)
     }
     override fun onStop(){game.counts.flush();super.onStop()}
+    override fun onWindowFocusChanged(hasFocus:Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if(!hasFocus) controller.release()
+    }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
         game.link(intent.data)

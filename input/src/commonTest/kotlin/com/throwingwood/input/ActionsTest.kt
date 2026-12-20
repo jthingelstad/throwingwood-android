@@ -40,6 +40,53 @@ class ActionsTest {
         assertNull(pull(0f))
         assertEquals(Action.THROW,pull(1f)?.resolve(Context.PITCH)?.action)
     }
+    @Test fun startOpensMenusAndEscStaysBack() {
+        assertEquals(Action.MENU,Control.START.at(Context.MENU))
+        assertEquals(Action.MENU,Control.START.at(Context.PITCH))
+        assertEquals(Action.MENU,Control.START.at(Context.PLAYBACK))
+        assertEquals(Action.BACK,Control.ESC.at(Context.MENU))
+        assertEquals(Action.MENU,Control.ESC.at(Context.PITCH))
+        assertNull(Control.START.at(Context.MENU,true))
+    }
+    @Test fun heldDirectionsRepeatAtTheWebsPace() {
+        val repeater=Repeater()
+        val axes=Axes(repeater)
+        fun stick(value:Float,time:Double,control:Control=Control.LEFT_STICK)=axes.axis(control,true,value,Source.XBOX,time)
+        val first=stick(-.8f,10.0)!!
+        assertEquals(Direction.UP,first.direction)
+        assertFalse(first.repeat)
+        assertNull(stick(-.9f,10.2))
+        assertTrue(repeater.due(10.339).isEmpty())
+        val repeat=repeater.due(10.34).single()
+        assertTrue(repeat.repeat)
+        assertEquals(10.34,repeat.seconds)
+        assertEquals(Direction.UP,repeat.direction)
+        assertEquals(Action.FOCUS,repeat.resolve(Context.MENU)?.action)
+        assertEquals(Action.AIM,repeat.resolve(Context.PITCH)?.action)
+        assertTrue(repeater.due(10.44).isEmpty())
+        assertEquals(1,repeater.due(10.45).size)
+        // back past the threshold's hysteresis is still held; the middle releases it
+        assertNull(stick(-.4f,10.5))
+        assertEquals(1,repeater.due(10.56).size)
+        assertNull(stick(.1f,10.6))
+        assertFalse(repeater.holding)
+        assertTrue(repeater.due(20.0).isEmpty())
+        // straight across to the other side starts a new hold
+        stick(-.8f,11.0); assertNotNull(stick(.8f,11.1))
+        assertTrue(repeater.due(11.43).isEmpty())
+        assertEquals(Direction.DOWN,repeater.due(11.44).single().direction)
+        stick(0f,11.5)
+        // the right trigger never repeats, so a held throw is one tap
+        assertNotNull(stick(1f,12.0,Control.TRIGGER))
+        assertFalse(repeater.holding)
+        // a d-pad button held, then released
+        repeater.down("dpad",Press(Control.DPAD,Source.XBOX,13.0,Direction.RIGHT))
+        assertEquals(Action.PLAN,repeater.due(13.34).single().resolve(Context.PITCH)?.action)
+        repeater.up("dpad")
+        assertTrue(repeater.due(14.0).isEmpty())
+        // a repeat of a button that is not a direction resolves to nothing
+        assertNull(Press(Control.SOUTH,Source.XBOX,15.0,repeat=true).resolve(Context.MENU))
+    }
     @Test fun calibrationCountsLastSixOnceEach() {
         val check=LatencyCheck(30.0)
         assertNull(check.result())
