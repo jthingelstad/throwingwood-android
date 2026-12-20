@@ -176,5 +176,5 @@ penalty kubb moved with the stick and the arrows, then confirmed with A. See `de
   aim and stand continuously by how far they are pushed.
 * Windows x64 clang stopped in Lua's POSIX code at the missing
   `sys/wait.h`. The Windows probe and goldens have yet to run.
-* Steam Input game and menu action sets, Steamworks integration, packaging,
-  signing and distribution are future work.
+* Steamworks integration, packaging, signing and distribution are future work.
+  The Steam Input action sets are written ([STEAM.md](STEAM.md)).

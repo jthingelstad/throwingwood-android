@@ -1,0 +1,93 @@
+"In Game Actions"
+{
+	"actions"
+	{
+		"game"
+		{
+			"title"	"#Set_game"
+			"StickPadGyro"
+			{
+				"aim"
+				{
+					"title"	"#Action_game_aim"
+					"input_mode"	"joystick_move"
+				}
+				"stand"
+				{
+					"title"	"#Action_game_stand"
+					"input_mode"	"joystick_move"
+				}
+			}
+			"AnalogTrigger"
+			{
+			}
+			"Button"
+			{
+				"throw"	"#Action_game_throw"
+				"target_previous"	"#Action_game_target_previous"
+				"target_next"	"#Action_game_target_next"
+				"plan_up"	"#Action_game_plan_up"
+				"plan_down"	"#Action_game_plan_down"
+				"plan_left"	"#Action_game_plan_left"
+				"plan_right"	"#Action_game_plan_right"
+				"view"	"#Action_game_view"
+				"back"	"#Action_game_back"
+				"menu"	"#Action_game_menu"
+			}
+		}
+		"menus"
+		{
+			"title"	"#Set_menus"
+			"StickPadGyro"
+			{
+			}
+			"AnalogTrigger"
+			{
+			}
+			"Button"
+			{
+				"up"	"#Action_menus_up"
+				"down"	"#Action_menus_down"
+				"left"	"#Action_menus_left"
+				"right"	"#Action_menus_right"
+				"select"	"#Action_menus_select"
+				"back"	"#Action_menus_back"
+				"menu"	"#Action_menus_menu"
+				"previous"	"#Action_menus_previous"
+				"next"	"#Action_menus_next"
+			}
+		}
+	}
+	"action_layers"
+	{
+	}
+	"localization"
+	{
+		"english"
+		{
+			"Set_game"	"Playing"
+			"Action_game_aim"	"Aim"
+			"Action_game_stand"	"Where you stand"
+			"Action_game_throw"	"Throw, skip"
+			"Action_game_target_previous"	"Previous kubb"
+			"Action_game_target_next"	"Next kubb"
+			"Action_game_plan_up"	"Plan: row up"
+			"Action_game_plan_down"	"Plan: row down"
+			"Action_game_plan_left"	"Plan: less"
+			"Action_game_plan_right"	"Plan: more"
+			"Action_game_view"	"View"
+			"Action_game_back"	"Back"
+			"Action_game_menu"	"Menu"
+			"Set_menus"	"Menus"
+			"Action_menus_up"	"Up"
+			"Action_menus_down"	"Down"
+			"Action_menus_left"	"Left"
+			"Action_menus_right"	"Right"
+			"Action_menus_select"	"Select"
+			"Action_menus_back"	"Back"
+			"Action_menus_menu"	"Menu"
+			"Action_menus_previous"	"Previous"
+			"Action_menus_next"	"Next"
+		}
+	}
+}
