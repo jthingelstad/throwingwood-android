@@ -73,8 +73,10 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-While the build carries one engine the tests make a second: `EngineCatalog.withOlderCopy`
-writes the newest relabelled one minor below (3.2's is 3.1.9: version.lua's VERSION,
+The build carries 3.3 and 3.2 (since Kubb Stacking, engine 3.3.0); the golden suite and
+`StackingTest` (desktop) play the real 3.2. The two-engine tests still make their own second
+engine, so they hold whatever OLDER says: `EngineCatalog.withOlderCopy`
+writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
 engine.json's version and version.lua's hash rewritten), so the two play alike but name
 themselves apart. `EngineCatalogTest` (catalog, laziness, separate Lua states),
 `TwoEnginesTest` (desktop: kept solo match, refusal, three two-client pitches) and

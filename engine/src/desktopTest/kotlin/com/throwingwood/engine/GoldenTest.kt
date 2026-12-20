@@ -7,7 +7,7 @@ class GoldenTest : GoldenSuite() {
     override fun minors(catalog: EngineCatalog) = listOf(catalog.newest)
 }
 
-/** Each older engine's against its own, in a fork beside the newest's (none while OLDER is empty). */
+/** Each older engine's against its own (3.2's beside 3.3), in a fork beside the newest's. */
 class OlderGoldenTest : GoldenSuite() {
     override fun text(file: String) = checkNotNull(javaClass.getResource("/$file")) { file }.readText()
     override fun catalog() = EngineCatalog()
