@@ -26,6 +26,8 @@ class ActionsTest {
         assertEquals(Action.STEP_TARGET,Control.RB.at(Context.PITCH))
         assertEquals(Action.NEXT,Control.RB.at(Context.MENU))
         assertEquals(Action.PREVIOUS,Control.LB.at(Context.MENU))
+        assertEquals(Action.NEXT,Control.PAGE_DOWN.at(Context.MENU))
+        assertEquals(Action.PREVIOUS,Control.PAGE_UP.at(Context.MENU))
         assertEquals(Action.VIEW,Control.NORTH.at(Context.PITCH))
         assertEquals(Action.VIEW,Control.V.at(Context.PITCH))
     }
