@@ -150,7 +150,9 @@ Start opens Settings on Home and in the lobby (the web's gear; the guest
 lobby has no menu of its own yet), the pitch menu on the board and the end
 card, and closes the pitch menu again. On other screens it does nothing and
 B goes back. On the keyboard Esc stays Back on every menu screen, as on the
-web, so the keyboard reaches Settings through its button.
+web, so the keyboard reaches Settings through the gear in Home's top-right
+corner, beside Account or Sign in. Home has no Settings or How to throw
+buttons of its own (Jamie, 2026-12-20): How to throw is in Practice's menu.
 
 When a penalty kubb waits for you to place it, the Confirm button takes focus (as the
 web's panel does). The left stick or the arrows move the kubb 0.05 m a step
@@ -163,8 +165,7 @@ The last device used determines the prompts. PlayStation and Switch pads
 show their own labels at the same physical positions. Touch uses the existing
 Android tray and gestures. There is no rebinding screen.
 
-The latency check appears on Home after gamepad use or in fullscreen. It is
-always available under Settings. Tap when the ring crosses the gold line.
+The latency check is under Settings. Tap when the ring crosses the gold line.
 The check uses the median of the last six valid offsets across eight sweeps,
 warns about uneven samples and limits the correction to 0–250 ms. Accept the
 result to save it. Repeat after changing displays or docking.
