@@ -85,9 +85,10 @@ def linux(out, kubb, pads):
     return m.group(2)
 
 def windows(out, kubb, pads):
-    sdl = os.path.join(os.path.dirname(pads), "SDL3.dll")
+    # CMake copies the SDL3.dll gamepads.dll was linked against beside the build's copy.
+    sdl = os.path.join(os.path.dirname(built("input", "gamepads")), "SDL3.dll")
     if not os.path.exists(sdl):
-        fail(f"no SDL3.dll beside {pads}")
+        fail(f"no SDL3.dll beside {built('input', 'gamepads')}")
     copy(sdl, out)
     # The official zip's SDL3.dll sits in lib/x64 under the prefix holding LICENSE.txt;
     # the build folder's is a copy, so look in CMAKE_PREFIX_PATH too.
