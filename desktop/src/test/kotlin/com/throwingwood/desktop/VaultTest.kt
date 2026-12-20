@@ -25,7 +25,8 @@ class VaultTest {
         val dir = Files.createTempDirectory("vault").toFile()
         try { block(File(dir, "guests")) } finally { dir.deleteRecursively() }
     }
-    private fun File.entries() = listFiles()?.filter { it.name.length == 64 }.orEmpty()
+    /** Key files of every kind: "<hash>", "<hash>.pending" and "<hash>.deleted". */
+    private fun File.entries() = listFiles()?.filter { Regex("[0-9a-f]{64}.*").matches(it.name) }.orEmpty()
 
     @Test fun withoutAStoreKeysStayInOwnerOnlyFilesAndTheLogSaysSoOnce() = folder { dir ->
         val said = mutableListOf<String>()
@@ -132,7 +133,7 @@ class VaultTest {
         store.refuse = false
         Vault(dir, store) {}
         assertEquals(0, store.items.size)
-        assertEquals(emptyList(), dir.listFiles()?.toList().orEmpty())
+        assertEquals(emptyList(), dir.entries())
         // Signing in again after a hidden deletion is kept.
         store.refuse = true
         Vault(dir, store) {}.put("account", "tw_session=one")
@@ -141,6 +142,23 @@ class VaultTest {
         val again = Vault(dir, store) {}
         again.put("account", "tw_session=two")
         assertEquals("tw_session=two", Vault(dir, store) {}.read("account"))
+    }
+
+    @Test fun aRunWhoseStoreFailedItsProbeNeverReplacesTheStoredIdentity() = folder { dir ->
+        val store = FakeStore()
+        Vault(dir, store) {}.apply { put("pitch.abcdefgh.player", "member-1"); put("account", "tw_session=one") }
+        // The next run finds no store (a locked Keychain, a probe that timed out).
+        val outage = Vault(dir, null) {}
+        assertNull(outage.read("pitch.abcdefgh.player"))
+        outage.put("pitch.abcdefgh.player", "member-2")
+        outage.put("account", null)
+        assertEquals("member-2", outage.read("pitch.abcdefgh.player"))
+        // With the store back, the original id stands and the sign-out holds.
+        val back = Vault(dir, store) {}
+        assertEquals("member-1", back.read("pitch.abcdefgh.player"))
+        assertNull(back.read("account"))
+        assertEquals(1, store.items.size)
+        assertEquals(emptyList(), dir.entries())
     }
 
     @Test fun theSwitchTurnsTheSystemStoreOff() {
