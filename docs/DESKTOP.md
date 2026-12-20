@@ -235,7 +235,7 @@ Wood Test* service. See `desktop/build/review/` for
   The web frames the placement with its own camera (`punishCamera`).
 * Aim on the sticks is stepped (one 0.05 nudge per repeat); the web's sticks
   aim and stand continuously by how far they are pushed.
-* Check the Credential Manager store on Windows and the Secret Service on a
-  Linux desktop and the Deck. CI exercises only the macOS Keychain.
+* Check the Secret Service on a Linux desktop and the Deck. CI exercises
+  the macOS Keychain and the Windows Credential Manager only.
 * Steamworks integration, packaging, signing and distribution are future work.
   The Steam Input action sets are written ([STEAM.md](STEAM.md)).
