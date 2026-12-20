@@ -15,7 +15,7 @@ import hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = "v3.2.0"
+TAG = "v3.2.1"
 OLDER = []
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: its words contract and the pitch server's conformance fixtures.

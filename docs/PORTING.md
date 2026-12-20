@@ -272,3 +272,14 @@ from the signed-in account, and a purchase rejoins an open pitch with a new card
 Android Preview 3 reads catalogs on startup and uses bundled badge art. It needs
 one update for the icon fallback and in-session refresh. Subsequent additions
 using the current schema and media formats need no package changes.
+
+## The bots' emotes
+
+The bots emote in the Backyard and on a pitch with bot seats (engine 3.2.1 `banter`; the
+web's docs/EMOTES.md "Bots"). `Session.banter` asks the engine once each applied action has
+played, from the session's `changed` hook; `Session.banterAnswer` asks when the player sends
+an emote. The engine picks the moment, the bot and the emote by level and keeps the caps.
+`Game.botEmote` shows it as the single bubble after the engine's delay, with the bot's name,
+at the opponent's place (the near one for a bot on the player's side), and drops it if a
+throw is playing by then. It shows whenever emotes are on, signed in or not, and nothing is
+sent or counted.
