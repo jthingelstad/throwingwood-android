@@ -70,12 +70,15 @@ class Gamepads : AutoCloseable {
     private val origin = System.nanoTime()-ticks()
     private val event = LongArray(6)
     private val axes = mutableMapOf<Long,Axes>()
+    private val repeats = mutableMapOf<Long,Repeater>()
+    private fun repeater(id:Long) = repeats.getOrPut(id) { Repeater() }
 
+    /** Reads the queued events, then the repeats of held directions that fell due. */
     fun poll(accept:(Press)->Unit) {
         while (next(event)) {
             val id=event[0]
             val source=when(event[1].toInt()) {
-                -1 -> { axes.remove(id); continue }
+                -1 -> { axes.remove(id); repeats.remove(id); continue }
                 1 -> Source.PLAYSTATION
                 2 -> Source.SWITCH
                 else -> Source.XBOX
@@ -89,7 +92,10 @@ class Gamepads : AutoCloseable {
                     5 -> Control.TRIGGER
                     else -> continue
                 }
-                axes.getOrPut(id) { Axes() }.axis(control,code==1 || code==3,event[5]/32767f,source,t)
+                axes.getOrPut(id) { Axes(repeater(id)) }.axis(control,code==1 || code==3,event[5]/32767f,source,t)
+            } else if (event[5]==0L) {
+                repeats[id]?.up(Control.DPAD to code)
+                continue
             } else when(code) { // SDL_GamepadButton positions
                 0 -> Press(Control.SOUTH,source,t)
                 1 -> Press(Control.EAST,source,t)
@@ -98,10 +104,13 @@ class Gamepads : AutoCloseable {
                 9 -> Press(Control.LB,source,t)
                 10 -> Press(Control.RB,source,t)
                 in 11..14 -> Press(Control.DPAD,source,t,listOf(UP,DOWN,LEFT,RIGHT)[code-11])
+                    .also { repeater(id).down(Control.DPAD to code,it) }
                 else -> null
             }
             if (press!=null) accept(press)
         }
+        val now=(origin+ticks())*1e-9
+        for (r in repeats.values) r.due(now).forEach(accept)
     }
     override fun close() = stop()
 }

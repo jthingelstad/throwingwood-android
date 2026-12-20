@@ -48,7 +48,7 @@ private val bindings = run {
         Control.TRIGGER to Binding(THROW,null,null),
         Control.EAST to Binding(BACK,BACK,BACK),
         Control.NORTH to Binding(VIEW,null,null),
-        Control.START to Binding(MENU,MENU,null),
+        Control.START to Binding(MENU,MENU,MENU),
         Control.LEFT_STICK to Binding(AIM,null,FOCUS),
         Control.RIGHT_STICK to Binding(STAND,null,null),
         Control.LB to Binding(STEP_TARGET,null,PREVIOUS),
@@ -85,8 +85,26 @@ val Source.glyphs: Glyphs? get() = when(this) {
     else -> null
 }
 
-/** Analog edges use hysteresis, especially RT. Never synthesize timed taps. */
-class Axes {
+/** A held stick or d-pad direction repeats as on the web (inputs.js): the first repeat
+ * [delay] seconds after the press, then one every [rate] seconds while it stays held. Only
+ * directions repeat. A repeat carries the time it fell due and `repeat = true`, which
+ * [Press.resolve] lets through only for focus, aim, stand and the plan. */
+class Repeater(private val delay:Double=.34,private val rate:Double=.11) {
+    private class Held(val press:Press,var next:Double)
+    private val held = mutableMapOf<Any,Held>()
+    val holding get() = held.isNotEmpty()
+    fun down(key:Any,press:Press) { held[key]=Held(press,press.seconds+delay) }
+    fun up(key:Any) { held.remove(key) }
+    fun clear() = held.clear()
+    fun due(now:Double):List<Press> = held.values.filter { it.next<=now }.map {
+        it.next=now+rate
+        it.press.copy(seconds=now,repeat=true)
+    }
+}
+
+/** Analog edges use hysteresis, especially RT. Never synthesize timed taps.
+ * With a [repeater], a stick or hat held past the threshold repeats its direction. */
+class Axes(private val repeater:Repeater?=null) {
     private val held = mutableMapOf<Pair<Control,Boolean>,Int>()
     fun axis(control:Control,vertical:Boolean,value:Float,source:Source,time:Double): Press? {
         val key = control to vertical
@@ -98,10 +116,12 @@ class Axes {
             else -> previous
         }
         held[key] = sign
-        if (sign == 0 || sign == previous) return null
+        if (sign == previous) return null
+        repeater?.up(key)
+        if (sign == 0) return null
         val dir = if (vertical) {
             if (sign>0) Direction.DOWN else Direction.UP
         } else if (sign>0) Direction.RIGHT else Direction.LEFT
-        return Press(control,source,time,dir)
+        return Press(control,source,time,dir).also { if (control!=Control.TRIGGER) repeater?.down(key,it) }
     }
 }

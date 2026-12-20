@@ -86,8 +86,13 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                 if(menu && g.check==null) {
                     val keys=c.source.glyphs
                     val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
+                    // A penalty kubb waiting for this player: the stick or the arrows place it.
+                    val placing=g.page==Page.BOARD && s.kind=="punish" && s.local && !s.busy && g.confirmed==null &&
+                        g.botMenu==null && g.error.isEmpty()
                     when {
+                        keys!=null && placing -> Hints(position,"L" to "Place","D-pad" to "Move",keys.south to "Select",keys.menu to "Menu")
                         keys!=null -> Hints(position,"D-pad" to "Move",keys.south to "Select",keys.east to "Back")
+                        c.source==Source.KEYBOARD && placing -> Hints(position,"Arrows" to "Place","Tab" to "Move","Enter" to "Select","Esc" to "Back")
                         c.source==Source.KEYBOARD -> Hints(position,"Tab / Arrows" to "Move","Enter" to "Select","Esc" to "Back")
                     }
                 }

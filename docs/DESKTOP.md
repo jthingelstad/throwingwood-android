@@ -6,7 +6,8 @@ against a bot. **Change** opens the scene, team and match options.
 **Resume** restores the last Backyard checkpoint.
 
 [Home](desktop/home.png) · [Power during a throw](desktop/throw.png) ·
-[Gamepad focus](desktop/focus.png) — 1280 × 800 captures of the Compose content.
+[Gamepad focus](desktop/focus.png) · [Placing a penalty kubb](desktop/penalty.png) — 1280 × 800
+captures of the Compose content.
 
 ## Build and run
 
@@ -58,10 +59,30 @@ the gold mark. A held throw button cannot supply a second tap.
 | Skip playback or a bot turn | Space | A |
 | Back | Esc | B |
 | Menu on the pitch | Esc | Start/Menu |
+| Menu on Home, the lobby, the end card | (Esc is Back) | Start/Menu |
 | View | V | Y |
 | Move focus | Tab or arrows | D-pad or left stick |
 | Select | Enter or Space | A |
 | Next / previous | Page Down / Page Up | RB / LB |
+| Place a penalty kubb | Arrows, then Enter on Confirm | Left stick, then A on Confirm |
+
+A held stick or d-pad direction repeats as on the web: the first repeat after
+340 ms, then one every 110 ms until it is let go (`Repeater` in the binding
+table). A held key repeats at the system's rate, as in a browser. Buttons
+never repeat, and the right trigger is one tap until it is released.
+
+Start opens Settings on Home and in the lobby (the web's gear; the guest
+lobby has no menu of its own yet), the pitch menu on the board and the end
+card, and closes the pitch menu again. On other screens it does nothing and
+B goes back. On the keyboard Esc stays Back on every menu screen, as on the
+web, so the keyboard reaches Settings through its button.
+
+When a penalty kubb waits for you to place it, the Confirm button takes focus (as the
+web's panel does). The left stick or the arrows move the kubb 0.05 m a step
+from the engine's proposed spot, kept inside the need's bounds; the d-pad and
+Tab still move focus. Confirm places it; a spot the engine refuses shows its
+reason and keeps the kubb where it is. The raise row's Auto takes focus the
+same way.
 
 The last device used determines the prompts. PlayStation and Switch pads
 show their own labels at the same physical positions. Touch uses the existing
@@ -139,16 +160,20 @@ locale regression. Keep the expected results intact. These tests need no SDL.
 The other tests exercise input timing, lag correction, all nine scenes, bot
 play, finishing a Backyard match, restoring saves, guest reconnect and file
 permissions. WindowTest drives the Compose content offscreen with mouse and
-keyboard events and an SDL virtual gamepad. See `desktop/build/review/` for
+keyboard events and an SDL virtual gamepad: Start on Home, the lobby, the
+end card and the pitch menu; a held d-pad and left stick repeating; and a
+penalty kubb moved with the stick and the arrows, then confirmed with A. See `desktop/build/review/` for
 1280 × 800 and 1280 × 720 PNGs. CI publishes the captures for each OS.
 
 ## Before Steam
 
 * Test real pads, hotplug, display lag and fullscreen on a PC, a Steam Deck
   and a docked TV. The virtual pad checks the SDL event path only.
-* Resolve open input questions about penalty placement, focus during play,
-  and stick repeat. The current build can confirm the engine's
-  proposed penalty position.
+* The board's camera during a penalty placement is the thrower's view, so a
+  kubb placed near the near baseline sits at the bottom edge of the window.
+  The web frames the placement with its own camera (`punishCamera`).
+* Aim on the sticks is stepped (one 0.05 nudge per repeat); the web's sticks
+  aim and stand continuously by how far they are pushed.
 * Windows x64 clang stopped in Lua's POSIX code at the missing
   `sys/wait.h`. The Windows probe and goldens have yet to run.
 * Steam Input game and menu action sets, Steamworks integration, packaging,

@@ -149,8 +149,10 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
             }
             return
         }
+        val overlay=botMenu!=null || check!=null || confirmed!=null || error.isNotBlank()
         when(event.action) {
-            Action.BACK,Action.MENU -> back()
+            Action.BACK -> back()
+            Action.MENU -> if(!overlay) controls.menu(this)
             Action.SELECT -> {
                 val selected=controls.select
                 if(selected==null)controls.move(Direction.FORWARD)
@@ -164,7 +166,9 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
                 if(controls.scrollPage?.invoke(next)!=true)
                     controls.move(if(next)Direction.FORWARD else Direction.BACKWARD)
             }
-            Action.FOCUS -> controls.move(event.direction)
+            // The arrows and the left stick move a penalty kubb; the d-pad and Tab keep focus.
+            Action.FOCUS -> if(overlay || page!=Page.BOARD || p.control !in listOf(Control.ARROWS,Control.LEFT_STICK) ||
+                !controls.placePenalty(session,event.direction)) controls.move(event.direction)
             else -> attempt { controls.play(this,event) }
         }
     }
