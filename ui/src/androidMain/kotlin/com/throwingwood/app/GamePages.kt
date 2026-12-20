@@ -45,7 +45,7 @@ import org.json.JSONObject
             Heading("Menu")
             Act("Back to the pitch",id="back-to-the-pitch",color=Gold){g.back()}
             MenuRow("Settings",id="settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow("Score sheet",id="score-sheet"){g.runTask {g.sheet=g.engine.call("sheet");g.push(Page.SHEET)}}
+            if(!practice)MenuRow("Score sheet",id="score-sheet"){g.runTask {g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
             MenuRow("How to throw",id="how-to-throw"){g.push(Page.GUIDE)}
             MenuRow("Feedback",id="feedback"){g.push(Page.FEEDBACK)}
             if(online)MenuRow("Invite",id="invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
@@ -80,8 +80,9 @@ import org.json.JSONObject
 
 fun Game.shareGame(ctx:android.content.Context) = runTask {
     val t=session.track
-    val out=engine.call("renameStart",obj("start" to t.str("start"),"names" to obj("A" to name),"log" to t.getJSONArray("log")))
-    val game=obj("client" to "android","engine" to engine.version,"start" to out.str("start"),"log" to JSONArray(out.items("log").map {obj("a" to it.opt("a"))}),
+    val board=session.engine
+    val out=board.call("renameStart",obj("start" to t.str("start"),"names" to obj("A" to name),"log" to t.getJSONArray("log")))
+    val game=obj("client" to "android","engine" to board.version,"start" to out.str("start"),"log" to JSONArray(out.items("log").map {obj("a" to it.opt("a"))}),
         "end" to obj("winner" to session.need.child("winner").str("winner"),"throws" to session.need.optInt("throws")))
     val result=api.send("share","POST",obj("g" to game))
     if(result.str("code").isNotBlank()) {counts.add(Event.SHARED);ctx.share("https://play.throwingwood.com/p/"+result.str("code"))} else error="Replay unavailable. "+result.str("why").title()

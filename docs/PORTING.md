@@ -36,8 +36,9 @@ screenshots and test commands. The rest of this guide covers Android.
 
 * **engine** exposes one Engine API over JNI. The NDK and host clang both
   build `engine/src/main/cpp` with Lua 5.4.5, renamed musl 1.2.5 math and
-  FP contraction disabled. Only v3.2.0 is carried. Both hosts load the
-  same assets and run the same golden suite.
+  FP contraction disabled. The engines carried, how each is chosen and how
+  one is added are in [Engines](ENGINES.md). Both hosts load the same assets
+  and run the same golden suite, for every carried engine.
 * **renderer** projects engine poses and draws the same scene into Android
   Canvas or Skia. Android uses Choreographer for playback and animation.
   TimedThrow measures the three input events against the Apple power fixture.
@@ -76,7 +77,7 @@ Android targets and the separate debug and release instrumented suites.
 Migrate those targets before upgrading to AGP 10.
 
 The engine tests compare the Apple math probe and all 32 golden matches
-(1,150 actions). Never refresh expected results to make these tests pass.
+(1,150 actions), for each carried engine against its own corpus. Never refresh expected results to make these tests pass.
 To import the pinned sources from sibling repositories run
 `python3 scripts/vendor.py sync`. The lock records the exact Apple revision
 and every vendored file hash. The power test CSV is from the same Apple

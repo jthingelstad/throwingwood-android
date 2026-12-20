@@ -18,9 +18,31 @@ const val ACTIVE_HOME="HOME"
 const val ACTIVE_FAILED="That did not work. Try again in a moment."
 const val ACTIVE_SHOP="Playing on another device"
 
-class Pitch(private val api: Transport, private val engine: Lua, private val scope: CoroutineScope,
+/**
+ * One pitch on the socket. Several engines (docs/ENGINES.md): the lobby's reducers run on
+ * the newest engine this build carries; the next match runs on the pitch's engine, the
+ * newest the host and every seated player carry (`pitch.engineFor`), and each match on its
+ * own engine (`match.engine`), never on one this build does not carry ([oldMatch]).
+ */
+/** Rows of the newest engine's card that are never a newer setting: the web's (scene, and its HIDDEN_ROWS). */
+private val NOT_NEWER=setOf("scene","set","games")
+
+class Pitch(private val api: Transport, private val engines: LuaCatalog, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
             level: String, private val pin: String, private val make: Boolean) {
+    /** A pitch for a build that carries one engine (the tests' stand-in). */
+    constructor(api: Transport, engine: Lua, scope: CoroutineScope, code: String, observer: Boolean, name: String,
+                level: String, pin: String, make: Boolean) : this(api, OneEngine(engine), scope, code, observer, name, level, pin, make)
+    /** The newest engine: the lobby's reducers, as the web runs them. */
+    private val newest by lazy { engines.lua(engines.carries.first()) }
+    private val several get() = engines.carries.size > 1
+    /** The engine of the match on the board: null in the lobby and for a match this build does not carry. */
+    var matchEngine: Lua? = null
+        private set
+    /** The match number of a match on an engine this build does not carry: shown as an old match, never played. */
+    private var oldAt = -1
+    /** The match on the pitch is on an engine this build does not carry ([EngineWords.OLD_MATCH]). */
+    val oldMatch get() = n > 0 && oldAt == n
     var update: () -> Unit = {}
     var installed: () -> Unit = {}
     /** Another device's action, applied here: the engine's result and the action. */
@@ -126,12 +148,83 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
      * watcher stays within the current turn. Asked each frame; false the moment it is live.
      */
     val behind get()=watching && backlog>0
-    fun call(method: String,args: JSONObject=obj())=engine.call("pitch.$method",args).opt("value")
+    fun call(method: String,args: JSONObject=obj())=callOn(newest,method,args)
+    private fun callOn(lua: Lua,method: String,args: JSONObject)=lua.call("pitch.$method",args).opt("value")
+    /** The pitch's engine this client announces: null for its newest (what it joins with). */
+    private var spoken: String?=null
+    /** What this client says it carries (`me`): every engine, the pitch's named (`pitch.announce`). */
+    private fun announcement()=call("announce",obj("carries" to JSONArray(engines.carries),"engine" to spoken)) as JSONObject
+    private var roomKey: List<Any?>?=null
+    private var roomValue=obj()
+    /**
+     * The next match's engine, as the web's Pitch.roomEngine: `{ engine, missing, unknown }`
+     * from `pitch.engineFor` (the host and the lineup's players; this member only when it
+     * hosts or has a side), and `speak`, the engine this member announces, which counts it
+     * either way. `engine` is null when the players share none. Kept while the document,
+     * the members and the host are the same.
+     */
+    fun roomEngine(): JSONObject {
+        val key=listOf(doc,members,host,member)
+        if (key==roomKey) return roomValue
+        val top=engines.carries.first()
+        roomValue=if (!several) obj("engine" to top,"missing" to JSONArray(),"unknown" to JSONArray(),"speak" to top) else {
+            val own=call("engineFor",obj("doc" to doc,"members" to members,"host" to host,"me" to member,"carries" to JSONArray(engines.carries))) as JSONObject
+            val counted=mine || call("sideOf",obj("doc" to doc,"id" to member)) is String
+            val room=if (counted) own else call("engineFor",obj("doc" to doc,"members" to members,"host" to host)) as JSONObject
+            JSONObject(room.toString()).put("speak",own.opt("engine"))
+        }
+        roomKey=key
+        return roomValue
+    }
+    /** The major.minor the next match runs on, or null while the players share none. */
+    val nextEngine get()=roomEngine().str("engine").ifEmpty { null }
+    /** Say the pitch's engine to the pitch when it changed (the web's Pitch.speak). */
+    private fun speak(minor: String?) {
+        if (!several || !connected || minor==null) return
+        val next=minor.takeIf { it!=engines.carries.first() }
+        if (next==spoken) return
+        spoken=next
+        send(obj("t" to "me","me" to announcement()))
+    }
+    private var newerKey: List<Any?>?=null
+    private var newerValue=emptyList<NewerRow>()
+    private val defaults by lazy { (call("constants") as JSONObject).child("OPTION_DEFAULTS") }
+    /**
+     * The settings of the newest engine's card (`optionRows`) that the next match's engine
+     * lacks, as the web's `newerRows` (src/ui/lobby.js): the Scene, Kubbs and Games rows left
+     * out; each `on` when the newest's `optionsOf` holds a value other than its default.
+     * Shown with [LobbyWords.NEWER_VALUE] and [newerNote], never dropped silently. Empty when
+     * the next match plays the newest, or the players share no engine.
+     */
+    fun newerRows(scene: String): List<NewerRow> {
+        val mm=nextEngine
+        val top=engines.carries.first()
+        if (!several || mm==null || mm==top) return emptyList()
+        val key=listOf(roomKey,scene)
+        if (key==newerKey) return newerValue
+        fun rows(lua: Lua)=(callOn(lua,"optionRows",obj("scene" to scene,"pitch" to true)) as JSONObject).getJSONArray("rows")
+            .let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
+        val have=rows(engines.lua(mm)).map { it.getString(0) }.toSet()
+        val held=call("optionsOf",obj("doc" to doc)) as? JSONObject ?: obj()
+        newerValue=rows(newest).filter { it.getString(0).let { k -> k !in have && k !in NOT_NEWER } }.map {
+            val k=it.getString(0)
+            NewerRow(k,LobbyWords.ROWS[k] ?: it.optString(1),
+                !held.isNull(k) && held.has(k) && !defaults.isNull(k) && defaults.has(k) && held.get(k).toString()!=defaults.get(k).toString())
+        }
+        newerKey=key
+        return newerValue
+    }
+    /** Why a [newerRows] setting is not on this pitch: [LobbyWords.newerNote] with the newest major.minor. */
+    fun newerNote()=LobbyWords.newerNote(engines.carries.first())
+    /** The line under the seats while a [newerRows] setting is on ([LobbyWords.newerOff]), or null. */
+    fun newerOff(scene: String)=newerRows(scene).filter { it.on }.map { it.label }.takeIf { it.isNotEmpty() }?.let(LobbyWords::newerOff)
+    /** [newerNote] when the setting [key] is one the next match's engine lacks, else null (it is available). */
+    fun unavailable(key: String, scene: String)=if (newerRows(scene).any { it.key==key }) newerNote() else null
     private fun context()=obj("players" to match.opt("players"),"cpu" to match.opt("cpu"),"host" to host,
         "connected" to JSONArray(members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }))
     fun permission(): Boolean {
         if (!canWrite || n==0) return false
-        val need=engine.call("need")
+        val need=(matchEngine ?: return false).call("need")
         return if (need.optBoolean("cpu")) mine else call("mayAct",obj("ctx" to context(),"need" to need,"me" to member))==true
     }
     /** [permission] as of the last change to the match or its members: what the board shows.
@@ -163,8 +256,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 } catch (e: Exception) { null }
             if (epoch!=generation || left) return@launch
             keepCard()
-            val me=(call("announce",obj("carries" to JSONArray(listOf("3.2")))) as JSONObject)
-                .put("name",name).put("level","club")
+            val me=announcement().put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
             fun hello()=obj("t" to "join","member" to member,"me" to me,
                 "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
@@ -295,28 +387,34 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     }
     fun start(clock: JSONObject) {
         if (!mine || !canWrite) return
-        val lineup=call("lineup",obj("doc" to doc,"members" to members,"engine" to "3.2")) as? JSONObject
+        // the pitch's engine: the match is made on it, by its own pitch calls (docs/PITCH.md
+        // "Speaking down"), so an older client's rules are exactly its own
+        val mm=nextEngine ?: return say(EngineWords.NO_SHARED_ENGINE)
+        val lua=engines.lua(mm)
+        val lineup=callOn(lua,"lineup",obj("doc" to doc,"members" to members,"engine" to mm)) as? JSONObject
             ?: return say("Choose a side first.")
-        val asPlayers=call("speakAs",obj("members" to members,"engine" to "3.2"))
+        val asPlayers=callOn(lua,"speakAs",obj("members" to members,"engine" to mm))
         val args=obj("doc" to doc,"players" to lineup.get("players"),"members" to asPlayers,"host" to member,"lenient" to false)
-        val check=call("startCheck",args) as JSONObject
-        if (!check.optBoolean("ok")) return say(check.str("text","Everyone needs the current game."))
-        val setup=call("matchOptions",obj("doc" to doc,"lineup" to lineup,"seed" to Random.nextInt(Int.MAX_VALUE),"start" to clock)) as JSONObject
+        val check=callOn(lua,"startCheck",args) as JSONObject
+        if (!check.optBoolean("ok")) return say(check.str("text",EngineWords.NO_SHARED_ENGINE))
+        val setup=callOn(lua,"matchOptions",obj("doc" to doc,"lineup" to lineup,"seed" to Random.nextInt(Int.MAX_VALUE),"start" to clock)) as JSONObject
         for(side in listOf("A","B")) {
             if(lineup.child("players").items(side).size>1){
-                val team=engine.call("names.roll",obj("kind" to "team","seed" to Random.nextInt(Int.MAX_VALUE)))
+                val team=lua.call("names.roll",obj("kind" to "team","seed" to Random.nextInt(Int.MAX_VALUE)))
                 setup.child("teams").child(side).put("name",team.getString("text"))
             }
         }
         if (setup.str("togo")=="on" || setup.optBoolean("togo")) setup.put("togoBlind",true)
-        engine.call("new",setup.put("mode","match"))
-        val initial=engine.call("snapshotWithHash")
-        val next=call("startMatch",args.put("setup",setup).put("cpu",lineup.opt("cpu"))
+        lua.call("new",setup.put("mode","match"))
+        matchEngine=lua
+        val initial=lua.call("snapshotWithHash")
+        speak(mm)
+        val next=callOn(lua,"startMatch",args.put("setup",setup).put("cpu",lineup.opt("cpu"))
             .put("snap",initial.str("snap")).put("hash",initial.str("hash"))) as? JSONObject ?: return say("Cannot start yet.")
         val m=next.getJSONObject("match")
         val header=obj("n" to m.get("n"),"players" to m.get("players"),"cpu" to m.opt("cpu"),
             "host" to member,"engine" to m.get("engine"))
-        val meta=obj("v" to 1,"setup" to setup,"engine" to m.get("engine"),"version" to engine.version,
+        val meta=obj("v" to 1,"setup" to setup,"engine" to m.get("engine"),"version" to lua.version,
             "players" to m.get("players"),"cpu" to m.opt("cpu"))
         write(obj("t" to "start","base" to version,"doc" to next.put("match",header),
             "n" to header.get("n"),"h" to initial.str("hash"),"snap" to initial.str("snap"),"meta" to meta))
@@ -327,7 +425,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
         if (!canWrite) { held=false; return connect() }
         val message=obj("t" to "act","n" to n,"seq" to seq+1,"a" to action,"h" to snapshot.str("hash"),
             "snap" to snapshot.str("snap"),"c" to api.client)
-        if (engine.call("need").str("kind")=="over") message.put("over",true)
+        if (matchEngine?.call("need")?.str("kind")=="over") message.put("over",true)
         write(message)
     }
     /**
@@ -362,7 +460,8 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     }
     private fun controls() {
         controlsDue=false
-        if (n==0 || rebuilding) return
+        if (n==0 || rebuilding || oldMatch) return
+        val engine=matchEngine ?: return
         val need=engine.call("need")
         val control=if (observer) obj("sides" to JSONArray(),"cpu" to false) else
             call("controlFor",obj("ctx" to context(),"me" to member,"need" to need)) as JSONObject
@@ -399,6 +498,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     private fun applyAct(f: JSONObject, hosts: JSONArray?=null): Boolean {
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
         val ctx=context().also { if (hosts!=null && hosts.length()>0) it.put("host",hosts) }
+        val engine=matchEngine ?: run { resync(); return false }
         val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to ctx,"check" to true))
         val taken=result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h")
         // with an own action unanswered the board here may be on a branch the pitch never took
@@ -413,7 +513,15 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     private fun heldSeq()=maxOf(seq,sent?.takeIf { it.str("t")=="act" }?.optInt("seq") ?: 0)
     private fun say(message: String) { status=message; update() }
     private fun rebuild() {
-        require(match.str("engine").ifEmpty { start.child("meta").str("engine") }.substringBefore("+")=="3.2")
+        // the match's own engine; one this build does not carry is shown, never played
+        val mm=EngineCatalog.majorMinor(match.str("engine").ifEmpty { start.child("meta").str("engine") })
+        if (mm==null || mm !in engines.carries) {
+            matchEngine=null; oldAt=n; rebuilding=false; held=false
+            status=EngineWords.OLD_MATCH
+            return
+        }
+        val engine=engines.lua(mm)
+        matchEngine=engine
         val players=match.child("players")
         val known=(players.items("A")+players.items("B")).map { it.str("name") }
         val initial=start.str("snap")
@@ -463,6 +571,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
             }
             // a PLAY AGAIN asked while this host was away is answered on its return
             if (n==0) checkAgain()
+            lobbyChanged()
             update()
             return
         }
@@ -523,7 +632,8 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 sent=null
                 return resync()
             }
-            "act" -> if (!applyAct(f)) return
+            // a match this build does not carry: its actions are counted, never applied
+            "act" -> if (oldMatch) seq=f.optInt("seq") else if (!applyAct(f)) return
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
@@ -553,6 +663,13 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 status=f.str("code")
             }
         }
+        lobbyChanged()
         update()
+    }
+    /** In the lobby: the pitch's engine said again when it changed; an old match's words cleared. */
+    private fun lobbyChanged() {
+        if (n!=0) return
+        if (status==EngineWords.OLD_MATCH) status=""
+        if (several && connected) speak(roomEngine().str("speak").ifEmpty { null })
     }
 }

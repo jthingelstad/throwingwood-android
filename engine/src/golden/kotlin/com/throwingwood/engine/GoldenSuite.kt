@@ -3,13 +3,24 @@ package com.throwingwood.engine
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** The golden tests, for every engine the build carries: each against its own corpus
+ *  (the newest's beside the probe, an older one's in `engines/<mm>/`, scripts/vendor.py). */
 abstract class GoldenSuite {
     abstract fun text(file: String): String
-    abstract fun engine(): Engine
+    abstract fun catalog(): EngineCatalog
+    /** The engines this suite plays: every carried one, or a share of them (the JVM runs
+     *  the newest's and the older ones' in two forks side by side, for CI's five minutes). */
+    open fun minors(catalog: EngineCatalog) = catalog.carries
 
-    @Test fun mathProbe() = engine().use { engine ->
+    private fun eachEngine(test: (Engine, String) -> Unit) = catalog().use { catalog ->
+        assertEquals(listOf(Supported.NEWEST) + Supported.older, catalog.carries)
+        for (mm in minors(catalog)) test(catalog.engine(mm), if (mm == catalog.newest) "" else "engines/$mm/")
+    }
+
+    @Test fun mathProbe() = eachEngine { engine, _ ->
         val probes = JSONObject(text("math-probe.json")).items("probes")
         val args = JSONArray()
         probes.forEach { p ->
@@ -22,10 +33,11 @@ abstract class GoldenSuite {
         probes.forEachIndexed { i, p -> assertEquals(p.toString(), p.getString("bits"), answer.getString(i)) }
     }
 
-    @Test fun corpus() = engine().use { engine ->
-        val fixture = JSONObject(text("hashes.json"))
-        assertEquals(fixture.getString("version"), engine.version)
-        engine.trusted(text("drive.lua") + "\nreturn 'ready'")
+    @Test fun corpus() = eachEngine { engine, folder ->
+        val fixture = JSONObject(text(folder + "hashes.json"))
+        // recorded by this engine's minor: a patch keeps its release's corpus (3.1.1 plays 3.1.0's)
+        assertEquals(EngineCatalog.majorMinor(fixture.getString("version")), engine.minor)
+        engine.trusted(text(folder + "drive.lua") + "\nreturn 'ready'")
         var actions = 0
         val matches = fixture.items("matches")
         assertEquals(32, matches.size)
@@ -45,6 +57,8 @@ abstract class GoldenSuite {
                 actions++
             }
         }
-        assertEquals(1150, actions)
+        // every action of the corpus compared: 1,150 in 3.2's, 1,159 in 3.1's
+        assertEquals(matches.sumOf { it.items("actions").size }, actions)
+        assertTrue(actions > 1000)
     }
 }

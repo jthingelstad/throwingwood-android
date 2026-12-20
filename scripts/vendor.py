@@ -1,18 +1,57 @@
-"""Import immutable release inputs or check every file against the committed inventory."""
-import hashlib, json, subprocess, sys
+"""Import immutable release inputs or check every file against the committed inventory.
+
+The engines this build carries (docs/ENGINES.md), decided here and nowhere else: TAG, the
+release every new match plays on, in engine/src/main/assets/Engine/, and OLDER, the older
+releases a pitch or a kept match may still need, each in Engines/<major.minor>/ beside it.
+Each engine's golden driver and corpus go with it: the newest's in GOLDEN, an older one's in
+GOLDEN/engines/<major.minor>/. OLDER's major.minors are also written as compiled code
+(SUPPORTED), so the app never carries an engine folder this list does not name.
+
+A patch of the newest: change TAG, run sync, then the tests. A new minor: put the old TAG
+in OLDER, set TAG, run sync, then the tests. To stop carrying an engine: take it out of
+OLDER and run sync.
+"""
+import hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TAG = "v3.2.0"
+OLDER = []
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: its words contract and the pitch server's conformance fixtures.
-WEB = "e0ed007dfc5bc538628915a2fe17617fd834bda6"
+WEB = "eba6debbc3d9810b5b728b920bebd78d206d16e6"
 ENGINE = "engine/src/main/assets/Engine"
+ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
+SUPPORTED = "engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt"
 CPP = "engine/src/main/cpp"
 ART = "renderer/src/main/assets"
 APP = "app/src/main"
 WEB_TESTS = "pitch/src/androidUnitTest/resources"
+ENGINE_PATHS = ("core", "session", "pitch", "tune", "version.lua", "engine.json", "LICENSE")
+GOLDEN_FILES = ("drive.lua", "hashes.json")
+
+def minor(tag):
+    return ".".join(tag.lstrip("v").split(".")[:2])
+
+def number(mm):
+    return tuple(int(x) for x in mm.split("."))
+
+def engine_dir(tag):
+    return ENGINE if tag == TAG else f"{ENGINES}/{minor(tag)}"
+
+def golden_dir(tag):
+    return GOLDEN if tag == TAG else f"{GOLDEN}/engines/{minor(tag)}"
+
+def supported():
+    names = ", ".join(f'"{minor(tag)}"' for tag in OLDER)
+    return ("package com.throwingwood.engine\n\n"
+            "// Written by scripts/vendor.py sync from its OLDER (never by hand): the older engines\n"
+            "// this build carries beside the newest, by major.minor, newest first (docs/ENGINES.md).\n"
+            "object Supported {\n"
+            f"    const val NEWEST = \"{minor(TAG)}\"\n"
+            f"    val older: List<String> = listOf({names})\n"
+            "}\n")
 
 def read(repo, *args):
     return subprocess.check_output(["git", "-C", ROOT.parent/repo, *args])
@@ -26,11 +65,24 @@ def install(repo, ref, src, dest, keep=lambda name: True):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(read(repo, "cat-file", "blob", meta.split()[-1]))
 
+def check_older():
+    mms = [minor(tag) for tag in OLDER]
+    assert len(set(mms)) == len(mms), f"OLDER names a major.minor twice: {OLDER}"
+    for tag in OLDER:
+        assert number(minor(tag)) < number(minor(TAG)), f"OLDER {tag} is not older than TAG {TAG}"
+    assert mms == sorted(mms, key=number, reverse=True), "OLDER is newest first"
+
 def sync():
-    for src in ("core", "session", "pitch", "tune", "version.lua", "engine.json", "LICENSE"):
-        install("kubb-engine",TAG,src,f"{ENGINE}/{src}")
-    for file in ("drive.lua","hashes.json"):
-        install("kubb-engine",TAG,"tests/golden/"+file,GOLDEN+"/"+file)
+    check_older()
+    # every engine and corpus written afresh: nothing of a dropped engine stays behind
+    for path in (ENGINE, ENGINES, f"{GOLDEN}/engines"):
+        shutil.rmtree(ROOT/path, ignore_errors=True)
+    for tag in (TAG, *OLDER):
+        for src in ENGINE_PATHS:
+            install("kubb-engine", tag, src, f"{engine_dir(tag)}/{src}")
+        for file in GOLDEN_FILES:
+            install("kubb-engine", tag, "tests/golden/"+file, golden_dir(tag)+"/"+file)
+    (ROOT/SUPPORTED).write_text(supported())
     def apple(src, dst, *args):
         install("throwingwood-apple",APPLE,src,dst,*args)
     kit="ThrowingWoodKit/Sources/"
@@ -52,11 +104,42 @@ def sync():
 
 def inventory():
     files={}
-    for name in [ENGINE, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS]:
-        for path in (ROOT/name).rglob("*"):
+    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS]:
+        root=ROOT/name
+        for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
                 files[str(path.relative_to(ROOT))]=hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(engine=TAG, apple=APPLE, web=WEB, files=files)
+    return dict(engine=TAG, older=OLDER, apple=APPLE, web=WEB, files=files)
+
+def check_engine(tag):
+    """The engine of `tag` is its release byte for byte: every Lua file as its engine.json
+    says, nothing beside them but engine.json and LICENSE, and its golden corpus beside it."""
+    root=ROOT/engine_dir(tag)
+    manifest=json.loads((root/"engine.json").read_bytes())
+    assert "v"+manifest["version"]==tag, f"{engine_dir(tag)}: engine.json is {manifest['version']}, the tag is {tag}"
+    lua={str(p.relative_to(root)).replace("\\","/"):hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*.lua")}
+    assert manifest["files"]==lua, f"{engine_dir(tag)}: the Lua files differ from engine.json"
+    extra=[str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and p.suffix!=".lua" and p.name not in ("engine.json","LICENSE")]
+    assert not extra, f"{engine_dir(tag)}: not in engine.json: {extra}"
+    assert (root/"LICENSE").is_file(), f"{engine_dir(tag)}: no LICENSE"
+    for file in GOLDEN_FILES:
+        assert (ROOT/golden_dir(tag)/file).is_file(), f"no {golden_dir(tag)}/{file}"
+    corpus=json.loads((ROOT/golden_dir(tag)/"hashes.json").read_bytes())
+    assert minor(corpus["version"])==minor(tag), f"{golden_dir(tag)}: the corpus is {corpus['version']}'s, the engine {tag}"
+    print(minor(tag), tag, len(manifest["files"]), "engine modules verified")
+
+def check():
+    check_older()
+    if inventory()!=json.loads((ROOT/"scripts/vendor.json").read_text()):
+        sys.exit("Vendor drift")
+    for tag in (TAG, *OLDER):
+        check_engine(tag)
+    # no engine folder and no corpus that OLDER does not name
+    named={minor(tag) for tag in OLDER}
+    for folder in (ROOT/ENGINES, ROOT/GOLDEN/"engines"):
+        for path in (folder.iterdir() if folder.is_dir() else []):
+            assert path.name in named, f"{path.relative_to(ROOT)} is not in OLDER (run sync)"
+    assert (ROOT/SUPPORTED).read_text()==supported(), f"{SUPPORTED} differs from OLDER (run sync)"
 
 lock=ROOT/"scripts/vendor.json"
 if sys.argv[1:]==["sync"]:
@@ -64,9 +147,4 @@ if sys.argv[1:]==["sync"]:
     lock.write_text(json.dumps(inventory(),indent=2,sort_keys=True)+"\n")
 elif sys.argv[1:]!=["check"]:
     sys.exit("vendor.py sync|check")
-if inventory()!=json.loads(lock.read_text()):
-    sys.exit("Vendor drift")
-manifest=json.loads((ROOT/ENGINE/"engine.json").read_bytes())
-assert "v"+manifest["version"]==TAG
-assert manifest["files"]=={str(p.relative_to(ROOT/ENGINE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT/ENGINE).rglob("*.lua")}
-print(TAG,len(manifest["files"]),"engine modules verified")
+check()

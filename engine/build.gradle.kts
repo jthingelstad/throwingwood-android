@@ -65,6 +65,8 @@ val buildDesktopLibrary by tasks.registering(Exec::class) {
 tasks.named<Test>("desktopTest") {
     if (System.getProperty("os.name").startsWith("Mac")) environment("LC_ALL", "de_DE.UTF-8")
     dependsOn(buildDesktopLibrary)
+    // the newest engine's goldens and the older ones' (OlderGoldenTest) side by side
+    maxParallelForks = 2
     inputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
     systemProperty("java.library.path", nativeDir)
 }

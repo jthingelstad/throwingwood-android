@@ -9,10 +9,20 @@ import kotlin.math.*
 class PitchCanvas(engine: Engine) {
     var left=false
     var displayFont:Typeface=defaultBold
-    private val geometry = engine.call("wood.geometry")
-    private val palette = engine.call("wood.palette").child("scenes")
-    private val sets = engine.call("wood.sets").child("sets")
-    private val field = engine.call("wood.field")
+    private var from = engine
+    private var geometry = engine.call("wood.geometry")
+    private var palette = engine.call("wood.palette").child("scenes")
+    private var sets = engine.call("wood.sets").child("sets")
+    private var field = engine.call("wood.field")
+    /** Draw with [engine]'s pieces, palette and field from now on: the board's engine (Session.use). */
+    fun use(engine: Engine) {
+        if (engine===from) return
+        from=engine
+        geometry=engine.call("wood.geometry")
+        palette=engine.call("wood.palette").child("scenes")
+        sets=engine.call("wood.sets").child("sets")
+        field=engine.call("wood.field")
+    }
     private val path = Path()
     private val p = newPaint().apply { strokeJoin = Join.ROUND; strokeCap = Cap.ROUND }
     private lateinit var c: Canvas

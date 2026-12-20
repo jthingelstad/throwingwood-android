@@ -12,13 +12,19 @@ import kotlinx.coroutines.*
 import java.util.UUID
 import kotlin.random.Random
 
-class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null) : AutoCloseable {
+class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null,
+           carried:EngineCatalog?=null) : AutoCloseable {
     private val partition=steam?.scope(requireNotNull(localPitches))
     private val dir=if(partition==null) root else File(root,"steam/$partition")
     private var retired=false
-    val engine=Engine()
+    /** Every engine this build carries (docs/ENGINES.md); each its own Lua state, an older one made when a match needs it. */
+    val engines=carried ?: EngineCatalog()
+    /** The newest engine: new solo, practice and local matches, the lobby's reducers. */
+    val engine=engines.engine()
     val session=Session(engine)
     val drawing=PitchCanvas(engine)
+    /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
+    fun useEngine(e:Engine) { session.use(e); drawing.use(e) }
     val scenes=engine.call("scenes").items("scenes")
     val controls=Controls(Source.MOUSE)
     private val checkpoints=Checkpoints(dir)
@@ -128,7 +134,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
                 if(accounts && owner.isNotBlank() && !track.optBoolean("submitted") && track.str("uuid").matches(Regex("[a-f0-9-]{36}"))) {
                     track.put("submitted",true)
                     Checkpoints(results,track.str("uuid")).save(obj("owner" to owner,
-                        "g" to SoloGame.message(track,engine.version,"desktop")))
+                        "g" to SoloGame.message(track,track.str("engine").ifEmpty { engine.version },"desktop")))
                     retryResults()
                 }
                 checkpoints.clear()
@@ -200,6 +206,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         session.commit={_,_->}
         session.held={}
         session.abandon()
+        useEngine(engine)
         controls.reset()
         stack.clear()
         page=Page.PLAY
@@ -213,6 +220,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         home()
         begin()
         val options=if(resume) checkpoints.read() else backyard.options(name)
+        // a kept match carries on on the engine it was made on; a new one is the newest's
+        if(resume) useEngine(engines.engineFor(options.str("engine")))
         session.open(Session.Mode.BACKYARD,options,options.str("level",backyard.level))
         page=if(session.kind=="over")Page.END else Page.BOARD
     }
@@ -223,7 +232,9 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         page=Page.BOARD
     }
     fun attempt(block:()->Unit) {
-        try { block() } catch(e:Exception) { error=e.message ?: "Could not open the game." }
+        try { block() }
+        catch(e:NotCarried) { error=EngineWords.OLD_REPLAY }
+        catch(e:Exception) { error=e.message ?: "Could not open the game." }
     }
 
     fun pressed(time:Double) = session.tap(time,correction)
@@ -398,7 +409,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     }
     fun join(code:String,create:Boolean=false,watch:Boolean=false) = attempt {
         require(friends && Transport.validCode(code))
-        val r=Pitch(api,engine,scope,code,watch,name,backyard.level,"",create)
+        val r=Pitch(api,engines,scope,code,watch,name,backyard.level,"",create)
         pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
@@ -414,6 +425,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             session.allowed={r.canWrite && r.shown}
             session.commit=r::act
             session.held=r::remember
+            // the match's own engine: a pitch on an older one plays on that Lua state
+            useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             stack.clear()
             page=if(session.kind=="over")Page.END else Page.BOARD
@@ -440,7 +453,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         if(transport.isInitialized())api.retire()
         player=null
         chips=obj(); badges=obj(); emotes=obj(); selected=obj(); prize=obj(); before=null
-        engine.close()
+        engines.close()
     }
 }
 
