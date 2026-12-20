@@ -28,7 +28,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 On Linux use the distribution's JDK 21, clang, CMake, Ninja and SDL3
 development packages. If SDL3 is installed in a separate prefix, add it to
-`CMAKE_PREFIX_PATH`. The [Linux CI job](../.github/workflows/desktop.yml)
+`CMAKE_PREFIX_PATH`. The [Linux CI job](../.github/workflows/check.yml)
 uses SDL 3.2.22. A graphical session is needed to open the window.
 
 On Windows x64 use the LLVM clang (`clang`, not `cl`) with the MSVC
@@ -45,7 +45,7 @@ export CMAKE_PREFIX_PATH="<the unpacked SDL3-3.2.22 folder>"
 
 The build copies `SDL3.dll` beside `gamepads.dll`, and Gradle puts that
 folder on PATH for `run` and `test`, since Windows looks for a JNI
-library's own dependencies on PATH. The [Windows CI job](../.github/workflows/desktop.yml)
+library's own dependencies on PATH. The [Windows CI job](../.github/workflows/check.yml)
 does the same with SDL 3.2.22.
 
 From the repository root on any platform, run

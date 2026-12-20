@@ -74,3 +74,13 @@ Nothing here reads Steam yet. Once the Steamworks SDK and the App ID exist:
 
 The store page, depots and builds, the price, release dates and the Steam Deck review are
 Jamie's, in the partner site.
+
+## Depot receipts
+
+The manual full workflow builds all three app images and runs their own launcher
+checks before archiving them. Keep the JSON receipt beside each tarball. Compare
+all three commits, versions and engine tags and verify the archive hashes before
+staging a depot. On a final signed build repeat the self-check and make a fresh
+receipt with `python3 scripts/artifact.py steam-linux throwing-wood-linux.tar.gz`
+(or the matching windows or macos names). CI has no Steam publisher credentials.
+A passing image check does not verify the real Steam client, Steam Runtime or Deck.

@@ -51,6 +51,14 @@ class WordsContractTest {
         assertTrue("words the web no longer has: $gone",gone.isEmpty())
     }
 
+    @Test fun gameLogWordsAreTheWebs() {
+        val games=contract.getJSONObject("games")
+        for ((key,value) in mapOf("title" to GameLog.TITLE, "empty" to GameLog.EMPTY,
+            "watched" to GameLog.WATCHED, "played" to GameLog.PLAYED, "won" to GameLog.WON,
+            "lost" to GameLog.LOST, "aPitch" to GameLog.A_PITCH, "backyard" to GameLog.BACKYARD))
+            assertEquals(key,games.getString(key),value)
+    }
+
     @Test fun plainWordsAreTheWebs() {
         for ((key,mine) in plain) assertEquals(key,lobby.getString(key),mine)
     }

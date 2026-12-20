@@ -74,3 +74,27 @@ shasum -a 256 "$out" > "$out.sha256"
 [Android signing](https://developer.android.com/studio/publish/app-signing)
 and [installing outside a store](https://developer.android.com/distribute/marketing-tools/alternative-distribution)
 cover the platform requirements.
+
+## Candidate records and Google Play
+
+Run the complete Android and Steam workflow manually on the reviewed main commit
+when preparing a release. It builds and checks the self-built APK, an unsigned
+Preview APK and a release AAB. The last two artifacts each include a JSON
+receipt with the commit, game version, Android version code, engine and SHA-256.
+CI artifacts are build inputs. Never distribute the unsigned files.
+
+For Preview, after signing and running `scripts/check-apk preview`, run
+`python3 scripts/artifact.py preview "$out"` again for the actual signed file.
+For Play use `./gradlew :app:bundleRelease` on the same clean commit with
+the approved Play configuration. Use the Play upload key, verify the signed
+bundle with jarsigner, and write its receipt with
+`python3 scripts/artifact.py play path/to/signed.aab`. Keep the Play application ID,
+upload key, store signing certificate, version codes and rollout independent
+from Preview. Verify an update through the approved test track, including
+saved games and app links, before promotion. Play uploads and tracks require
+the owner's direction. A Preview tag does not indicate a Play release.
+
+Only literal true enables a social switch. A missing switch leaves it off.
+Wait for the settings request or its cached fallback before opening an incoming
+link. Only the Play package uses the Android online minimum, and only when
+the advertised store build can satisfy it.

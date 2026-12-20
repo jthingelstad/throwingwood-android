@@ -31,7 +31,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),AndroidBuild.VERSION_NAME,AndroidBuild.BETA)
     val reports=ErrorReporter(sends,api.endpoints.api+"/api/report",AndroidBuild.VERSION_NAME,
         AndroidBuild.VERSION_CODE.toString(),Crashes.tally(context)).also {
-        it.isOn={ versions.child("features").optBoolean("errorReports",true) }
+        it.isOn={ feature("errorReports") }
     }
     val files = context.noBackupFilesDir
     val art = File(files,"art").apply { mkdirs() }
@@ -108,6 +108,8 @@ class Game(val context: Application): AndroidViewModel(context) {
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}
+    private var settingsLoaded=false
+    private var openingLink:Uri?=null
     var pendingPitch by mutableStateOf("")
     var display by mutableStateOf(false)
     var toast by mutableStateOf("")
@@ -126,9 +128,9 @@ class Game(val context: Application): AndroidViewModel(context) {
     val known get() = catalog.items("emotes")
     val owned get() = emotes.strings("owned").toSet()
     val favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
-    fun enabled(key:String)=versions.child("social").optBoolean(key,true)
+    fun enabled(key:String)=ReleaseSettings.social(versions,key)
     /** versions.json's `features` switch for a riskier way in: off hides it, never stops what is under way. */
-    fun feature(key:String)=versions.child("features").optBoolean(key,true)
+    fun feature(key:String)=ReleaseSettings.feature(versions,key)
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
     private var bubbleJob: Job?=null
@@ -212,7 +214,6 @@ class Game(val context: Application): AndroidViewModel(context) {
             session.reduced=reduced
             loaded=true
             persist()
-            refreshAccount()
             for (path in listOf("versions.json","badges.json","art/emotes/catalog.json","art/emotes/sound-index.json","look.json","names-words.json")) {
                 launch {
                     suspend fun load() = withContext(Dispatchers.IO) {
@@ -223,7 +224,7 @@ class Game(val context: Application): AndroidViewModel(context) {
                         val data=load()
                         when(path) {
                             "versions.json" -> {
-                                if (data.optInt("schema")==1) versions=data
+                                if (data.opt("schema")==1) versions=data
                                 Crashes.sendKept(context,reports)
                             }
                             "badges.json" -> definitions=data
@@ -232,6 +233,13 @@ class Game(val context: Application): AndroidViewModel(context) {
                             "look.json" -> if (!session.busy) engine.call("look.apply",data)
                             "names-words.json" -> if (!session.busy) engine.call("names.extend",data)
                         }
+                    }
+                    if (path=="versions.json" && isActive) {
+                        settingsLoaded=true
+                        refreshAccount()
+                        val pending=openingLink
+                        openingLink=null
+                        link(pending)
                     }
                 }
             }
@@ -531,6 +539,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     fun link(uri:Uri?) {
         if (uri?.scheme!="https" || uri.host !in listOf("play.throwingwood.com","throwingwood.com")) return
+        if (!settingsLoaded) { openingLink=uri; return }
         val path=uri.pathSegments
         if(path.size!=2) return
         if(page==Page.BOARD || pitch!=null) { pendingPitch=uri.toString();return }
@@ -549,6 +558,10 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun join(id:String,watch:Boolean=false, pin:String="",make:Boolean=false) {
+        if(context.packageName=="com.throwingwood.app" && ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME)!=null) {
+            error="Update to play online."
+            return
+        }
         if(!enabled("pitches")){error="Online play is temporarily unavailable.";return}
         require(Transport.validCode(id))
         pitch?.leave()
