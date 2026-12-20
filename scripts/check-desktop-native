@@ -39,7 +39,7 @@ def run(*cmd):
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
 
 def imports(path):
-    system = platform.system()
+    system = "Windows" if path.lower().endswith(".dll") else platform.system()
     if system == "Darwin":
         return {s[1:] if s.startswith("_") else s for s in run("nm", "-u", path).split()}, set()
     if system == "Linux":
@@ -47,12 +47,12 @@ def imports(path):
         symbols = {line.split()[-1].split("@")[0] for line in out.splitlines() if line.strip()}
         needed = set(re.findall(r"\(NEEDED\).*\[(.+)\]", run("readelf", "-d", path)))
         return symbols, needed
-    tool = shutil.which("llvm-objdump")
+    tool = os.environ.get("OBJDUMP") or shutil.which("llvm-objdump")
     if tool:
         out = run(tool, "-p", path)
         dlls = set(re.findall(r"DLL Name: (\S+)", out))
-        # "    0001a0b0      12  memcpy": address, hint, name
-        symbols = set(re.findall(r"^\s+[0-9a-fA-F]+\s+\d+\s+(\w+)\s*$", out, re.M))
+        # "         370  memcpy": hint, name
+        symbols = set(re.findall(r"^\s+\d+\s+(\w+)\s*$", out, re.M))
     else:
         out = run("dumpbin", "/nologo", "/imports", path)
         dlls = {l.strip() for l in out.splitlines() if l.strip().lower().endswith(".dll")} - {os.path.basename(path)}
