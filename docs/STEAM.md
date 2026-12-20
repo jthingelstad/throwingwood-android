@@ -19,6 +19,26 @@ sets (call 9), and Steam Input as the only rebinding (call 8).
 - **The app images.** `./gradlew :desktop:packageAppImage` builds what a depot holds,
   one per OS, and CI builds and self-checks all three ([DESKTOP.md](DESKTOP.md#the-packaged-app)).
 
+## One player
+
+Email and Steam use the same account ID, normal app session and active-device rules.
+The Mac App Store client can sign into that player with email. The server owns
+linking (web repository, `backend/api/API.md`, Steam sign-in).
+
+1. With a ticket provider present, Sign in with Steam asks for a fresh ticket
+   addressed to `throwingwood` and sends it to `account/steam`. The ticket is
+   cancelled on success or failure. An unlinked user is asked for email.
+2. Verify the email code on this desktop. Choose Link Steam on the account page
+   within ten minutes. The app sends the confirmed account ID and a different
+   ticket to `account/steam/link`. A collision leaves both players intact.
+3. Sign out and sign in through Steam. Check the same player ID, card and saved
+   account data. Sign out everywhere must invalidate both kinds of session.
+
+The local page accepts email. `SteamAccountTest` exercises a simulated ticket
+provider and API. The app cannot get real tickets until the native bridge exists.
+Before production, scope any persisted sessions to the current Steam user and
+clear the previous player's session on a Steam user switch.
+
 ## The depots
 
 One depot per OS, each the contents of `desktop/build/depot/<os>/` from that OS's CI
@@ -64,11 +84,11 @@ Nothing here reads Steam yet. Once the Steamworks SDK and the App ID exist:
 4. **The default bindings.** The controller map is the default: in the Steamworks
    partner site, Steam Input, a "Gamepad" template set from this file, with A and the
    right trigger both on `throw`. Publishing it is Jamie's (it is the store's setting).
-5. **Sign in with Steam** into a Throwing Wood account: the client asks Steam for a web
-   API ticket (`GetAuthTicketForWebApi`, identity `throwingwood`) and sends it to the
-   api, which checks it with Valve (`ISteamUserAuth/AuthenticateUserTicket`). That check
-   needs a publisher Web API key: a secret Jamie adds to the api's runtime secret. The
-   api change goes in `throwingwood-web` first (API.md), as the web is the reference.
+5. **Sign in with Steam.** Implement `SteamTickets` with the Steamworks callback
+   for `GetAuthTicketForWebApi` and `CancelAuthTicket`. Supply it to the account
+   page, switch the approved client to production and check both paths above with
+   real players in a private beta. The app ID and publisher key are configured on
+   the server. The publisher key must never ship in the game.
 
 ## Not ours to do
 

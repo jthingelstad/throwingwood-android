@@ -12,7 +12,7 @@ import kotlinx.coroutines.*
 import java.util.UUID
 import kotlin.random.Random
 
-class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
+class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tickets:SteamTickets?=null) : AutoCloseable {
     val engine=Engine()
     val session=Session(engine)
     val drawing=PitchCanvas(engine)
@@ -25,8 +25,10 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
         engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     }
     val face="day-king"
+    // The shared Android promotion offers chips, which desktop cannot award yet.
     val accounts=false
-    val signed=false
+    var player by mutableStateOf<JSONObject?>(null)
+    val signed get()=player!=null
     val friends=localPitches!=null
     val chips=obj()
     val card=obj()
@@ -34,7 +36,21 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
     var pitch by mutableStateOf<Pitch?>(null)
         private set
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private val api by lazy { Transport(requireNotNull(localPitches).also { require(it.local) },Vault(File(dir,"guests")),engine.version,client="desktop") }
+    private val api by lazy {
+        val local=requireNotNull(localPitches).also { require(it.local) }
+        // Never share account cookies with another desktop build or OS vault user.
+        val credentials=object:Credentials {
+            val guests=Vault(File(dir,"guests"))
+            var cookie:String?=null
+            override fun read(key:String)=if(key=="account")cookie else guests.read(key)
+            override fun put(key:String,value:String?) {
+                if(key=="account")cookie=value else guests.put(key,value)
+            }
+        }
+        Transport(local,credentials,engine.version,client="desktop")
+    }
+    val login=if(localAccounts)SteamAccount(api,tickets) else null
+    var authenticating by mutableStateOf(false)
     private var making:Job?=null
     fun replayBot():String?=null
     var revision by mutableIntStateOf(0)
@@ -83,6 +99,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
         page=next
     }
     fun back() {
+        if(authenticating)return
         when {
             botMenu!=null -> botMenu=null
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
@@ -172,6 +189,9 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
             else -> attempt { controls.play(this,event) }
         }
     }
+    fun refreshPlayer() {
+        if(login?.hasSession==false)player=null
+    }
     fun make() {
         if(busy || !friends)return
         busy=true
@@ -181,7 +201,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
                 join(response.child("pitch").getString("code"),true)
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) { error="Could not open a Quick Pitch. Check the local server." }
-            finally { busy=false }
+            finally { busy=false; refreshPlayer() }
         }
     }
     fun join(code:String,create:Boolean=false) = attempt {
@@ -190,6 +210,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
         pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
+            refreshPlayer()
             if(r.connected && r.n==0 && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END))page=Page.LOBBY
             revision++
         }

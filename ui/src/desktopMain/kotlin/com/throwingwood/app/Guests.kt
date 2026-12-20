@@ -15,7 +15,7 @@ import com.throwingwood.renderer.stamp
 @Composable internal fun Join(g:Game) {
     var code by remember { mutableStateOf("") }
     Heading("Play a friend")
-    Copy("Local Quick Pitch · guest")
+    Copy("Local Quick Pitch · "+(if(g.signed)"signed in" else "guest"))
     Act(if(g.busy)"Connecting…" else "Make a pitch",color=Gold,enabled=!g.busy){g.make()}
     Label("Join by code")
     Strong(code.uppercase().ifEmpty { "Enter a pitch code" })

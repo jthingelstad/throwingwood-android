@@ -13,6 +13,7 @@ import com.throwingwood.input.*
 import com.throwingwood.pitch.Endpoints
 import kotlinx.coroutines.delay
 import java.awt.Dimension
+import java.awt.event.KeyEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
@@ -36,7 +37,9 @@ fun main(args:Array<String>) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun play(args:Array<String>) = application {
-    val game=remember { Game(appData(),localPitches=Endpoints.debug.takeIf { "--local-pitches" in args }) }
+    val accounts="--local-accounts" in args
+    val game=remember { Game(appData(),localPitches=Endpoints.debug.takeIf { accounts || "--local-pitches" in args },
+        localAccounts=accounts) }
     val keyboard=remember { Keyboard() }
     val state=rememberWindowState(width=1280.dp,height=800.dp)
     LaunchedEffect(game.fullscreen) {
@@ -57,7 +60,10 @@ private fun play(args:Array<String>) = application {
             // Intercept AWT before Compose wraps the native event or moves Tab focus.
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
             val dispatcher=KeyEventDispatcher { event ->
-                manager.focusedWindow===window && keyboard.dispatch(event,game::press) {
+                // Normal text editing on the email/code form, including letters bound to play.
+                val editing=game.page==Page.ACCOUNT && event.keyCode !in
+                    listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
+                manager.focusedWindow===window && !editing && keyboard.dispatch(event,game::press) {
                     game.fullscreen=!game.fullscreen
                 }
             }

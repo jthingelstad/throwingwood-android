@@ -77,6 +77,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
                     }
                     g.page==Page.PLAY -> Home(g)
+                    g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
                     g.page==Page.MAKE -> CenterCard { Join(g) }
                     g.page==Page.LOBBY -> CenterCard { Lobby(g) }
                     g.page==Page.BOARD -> DesktopBoard(g)
@@ -123,6 +124,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun Home(g:Game) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Park(Modifier.matchParentSize())
+        if(g.login!=null) Act(if(g.signed)"Account" else "Sign in",
+            mod=Modifier.align(Alignment.TopEnd).padding(16.dp).width(150.dp)){g.push(Page.ACCOUNT)}
         Art("Opening.png",Modifier.align(Alignment.TopCenter).padding(top=16.dp).height(maxHeight*.28f)
             .aspectRatio(2f),"Throwing Wood")
         Column(Modifier.align(Alignment.Center).widthIn(max=824.dp)
