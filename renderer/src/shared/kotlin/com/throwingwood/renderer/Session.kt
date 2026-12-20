@@ -137,6 +137,9 @@ class Session(engine: Engine) {
     /** Actions applied in this match: the bots' emotes ask the engine once each ([banter]). */
     private var applied = 0
     private var banterAt = -1
+    private var opened = 0
+    /** Which opening of the session this is: a bot's delayed emote shows only in the match that asked. */
+    fun matchKey(): Int = opened
     /**
      * The bots' emotes (engine 3.2.1 `banter`, kubb-engine docs/SESSION.md "Banter"; the web's
      * docs/EMOTES.md "Bots"): once each action has played, whether a bot reacts, as
@@ -203,7 +206,7 @@ class Session(engine: Engine) {
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         reportTrail=null
-        applied=0; banterAt=-1
+        applied=0; banterAt=-1; opened++
         computer=args.str("computer").ifEmpty { null }
         when (mode) {
             Mode.REPLAY -> engine.call("replayLoad",args)
@@ -405,7 +408,7 @@ class Session(engine: Engine) {
         if(busy)skip()
         else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
     }
-    fun abandon() { skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel() }
+    fun abandon() { skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel();opened++ }
     fun skip() {
         if (skipping) return
         dismissVerdict()
@@ -424,6 +427,7 @@ class Session(engine: Engine) {
         for (step in r.items("steps")) {
             track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
             acted(step.getJSONObject("a").str("type"))
+            applied++
         }
         checkpoint(null,engine.call("snapshotWithHash"))
         refresh()
