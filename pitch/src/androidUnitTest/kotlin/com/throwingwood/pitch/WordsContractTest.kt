@@ -100,4 +100,15 @@ class WordsContractTest {
         assertEquals(active.keys().asSequence().toSet(),mine.keys)
         for ((key,word) in mine) assertEquals(key,active.getString(key),word)
     }
+
+    /** The line over a pitch match on an engine this build lacks is the web's
+     *  `update.olderMatch` for an app that cannot watch it: this app shows nothing of such a match. */
+    @Test fun theOlderMatchLineIsTheWebs() {
+        val cases=contract.getJSONObject("update").getJSONObject("olderMatch").getJSONArray("cases")
+        val app=(0 until cases.length()).map { cases.getJSONObject(it) }.single {
+            val args=it.getJSONArray("args")
+            args.getString(0)=="app" && !args.getBoolean(1)
+        }
+        assertEquals(app.getString("text"),EngineWords.OLD_MATCH)
+    }
 }

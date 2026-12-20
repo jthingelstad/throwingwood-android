@@ -2,14 +2,14 @@ package com.throwingwood.pitch
 
 /**
  * What a player is told about the engines this build carries (docs/ENGINES.md), in one
- * place so the web's words can replace them when contract/words.json carries them.
+ * place; the ones contract/words.json carries are checked against it (WordsContractTest).
  */
 object EngineWords {
     /** A replay or a kept solo match made on an engine this build does not carry: the web's
      *  `OLD_REPLAY` (src/replay/player.js), word for word. */
     const val OLD_REPLAY = "This match was made on an older version of the game and can no longer be replayed."
-    /** A pitch's match on an engine this build does not carry: the web's sentence
-     *  (docs/ENGINES.md "Playing together"), with "page" said as "app". Never played here. */
+    /** A pitch's match on an engine this build does not carry: the web's contract word
+     *  `update.olderMatch` for an app that cannot watch it (WordsContractTest). Never played here. */
     const val OLD_MATCH = "This match is on an older version of Throwing Wood, which this app no longer plays. " +
         "You can play the next one once everyone has updated."
     /** The players share no engine: START is refused. */
