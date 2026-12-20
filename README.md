@@ -12,7 +12,7 @@ There is no Play distribution yet.
 
 Play Practice or a Backyard match against a bot with mouse and keyboard
 or an SDL3 gamepad. See [Desktop](docs/DESKTOP.md) for the JDK 21 build,
-controls, screenshots and test coverage on macOS and Linux.
+controls, screenshots and test coverage on macOS, Linux and Windows.
 
 ## Try it on an Android phone
 
