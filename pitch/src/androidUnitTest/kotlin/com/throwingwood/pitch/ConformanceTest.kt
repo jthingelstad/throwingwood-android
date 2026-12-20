@@ -143,6 +143,21 @@ class ConformanceTest {
         assertEquals("[\"alice\",\"bob\"]",rig.engine.lastCtx?.optJSONArray("host").toString())
     }
 
+    @Test fun anActionAppliedWhileDisconnectedAsksForTheWholeMatch() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.drop()
+        assertTrue(!rig.pitch.canWrite)
+        // a throw finishes in the engine while the join is out: it cannot be sent
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        rig.scheduler.advanceTimeBy(1000); rig.scheduler.runCurrent()
+        val join=rig.out.last()
+        assertEquals("join",join.getString("t"))
+        assertTrue("no resume with the board ahead: $join",!join.has("n") && !join.has("seq"))
+    }
+
     @Test fun nothingIsWrittenWhileAResyncIsOut() {
         val rig=Rig(emptyList())
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")

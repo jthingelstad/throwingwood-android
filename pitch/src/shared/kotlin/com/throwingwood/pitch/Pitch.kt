@@ -320,7 +320,9 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
             "n" to header.get("n"),"h" to initial.str("hash"),"snap" to initial.str("snap"),"meta" to meta))
     }
     fun act(action: JSONObject,snapshot: JSONObject) {
-        if (!canWrite) return connect()
+        // the engine has this action already: unsent, the board is ahead of the pitch, so the
+        // next join asks for the whole match rather than resuming
+        if (!canWrite) { held=false; return connect() }
         val message=obj("t" to "act","n" to n,"seq" to seq+1,"a" to action,"h" to snapshot.str("hash"),
             "snap" to snapshot.str("snap"),"c" to api.client)
         if (engine.call("need").str("kind")=="over") message.put("over",true)
