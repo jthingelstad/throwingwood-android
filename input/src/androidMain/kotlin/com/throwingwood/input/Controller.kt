@@ -15,8 +15,10 @@ private fun family(device: InputDevice?) = when (device?.vendorId) {
 class Controller {
     private val axes = mutableMapOf<Int,Axes>()
     fun key(event:KeyEvent,accept:(Press)->Unit):Boolean {
-        if (!event.isFromSource(InputDevice.SOURCE_GAMEPAD) && !event.isFromSource(InputDevice.SOURCE_JOYSTICK)
-            && !event.isFromSource(InputDevice.SOURCE_DPAD)) return false
+        // A hardware keyboard's arrows also arrive as SOURCE_DPAD: those stay the keyboard's.
+        val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK) ||
+            (event.isFromSource(InputDevice.SOURCE_DPAD) && !event.isFromSource(InputDevice.SOURCE_KEYBOARD))
+        if (!pad) return false
         val control = when(event.keyCode) {
             KEYCODE_BUTTON_A -> Control.SOUTH
             KEYCODE_BUTTON_B -> Control.EAST
