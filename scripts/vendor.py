@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TAG = "v3.2.0"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: its words contract and the pitch server's conformance fixtures.
-WEB = "df50e06c4fcfe82267a88f86e416a9e3cbb1f1a8"
+WEB = "e0ed007dfc5bc538628915a2fe17617fd834bda6"
 ENGINE = "engine/src/main/assets/Engine"
 GOLDEN = "engine/src/androidTest/assets"
 CPP = "engine/src/main/cpp"

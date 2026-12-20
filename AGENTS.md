@@ -9,7 +9,12 @@ the overview for people; this file is the working rules; `docs/` is how things w
 `CLAUDE.md` is a symlink to this file. The workstream's state is `STATE.md` in the private
 `throwingwood` repo.
 
-**Status: Android development build.** See docs/PORTING.md for building, testing and release dependencies.
+Android Preview and Google Play share the app module. Steam has separate Windows x64,
+Linux x64 and macOS arm64 images in desktop. See docs/PORTING.md, docs/PREVIEW.md
+and docs/STEAM.md. The required `check` selects platforms with `python3 scripts/ci.py
+origin/main`. Run focused tests while editing. Manual Actions runs always include
+the complete matrix and package self-checks. A successful PR can cover the identical
+tree on main. Unknown inputs require the full matrix.
 
 ## Rules
 
