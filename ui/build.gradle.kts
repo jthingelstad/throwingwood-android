@@ -25,6 +25,7 @@ kotlin {
             kotlin.srcDir("src/shared/kotlin")
             dependencies {
                 api("org.jetbrains.compose.material3:material3-desktop:1.9.0")
+                implementation("com.google.zxing:core:3.5.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
             }
         }

@@ -27,17 +27,42 @@ linking (web repository, `backend/api/API.md`, Steam sign-in).
 
 1. With a ticket provider present, Sign in with Steam asks for a fresh ticket
    addressed to `throwingwood` and sends it to `account/steam`. The ticket is
-   cancelled on success or failure. An unlinked user is asked for email.
-2. Verify the email code on this desktop. Choose Link Steam on the account page
+   cancelled on success or failure. If unlinked with `social.steamPair` on,
+   show the phone flow below. Email stays available without pairing.
+2. Alternatively, verify the email code on this desktop. Choose Link Steam on the account page
    within ten minutes. The app sends the confirmed account ID and a different
    ticket to `account/steam/link`. A collision leaves both players intact.
 3. Sign out and sign in through Steam. Check the same player ID, card and saved
    account data. Sign out everywhere must invalidate both kinds of session.
 
-The local page accepts email. `SteamAccountTest` exercises a simulated ticket
-provider and API. The app cannot get real tickets until the native bridge exists.
-Before production, scope any persisted sessions to the current Steam user and
-clear the previous player's session on a Steam user switch.
+The desktop asks for an existing player first. After email proof only a
+separate Create player action can use the one-time proof to make a new one.
+
+### Link with a phone
+
+The [pairing API](https://github.com/jthingelstad/throwingwood-web/blob/main/backend/api/API.md#pair-steam-with-a-phone)
+issues a ten-minute code and a separate polling secret. ZXing draws the QR
+locally. Only the prefixed code goes in the fragment of the play site's
+`/steam/` URL. Enter it there or in the Apple app without a camera. The
+desktop polls at the server interval, backs off on throttling and stops
+on expiry or leaving the screen. Compare the player name, tag and Steam user
+before choosing Link Steam. Cancel discards the request. Completion and
+sign-in take separate new tickets. A lost completion response uses the same
+sign-in check. The approved tag must match before saving a cookie.
+
+`SteamPlayers.select` replaces the window's game on the UI thread. At host
+integration, call it on every user change and pass null on logout. Use the
+authenticated Steam ID even on a shared game. The user and endpoints scope
+the vault keys, queued games, saves, preferences and cache. Retiring the old
+transport rejects outstanding replies. Plain desktop keeps its in-memory login.
+
+Run `./gradlew :desktop:test --tests '*Steam*Test'` with no SDK. The tests
+decode the rendered QR, use controller input for confirmation and switch
+players on the same machine. For a local ticket double use
+`./gradlew :desktop:run --args=--local-steam` with a loopback account server
+accepting simulated tickets and a local versions file enabling steamPair.
+It uses the debug endpoints only. Never point a test at a live provider.
+The native Steamworks bridge and private beta still require the SDK and App ID.
 
 ## The depots
 

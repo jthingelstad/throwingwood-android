@@ -12,7 +12,10 @@ import kotlinx.coroutines.*
 import java.util.UUID
 import kotlin.random.Random
 
-class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tickets:SteamTickets?=null) : AutoCloseable {
+class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null) : AutoCloseable {
+    private val partition=steam?.scope(requireNotNull(localPitches))
+    private val dir=if(partition==null) root else File(root,"steam/$partition")
+    private var retired=false
     val engine=Engine()
     val session=Session(engine)
     val drawing=PitchCanvas(engine)
@@ -61,21 +64,31 @@ class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tic
     var pitch by mutableStateOf<Pitch?>(null)
         private set
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    val api by lazy {
+    private val transport=lazy {
         val local=requireNotNull(localPitches).also { require(it.local) }
         // Never share account cookies with another desktop build or OS vault user.
         val credentials=object:Credentials {
             val guests=Vault(File(dir,"guests"))
             var cookie:String?=null
-            override fun read(key:String)=if(key=="account")cookie else guests.read(key)
+            override fun read(key:String)=when {
+                partition!=null -> guests.read("$partition/$key")
+                key=="account" -> cookie
+                else -> guests.read(key)
+            }
             override fun put(key:String,value:String?) {
-                if(key=="account")cookie=value else guests.put(key,value)
+                when {
+                    partition!=null -> guests.put("$partition/$key",value)
+                    key=="account" -> cookie=value
+                    else -> guests.put(key,value)
+                }
             }
         }
         Transport(local,credentials,engine.version,client="desktop")
     }
-    val login=if(localAccounts)SteamAccount(api,tickets) else null
+    val api by transport
+    val login=if(localAccounts)SteamAccount(api,steam?.tickets) else null
     var authenticating by mutableStateOf(false)
+    var editingAccount=false
     private var making:Job?=null
     fun replayBot():String?=null
     var revision by mutableIntStateOf(0)
@@ -123,6 +136,26 @@ class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tic
             saveExists=checkpoints.exists
         }
         persist()
+        if (steam!=null && login!=null) {
+            scope.launch {
+                val settings=runCatching {
+                    JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText())
+                }.getOrNull()
+                if(!retired && settings!=null)versions=settings
+            }
+            if(login.hasSession) restoreLogin()
+        }
+    }
+    fun restoreLogin() {
+        val account=login ?: return
+        if(authenticating || !account.hasSession)return
+        authenticating=true
+        scope.launch {
+            try { setAccount(account.player()) }
+            catch(e:CancellationException) { throw e }
+            catch(_:Exception) { /* Never show cached player data before the server confirms. */ }
+            finally { authenticating=false }
+        }
     }
     fun persist() {
         val b=backyard
@@ -241,6 +274,7 @@ class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tic
     fun enabled(key:String)=friends && ReleaseSettings.social(versions,key)
 
     fun setAccount(account:JSONObject?) {
+        if(retired)return
         generation++
         rewardsJob?.cancel()
         player=account
@@ -397,8 +431,15 @@ class Game(dir:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,tic
         r.connect()
     }
     override fun close() {
+        if(retired)return
+        retired=true
+        active=false
+        generation++
         pitch?.leave()
         scope.cancel()
+        if(transport.isInitialized())api.retire()
+        player=null
+        chips=obj(); badges=obj(); emotes=obj(); selected=obj(); prize=obj(); before=null
         engine.close()
     }
 }
