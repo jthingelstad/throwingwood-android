@@ -9,6 +9,10 @@ import org.junit.Test
 /** The golden tests, for every engine the build carries: each against its own corpus
  *  (the newest's beside the probe, an older one's in `engines/<mm>/`, scripts/vendor.py). */
 abstract class GoldenSuite {
+    companion object {
+        /** The matches in each carried engine's golden corpus, by major.minor. */
+        val CORPUS = mapOf("3.3" to 34, "3.2" to 32)
+    }
     abstract fun text(file: String): String
     abstract fun catalog(): EngineCatalog
     /** The engines this suite plays: every carried one, or a share of them (the JVM runs
@@ -40,7 +44,8 @@ abstract class GoldenSuite {
         engine.trusted(text(folder + "drive.lua") + "\nreturn 'ready'")
         var actions = 0
         val matches = fixture.items("matches")
-        assertEquals(32, matches.size)
+        // each corpus's size, by the engine that recorded it (3.3 added two Kubb Stacking matches)
+        assertEquals(engine.minor, CORPUS[engine.minor], matches.size)
         matches.forEachIndexed { i, match ->
             val play = JSONObject(engine.trusted(
                 "return tw.web.json.encode(tw.golden.play(tw.golden.matches()[${i+1}]))"))
@@ -57,7 +62,7 @@ abstract class GoldenSuite {
                 actions++
             }
         }
-        // every action of the corpus compared: 1,150 in 3.2's, 1,159 in 3.1's
+        // every action of the corpus compared: 1,233 in 3.3's, 1,150 in 3.2's
         assertEquals(matches.sumOf { it.items("actions").size }, actions)
         assertTrue(actions > 1000)
     }
