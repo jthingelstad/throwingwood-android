@@ -48,12 +48,20 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT
           ./gradlew :desktop:assemble :input:desktopTest :desktop:test
       - name: The native libraries import no platform maths
+        if: success() || failure()
         run: scripts/check-desktop-native
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
           path: desktop/build/review/
   windows:
+    # Two jobs side by side to keep within CI's five minutes: the goldens,
+    # and the desktop build with its tests and the platform maths check.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [engine, desktop]
+    name: windows (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -71,30 +79,34 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: SDL 3.2.22, the official Windows release
+      - run: clang --version && cmake --version && ninja --version
+      - if: matrix.part == 'engine'
+        name: Run JVM goldens without an Android SDK
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          ./gradlew :engine:desktopTest
+      - if: matrix.part == 'engine' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-windows-latest
+          path: engine/build/test-results/desktopTest/*.xml
+      - if: matrix.part == 'desktop'
+        name: SDL 3.2.22, the official Windows release
         run: |
           curl -fsSL -o "$RUNNER_TEMP/sdl.zip" \
             https://github.com/libsdl-org/SDL/releases/download/release-3.2.22/SDL3-devel-3.2.22-VC.zip
           echo "093821fcd2b0eafedc86e93713687136872a6556966db036feba2672f58586ed  $RUNNER_TEMP/sdl.zip" | sha256sum -c
           7z x -bd -o"$RUNNER_TEMP" "$RUNNER_TEMP/sdl.zip" >/dev/null
           echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/SDL3-3.2.22" >> "$GITHUB_ENV"
-      - run: clang --version && cmake --version && ninja --version
-      - name: Run JVM goldens without an Android SDK
-        run: |
-          unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew :engine:desktopTest
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-windows-latest
-          path: engine/build/test-results/desktopTest/*.xml
-      - name: Build desktop and play through the window tests
+      - if: matrix.part == 'desktop'
+        name: Build desktop and play through the window tests
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
           ./gradlew :desktop:assemble :input:desktopTest :desktop:test
-      - name: The native libraries import no platform maths
+      - if: matrix.part == 'desktop' && (success() || failure())
+        name: The native libraries import no platform maths
         run: python scripts/check-desktop-native
-      - if: always()
+      - if: matrix.part == 'desktop' && always()
         uses: actions/upload-artifact@v4
         with:
           name: desktop-windows-latest
