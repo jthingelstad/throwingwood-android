@@ -6,6 +6,10 @@ import org.json.JSONObject
 import kotlin.math.*
 
 /** Pure drawing. Camera and poses come from one engine frame, even during slow motion. */
+// a drilled kubb's landing spot (PitchCanvas.landingSpot): the web's AIM.land, and its fill
+private val LAND = 0xffffc93c.toInt()
+private val LAND_FILL = 0x61ffc93c
+
 class PitchCanvas(engine: Engine) {
     var left=false
     var displayFont:Typeface=defaultBold
@@ -57,6 +61,54 @@ class PitchCanvas(engine: Engine) {
             p.color = border
             c.drawPath(path,p)
         }
+    }
+    // A drilled kubb's landing spot (the web's render/world.js drawLanding): a warm disc
+    // with a ring and a solid dot in the middle, no cross, never white, so it is not
+    // taken for the throw's dots or one of the pitch's lines.
+    private fun landingSpot(at: V, radius: Double, rim: Int, density: Float) {
+        fun around(r: Double) = (0 until 40).map { i -> at+V(cos(i*PI/20),sin(i*PI/20))*r }
+        face(around(radius), LAND_FILL)
+        val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
+        for ((a,b) in ring.zipWithNext()) line(a,b,rim,6.2f*density)
+        for ((a,b) in ring.zipWithNext()) line(a,b,LAND,4f*density)
+        face(around(radius*.28), LAND, 2*density, rim)
+    }
+    // The throw's path in the air: round white dots on ink every few px along the screen
+    // path (the web's drawArc), never dashes like the pitch's lines. A dot inside the
+    // landing spot's ring on the screen is left out, so a high arc climbing through it
+    // from behind the throw never covers it.
+    private fun throwDots(arc: List<V>, spot: List<V>?, rim: Int, density: Float) {
+        val gap = 9.0*density
+        var left = 0.0
+        for ((a,b) in arc.zipWithNext()) {
+            if (a.z < .05 || b.z < .05) continue
+            val len = hypot(b.x-a.x,b.y-a.y)
+            var t = left
+            while (t <= len) {
+                val f = if (len > 0) t/len else 0.0
+                val x = a.x+(b.x-a.x)*f
+                val y = a.y+(b.y-a.y)*f
+                if (spot == null || !inside(spot, x, y)) {
+                    p.style = Style.FILL
+                    p.color = rim
+                    c.drawCircle(x.toFloat(),y.toFloat(),3.5f*density,p)
+                    p.color = Color.WHITE
+                    c.drawCircle(x.toFloat(),y.toFloat(),2.25f*density,p)
+                }
+                t += gap
+            }
+            left = t-len
+        }
+    }
+    private fun inside(poly: List<V>, x: Double, y: Double): Boolean {
+        var odd = false
+        var j = poly.size-1
+        for (i in poly.indices) {
+            val a = poly[i]; val b = poly[j]
+            if ((a.y > y) != (b.y > y) && x < (b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) odd = !odd
+            j = i
+        }
+        return odd
     }
     private fun quad(x: Double,y: Double,w: Double,h: Double,color: Int) =
         face(listOf(V(x,y),V(x+w,y),V(x+w,y+h),V(x,y+h)),color)
@@ -339,20 +391,24 @@ class PitchCanvas(engine: Engine) {
                     disk(v.copy(z=0.0),.019,0x5716130f)
                 }
             }
-            val arc=trajectory.map { cam.screen(V(it)) }
-            p.pathEffect = DashPathEffect(floatArrayOf(6*density,5*density),0f)
-            for ((a,b) in arc.zipWithNext()) {
-                line(a,b,rim,4.2f*density)
-                line(a,b,Color.WHITE,2.2f*density)
-            }
-            p.pathEffect = null
             val m = cursor ?: aim.child("marker")
+            // (kubb-engine 3.3.0) a drill's marker is where the kubb first touches the
+            // ground: drawn as a landing spot, and the throw's dots are never drawn over it
+            val spot = aim.optBoolean("drill") && m.has("x") && m.optBoolean("shown", true)
+            val spotRing = if (spot) {
+                val at = V(m)
+                val radius = m.num("r",.20)
+                (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
+            } else null
+            throwDots(trajectory.map { cam.screen(V(it)) }, spotRing, rim, density)
             if (m.has("x")) {
                 val at = V(m)
                 val radius = m.num("r",.20)
                 val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
-                for ((a,b) in ring.zipWithNext()) line(a,b,rim,4*density)
-                for ((a,b) in ring.zipWithNext()) line(a,b,0xfffff6dd.toInt(),1.8f*density)
+                if (spot) landingSpot(at, radius, rim, density) else {
+                    for ((a,b) in ring.zipWithNext()) line(a,b,rim,4*density)
+                    for ((a,b) in ring.zipWithNext()) line(a,b,0xfffff6dd.toInt(),1.8f*density)
+                }
                 if (lens) {
                     val x=cam.w*.50f
                     val y=cam.h*.26f
