@@ -40,7 +40,8 @@ abstract class GoldenSuite {
         engine.trusted(text(folder + "drive.lua") + "\nreturn 'ready'")
         var actions = 0
         val matches = fixture.items("matches")
-        assertEquals(32, matches.size)
+        // the size of each minor's corpus, so a cut-short copy fails (3.3 adds two with Kubb Stacking)
+        assertEquals(mapOf("3.3" to 34, "3.2" to 32)[engine.minor], matches.size)
         matches.forEachIndexed { i, match ->
             val play = JSONObject(engine.trusted(
                 "return tw.web.json.encode(tw.golden.play(tw.golden.matches()[${i+1}]))"))
@@ -57,7 +58,7 @@ abstract class GoldenSuite {
                 actions++
             }
         }
-        // every action of the corpus compared: 1,150 in 3.2's, 1,159 in 3.1's
+        // every action of the corpus compared: 1,233 in 3.3's, 1,150 in 3.2's
         assertEquals(matches.sumOf { it.items("actions").size }, actions)
         assertTrue(actions > 1000)
     }

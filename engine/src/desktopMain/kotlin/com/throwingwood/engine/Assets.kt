@@ -15,14 +15,15 @@ fun EngineCatalog(client: String = "desktop 3.2.0") =
     EngineCatalog(client, engineResources("Engine"), Supported.older.associateWith { engineResources("Engines/$it") })
 
 /**
- * Two engines for the two-engine tests while a build carries one: the build's newest and a
- * copy relabelled one minor below it ([EngineCatalog.withOlderCopy]), in [dir]. With
- * `TW_NEWER_ENGINE` set to the folder of a newer engine (an untagged kubb-engine relabelled,
- * the local check in docs/ENGINES.md), that one is the newest and the build's newest the
- * older: the layout a build has once it carries the next minor.
+ * Two engines for the two-engine tests: the build's own when it carries an older one
+ * ([Supported.older]), else the build's newest and a copy relabelled one minor below it
+ * ([EngineCatalog.withOlderCopy]), in [dir]. With `TW_NEWER_ENGINE` set to the folder of a
+ * newer engine (an untagged kubb-engine relabelled, the local check in docs/ENGINES.md), that
+ * one is the newest and the build's newest the older: the layout a build has once it carries
+ * the next minor.
  */
 fun twoEngines(dir: File, client: String = "desktop test"): EngineCatalog {
     val newer = System.getenv("TW_NEWER_ENGINE")?.takeIf { it.isNotBlank() }
-        ?: return EngineCatalog(client).withOlderCopy(dir)
+        ?: return EngineCatalog(client).let { if (Supported.older.isEmpty()) it.withOlderCopy(dir) else it }
     return EngineCatalog(client, EngineCatalog.directory(File(newer)), mapOf(Supported.NEWEST to engineResources("Engine")))
 }
