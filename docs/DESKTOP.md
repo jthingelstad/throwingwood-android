@@ -212,8 +212,8 @@ written to a sibling temporary file, flushed and atomically renamed. Resume
 checks the engine version and snapshot hash. Completing the game removes
 the checkpoint.
 
-**Keys** (the guest member id and key for each pitch, and an account's
-session) live in the operating system's secret store: generic password
+**Keys** (the guest member id and key for each pitch) live in the
+operating system's secret store: generic password
 items named *Throwing Wood* in the login Keychain on macOS, generic
 credentials *Throwing Wood/…* in Credential Manager on Windows, and the
 Secret Service (GNOME Keyring, KWallet) over D-Bus on Linux. Each item is
@@ -234,6 +234,15 @@ refuses waits in `<hash>.pending` and wins later, a refused deletion leaves
 `<hash>.deleted` hiding the stored value, a key the store cannot read is
 answered from memory for that run, and a member id made while the store was
 missing gives way to the stored original when it returns.
+
+### Local account experiment
+
+With the loopback services below, run `./gradlew :desktop:run --args=--local-accounts`.
+Sign in from Home with the email code from the local API. A signed-in pitch uses
+the same transport for the player's card. Sign out from Account. This development
+session lives in memory and cannot load a production cookie. The default build
+remains offline and the guest option stays available. Steam buttons appear only
+when a ticket provider is supplied. See [Steam sign-in](STEAM.md#one-player).
 
 ### Local guest experiment
 

@@ -56,10 +56,13 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                     if (cookie!=session) throw CancellationException("Session changed")
                     val name = if (endpoints.local) "tw_session" else "__Host-tw_session"
                     val new = Cookie.parseAll(res.request.url,res.headers).firstOrNull { it.name==name }
-                    if ((path=="account/verify" && res.isSuccessful && new!=null) ||
+                    val login = (path=="account/verify" || path=="account/steam") && res.isSuccessful
+                    if (login && (new==null || new.value.isBlank() || new.expiresAt<=System.currentTimeMillis() ||
+                            result.child("account").str("id").isBlank())) throw Refusal(502,obj())
+                    if (login ||
                         res.code==401 && result.str("error")=="signed-out" ||
                         res.isSuccessful && (path=="account/signout" || path=="account" && method=="DELETE")) {
-                        session=if (path=="account/verify" && res.isSuccessful) "$name=${new!!.value}" else null
+                        session=if (login) "$name=${new!!.value}" else null
                         vault.put("account",session)
                     }
                 }
