@@ -61,7 +61,7 @@ the gold mark. A held throw button cannot supply a second tap.
 | View | V | Y |
 | Move focus | Tab or arrows | D-pad or left stick |
 | Select | Enter or Space | A |
-| Next / previous | Page Up / Page Down | RB / LB |
+| Next / previous | Page Down / Page Up | RB / LB |
 
 The last device used determines the prompts. PlayStation and Switch pads
 show their own labels at the same physical positions. Touch uses the existing
@@ -147,7 +147,7 @@ keyboard events and an SDL virtual gamepad. See `desktop/build/review/` for
 * Test real pads, hotplug, display lag and fullscreen on a PC, a Steam Deck
   and a docked TV. The virtual pad checks the SDL event path only.
 * Resolve open input questions about penalty placement, focus during play,
-  stick repeat and page order. The current build can confirm the engine's
+  and stick repeat. The current build can confirm the engine's
   proposed penalty position.
 * Windows x64 clang stopped in Lua's POSIX code at the missing
   `sys/wait.h`. The Windows probe and goldens have yet to run.
