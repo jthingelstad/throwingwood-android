@@ -137,7 +137,7 @@ fun directoryAction(p:JSONObject):String {
     var pin by g::draftPin
     var point by remember {mutableStateOf(g.card.child("city"))}
     Banner(scene,g.sceneName(scene))
-    Act("Change scene",id="change-scene"){g.chooseScene {g.draftScene=it}}
+    Act(LobbyWords.CHANGE_SCENE,id="change-scene"){g.chooseScene {g.draftScene=it}}
     CardBox {
         Field("Pitch name (optional)",title){title=it.take(40)}
         if(g.signed) Choice("Who can join?",mode,listOf("open","invite","nearby","quick")){mode=it}
@@ -146,7 +146,7 @@ fun directoryAction(p:JSONObject):String {
             if(point.has("lat")) Copy(point.str("name","Location selected"))
             Nearby(g){point=it}
         }
-        if(mode=="quick") Copy("Quick Pitch · today only. Send friends the link to play.")
+        if(mode=="quick") Copy("${LobbyWords.QUICK} · ${LobbyWords.QUICK_LINE}. Send friends the link to play.")
         else Field("Four-digit PIN (optional)",pin){pin=it.filter(Char::isDigit).take(4)}
         Act("Make pitch",id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
             g.runTask {
@@ -193,7 +193,7 @@ fun directoryAction(p:JSONObject):String {
         if(p.optInt("games")>0) Act("Watch last game",id="watch-last-game"){g.fetchReplay(code)}
         if(owner) {
             if(!p.isNull("faded"))Act("Open again",id="open-again"){g.runTask{g.detail=g.api.send("pitch/$code/open-again","POST").child("pitch")}}
-            Act("Change scene",id="change-scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
+            Act(LobbyWords.CHANGE_SCENE,id="change-scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
             Act("Pull up stakes",id="pull-up-stakes",color=Red){remove=true}
         }
     }
@@ -244,11 +244,11 @@ fun directoryAction(p:JSONObject):String {
             Copy("${g.sceneName(scene)} · ${people.size} here",Modifier.weight(1f))
             Act("Invite",id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
         }
-        if(!r.observer) Copy("Tap a seat to play")
+        if(!r.observer) Copy(LobbyWords.TAP_SEAT)
         for(side in listOf("A","B")){
             HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
             val mine=if(r.you in teams.strings("B"))"B" else "A"
-            Heading(if(side==mine)"Us" else "Them",24)
+            Heading(if(side==mine)LobbyWords.US else LobbyWords.THEM,24)
             teams.strings(side).forEach {id->
                 val bot=seats.child(id)
                 val who=people.find{it.str("id")==id}?.child("me")
@@ -269,7 +269,7 @@ fun directoryAction(p:JSONObject):String {
                 }
             }
             if(!r.observer) Line {
-                if(r.you !in teams.strings(side))Act("Tap to sit",id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
+                if(r.you !in teams.strings(side))Act(LobbyWords.SIT,id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
                 if(r.mine && g.enabled("bots"))Act("+ Bot",id="bot",Modifier.weight(1f),Paper,play){
                     r.edit("addComputer",obj("side" to side,"level" to houseLevel.ifEmpty{"club"},"seed" to Random.nextInt(Int.MAX_VALUE)))
                 }
@@ -291,7 +291,7 @@ fun directoryAction(p:JSONObject):String {
                 }
             }
         }
-    } else Strong("The host starts the game.",Modifier.outline(Paper,20).padding(12.dp))
+    } else Strong(LobbyWords.HOST_STARTS,Modifier.outline(Paper,20).padding(12.dp))
     Act("Leave pitch",id="leave-pitch"){g.home()}
 }
 @Composable fun Lookup(g:Game) {

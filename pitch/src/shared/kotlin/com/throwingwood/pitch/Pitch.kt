@@ -18,7 +18,7 @@ const val ACTIVE_HOME="HOME"
 const val ACTIVE_FAILED="That did not work. Try again in a moment."
 const val ACTIVE_SHOP="Playing on another device"
 
-class Pitch(private val api: Transport, private val engine: Engine, private val scope: CoroutineScope,
+class Pitch(private val api: Transport, private val engine: Lua, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
             level: String, private val pin: String, private val make: Boolean) {
     var update: () -> Unit = {}
@@ -37,12 +37,16 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     var level=level
         private set
     private var socket: WebSocket?=null
+    /** Opens the pitch's socket: the server's own, or a recorded exchange in the conformance tests. */
+    internal var open: (String, WebSocketListener) -> WebSocket = api::open
     private var generation=0
     private var retry=0
     private var left=false
     private var wsJob: Job?=null
     private val memberKey = "pitch.$code." + if (observer) "observer" else "player"
-    private val member=api.vault.read(memberKey) ?: UUID.randomUUID().toString().also { api.vault.put(memberKey,it) }
+    private var member=api.vault.read(memberKey) ?: UUID.randomUUID().toString().also { api.vault.put(memberKey,it) }
+    /** A refused key is given up for a new member id once (PROTOCOL.md 3a, `bad-key`). */
+    private var renewed=false
     var doc = obj()
         private set
     var members = JSONArray()
@@ -69,19 +73,41 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     val playingSide:String? get()=if(observer)null else listOf("A","B").firstOrNull { side->
         match.child("players").items(side).any {it.str("id")==member && !it.optBoolean("cpu")}
     }
-    val n get()=match.optInt("n")
+    /** The match number: the lobby's match header, else the last start or head the pitch sent. */
+    val n get()=match.optInt("n").takeIf { it>0 } ?: matchN
+    private var matchN=0
     var seq=0
         private set
-    private var version=0
-    private var serial=0
+    internal var version=0
+        private set
+    internal var serial=0
+        private set
+    /** Joined once: a later join resumes with `v`, `n` and `seq` (PROTOCOL.md 7). */
+    private var held=false
+    /** A gap in `s` or a refusal asked for the whole pitch: stamped frames wait for its `state`. */
+    private var resyncing=false
+    /** The last action the pitch refused (`id`, `why`), and the code and `why` that ended this
+     *  connection for good: what a test reads, and the app's error report. */
+    internal var refused: JSONObject?=null
+        private set
+    internal var ended: JSONObject?=null
+        private set
+    /** The last lobby write: `landed`, and the error code when it was refused. */
+    internal var lastWrite: JSONObject?=null
+        private set
     private var sent: JSONObject?=null
     private var rebuilding=false
-    private var head=obj()
-    private var start=obj()
-    private var log=JSONArray()
+    internal var head=obj()
+        private set
+    internal var start=obj()
+        private set
+    internal var log=JSONArray()
+        private set
     private var page=0
     private var waiting=false
     private val inbound=ArrayDeque<JSONObject>()
+    /** The ids of this member's writes not yet answered: one at most. */
+    internal val outbox get()=listOfNotNull(sent?.str("id"))
     val canWrite get()=connected && !rebuilding && sent==null && !observer
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.str("t")=="act" }
@@ -116,7 +142,10 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val epoch=generation
         socket?.cancel()
         inbound.clear()
-        connected=false; rebuilding=false; sent=null
+        // an action not yet answered is sent again after the join, unchanged (PROTOCOL.md 7);
+        // a lobby write is not: its base may be gone
+        if (sent?.str("t")!="act") sent=null
+        connected=false; rebuilding=false; resyncing=false
         status=if (retry>0) "Reconnecting…" else "Connecting…"
         Crumbs.add("net",if (retry>0) "reconnecting" else "connecting")
         update()
@@ -134,11 +163,15 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             val me=(call("announce",obj("carries" to JSONArray(listOf("3.2")))) as JSONObject)
                 .put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
-            val hello=obj("t" to "join","member" to member,"me" to me,
+            fun hello()=obj("t" to "join","member" to member,"me" to me,
                 "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
-                "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null })
-            socket=api.open(code,object: WebSocketListener(){
-                override fun onOpen(webSocket: WebSocket,response: Response) { webSocket.send(hello.toString()) }
+                "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
+                    // resume: the document version and the last action held, an unanswered own one included
+                    if (held) it.put("v",version).put("n",n).put("seq",seq+if (sent?.str("t")=="act") 1 else 0)
+                }
+            joinAgain={ socket?.send(hello().toString()) }
+            socket=open(code,object: WebSocketListener(){
+                override fun onOpen(webSocket: WebSocket,response: Response) { webSocket.send(hello().toString()) }
                 override fun onMessage(webSocket: WebSocket,text: String) {
                     scope.launch {
                         if (epoch==generation && !left && text!="pong") runCatching {
@@ -153,6 +186,12 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 override fun onClosed(webSocket: WebSocket,code: Int,reason: String)=dropped(epoch)
             })
         }
+    }
+    private var joinAgain: () -> Unit = {}
+    private fun resync() {
+        if (resyncing) return
+        resyncing=true
+        send(obj("t" to "resync"))
     }
     private suspend fun askCard(): String? =
         api.send("account/card-token","POST",obj("pitch" to code,"watch" to true.takeIf { observer })).optString("card").ifBlank { null }
@@ -187,7 +226,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             if (epoch==generation && !left) connect()
         }
     }
-    private fun stop(message: String) {
+    private fun stop(message: String, why: String="") {
+        ended=obj("code" to message,"why" to why.ifEmpty { null })
         generation++; socket?.cancel(); socket=null; connected=false
         Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
         status=message; sent=null; inbound.clear(); update()
@@ -337,9 +377,19 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             }
         }
     }
+    /** Another member's action at the next seq, an unanswered own one counted as held. False when
+     *  it is not the next one: the whole pitch is asked for. */
+    private fun applyAct(f: JSONObject): Boolean {
+        val pending=if (sent?.str("t")=="act") 1 else 0
+        if (f.optInt("n")!=n || f.optInt("seq")!=seq+1+pending) { resync(); return false }
+        val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to context(),"check" to true))
+        require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
+        seq=f.optInt("seq"); controls(); onMove(result,f.getJSONObject("a"))
+        return true
+    }
     private fun say(message: String) { status=message; update() }
     private fun rebuild() {
-        require(match.str("engine").substringBefore("+")=="3.2")
+        require(match.str("engine").ifEmpty { start.child("meta").str("engine") }.substringBefore("+")=="3.2")
         val players=match.child("players")
         val known=(players.items("A")+players.items("B")).map { it.str("name") }
         val initial=start.str("snap")
@@ -359,24 +409,44 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val type=f.str("t")
         if (type in listOf("joined","state")) {
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
-            serial=f.optInt("s"); version=f.optInt("v"); members=f.getJSONArray("members")
-            host=f.str("host"); connected=true; retry=0; status=""; sent=null
+            serial=f.optInt("s"); version=f.optInt("v",version); members=f.getJSONArray("members")
+            host=f.str("host"); connected=true; retry=0; status=""; resyncing=false
             Crumbs.add("net","open")
-            doc=f.child("doc")
-            head=f.child("match")
-            if (n>0) {
-                rebuilding=true; page=0; log=JSONArray()
-                if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
-            } else rebuilding=false
+            // the document comes only when the version this client holds is not the current one
+            if (f.has("doc")) doc=f.optJSONObject("doc") ?: obj()
+            val m=f.optJSONObject("match")
+            m?.optInt("n")?.takeIf { it>0 }?.let { matchN=it }
+            if (type=="joined" && held && m!=null && !m.optBoolean("full",true) && m.optInt("n")==n) {
+                // a resume (PROTOCOL.md 7): the actions missed, then every action not yet answered again
+                rebuilding=false
+                head=m
+                for (act in m.items("acts")) if (!applyAct(act)) break
+                sent?.let { send(it) }
+                if (!resyncing) controls()
+            } else {
+                // the whole pitch: an action not yet answered is in its log or lost with the match
+                sent=null
+                head=m ?: obj()
+                if (n>0) {
+                    rebuilding=true; page=0; log=JSONArray()
+                    if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
+                } else rebuilding=false
+            }
+            held=true
             // a PLAY AGAIN asked while this host was away is answered on its return
             if (n==0) checkAgain()
             update()
             return
         }
         if (type in listOf("member","left","host","doc","start","act","ok") && f.has("s")) {
-            if (f.optInt("s")<=serial) return
-            if (f.optInt("s")!=serial+1) return connect()
-            serial++
+            // a resync is out: nothing stamped is taken until its state comes (PROTOCOL.md 5 resync)
+            if (resyncing) return
+            val stamp=f.optInt("s")
+            if (stamp<=serial) {
+                // only an answer to an action sent again (`dup`) comes stamped from before
+                if (type!="ok") return
+            } else if (stamp!=serial+1) return resync()
+            else serial++
         }
         when(type) {
             "member","left","host" -> {
@@ -403,37 +473,51 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 version=f.optInt("v",version)
                 if (packet.has("doc")) doc=packet.getJSONObject("doc")
                 if (packet.str("t")!="start" && packet.str("t")!="act") checkAgain()
+                if (packet.str("t")=="set") lastWrite=obj("landed" to true)
                 if (packet.str("t")=="start") {
+                    matchN=packet.optInt("n",matchN)
                     start=obj("snap" to packet.str("snap"),"h0" to packet.str("h"),"meta" to packet.child("meta"))
                     head=obj("h" to packet.str("h"),"seq" to 0)
                     log=JSONArray()
                     rebuild()
                 } else if (packet.str("t")=="act") {
-                    seq=packet.getInt("seq")
+                    seq=maxOf(seq,packet.getInt("seq"))
                     if (packet.child("a").str("type")=="togoReveal") api.vault.put("$memberKey.$n."+packet.child("a").str("side"),null)
                     if (available()) controls() else controlsDue=true
                 }
             }
             "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null; status="The pitch changed. Try again." }
-            "refused" -> return connect()
-            "act" -> {
-                if (f.optInt("n")!=n || f.optInt("seq")!=seq+1 || sent!=null) return connect()
-                val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to context(),"check" to true))
-                require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
-                seq++; controls(); onMove(result,f.getJSONObject("a"))
+            "refused" -> {
+                // someone else took this seq first, or the action was not this member's to send:
+                // back to the head, and the whole pitch again (the web's onRefused)
+                if (sent?.str("id")!=f.str("id")) return
+                refused=obj("id" to f.str("id"),"why" to f.str("why"))
+                sent=null
+                return resync()
             }
+            "act" -> if (!applyAct(f)) return
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
+                if (f.str("code")=="bad-key" && !renewed) {
+                    // the key this member was given is not the pitch's: a new member, joined again on this socket
+                    renewed=true
+                    member=UUID.randomUUID().toString()
+                    api.vault.put(memberKey,member)
+                    api.vault.put("$memberKey.key",null)
+                    joinAgain()
+                    return
+                }
                 if (f.str("code")=="elsewhere") {
                     // the account went to another device: a watcher keeps watching without the card
                     if (observer && connected) return
                     sent=null
                     return inUseElsewhere()
                 }
+                if (sent?.str("t")=="set") lastWrite=obj("landed" to false,"error" to f.str("code"))
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))
-                    return stop(f.str("code"))
+                    return stop(f.str("code"),f.str("why"))
                 status=f.str("code")
             }
         }

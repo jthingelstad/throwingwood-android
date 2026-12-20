@@ -96,24 +96,24 @@ fun Game.sceneName(id:String)=scenes.find {it.str("id")==id}?.str("name") ?: id.
         SceneArt(b.scene,Modifier.size(88.dp,56.dp).outline(Paper,5,2).woodClick {scene()})
         Column(Modifier.weight(1f)){Heading("Backyard");Copy(g.sceneName(b.scene))}
     }
-    Act("Change scene",id="change-scene",Modifier){scene()}
+    Act(com.throwingwood.pitch.LobbyWords.CHANGE_SCENE,id="change-scene",Modifier){scene()}
     HorizontalDivider(thickness=3.dp,color=Ink)
     TeamCard(g,true,{choose=!choose},::save)
     if(choose)ThrowRow(b.level){save(b.copy(level=it));choose=false}
     TeamCard(g,false,{},::save)
-    Label("Sides")
+    Label(com.throwingwood.pitch.LobbyWords.SIDES)
     val sides=listOf(1,2,3,6).associateBy {"$it v $it"}
     Segments(sides.keys.toList(),if(b.a.size+1==b.b.size)"${b.b.size} v ${b.b.size}" else "",Modifier.fillMaxWidth()) {
         val count=sides.getValue(it)
         save(b.copy(a=List(count-1){n->b.a.getOrNull(n)?:"club"},b=List(count){n->b.b.getOrNull(n)?:"club"}))
     }
-    Label("This game")
+    Label(com.throwingwood.pitch.LobbyWords.GAME)
     Copy(listOf(b.opening,"raise by "+b.raising,"wind "+b.wind).joinToString(" · "),color=Muted)
-    Label("First turns")
+    Label(com.throwingwood.pitch.LobbyWords.ROWS.getValue("opening"))
     Segments(listOf("2-4-6","six"),b.opening,Modifier.fillMaxWidth()){save(b.copy(opening=it))}
-    Label("Raising")
+    Label(com.throwingwood.pitch.LobbyWords.ROWS.getValue("raising"))
     Segments(listOf("hand","auto"),b.raising,Modifier.fillMaxWidth()){save(b.copy(raising=it))}
     Label("Wind")
     Segments(listOf("off","light","strong"),b.wind,Modifier.fillMaxWidth()){save(b.copy(wind=it))}
-    SwitchRow("Throw for first",b.togo){save(b.copy(togo=it))}
+    SwitchRow(com.throwingwood.pitch.LobbyWords.ROWS.getValue("togo"),b.togo){save(b.copy(togo=it))}
 }

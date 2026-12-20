@@ -13,10 +13,16 @@ fun JSONObject.str(key: String, default: String = "") = if (isNull(key)) default
 fun JSONObject.child(key: String) = optJSONObject(key) ?: JSONObject()
 fun JSONObject.num(key: String, default: Double = 0.0) = optDouble(key, default)
 
-/** One Lua state per session. Only pass untrusted data through call/raw, never as code. */
-class Engine internal constructor(client: String, read: (String) -> ByteArray) : Closeable {
-    private var pointer = create().also { check(it != 0L) }
+/** What the pitch layer asks of an engine: a stand-in plays it in the conformance tests. */
+interface Lua {
     val version: String
+    fun call(method: String, argument: JSONObject? = null): JSONObject
+}
+
+/** One Lua state per session. Only pass untrusted data through call/raw, never as code. */
+class Engine internal constructor(client: String, read: (String) -> ByteArray) : Closeable, Lua {
+    private var pointer = create().also { check(it != 0L) }
+    override val version: String
     private external fun create(): Long
     private external fun module(handle: Long, key: ByteArray, code: ByteArray)
     private external fun invoke(handle: Long, method: ByteArray?, data: ByteArray): ByteArray
@@ -51,7 +57,7 @@ class Engine internal constructor(client: String, read: (String) -> ByteArray) :
         return result
     }
 
-    fun call(method: String, argument: JSONObject? = null) = JSONObject(raw(method, argument?.toString() ?: ""))
+    override fun call(method: String, argument: JSONObject?) = JSONObject(raw(method, argument?.toString() ?: ""))
 
     @Synchronized override fun close() {
         if (pointer != 0L) destroy(pointer)

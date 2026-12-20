@@ -61,7 +61,7 @@ fun EndCard(g:Game) {
                 .verticalScroll(rememberScrollState()).padding(17.dp),Arrangement.spacedBy(12.dp)) {
                 Line {
                     Copy(if(pitch==null) "Backyard" else if(g.detail.optBoolean("quick"))
-                        "Quick Pitch · today only" else g.detail.label(),Modifier.weight(1f))
+                        "${com.throwingwood.pitch.LobbyWords.QUICK} · ${com.throwingwood.pitch.LobbyWords.QUICK_LINE}" else g.detail.label(),Modifier.weight(1f))
                     if(g.signed && g.enabled("emotes")) Art("emotes.png",
                         Modifier.size(48.dp).woodClick {g.push(Page.PICK)},"Emotes")
                 }

@@ -1,0 +1,78 @@
+package com.throwingwood.pitch
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The lobby's words against the web's `contract/words.json` (vendored at the web commit
+ * `WEB` in scripts/vendor.py; the web is the reference client). Every web word is either
+ * one of this app's, equal, or listed below with why it is not here, so a new word on the
+ * web fails this test until it is taken or listed. The iPhone holds the same file
+ * (throwingwood-apple WordsContractTests).
+ */
+class WordsContractTest {
+    private val contract=JSONObject(javaClass.getResource("/words.json")!!.readText())
+    private val lobby=contract.getJSONObject("lobby")
+
+    /** The web's key, then this app's word. */
+    private val plain=mapOf(
+        "sit" to LobbyWords.SIT, "tapSeat" to LobbyWords.TAP_SEAT, "hostStarts" to LobbyWords.HOST_STARTS,
+        "quick" to LobbyWords.QUICK, "quickLine" to LobbyWords.QUICK_LINE, "changeScene" to LobbyWords.CHANGE_SCENE,
+        "sides" to LobbyWords.SIDES, "game" to LobbyWords.GAME,
+        "watching" to PitchSocial.WATCHING, "watchYou" to PitchSocial.WATCH_YOU, "throwLocked" to PitchSocial.THROW_LOCKED,
+        "follow" to PitchSocial.FOLLOW, "following" to PitchSocial.FOLLOWING, "followOn" to PitchSocial.FOLLOW_ON,
+"followQuiet" to PitchSocial.FOLLOW_QUIET,
+        "unfollowed" to PitchSocial.UNFOLLOWED, "followTooMany" to PitchSocial.FOLLOW_TOO_MANY,
+        "followFailed" to PitchSocial.FOLLOW_FAILED,
+    )
+    /** Web words the Android and desktop lobby does not show yet, and why. */
+    private val notHere=mapOf(
+        "the Android and desktop lobby has no such control or line yet (it is smaller than the web's and the iPhone's)" to setOf(
+            "away","back","bot","card","cardLine","change","done","edit","emptySide","fill","fillTitle","followNoPush",
+            "games","guest","host","house","invite","lastGame","level","madeBy","menu","more","moveTo","mute","muted",
+            "noProfile","noShuffle","open","openSeats","options","optionsLine","optionsSub","optionsTitle","orBot","pin",
+            "pinLine","pinOn","play","profile","quickNote","remove","removeBot","replay","replayLine","setBy","share",
+            "shareGo","shareLine","shuffle","shuffleGo","shuffleName","shuffled","sitHere","sitOut","starts","teamName",
+            "tellTag","unmute","view","watchNone","watchingTitle","withSide","you","yourThrow","line","modes","notes","owner"),
+        "READY is the web's alone (Jamie, 2026-12-15)" to setOf("ready","notReady","isReady","readyCount"),
+        "Sides is the web's alone (Jamie, 2026-12-15)" to setOf("sidesChoice"),
+        "the web's line sends a player to the browser's site settings; an app's to its own notification " +
+            "settings (PitchSocial.FOLLOW_DENIED, as the iPhone's)" to setOf("followDenied"),
+        "checked below" to setOf("rows","values","throwLine"),
+    )
+
+    @Test fun everyWebWordIsTheAppsOrListed() {
+        val listed=notHere.values.flatten().toSet()
+        val unknown=lobby.keys().asSequence().filter { it !in plain && it !in listed }.toList()
+        assertTrue("web words this app neither has nor lists: $unknown",unknown.isEmpty())
+        val gone=(plain.keys+listed).filter { !lobby.has(it) }
+        assertTrue("words the web no longer has: $gone",gone.isEmpty())
+    }
+
+    @Test fun plainWordsAreTheWebs() {
+        for ((key,mine) in plain) assertEquals(key,lobby.getString(key),mine)
+    }
+
+    @Test fun rowsSidesAndTheThrowLineAreTheWebs() {
+        val rows=lobby.getJSONObject("rows")
+        for ((key,mine) in LobbyWords.ROWS) assertEquals(key,rows.getString(key),mine)
+        val sides=contract.getJSONObject("sides")
+        assertEquals(sides.getString("us"),LobbyWords.US)
+        assertEquals(sides.getString("them"),LobbyWords.THEM)
+        val cases=lobby.getJSONObject("throwLine").getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val c=cases.getJSONObject(i)
+            assertEquals(c.getString("text"),PitchSocial.throwLine(c.getJSONArray("args").getString(0)))
+        }
+    }
+
+    @Test fun theAccountInUseWordsAreTheWebs() {
+        val active=contract.getJSONObject("active")
+        val mine=mapOf("title" to ACTIVE_TITLE,"line" to ACTIVE_LINE,"useHere" to ACTIVE_USE_HERE,
+            "home" to ACTIVE_HOME,"failed" to ACTIVE_FAILED,"shop" to ACTIVE_SHOP)
+        assertEquals(active.keys().asSequence().toSet(),mine.keys)
+        for ((key,word) in mine) assertEquals(key,active.getString(key),word)
+    }
+}

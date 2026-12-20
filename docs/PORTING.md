@@ -10,6 +10,24 @@ BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
 show retired controls. Where the iPhone and the web disagree on a word or a
 number, follow the web and say so in the pull request.
 
+## Held to the web
+
+Two files from the web, vendored by `scripts/vendor.py` at the web commit `WEB` (with the
+engine and the iPhone's art, and checked the same way), keep this app in step with it:
+
+- `contract/words.json`, the words other clients mirror. `WordsContractTest` holds
+  `LobbyWords`, `PitchSocial` and the account-in-use words (`ACTIVE_*` in `Pitch.kt`) to
+  it: every web lobby word is this app's and equal, or listed with why it is not here.
+- `backend/pitch-server/conformance/`, the pitch server's recorded exchanges.
+  `ConformanceTest` replays each through `Pitch` with a stand-in socket and engine (its
+  rules are the folder's README); a scenario this app does not pass is listed in the test
+  as a known gap with the reason.
+
+To take a newer web: set `WEB` in `scripts/vendor.py` to a commit on the web's `main`,
+run `python3 scripts/vendor.py sync`, then `./gradlew :pitch:testDebugUnitTest`. A new
+web word or scenario that fails is a parity finding: fix it here, or list it with the
+reason. Never change the web's files to fit this app.
+
 ## Layers
 
 The Android and desktop applications share five Kotlin Multiplatform
