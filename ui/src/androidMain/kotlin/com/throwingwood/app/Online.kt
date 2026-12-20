@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -215,6 +217,14 @@ fun directoryAction(p:JSONObject):String {
     val facts=listOfNotNull(g.sceneName(scene),info.str("mode").title().ifBlank {null},
         "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})
     Strong(facts.joinToString(" · "),Modifier.outline(Paper,20).padding(13.dp,7.dp))
+    // the pitch's record, for FOLLOW, when the lobby was reached without its card
+    LaunchedEffect(r.code,g.signed) {
+        if(g.signed && info.str("code")!=r.code) g.runTask(false) {
+            val record=g.api.send("pitch/${r.code}").getJSONObject("pitch")
+            if(g.pitch===r) g.detail=record
+        }
+    }
+    if(PitchSocial.followShown(g.signed,info,r.code)) FollowButton(g,r.code)
     if(r.status.isNotBlank()) Copy(r.status)
     if(!r.connected) { Act("Reconnect",id="reconnect"){r.connect()};return }
 
@@ -237,7 +247,11 @@ fun directoryAction(p:JSONObject):String {
                 Line {
                     val face=who?.child("card")?.str("king","day-king")?:"day-king"
                     Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png",Modifier.size(40.dp))
-                    Strong(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "",Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Strong(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "")
+                        // each person's throw on a line of its own, live with each `member`
+                        if(who!=null) Copy(PitchSocial.throwLine(who.str("throw")),color=Muted,size=13)
+                    }
                     if(bot.length()>0 && r.mine) {
                         if(houseLevel.isEmpty()) Act(level,"computer-level",Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
                         Act("−","remove-computer",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
@@ -252,6 +266,7 @@ fun directoryAction(p:JSONObject):String {
             }
         }
     }
+    if(!r.observer) CardBox { ThrowRow(g.backyard.level,g.throwLocked){g.chooseThrow(it)} }
     if(r.mine) {
         Act("Play",id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
@@ -299,4 +314,31 @@ fun Game.watch(r:JSONObject) {
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
     val data=api.send("replay","POST",obj("pitch" to code,"n" to n))
     watch(data.child("replay"))
+}
+
+/**
+ * Who is watching, over a match (web 3.2.22, PROTOCOL.md section 12 item 20a): the
+ * connected observers' faces under the header, at most four then how many more, each
+ * opening that member's player card (a guest, who has none, says who it is).
+ */
+@Composable fun WatchersRow(g:Game,r:Pitch,mod:Modifier) {
+    val list=PitchSocial.watchers(r.members,r.you)
+    if(list.isEmpty()) return
+    fun open(w:JSONObject) {
+        val tag=w.child("card").str("tag")
+        if(tag.isNotBlank()) g.byTag(tag) else g.toast="${w.str("name")}, watching"
+    }
+    Row(mod.boxed(Paper).padding(8.dp,4.dp),Arrangement.spacedBy(4.dp),Alignment.CenterVertically) {
+        Copy(PitchSocial.WATCHING,size=13)
+        for(w in list.take(PitchSocial.FACES)) {
+            val king=w.child("card").str("king")
+            val face=if(king.isEmpty()) "day-king" else if('-' in king) king else "$king-king"
+            Art("Art/avatars/$face-256.png",Modifier.size(30.dp).alpha(if(king.isEmpty()) .5f else 1f)
+                .border(2.dp,if(w.optBoolean("you")) Gold else Ink,CircleShape).woodClick { open(w) },"${w.str("name")}, watching")
+        }
+        val rest=list.drop(PitchSocial.FACES)
+        if(rest.isNotEmpty()) Box(Modifier.size(30.dp).border(2.dp,Ink,CircleShape).woodClick { open(rest.first()) },Alignment.Center) {
+            Copy("+${rest.size}",size=13)
+        }
+    }
 }

@@ -2,6 +2,8 @@ package com.throwingwood.app
 
 import com.throwingwood.ui.R
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import com.throwingwood.input.*
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -96,7 +98,12 @@ import kotlin.math.*
             }
         }
         LaunchedEffect(opened) {if(opened.isNotEmpty())s.dismissVerdict()}
-        Score(g,header,wide,throwNow && opened.isEmpty())
+        var headerHeight by remember { mutableIntStateOf(0) }
+        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())
+        // who is watching, just under the header, while nothing covers the pitch
+        if(g.page==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
+            Modifier.align(if(wide && g.left) Alignment.TopEnd else Alignment.TopStart)
+                .padding(top=with(LocalDensity.current) { headerHeight.toDp() }+6.dp))
         if (opened.isNotEmpty()) {
             Box(Modifier.matchParentSize().pointerInteropFilter {
                 if(it.actionMasked==MotionEvent.ACTION_UP) opened=""
@@ -211,9 +218,7 @@ import kotlin.math.*
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
         })
-        if (g.page==Page.BOARD) g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {
-            Emote(g,it,role,true,Modifier.align(Alignment.Center).width(224.dp))
-        } }
+        if (g.page==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
     }
 }
 @NonSkippableComposable

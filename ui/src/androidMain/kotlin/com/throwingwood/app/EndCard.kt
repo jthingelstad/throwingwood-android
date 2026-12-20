@@ -123,8 +123,6 @@ fun EndCard(g:Game) {
                 Act("Home",id="home") {g.home()}
             }
         }
-        g.bubble?.let { (id,role) -> g.known.find {it.str("id")==id}?.let {
-            Emote(g,it,role,true,Modifier.align(Alignment.Center).width(210.dp))
-        } }
+        g.bubble?.let { ShowBubble(g,it,210.dp) }
     }
 }

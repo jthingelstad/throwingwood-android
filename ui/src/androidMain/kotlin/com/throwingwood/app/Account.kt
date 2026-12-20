@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
             Heading("This device",24)
             SwitchRow("Sound",g.sound){g.sound=it;g.persist()}
             SwitchRow("Haptics",g.haptics){g.haptics=it;g.persist()}
-            ThrowRow(g.backyard.level){g.backyard=g.backyard.copy(level=it);g.persist()}
+            ThrowRow(g.backyard.level,g.throwLocked){g.chooseThrow(it)}
             Copy("Easy swings slower. Hard has smaller targets.",color=Muted,size=14)
             SwitchRow("Reduce motion",g.reduced){g.reduced=it;g.persist()}
             SwitchRow("Left hand",g.left){g.left=it;g.persist()}

@@ -102,7 +102,9 @@ class Game(val context: Application): AndroidViewModel(context) {
     var pitch by mutableStateOf<Pitch?>(null)
     var prize by mutableStateOf(obj())
     var selected by mutableStateOf(obj())
-    var bubble by mutableStateOf<Pair<String,String>?>(null)
+    var bubble by mutableStateOf<Bubble?>(null)
+    /** The emote picker's page turn while it shows (Page Up and Down, LB and RB). */
+    var pickTurn:((Boolean)->Boolean)?=null
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}
@@ -533,7 +535,11 @@ class Game(val context: Application): AndroidViewModel(context) {
         if(path.size!=2) return
         if(page==Page.BOARD || pitch!=null) { pendingPitch=uri.toString();return }
         when(path.first()) {
-            "p" -> if(Transport.validCode(path.last())) runTask {
+            "p" -> if(Transport.validCode(path.last()) && uri.getQueryParameter("from")=="push") {
+                // a pitch you follow: its lobby, as a player
+                counts.add(Event.PUSH_OPENED)
+                join(path.last())
+            } else if(Transport.validCode(path.last())) runTask {
                 val n=uri.fragment?.toIntOrNull()
                 val code=path.last()
                 val r=api.send("replay","POST",obj("pitch" to code,"n" to n))
@@ -564,7 +570,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             }
             session.hurry={ pitch===r && r.behind }
             session.gate=r::permission; session.allowed={ r.shown }; session.commit=r::act; session.held=r::remember
-            session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
+            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
         }
         r.controlChanged={
@@ -580,14 +586,41 @@ class Game(val context: Application): AndroidViewModel(context) {
         tab(Page.LOBBY)
         r.connect()
     }
-    fun showEmote(id:String,role:String="you") {
+    fun showEmote(id:String,role:String="you",member:String="") {
         if(known.none { it.str("id")==id }) return
         bubbleJob?.cancel()
-        bubble=id to role
+        val name=pitch?.members?.objects()?.find { it.str("id")==member }?.child("me")?.str("name").orEmpty()
+        bubble=Bubble(id,role,member,name)
         bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
+    }
+    /** An emote this device sends: a watcher's own plays at the crowd's place, as the others see it. */
+    fun sendEmote(id:String) {
+        val r=pitch ?: return
+        r.emote(id)
+        if(r.watching || r.observer) showEmote(id,"spectator",r.you) else showEmote(id)
+    }
+    /**
+     * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),
+     * so Settings shows the Throw row locked (PitchSocial.THROW_LOCKED), free again at the end.
+     */
+    val throwLocked get()=pitch?.let { r-> session.mode==Session.Mode.ONLINE && r.n>0 && session.kind!="over" &&
+        listOf("A","B").any { side-> r.match.child("players").items(side).any { it.str("id")==r.you } } } ?: false
+    /** The throw chosen in Settings, told to the pitch so every seat in its lobby shows it. */
+    fun chooseThrow(level:String) {
+        if(throwLocked) return
+        backyard=backyard.copy(level=level);persist()
+        pitch?.setThrow(level)
     }
     override fun onCleared() { counts.flush();pitch?.leave();engine.close() }
 }
 
 internal val Game.accounts get() = true
 internal val Game.friends get() = true
+
+/** An emote on screen: its id, its place (you, opponent or spectator) and who sent it. */
+data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
+
+/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
+fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
+    r.match.child("players").items(side).find { it.str("id")==r.you }
+}?.let { it.str("throw").ifBlank { "standard" } }

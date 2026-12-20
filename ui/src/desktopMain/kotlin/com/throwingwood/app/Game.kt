@@ -195,7 +195,7 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
             session.allowed={r.canWrite && r.shown}
             session.commit=r::act
             session.held=r::remember
-            session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
+            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             stack.clear()
             page=if(session.kind=="over")Page.END else Page.BOARD
         }
@@ -218,3 +218,8 @@ class Game(dir:File,localPitches:Endpoints?=null) : AutoCloseable {
 }
 
 data class Confirmation(val title:String,val detail:String,val label:String,val cancel:()->Unit,val yes:()->Unit)
+
+/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
+fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
+    r.match.child("players").items(side).find { it.str("id")==r.you }
+}?.let { it.str("throw").ifBlank { "standard" } }

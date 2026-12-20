@@ -118,7 +118,9 @@ fun android.content.Context.share(t:String) {
     val root=g.page in tabs
     SideEffect {
         g.controls.changePage={ forward ->
-            if(root && tabs.size>1) {
+            val turn=g.pickTurn
+            if(g.page==Page.PICK && turn!=null) turn(forward)
+            else if(root && tabs.size>1) {
                 val index=(tabs.indexOf(g.page)+(if(forward)1 else -1)+tabs.size)%tabs.size
                 g.tab(tabs[index])
                 true

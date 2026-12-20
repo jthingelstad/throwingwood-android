@@ -45,6 +45,8 @@ import com.throwingwood.renderer.stamp
                 for(id in team) {
                     val player=r.members.objects().find { it.str("id")==id }?.child("me")
                     Copy(player?.str("name") ?: r.doc.child("computers").child(id).str("name","Bot"))
+                    // each person's throw on a line of its own, live with each `member`
+                    if(player!=null) Copy(com.throwingwood.pitch.PitchSocial.throwLine(player.str("throw")),color=Muted,size=13)
                 }
                 if(r.you !in team) Act("Join team $side",enabled=r.canWrite) {
                     g.attempt { r.edit("joinTeam",obj("id" to r.you,"side" to side)) }

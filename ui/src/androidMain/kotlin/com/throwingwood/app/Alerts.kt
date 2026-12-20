@@ -35,11 +35,19 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 private const val CHANNEL="pitch"
-private fun Context.allowed()=Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+internal fun Context.allowed()=Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
 private fun device(token:String)=obj("platform" to "android","token" to token)
-private fun Context.messagingReady()=FirebaseApp.getApps(this).isNotEmpty()
+internal fun Context.messagingReady()=FirebaseApp.getApps(this).isNotEmpty()
 private suspend fun token()=suspendCancellableCoroutine<String>{c->
     FirebaseMessaging.getInstance().token.addOnSuccessListener {c.resume(it)}.addOnFailureListener {c.resumeWithException(it)}
+}
+/** Pushes can reach this build: Firebase configured, not a local build. */
+val Game.pushConfigured get()=!local && context.messagingReady()
+/** Registers this device's FCM token with the api (`account/device`), once permission is given. */
+suspend fun Game.enablePush() {
+    val t=token()
+    api.send("account/device","PUT",device(t))
+    api.vault.put("push",t)
 }
 suspend fun Game.disablePush() {
     val old=api.vault.read("push") ?: return
@@ -56,11 +64,7 @@ suspend fun Game.disablePush() {
     fun reload(){g.runTask{watching=g.api.send("account/watch")}}
     LaunchedEffect(g.signed){if(g.signed)reload()}
     fun enable() {
-        g.runTask {
-            val t=token()
-            g.api.send("account/device","PUT",device(t))
-            g.api.vault.put("push",t);on=true
-        }
+        g.runTask { g.enablePush();on=true }
     }
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)enable() else g.toast="Alerts are off."}
     CardBox {
@@ -98,11 +102,55 @@ class PitchNotifications:FirebaseMessagingService() {
         val id=message.data["pitch"] ?: return
         if(AndroidBuild.DEBUG || localDevice() || !Transport.validCode(id) || !allowed() || Vault(this).read("push")==null)return
         val manager=getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,"Pitch alerts",NotificationManager.IMPORTANCE_DEFAULT))
-        val intent=Intent().setClassName(this,"com.throwingwood.app.MainActivity").setData(Uri.parse("https://play.throwingwood.com/p/$id"))
-        val pending=PendingIntent.getActivity(this,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL,"Pitches you follow",NotificationManager.IMPORTANCE_DEFAULT))
+        // the pitch's lobby, as a player (counted as push_opened when it opens)
+        val intent=Intent().setClassName(this,"com.throwingwood.app.MainActivity").setData(Uri.parse(PitchSocial.pushLink(id)))
+        val pending=PendingIntent.getActivity(this,id.hashCode(),intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         manager.notify(id,1,Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.notification)
-            .setContentTitle("Throwing Wood").setContentText(message.data["text"]).setContentIntent(pending).setAutoCancel(true).build())
+            .setContentTitle("Kubb: Throwing Wood").setContentText(message.data["text"]).setContentIntent(pending).setAutoCancel(true).build())
     }
 }
 fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWith("sdk_") || Build.HARDWARE in listOf("ranchu","goldfish")
+
+/**
+ * FOLLOW / FOLLOWING in a pitch lobby's head (web 3.2.24, API.md "Watch a pitch"): shown
+ * signed in on another person's open pitch (PitchSocial.followShown). The first follow asks
+ * for notifications (Android 13 on) and registers the device; it follows whatever the answer.
+ */
+@Composable fun FollowButton(g:Game,code:String) {
+    var following by remember(code) { mutableStateOf<Boolean?>(null) }
+    val ctx=LocalContext.current
+    LaunchedEffect(code,g.signed) {
+        if(g.signed) g.runTask(false) {
+            following=g.api.send("account/watch").items("watching").any { it.str("code")==code && !it.optBoolean("auto") }
+        }
+    }
+    fun said(push:Boolean?) { g.toast=PitchSocial.followSaid(push) }
+    fun registered(push:Boolean) {
+        if(!push) return said(false)
+        g.runTask(false) { runCatching { g.enablePush() }.onFailure { said(null) }.onSuccess { said(true) } }
+    }
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { registered(it) }
+    fun failed(e:Throwable) {
+        g.toast=if(e is Refusal && e.status==400 && e.payload.str("error")=="too-many") PitchSocial.FOLLOW_TOO_MANY else PitchSocial.FOLLOW_FAILED
+    }
+    val on=following==true
+    Act(if(on) PitchSocial.FOLLOWING else PitchSocial.FOLLOW,id="follow",Modifier,if(on) Gold else Paper,following!=null) {
+        g.runTask(false) {
+            try {
+                if(on) {
+                    g.api.send("account/watch/$code","DELETE"); following=false; g.toast=PitchSocial.UNFOLLOWED
+                } else {
+                    g.api.send("account/watch/$code","PUT"); following=true
+                    g.counts.add(com.throwingwood.pitch.Counts.Event.FOLLOWED)
+                    when {
+                        !g.pushConfigured -> said(null)
+                        g.api.vault.read("push")!=null -> said(true)
+                        ctx.allowed() -> registered(true)
+                        else -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            } catch(e:CancellationException) { throw e } catch(e:Exception) { failed(e) }
+        }
+    }
+}
