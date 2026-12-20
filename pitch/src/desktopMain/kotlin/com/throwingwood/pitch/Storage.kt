@@ -43,11 +43,12 @@ internal fun ownerOnly(path: Path): Boolean {
 }
 
 private val hashed = Regex("[0-9a-f]{64}")
+private val tombstone = Regex("([0-9a-f]{64})\\.deleted")
 
 /**
  * The fallback, and the layout of builds before the secret store: one owner-only file per
- * key, named by the key's SHA-256. Where the folder cannot be made private, keys live in
- * memory for this run only.
+ * key, named by the key's SHA-256. "<name>.deleted" marks a key whose deletion the store
+ * refused. Where the folder cannot be made private, both live in memory for this run only.
  */
 private class KeyFiles(private val dir: File, private val notice: (String) -> Unit) {
     private val memory = ConcurrentHashMap<String, String>()
@@ -57,20 +58,30 @@ private class KeyFiles(private val dir: File, private val notice: (String) -> Un
             if (!it) notice("this folder cannot be made private, so keys are kept in memory for this run only: $dir")
         }
     }
-    fun names(): List<String> = dir.listFiles()?.filter { it.isFile && hashed.matches(it.name) }?.map { it.name }.orEmpty()
+    private fun listed(pattern: Regex) = dir.listFiles()?.filter { it.isFile }
+        ?.mapNotNull { pattern.matchEntire(it.name)?.groupValues?.last() }.orEmpty()
+    fun names(): List<String> = listed(hashed)
+    fun tombstones(): List<String> = listed(tombstone) + memory.keys.filter { it.endsWith(".deleted") }.map { it.removeSuffix(".deleted") }
     fun read(name: String): String? = memory[name] ?: File(dir, name).takeIf { it.isFile }?.readText()
     fun put(name: String, value: String?) {
         if (value == null) { memory.remove(name); Files.deleteIfExists(File(dir, name).toPath()) }
         else if (private) writeAtomic(File(dir, name), value.encodeToByteArray())
         else memory[name] = value
     }
+    fun marked(name: String) = read("$name.deleted") != null
+    fun mark(name: String) = put("$name.deleted", "")
+    fun unmark(name: String) = put("$name.deleted", null)
 }
 
 /**
  * Member ids, pitch keys and account tokens. They live in the operating system's secret
  * store ([Keyring]) under the key's SHA-256. Without one they stay in owner-only files in
- * [dir], and the first run that has a store moves those files into it. A failed store
- * write keeps the value in its file, so nothing a player holds is dropped.
+ * [dir], and the first run that has a store moves those files into it. Nothing a player
+ * holds is dropped or replaced because the store failed:
+ * - a refused write keeps the value in its file, which wins over the store until moved;
+ * - a refused delete leaves a tombstone that hides the stored value until it is deleted;
+ * - a key the store cannot read is answered from memory for the rest of the run, and
+ *   what is written to it then stays in memory, so the stored value is never overwritten.
  */
 actual class Vault(
     private val dir: File,
@@ -78,12 +89,15 @@ actual class Vault(
     private val notice: (String) -> Unit = Keyring::noticeOnce,
 ) : Credentials {
     private val files = KeyFiles(dir, notice)
+    private val unread = ConcurrentHashMap.newKeySet<String>()
+    private val runOnly = ConcurrentHashMap<String, String>()
 
     init {
         if (store == null) {
             notice("no secret store is available (${Keyring.failure ?: "none given"}), " +
                 "so keys are kept in a file readable only by you: $dir")
         } else {
+            for (name in files.tombstones()) erase(store, name)
             for (name in files.names()) files.read(name)?.let { move(store, name, it) }
         }
     }
@@ -99,29 +113,48 @@ actual class Vault(
         }
     }
 
+    private fun erase(store: SecretStore, name: String) {
+        try { store.delete(name); files.unmark(name) } catch (e: Exception) {
+            files.mark(name)
+            notice("${store.description} refused to delete a key (${e.message}); it is hidden and deleted later")
+        }
+    }
+
     override fun read(key: String): String? {
         val name = key.encodeToByteArray().sha()
         val store = store ?: return files.read(name)
-        val held = try { store.read(name) } catch (e: Exception) {
-            notice("${store.description} could not be read (${e.message})")
-            null
-        }
+        if (name in unread) return runOnly[name]
+        if (files.marked(name)) { erase(store, name); return null }
         // A file entry is newer than the store's: it was written when the store refused it.
-        val file = files.read(name) ?: return held
-        move(store, name, file)
-        return file
+        files.read(name)?.let { move(store, name, it); return it }
+        return try { store.read(name) } catch (first: Exception) {
+            try { store.read(name) } catch (e: Exception) {
+                unread.add(name)
+                notice("${store.description} could not be read (${e.message}); until the next run the game " +
+                    "uses keys of its own and leaves the stored ones alone")
+                null
+            }
+        }
     }
 
     override fun put(key: String, value: String?) {
         val name = key.encodeToByteArray().sha()
         val store = store ?: return files.put(name, value)
+        if (value == null) {
+            runOnly.remove(name)
+            files.put(name, null)
+            erase(store, name)
+            return
+        }
+        if (name in unread) { runOnly[name] = value; return }
         try {
-            if (value == null) store.delete(name) else store.write(name, value)
+            store.write(name, value)
+            files.put(name, null)
         } catch (e: Exception) {
             notice("${store.description} refused a key (${e.message}), so it is kept in a file in $dir")
-            if (value != null) return files.put(name, value)
+            files.put(name, value)
         }
-        files.put(name, null)
+        files.unmark(name)
     }
 }
 

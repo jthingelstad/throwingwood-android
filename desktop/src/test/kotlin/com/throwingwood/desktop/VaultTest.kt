@@ -106,6 +106,43 @@ class VaultTest {
         assertNull(vault.read("missing"))
     }
 
+    @Test fun aStoreThatCannotBeReadNeverHasItsMemberIdReplaced() = folder { dir ->
+        val store = FakeStore()
+        Vault(dir, store) {}.put("pitch.abcdefgh.player", "member-1")
+        store.unreadable = true
+        val vault = Vault(dir, store) {}
+        assertNull(vault.read("pitch.abcdefgh.player"))
+        // What a pitch does with no member id: make one for this run.
+        vault.put("pitch.abcdefgh.player", "member-2")
+        assertEquals("member-2", vault.read("pitch.abcdefgh.player"))
+        assertEquals(emptyList(), dir.entries())
+        store.unreadable = false
+        assertEquals("member-1", Vault(dir, store) {}.read("pitch.abcdefgh.player"))
+    }
+
+    @Test fun aRefusedDeletionHidesTheOldValueUntilTheStoreDeletesIt() = folder { dir ->
+        val store = FakeStore()
+        Vault(dir, store) {}.put("account", "tw_session=one")
+        store.refuse = true
+        val vault = Vault(dir, store) {}
+        vault.put("account", null)
+        assertNull(vault.read("account"))
+        assertNull(Vault(dir, store) {}.read("account"))
+        assertEquals(1, store.items.size)
+        store.refuse = false
+        Vault(dir, store) {}
+        assertEquals(0, store.items.size)
+        assertEquals(emptyList(), dir.listFiles()?.toList().orEmpty())
+        // Signing in again after a hidden deletion is kept.
+        store.refuse = true
+        Vault(dir, store) {}.put("account", "tw_session=one")
+        Vault(dir, store) {}.put("account", null)
+        store.refuse = false
+        val again = Vault(dir, store) {}
+        again.put("account", "tw_session=two")
+        assertEquals("tw_session=two", Vault(dir, store) {}.read("account"))
+    }
+
     @Test fun theSwitchTurnsTheSystemStoreOff() {
         assertEquals("off", System.getProperty(Keyring.SWITCH))
         assertNull(Keyring.system())
