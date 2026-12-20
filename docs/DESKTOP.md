@@ -1,6 +1,7 @@
 # Throwing Wood on desktop
 
-Run the game from source on macOS arm64 or Linux x64. Home opens offline.
+Run the game from source on macOS arm64, Linux x64 or Windows x64. Home
+opens offline.
 Choose **Practice** for batons or kubbs, or **Play** for a Backyard match
 against a bot. **Change** opens the scene, team and match options.
 **Resume** restores the last Backyard checkpoint.
@@ -30,7 +31,24 @@ development packages. If SDL3 is installed in a separate prefix, add it to
 `CMAKE_PREFIX_PATH`. The [Linux CI job](../.github/workflows/desktop.yml)
 uses SDL 3.2.22. A graphical session is needed to open the window.
 
-From the repository root on either platform, run
+On Windows x64 use the LLVM clang (`clang`, not `cl`) with the MSVC
+toolset: a Visual Studio or Build Tools install with the C++ workload and
+the Windows SDK, and LLVM, CMake and Ninja on PATH. Run Git Bash, or any
+shell, from the **x64 Native Tools** prompt, so clang finds the Windows
+SDK, the UCRT headers and the linker. Unpack SDL's official
+`SDL3-devel-3.2.22-VC.zip` and add its folder to `CMAKE_PREFIX_PATH`:
+
+```sh
+export JAVA_HOME="<your JDK 21 folder>"
+export CMAKE_PREFIX_PATH="<the unpacked SDL3-3.2.22 folder>"
+```
+
+The build copies `SDL3.dll` beside `gamepads.dll`, and Gradle puts that
+folder on PATH for `run` and `test`, since Windows looks for a JNI
+library's own dependencies on PATH. The [Windows CI job](../.github/workflows/desktop.yml)
+does the same with SDL 3.2.22.
+
+From the repository root on any platform, run
 
 ```sh
 ./gradlew :desktop:assemble
@@ -104,8 +122,18 @@ result to save it. Repeat after changing displays or docking.
 * `engine/src/main/cpp` is the only copy of CLua, CMusl and the JNI bridge.
   Both builds disable FP contraction and compiler math builtins. On desktop
   the bridge selects the C locale on the calling thread for the duration
-  of each call. This keeps decimal formatting and snapshot key order stable
-  without changing the rest of the JVM.
+  of each call (`uselocale`, or a per-thread CRT locale on Windows). This
+  keeps decimal formatting and snapshot key order stable without changing
+  the rest of the JVM.
+* Windows is LLP64, where `long` is 32 bits. The vendored musl's
+  `alltypes.h` assumes LP64, so CMake derives a copy with `long long` for
+  its 64-bit types; `musl_check.c` fails the build if they are not 64 bits.
+  Lua's `luaconf.h` would switch itself to C89 on `_WIN32`, which computes
+  `math.log(x, 2)` differently; `windows_lua.h` keeps it C99 and
+  `lua_check.c` fails the build otherwise. Without POSIX, `io.popen` and
+  `os.tmpname` fall back to ISO C; the engine uses neither. Lua's errors
+  use the compiler's setjmp there, because `-fno-builtin` breaks the
+  frame the MSVC `_setjmp` needs (`ErrorTest`).
 * `renderer` shares projection, scene art, Session and TimedThrow. The
   drawing adapters use Android Canvas and org.jetbrains.skia.Canvas. A
   frame advances animation and sliced playback. TimedThrow uses the event
@@ -118,9 +146,10 @@ result to save it. Repeat after changing displays or docking.
   The desktop host combines them with the landscape board, menus, display
   settings and guest lobby. The thin Android host is `app`.
 
-Local data lives in `~/Library/Application Support/Throwing Wood` on macOS
-and `$XDG_DATA_HOME/Throwing Wood` on Linux, defaulting to
-`~/.local/share/Throwing Wood`. Preferences and the Backyard checkpoint are
+Local data lives in `~/Library/Application Support/Throwing Wood` on macOS,
+`$XDG_DATA_HOME/Throwing Wood` on Linux, defaulting to
+`~/.local/share/Throwing Wood`, and `%LOCALAPPDATA%\Throwing Wood` on
+Windows. Preferences and the Backyard checkpoint are
 written to a sibling temporary file, flushed and atomically renamed. Resume
 checks the engine version and snapshot hash. Completing the game removes
 the checkpoint.
@@ -170,11 +199,20 @@ A full match against the development server remains to be checked.
 python3 scripts/vendor.py check
 ./gradlew :engine:desktopTest
 ./gradlew :input:desktopTest :desktop:test
+scripts/check-desktop-native
 ```
 
 The plain JVM engine tests load the host JNI library. They run the Apple
 math probe, the same 32 golden matches (1,150 actions) as Android, and a
-locale regression. Keep the expected results intact. These tests need no SDL.
+locale regression, and raise Lua errors through the bridge. Keep the
+expected results intact. These tests need no SDL. CI runs them on macOS,
+Linux and Windows; the hashes are the same on all three.
+
+`scripts/check-desktop-native` fails if `kubb` or `gamepads` imports the
+platform's maths (libSystem on macOS, libm on Linux, the UCRT on Windows):
+`nm` on macOS and Linux, `llvm-objdump` or `dumpbin` on Windows. CI runs it
+after the build on each OS. `scripts/check-native` does the same for the
+Android libraries.
 
 The other tests exercise input timing, lag correction, all nine scenes, bot
 play, finishing a Backyard match, restoring saves, guest reconnect and file
@@ -196,8 +234,6 @@ Wood Test* service. See `desktop/build/review/` for
   The web frames the placement with its own camera (`punishCamera`).
 * Aim on the sticks is stepped (one 0.05 nudge per repeat); the web's sticks
   aim and stand continuously by how far they are pushed.
-* Windows x64 clang stopped in Lua's POSIX code at the missing
-  `sys/wait.h`. The Windows probe and goldens have yet to run.
 * Check the Credential Manager store on Windows and the Secret Service on a
   Linux desktop and the Deck. CI exercises only the macOS Keychain.
 * Steamworks integration, packaging, signing and distribution are future work.
