@@ -9,6 +9,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.*
@@ -131,18 +133,20 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun Home(g:Game) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Park(Modifier.matchParentSize())
-        if(g.login!=null) Act(if(g.signed)"Account" else "Sign in",
-            mod=Modifier.align(Alignment.TopEnd).padding(16.dp).width(150.dp)){g.push(Page.ACCOUNT)}
         Art("Opening.png",Modifier.align(Alignment.TopCenter).padding(top=16.dp).height(maxHeight*.28f)
             .aspectRatio(2f),"Throwing Wood")
         Column(Modifier.align(Alignment.Center).widthIn(max=824.dp)
             .fillMaxWidth().padding(horizontal=24.dp),gap) {
             Play(g)
-            Line {
-                Act("Settings",mod=Modifier.weight(1f)){g.push(Page.SETTINGS)}
-                Act("How to throw",mod=Modifier.weight(1f)){g.push(Page.GUIDE)}
-                if(g.fullscreen || g.padSeen) Act("Latency check",mod=Modifier.weight(1f)){g.calibrate()}
-            }
+        }
+        // The account and the gear in the top-right corner, out of the centred logo's way,
+        // as the web's and the Apple apps' bars (Jamie, 2026-12-20); drawn after the
+        // cards so a pad's first focus is still the Backyard. Settings holds the
+        // latency check; How to throw is in Practice's menu (GamePages).
+        Row(Modifier.align(Alignment.TopEnd).padding(16.dp),gap,Alignment.CenterVertically) {
+            if(g.login!=null) Act(if(g.signed)"Account" else "Sign in",mod=Modifier.width(150.dp)){g.push(Page.ACCOUNT)}
+            Box(Modifier.size(52.dp).press(true,"settings"){g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
+                .semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
         }
     }
 }
