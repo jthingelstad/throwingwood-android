@@ -120,20 +120,26 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Segments(listOf("on","off"),if(active)"on" else "off",Modifier.width(112.dp)){change(it=="on")}
     }
 }
-@Composable fun ThrowRow(level:String,change:(String)->Unit) {
+/** The Throw row. [locked] while a match this device plays runs: shown, not changed. */
+@Composable fun ThrowRow(level:String,locked:Boolean=false,change:(String)->Unit) {
     val values=listOf("easy","standard","hard")
+    val pick:(String)->Unit=if(locked) { _->} else change
+    Column(Modifier.fillMaxWidth().alpha(if(locked) .55f else 1f),verticalArrangement=gap) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if(maxWidth<280.dp || LocalDensity.current.fontScale>1.14f) {
             Column(verticalArrangement=gap) {
                 Label("Throw")
-                Segments(values,level,Modifier.fillMaxWidth(),change)
+                Segments(values,level,Modifier.fillMaxWidth(),pick)
             }
         } else Line {
             Label("Throw",Modifier.weight(1f))
-            Segments(values,level,Modifier.width(211.dp),change)
+            Segments(values,level,Modifier.width(211.dp),pick)
         }
     }
+    if(locked) Copy(com.throwingwood.pitch.PitchSocial.THROW_LOCKED,color=Muted,size=14)
+    }
 }
+
 @Composable fun SceneArt(id:String,modifier:Modifier) {
     val game=LocalGame.current
     Canvas(modifier.clip(RoundedCornerShape(5.dp))) {

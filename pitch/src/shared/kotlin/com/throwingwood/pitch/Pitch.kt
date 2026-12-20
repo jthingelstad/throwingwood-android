@@ -12,17 +12,22 @@ import kotlin.random.Random
  * requests the full log and rebuilds it before accepting any input. */
 class Pitch(private val api: Transport, private val engine: Engine, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
-            private val level: String, private val pin: String, private val make: Boolean) {
+            level: String, private val pin: String, private val make: Boolean) {
     var update: () -> Unit = {}
     var installed: () -> Unit = {}
     /** Another device's action, applied here: the engine's result and the action. */
     var onMove: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var controlChanged: ()->Unit = {}
-    var onEmote: (String, String) -> Unit = { _,_ -> }
+    /** An emote another member sent: its id, the place (`spectator` for a watcher's, else
+     *  `opponent`) and the member who sent it. */
+    var onEmote: (String, String, String) -> Unit = { _,_,_ -> }
     var onHouse: (String) -> Unit = {}
     var available: () -> Boolean = { true }
     /** An error that put the match out of step, for the app's error report. */
     var problem: (Throwable) -> Unit = {}
+    /** This member's throw (`me.throw`, none for Standard), sent at join and by [setThrow]. */
+    var level=level
+        private set
     private var socket: WebSocket?=null
     private var generation=0
     private var retry=0
@@ -224,6 +229,16 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         if (engine.call("need").str("kind")=="over") message.put("over",true)
         write(message)
     }
+    /**
+     * The throw changed in Settings: told to the pitch with `me`, so every seat in the lobby
+     * shows it. While a match this member plays runs the pitch keeps the seat's level (server
+     * 40); the app does not offer the change then (PitchSocial.THROW_LOCKED).
+     */
+    fun setThrow(next: String) {
+        if (next==level) return
+        level=next
+        if (connected) send(obj("t" to "me","me" to obj("throw" to if (next=="standard") JSONObject.NULL else next)))
+    }
     fun emote(id: String) { if (api.signedIn && connected) send(obj("t" to "emote","id" to id)) }
     fun remember(reveal: JSONObject) = api.vault.put("$memberKey.$n."+reveal.str("side"),reveal.toString())
     // An acknowledgement can arrive while the engine is still showing
@@ -357,7 +372,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
                 seq++; controls(); onMove(result,f.getJSONObject("a"))
             }
             "house" -> onHouse(f.str("go"))
-            "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent")
+            "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))

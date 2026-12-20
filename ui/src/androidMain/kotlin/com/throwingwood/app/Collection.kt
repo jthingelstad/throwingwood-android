@@ -24,6 +24,15 @@ import android.widget.ImageView
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import com.github.penfeizhou.animation.apng.APNGDrawable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.throwingwood.pitch.PitchSocial
 import kotlinx.coroutines.*
 import java.io.File
 
@@ -99,12 +108,7 @@ import java.io.File
                 }
             }
         }
-        Page.PICK -> CardBox {
-            Title("Quick eight")
-            Grid(g,g.favorites.mapNotNull{id->g.known.find {it.str("id")==id}})
-            Title("All my emotes")
-            Grid(g,g.known.filter{it.str("id") in g.owned})
-        }
+        Page.PICK -> Picker(g)
         else -> {
             var tier by remember {mutableStateOf("all")}
             CardBox {
@@ -166,7 +170,7 @@ import java.io.File
             if(e==null)Spacer(Modifier.weight(1f)) else {
                 val id=e.str("id")
                 Column(Modifier.weight(1f).woodClick{
-                    if(g.page==Page.PICK) {g.pitch?.emote(id);g.back();g.showEmote(id)}
+                    if(g.page==Page.PICK) {g.back();g.sendEmote(id)}
                     else {g.selected=e;g.push(Page.EMOTE)}
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
@@ -186,12 +190,72 @@ import java.io.File
     }
     bmp?.let {Image(it,desc,Modifier.fillMaxSize())}
 }
-@Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier) {
+/**
+ * The emote picker (web 3.2.22, PROTOCOL.md section 12 item 20b): the quick eight first,
+ * then every other emote owned, eight to a page, in the catalog's order. A sideways swipe,
+ * ‹ and › under the grid, Page Up and Page Down, or a controller's LB and RB turn the page.
+ */
+@Composable fun Picker(g:Game) {
+    val pages=PitchSocial.pickerPages(g.known.map { it.str("id") },g.favorites,g.owned)
+    var page by remember { mutableIntStateOf(0) }
+    val at=page.coerceIn(0,pages.lastIndex)
+    fun turn(forward:Boolean):Boolean {
+        val next=(at+if(forward) 1 else -1).coerceIn(0,pages.lastIndex)
+        if(next==at) return pages.size>1
+        page=next; return true
+    }
+    DisposableEffect(Unit) { g.pickTurn=::turn; onDispose { g.pickTurn=null } }
+    val swipe=with(LocalDensity.current) { 36.dp.toPx() }
+    CardBox(Modifier.fillMaxWidth().pointerInput(pages.size) {
+        // sideways only, so the page still scrolls up and down
+        var dx=0f
+        detectHorizontalDragGestures(onDragStart={ dx=0f },onDragEnd={
+            if(kotlin.math.abs(dx)>=swipe) turn(dx<0)
+        }) { change,drag-> dx+=drag;change.consume() }
+    }) {
+        Title(if(at==0) "Quick eight" else "My emotes")
+        Grid(g,pages[at].mapNotNull { id-> g.known.find { it.str("id")==id } })
+        if(pages.size>1) Line {
+            Act("‹",id="picker-back",Modifier,enabled=at>0) { turn(false) }
+            Row(Modifier.weight(1f).semantics(mergeDescendants=true) { contentDescription="Page ${at+1} of ${pages.size}" },
+                Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+                pages.indices.forEach { i-> Box(Modifier.size(8.dp).background(if(i==at) Ink else Ink.copy(.25f),CircleShape)) }
+            }
+            Act("›",id="picker-next",Modifier,enabled=at<pages.lastIndex) { turn(true) }
+        }
+    }
+}
+/**
+ * An emote over the pitch. A watcher's (`spectator`) plays at the crowd's place: in from the
+ * screen edge its member's id picks (PitchSocial.crowdSide), the shell mirrored on the left,
+ * with a dashed `CROWD · NAME` tag; the others in the middle, as before.
+ */
+@Composable fun BoxScope.ShowBubble(g:Game,b:Bubble,width:Dp) {
+    val e=g.known.find { it.str("id")==b.id } ?: return
+    if(b.role!="spectator") { Emote(g,e,b.role,true,Modifier.align(Alignment.Center).width(width)); return }
+    val left=PitchSocial.crowdSide(b.member)=="left"
+    val slide=remember(b) { androidx.compose.animation.core.Animatable(if(g.reduced) 0f else 1f) }
+    LaunchedEffect(b) { if(!g.reduced) slide.animateTo(0f,androidx.compose.animation.core.tween(420)) }
+    Column(Modifier.align(if(left) Alignment.CenterStart else Alignment.CenterEnd).width(width)
+        .graphicsLayer { translationX=slide.value*size.width*(if(left) -1.1f else 1.1f) },
+        horizontalAlignment=if(left) Alignment.Start else Alignment.End) {
+        Emote(g,e,"spectator",true,Modifier.fillMaxWidth(),mirror=left)
+        val ink=Ink
+        val dash=with(LocalDensity.current) { androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx())) }
+        Text("CROWD · "+b.name.ifBlank { "Guest" }.uppercase(),Modifier.background(Paper,RoundedCornerShape(5.dp))
+            .drawBehind { drawRoundRect(ink,cornerRadius=androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
+                style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(),pathEffect=dash)) }
+            .padding(8.dp,2.dp),fontFamily=Head,fontSize=14.sp,color=Ink,maxLines=1)
+    }
+}
+@Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier,mirror:Boolean=false) {
     val id=e.str("id")
     val shell=g.catalog.child("bubbleShellsByTier").child(e.str("tier","flags")).str(role,g.catalog.child("bubbleShells").str(role))
     val animate=play && !g.reduced
     Box(mod.aspectRatio(164/124f)) {
-        Still(g,shell,null)
+        // a left-hand crowd bubble: its tail to the left edge; the art moves with the shell, never mirrored
+        Box(Modifier.fillMaxSize().graphicsLayer { if(mirror) scaleX=-1f }) { Still(g,shell,null) }
+        Box(Modifier.fillMaxSize().graphicsLayer { if(mirror) translationX=size.width*52f/164f }) {
         val file by produceState<File?>(null,id,animate){
             if(animate)value=runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
         }
@@ -216,6 +280,7 @@ import java.io.File
                     } catch(_:java.io.IOException) {} catch(_:IllegalArgumentException) {} finally {audio.release()}
                 }
             }
+        }
         }
     }
 }

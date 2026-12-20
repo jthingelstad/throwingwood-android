@@ -1,0 +1,63 @@
+package com.throwingwood.pitch
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** PitchSocial against the web's rules (src/ui/emotes.js crowdSide, src/net/emotes.js pickerPages). */
+class PitchSocialTest {
+    @Test fun aWatchersSideIsTheWebs() {
+        // worked out with the web's crowdSide
+        val web=mapOf("" to "right","a" to "left","b" to "right","member-1" to "right","member-2" to "left",
+            "3f2a9c1e-7d4b-4e8a-9b1c-2d3e4f5a6b7c" to "right","ÅÄÖ-💡" to "right")
+        for ((id,side) in web) assertEquals(id,side,PitchSocial.crowdSide(id))
+    }
+
+    @Test fun eachSeatSaysItsThrow() {
+        assertEquals("Easy throw",PitchSocial.throwLine("easy"))
+        assertEquals("Hard throw",PitchSocial.throwLine("hard"))
+        assertEquals("Standard throw",PitchSocial.throwLine(null))
+        assertEquals("Standard throw",PitchSocial.throwLine(""))
+    }
+
+    @Test fun thePickerOpensOnTheQuickEightThenEveryOwnedEmote() {
+        val catalog=(1..30).map { "e$it" }
+        val quick=listOf("e3","e1","e2","e4","e5","e6","e7","e8")
+        val owned=catalog.filter { it!="e20" }.toSet()
+        val pages=PitchSocial.pickerPages(catalog,quick,owned)
+        assertEquals(quick,pages[0])
+        assertEquals((9..16).map { "e$it" },pages[1])
+        assertEquals(listOf("e17","e18","e19","e21","e22","e23","e24","e25"),pages[2])
+        assertEquals((26..30).map { "e$it" },pages[3])
+        assertEquals(4,pages.size)
+        // nothing beyond the eight: one page
+        assertEquals(1,PitchSocial.pickerPages(catalog,quick,quick.toSet()).size)
+    }
+
+    @Test fun theRowShowsConnectedObserversOnly() {
+        fun m(id:String,role:String,connected:Boolean=true,name:String="N $id")=JSONObject().put("id",id)
+            .put("role",role).put("connected",connected).put("me",JSONObject().put("name",name))
+        val list=PitchSocial.watchers(JSONArray(listOf(m("p","player"),m("w1","observer"),
+            m("w2","observer",connected=false),m("me","observer"))),"me")
+        assertEquals(listOf("w1","me"),list.map { it.getString("id") })
+        assertEquals("N w1",list[0].getString("name"))
+        assertEquals(PitchSocial.WATCH_YOU,list[1].getString("name"))
+        assertTrue(list[1].getBoolean("you"))
+    }
+
+    @Test fun followShowsOnlyOnAnotherPersonsOpenPitch() {
+        fun rec(vararg kv:Pair<String,Any?>)=JSONObject().put("code","abc").apply { kv.forEach { (k,v)->put(k,v ?: JSONObject.NULL) } }
+        assertTrue(PitchSocial.followShown(true,rec(),"abc"))
+        assertTrue(PitchSocial.followShown(true,rec("faded" to null),"abc"))
+        assertFalse(PitchSocial.followShown(false,rec(),"abc"))
+        assertFalse(PitchSocial.followShown(true,null,"abc"))
+        assertFalse(PitchSocial.followShown(true,rec(),"xyz"))
+        assertFalse(PitchSocial.followShown(true,rec("mine" to true),"abc"))
+        assertFalse(PitchSocial.followShown(true,rec("quick" to true),"abc"))
+        assertFalse(PitchSocial.followShown(true,rec("house" to true),"abc"))
+        assertFalse(PitchSocial.followShown(true,rec("faded" to 1766000000000L),"abc"))
+    }
+}
