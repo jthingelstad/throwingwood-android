@@ -9,6 +9,9 @@ import kotlin.math.*
 // a drilled kubb's landing spot (PitchCanvas.landingSpot): the web's AIM.land, and its fill
 private val LAND = 0xffffc93c.toInt()
 private val LAND_FILL = 0x61ffc93c
+// a drill's flight on the grass (PitchCanvas.flightShadow): the web's AIM.shadow, ink at 62%
+private val SHADOW = 0x9e16130f.toInt()
+private val NEON_SHADOW = 0x995ff0ff.toInt()
 
 class PitchCanvas(engine: Engine) {
     var left=false
@@ -77,11 +80,19 @@ class PitchCanvas(engine: Engine) {
     // path (the web's drawArc), never dashes like the pitch's lines. A dot inside the
     // landing spot's ring on the screen is left out, so a high arc climbing through it
     // from behind the throw never covers it.
-    private fun throwDots(arc: List<V>, spot: List<V>?, rim: Int, density: Float) {
+    // A drill (the web's drawArc with a spot): the segments before `climb`, the rise to the
+    // top of the flight, are drawn smaller and fainter, so the dots coming down into the
+    // spot read as the end of the path.
+    private fun throwDots(arc: List<V>, spot: List<V>?, rim: Int, density: Float, climb: Int = 0) {
         val gap = 9.0*density
         var left = 0.0
-        for ((a,b) in arc.zipWithNext()) {
+        for ((i, seg) in arc.zipWithNext().withIndex()) {
+            val (a,b) = seg
             if (a.z < .05 || b.z < .05) continue
+            val faint = i < climb
+            val size = if (faint) .6f else 1f
+            val edge = if (faint) (rim and 0xffffff) or 0x66000000 else rim
+            val white = if (faint) 0x66ffffff else Color.WHITE
             val len = hypot(b.x-a.x,b.y-a.y)
             var t = left
             while (t <= len) {
@@ -90,14 +101,56 @@ class PitchCanvas(engine: Engine) {
                 val y = a.y+(b.y-a.y)*f
                 if (spot == null || !inside(spot, x, y)) {
                     p.style = Style.FILL
-                    p.color = rim
-                    c.drawCircle(x.toFloat(),y.toFloat(),3.5f*density,p)
-                    p.color = Color.WHITE
-                    c.drawCircle(x.toFloat(),y.toFloat(),2.25f*density,p)
+                    p.color = edge
+                    c.drawCircle(x.toFloat(),y.toFloat(),3.5f*density*size,p)
+                    p.color = white
+                    c.drawCircle(x.toFloat(),y.toFloat(),2.25f*density*size,p)
                 }
                 t += gap
             }
             left = t-len
+        }
+    }
+    // A drill's flight on the grass (the web's drawArcTrack with a spot): dashes under the
+    // throw from the thrower to the landing spot's rim, the clear line to where it lands.
+    private fun flightShadow(arc: List<V>, at: V, radius: Double, color: Int, density: Float) {
+        val ground = arc.map { V(it.x, it.y) }
+        val run = mutableListOf<V>()
+        for ((a,b) in ground.zipWithNext()) {
+            if (run.isEmpty()) run += a
+            val da = hypot(a.x-at.x,a.y-at.y)
+            val db = hypot(b.x-at.x,b.y-at.y)
+            if (db <= radius) {
+                if (da > radius) {
+                    val f = (da-radius)/(da-db)
+                    run += V(a.x+(b.x-a.x)*f, a.y+(b.y-a.y)*f)
+                }
+                break
+            }
+            run += b
+        }
+        val screen = run.map { cam.screen(it) }
+        val on = 7.0*density
+        val off = 6.0*density
+        var phase = 0.0
+        for ((a,b) in screen.zipWithNext()) {
+            if (a.z < .05 || b.z < .05) continue
+            val len = hypot(b.x-a.x,b.y-a.y)
+            var t = 0.0
+            while (t < len) {
+                val inDash = phase < on
+                val step = min(len-t, if (inDash) on-phase else on+off-phase)
+                if (inDash && step > 0) {
+                    val f0 = t/len; val f1 = (t+step)/len
+                    p.style = Style.STROKE
+                    p.strokeWidth = 3.5f*density
+                    p.color = color
+                    c.drawLine((a.x+(b.x-a.x)*f0).toFloat(),(a.y+(b.y-a.y)*f0).toFloat(),
+                        (a.x+(b.x-a.x)*f1).toFloat(),(a.y+(b.y-a.y)*f1).toFloat(),p)
+                }
+                t += step
+                phase = (phase+step) % (on+off)
+            }
         }
     }
     private fun inside(poly: List<V>, x: Double, y: Double): Boolean {
@@ -385,7 +438,11 @@ class PitchCanvas(engine: Engine) {
         if (aiming) {
             val rim=if(night || neon)0xff02050a.toInt() else ink
             val trajectory=aim.items("arc")
-            if(aim.num("mix")>.01) {
+            val m0 = cursor ?: aim.child("marker")
+            val drill = aim.optBoolean("landing") && m0.has("x") && m0.optBoolean("shown", true)
+            if (drill) flightShadow(trajectory.map { V(it) }, V(m0), m0.num("r",.20),
+                if (neon) NEON_SHADOW else SHADOW, density)
+            else if(aim.num("mix")>.01) {
                 for(i in trajectory.indices step 2) {
                     val v=V(trajectory[i])
                     disk(v.copy(z=0.0),.019,0x5716130f)
@@ -400,7 +457,9 @@ class PitchCanvas(engine: Engine) {
                 val radius = m.num("r",.20)
                 (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
             } else null
-            throwDots(trajectory.map { cam.screen(V(it)) }, spotRing, rim, density)
+            val world = trajectory.map { V(it) }
+            val climb = if (spot) world.indices.maxByOrNull { world[it].z } ?: 0 else 0
+            throwDots(world.map { cam.screen(it) }, spotRing, rim, density, climb)
             if (m.has("x")) {
                 val at = V(m)
                 val radius = m.num("r",.20)
