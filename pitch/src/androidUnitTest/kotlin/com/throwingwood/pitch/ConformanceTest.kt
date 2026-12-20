@@ -108,6 +108,26 @@ class ConformanceTest {
         assertEquals(0,rig.pitch.n)
     }
 
+    @Test fun aJoinDuringAnUnfinishedRebuildAsksForTheWholeMatch() {
+        val rig=Rig(emptyList())
+        // joined mid-match: the log has not come when the socket drops
+        rig.get("""{"t":"joined","s":4,"v":1,"host":"alice","members":$members,"doc":{"started":true,"match":{"n":1,"players":{"A":[{"id":"alice"}],"B":[{"id":"bob"}]}}},"match":{"n":1,"seq":0,"h":"h0","full":true,"log":{"of":1}}}""")
+        rig.drop()
+        val join=rig.out.last()
+        assertEquals("join",join.getString("t"))
+        assertTrue("no resume from a match never installed: $join",!join.has("n") && !join.has("seq"))
+    }
+
+    @Test fun nothingIsWrittenWhileAResyncIsOut() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        assertTrue(rig.pitch.canWrite)
+        rig.get("""{"t":"member","s":6,"host":"alice","member":{"id":"carol","role":"player","connected":true}}""")
+        assertEquals("resync",rig.out.last().getString("t"))
+        assertTrue(!rig.pitch.canWrite)
+    }
+
     @Test fun anUnansweredActionCountsOnceOnAResume() {
         val rig=Rig(listOf(a(2) to "h2",a(3) to "h3"))
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
