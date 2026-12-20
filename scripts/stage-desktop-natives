@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Copy the desktop JNI libraries and SDL3 into one folder that loads by itself.
+
+The packaged app (./gradlew :desktop:packageAppImage) puts this folder on
+java.library.path. Nothing in it may reach for a Homebrew or system SDL3:
+
+- macOS: gamepads names SDL3 as @loader_path/libSDL3.0.dylib, its build rpaths
+  are deleted, and each changed library is signed ad hoc again.
+- Linux: gamepads' RUNPATH is $ORIGIN alone (patchelf), beside libSDL3.so.0.
+- Windows: SDL3.dll goes beside gamepads.dll; Gamepads loads it first.
+
+SDL3 is the copy gamepads was linked against (CI pins 3.2.22), and its
+LICENSE.txt (zlib) from the same install goes to LICENSES/SDL3.txt.
+
+Usage: scripts/stage-desktop-natives OUT LICENSES
+"""
+import os, platform, re, shutil, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SYSTEM = platform.system()
+
+def run(*cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+def built(project, name):
+    file = {"Darwin": f"lib{name}.dylib", "Windows": f"{name}.dll"}.get(SYSTEM, f"lib{name}.so")
+    return os.path.join(ROOT, project, "build", "desktop", file)
+
+def fail(message):
+    print(f"stage-desktop-natives: {message}", file=sys.stderr)
+    sys.exit(1)
+
+def copy(src, out, name=None):
+    dest = os.path.join(out, name or os.path.basename(src))
+    shutil.copyfile(os.path.realpath(src), dest)
+    os.chmod(dest, 0o755)
+    return dest
+
+def license_near(library):
+    # Homebrew and the official Windows zip keep LICENSE.txt at the prefix,
+    # a CMake install under share/licenses/SDL3.
+    d = os.path.dirname(os.path.realpath(library))
+    for _ in range(4):
+        for rel in ("LICENSE.txt", "share/licenses/SDL3/LICENSE.txt"):
+            if os.path.isfile(os.path.join(d, rel)):
+                return os.path.join(d, rel)
+        d = os.path.dirname(d)
+    fail(f"no SDL3 LICENSE.txt near {library}")
+
+def macos(out, kubb, pads):
+    deps = [l.split(" (")[0].strip() for l in run("otool", "-L", pads).splitlines()[1:]]
+    sdl = next((d for d in deps if "libSDL3" in d), None) or fail("gamepads does not link SDL3")
+    rpaths = re.findall(r"cmd LC_RPATH\n\s+cmdsize \d+\n\s+path (.+) \(offset", run("otool", "-l", pads))
+    source = sdl
+    if sdl.startswith("@rpath/"):
+        found = [os.path.join(r, sdl[len("@rpath/"):]) for r in rpaths]
+        source = next((f for f in found if os.path.exists(f)), None) or fail(f"{sdl} is on no rpath")
+    name = os.path.basename(sdl)
+    staged = copy(source, out, name)
+    run("install_name_tool", "-id", f"@rpath/{name}", staged)
+    run("install_name_tool", "-change", sdl, f"@loader_path/{name}", pads)
+    for lib in (kubb, pads):
+        for r in re.findall(r"cmd LC_RPATH\n\s+cmdsize \d+\n\s+path (.+) \(offset", run("otool", "-l", lib)):
+            run("install_name_tool", "-delete_rpath", r, lib)
+    for lib in (kubb, pads, staged):
+        run("codesign", "--force", "--sign", "-", lib)
+        for dep in [l.split(" (")[0].strip() for l in run("otool", "-L", lib).splitlines()[2:]]:
+            if not dep.startswith(("/usr/lib/", "/System/Library/", "@loader_path/")):
+                fail(f"{os.path.basename(lib)} still loads {dep}")
+    return source
+
+def linux(out, kubb, pads):
+    line = next((l for l in run("ldd", pads).splitlines() if "libSDL3" in l), None) or fail("gamepads does not link SDL3")
+    m = re.match(r"\s*(\S+) => (\S+)", line)
+    if not m or not os.path.exists(m.group(2)):
+        fail(f"SDL3 does not resolve: {line.strip()}")
+    staged = copy(m.group(2), out, m.group(1))
+    run("patchelf", "--set-rpath", "$ORIGIN", pads)
+    run("patchelf", "--remove-rpath", kubb)
+    for lib in (kubb, pads, staged):
+        dyn = run("readelf", "-d", lib)
+        paths = re.findall(r"\((?:RPATH|RUNPATH)\).*\[(.*)\]", dyn)
+        if lib != staged and paths not in ([], ["$ORIGIN"]):
+            fail(f"{os.path.basename(lib)} keeps the search path {paths}")
+    return m.group(2)
+
+def windows(out, kubb, pads):
+    sdl = os.path.join(os.path.dirname(pads), "SDL3.dll")
+    if not os.path.exists(sdl):
+        fail(f"no SDL3.dll beside {pads}")
+    copy(sdl, out)
+    # The official zip's SDL3.dll sits in lib/x64 under the prefix holding LICENSE.txt;
+    # the build folder's is a copy, so look in CMAKE_PREFIX_PATH too.
+    for prefix in os.environ.get("CMAKE_PREFIX_PATH", "").split(os.pathsep):
+        if prefix and os.path.isfile(os.path.join(prefix, "lib", "x64", "SDL3.dll")):
+            return os.path.join(prefix, "lib", "x64", "SDL3.dll")
+    return sdl
+
+def main():
+    if len(sys.argv) != 3:
+        fail("usage: scripts/stage-desktop-natives OUT LICENSES")
+    out, licenses = sys.argv[1:]
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    os.makedirs(licenses, exist_ok=True)
+    kubb = copy(built("engine", "kubb"), out)
+    pads = copy(built("input", "gamepads"), out)
+    source = {"Darwin": macos, "Linux": linux, "Windows": windows}[SYSTEM](out, kubb, pads)
+    shutil.copyfile(license_near(source), os.path.join(licenses, "SDL3.txt"))
+    for f in sorted(os.listdir(out)):
+        print(f"{f}: {os.path.getsize(os.path.join(out, f))} bytes")
+
+main()

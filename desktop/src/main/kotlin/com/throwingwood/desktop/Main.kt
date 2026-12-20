@@ -28,8 +28,14 @@ internal fun appData(): File {
     return File(root,"Throwing Wood")
 }
 
+fun main(args:Array<String>) {
+    // A packaged image's smoke test (SelfCheck.kt): no window, one line, an exit status.
+    if ("--self-check" in args) kotlin.system.exitProcess(selfCheck())
+    play(args)
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
-fun main(args:Array<String>) = application {
+private fun play(args:Array<String>) = application {
     val game=remember { Game(appData(),localPitches=Endpoints.debug.takeIf { "--local-pitches" in args }) }
     val keyboard=remember { Keyboard() }
     val state=rememberWindowState(width=1280.dp,height=800.dp)

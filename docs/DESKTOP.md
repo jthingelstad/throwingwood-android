@@ -59,6 +59,63 @@ From the repository root on any platform, run
 also has a fullscreen toggle. Losing focus cancels a swing. Close the window
 to quit. No Steam client, sign-in or server is required.
 
+## The packaged app
+
+`./gradlew :desktop:packageAppImage` builds a self-contained app image for the
+OS it runs on, what a Steam depot holds (Steam installs files; there is no
+installer). It needs only the build tools above; on Linux also `patchelf`.
+The image lands in `desktop/build/depot/<os>/`:
+
+| OS | Launcher | Native libraries |
+| --- | --- | --- |
+| macOS | `Throwing Wood.app` | `Throwing Wood.app/Contents/app/native/` |
+| Windows | `Throwing Wood.exe` | `app/native/` |
+| Linux | `bin/Throwing Wood` | `lib/app/native/` |
+
+Beside the launcher are `game_actions.vdf` (Steam Input's actions, see
+[STEAM.md](STEAM.md)) and `licenses/` (SDL3's zlib license, Lua's and musl's,
+which are compiled into `kubb`, the engine's and this repository's). The Java
+runtime's own notices are in its `legal/` folder.
+
+* **Runtime.** jpackage from the JDK 21 toolchain links a runtime of only the
+  modules the jars use, listed in `runtimeModules` in
+  [`desktop/build.gradle.kts`](../desktop/build.gradle.kts). The task runs
+  `jdeps` on the jars first and fails if it finds a module the list leaves
+  out. `jdk.crypto.ec` is listed by hand: TLS needs its SunEC provider and
+  jdeps cannot see a service.
+* **Native libraries.** `scripts/stage-desktop-natives` copies `kubb`,
+  `gamepads` and the SDL3 that `gamepads` was linked against into
+  `native/`, which the launcher puts on `java.library.path`
+  (`-Djava.library.path=$APPDIR/native`). None of them reaches for a
+  Homebrew or system SDL3: on macOS `gamepads` loads
+  `@loader_path/libSDL3.0.dylib`, its build rpaths are deleted and the
+  changed libraries are signed ad hoc again; on Linux its RUNPATH is
+  `$ORIGIN` alone; on Windows `SDL3.dll` sits beside `gamepads.dll` and
+  `Gamepads` loads it first, since Windows does not look beside a DLL for
+  its imports.
+* **Version and icon.** The version is Android's `versionName`; the icon is
+  the Android launcher art (`king.png`) as `.icns`, `.ico` or `.png`.
+
+Check an image with
+
+```sh
+scripts/check-app-image
+```
+
+It runs the image's own launcher with `--self-check`, which opens no window:
+it loads both native libraries, plays the first golden match to its first
+throw and checks both hashes against the vendored fixture, starts SDL3's
+gamepads, finds SunEC, prints one line and exits 0. Then it runs
+`scripts/check-desktop-native` on the libraries as packaged. The **package**
+job in CI builds the image on macOS, Linux and Windows with SDL 3.2.22
+built for release, moves every other SDL3 out of the loader's reach, runs
+this check and keeps each image as a `tar.gz` artifact for a week. The macOS
+image runs on macOS 12 or newer (`MACOSX_DEPLOYMENT_TARGET`).
+
+A local build ships whichever SDL3 it was linked against (Homebrew's on a
+Mac); the CI images are the ones to keep. They are unsigned: macOS
+Gatekeeper and Windows SmartScreen warn about a copy downloaded from CI.
+
 ## Controls
 
 The [binding table](../input/src/commonMain/kotlin/com/throwingwood/input/Actions.kt)
@@ -237,5 +294,12 @@ Wood Test* service. See `desktop/build/review/` for
   aim and stand continuously by how far they are pushed.
 * Check the Secret Service on a Linux desktop and the Deck. CI exercises
   the macOS Keychain and the Windows Credential Manager only.
-* Steamworks integration, packaging, signing and distribution are future work.
-  The Steam Input action sets are written ([STEAM.md](STEAM.md)).
+* Signing and notarization: a Developer ID for the macOS app (signed with
+  the hardened runtime, then notarized and stapled) and a code-signing
+  certificate for the Windows executable and DLLs. The images are unsigned
+  until those exist.
+* Depots and the Steamworks layer ([STEAM.md](STEAM.md)). The Steam Input
+  action sets are written and the app images are built.
+* The Linux image is built on Ubuntu 24.04, newer than the Steam Linux
+  Runtime the Deck runs games in; build it inside the Steam Runtime's SDK
+  container (sniper) before it ships there.
