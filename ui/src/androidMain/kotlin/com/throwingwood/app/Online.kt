@@ -277,6 +277,9 @@ fun directoryAction(p:JSONObject):String {
         }
     }
     if(!r.observer) CardBox { ThrowRow(g.backyard.level,g.throwLocked){g.chooseThrow(it)} }
+    // a newer setting this game cannot play, and why (docs/ENGINES.md)
+    NewerOff(r)
+    NewerSettings(r)
     if(r.mine) {
         Act("Play",id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject

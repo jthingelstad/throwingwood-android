@@ -55,6 +55,9 @@ import com.throwingwood.renderer.stamp
                 }
             }
         }
+        // a newer setting this game cannot play, and why (docs/ENGINES.md)
+        NewerOff(r)
+        NewerSettings(r)
         if(r.mine) Act("Play",color=Gold,enabled=r.canWrite){g.attempt {r.start(stamp())}}
         else Copy(LobbyWords.HOST_STARTS)
     }
