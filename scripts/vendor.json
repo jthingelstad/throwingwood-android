@@ -224,6 +224,23 @@
     "engine/src/main/cpp/CMusl/musl/src/math/sqrt_data.c": "590aaadff964dcfc36ef9e5302423a779cda4f1608e15dbeee8e43e6e5f1c6fe",
     "engine/src/main/cpp/CMusl/musl/src/math/sqrt_data.h": "5fa47a8b8c1afbee4dcd10f71d2f6c433a24f9aa5ce7a90924cd1db236cbc03c",
     "engine/src/main/cpp/CMusl/musl/src/math/tan.c": "422d411bac962a1077ae394d14e54313012a6faa3476c20b2a66d3fb3f7a923f",
+    "pitch/src/androidUnitTest/resources/conformance/README.md": "7d31be626615285da3a77f896ab56782d27de74ce0f6687678e316bdad5ee20d",
+    "pitch/src/androidUnitTest/resources/conformance/act-refused-seq-then-resync.json": "c2c4bb6244cd6357ddd13d7c2ce81c1cecb51e49dff8dabd62f98d27835540ae",
+    "pitch/src/androidUnitTest/resources/conformance/act-resend-after-reconnect.json": "a8c24bb00615135ff0f5c7d80b0cd811f3a1e59efe378ded7fe61716d739624e",
+    "pitch/src/androidUnitTest/resources/conformance/join-first-player.json": "9192c53831ad35eeaa8cb3433187fd7cb5457c8c55983737f14c7e23cbc45057",
+    "pitch/src/androidUnitTest/resources/conformance/kicked.json": "a3731211ab560889d36dd6980f82d6b53ee7e578161dcc23731937e94cf1d09e",
+    "pitch/src/androidUnitTest/resources/conformance/observer-no-pitch.json": "11693087f7f71837c902a793e02dc0bad663f06002ec15b7c1a58e8b3ca61246",
+    "pitch/src/androidUnitTest/resources/conformance/refused-bad-key.json": "8c630269514f4dde0f2f42225c1cdfb9ab5fca5f2422b920bc6acd756696ae02",
+    "pitch/src/androidUnitTest/resources/conformance/refused-not-host.json": "61bf54c10cddfaa395ca30978bbd2e494258ba485754bc8953eec38bce505e4f",
+    "pitch/src/androidUnitTest/resources/conformance/refused-sender.json": "64b71c0a5f8b708daf00bc00d2abafe3cb099afe2989485eb57c6a1b222ff105",
+    "pitch/src/androidUnitTest/resources/conformance/refused-set-rate.json": "8288d52fd84865d6df52ffd87ebf06d317f0e65576921d13d022b33a5869de40",
+    "pitch/src/androidUnitTest/resources/conformance/refused-update.json": "8a2ab91c8b06cb94b0843026dfe5c9282eb45d3160b41acd7ed0577d46e961f5",
+    "pitch/src/androidUnitTest/resources/conformance/rejoin-with-key.json": "173ecb579e88c0d0b06d2b7d35c9057246a945684d2ef9974f02fc28b97a7951",
+    "pitch/src/androidUnitTest/resources/conformance/replaced.json": "93a6f7cceac3dea0716bea4503d823fec52a0f47531f53e46da5d85b7cf8eb47",
+    "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
+    "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
+    "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
+    "pitch/src/androidUnitTest/resources/words.json": "ab1d3dc74a359a4cabef319b1cbad89d1991a15e69920eb474584f862d9e3a19",
     "renderer/src/main/assets/Art/avatars/beach-baton-256.png": "1c6b520924dee2e47730bd11304a8a1fe9e2470249d9f0aff845f3853bb083b6",
     "renderer/src/main/assets/Art/avatars/beach-king-256.png": "c97c4fe232c7f4a6cd7412a7ca137e98d5fc55a546056d8abac4a06eeba90afd",
     "renderer/src/main/assets/Art/avatars/beach-kubb-256.png": "b57585cce77405bb4adb36559ec749f0590052bc0d3cb0d1fbfc156cdc40dbe3",
@@ -343,5 +360,6 @@
     "renderer/src/main/assets/Sounds/knock-7.wav": "519d463759df0d6ed6ddc85d421bbc725c13bd2f65b7b89c67bd71aefa06f8a2",
     "renderer/src/main/assets/Sounds/knock-8.wav": "757b382f9561ec1e6da6820e1c28c61ec3d335fc01462c3615064de5b7b67c3d",
     "renderer/src/main/assets/Sounds/knock-9.wav": "c61615d7676cad5719cc74f4c25cd36fc587bbb4c07863bd2f777ba44ffc2bf0"
-  }
+  },
+  "web": "df50e06c4fcfe82267a88f86e416a9e3cbb1f1a8"
 }

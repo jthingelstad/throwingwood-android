@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.LobbyWords
 import com.throwingwood.pitch.Transport
 import com.throwingwood.renderer.stamp
 
@@ -33,7 +34,7 @@ import com.throwingwood.renderer.stamp
 @Composable internal fun ColumnScope.Lobby(g:Game) {
     g.revision
     val r=g.pitch ?: return
-    Heading("Quick Pitch")
+    Heading(LobbyWords.QUICK)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(r.status)
     if(!r.connected) Act("Reconnect"){r.connect()}
@@ -54,7 +55,7 @@ import com.throwingwood.renderer.stamp
             }
         }
         if(r.mine) Act("Play",color=Gold,enabled=r.canWrite){g.attempt {r.start(stamp())}}
-        else Copy("The host starts the game.")
+        else Copy(LobbyWords.HOST_STARTS)
     }
     Quiet("Leave pitch"){g.home()}
 }

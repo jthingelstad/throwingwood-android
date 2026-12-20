@@ -8,7 +8,7 @@ enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, SCENES, B
     GUIDE, SHEET, FEEDBACK, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, EMOTE, PICK, ALERTS, DISPLAY }
 fun JSONArray.strings() = List(length()) { getString(it) }
 fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
-fun JSONObject.label() = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) "Quick Pitch" else str("code","Pitch") } }
+fun JSONObject.label() = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) com.throwingwood.pitch.LobbyWords.QUICK else str("code","Pitch") } }
 fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
 
 /** EndWords on iPhone. The early king and resignation phrases belong to the losing side. */
