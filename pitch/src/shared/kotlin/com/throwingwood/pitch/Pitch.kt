@@ -110,7 +110,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     @Volatile var shown=false
         private set
     fun connect() {
-        if (left) return
+        // in use on another device: only USE HERE connects again (a pending resync or send must not)
+        if (left || elsewhere) return
         generation++
         val epoch=generation
         socket?.cancel()
@@ -167,7 +168,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         }
     }
     private fun inUseElsewhere() {
-        elsewhere=true
+        elsewhere=true; rebuilding=false
         stop(ACTIVE_TITLE)
     }
     /** USE HERE: this device takes the account (`account/use-here`), then joins again with a new card. */
