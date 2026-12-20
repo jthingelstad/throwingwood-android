@@ -199,9 +199,13 @@ import java.io.File
     val pages=PitchSocial.pickerPages(g.known.map { it.str("id") },g.favorites,g.owned)
     var page by remember { mutableIntStateOf(0) }
     val at=page.coerceIn(0,pages.lastIndex)
+    // read at each turn, never captured: the keys, the pad and the swipe keep their first callback
+    val current by rememberUpdatedState(pages)
     fun turn(forward:Boolean):Boolean {
-        val next=(at+if(forward) 1 else -1).coerceIn(0,pages.lastIndex)
-        if(next==at) return pages.size>1
+        val last=current.lastIndex
+        val now=page.coerceIn(0,last)
+        val next=(now+if(forward) 1 else -1).coerceIn(0,last)
+        if(next==now) return last>0
         page=next; return true
     }
     DisposableEffect(Unit) { g.pickTurn=::turn; onDispose { g.pickTurn=null } }

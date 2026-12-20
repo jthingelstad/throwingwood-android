@@ -145,9 +145,10 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
                     g.counts.add(com.throwingwood.pitch.Counts.Event.FOLLOWED)
                     when {
                         !g.pushConfigured -> said(null)
+                        // a token kept from before counts only while notifications are still allowed
+                        !ctx.allowed() -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                         g.api.vault.read("push")!=null -> said(true)
-                        ctx.allowed() -> registered(true)
-                        else -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else -> registered(true)
                     }
                 }
             } catch(e:CancellationException) { throw e } catch(e:Exception) { failed(e) }
