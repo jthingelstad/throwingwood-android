@@ -393,7 +393,11 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
         val ctx=context().also { if (hosts!=null && hosts.length()>0) it.put("host",hosts) }
         val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to ctx,"check" to true))
-        require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
+        val taken=result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h")
+        // with an own action unanswered the board here may be on a branch the pitch never took
+        // (the host stood in at that seq while this client was away): ask for the whole pitch
+        if (!taken && sent?.str("t")=="act") { resync(); return false }
+        require(taken)
         seq=f.optInt("seq"); controls(); onMove(result,f.getJSONObject("a"))
         return true
     }
@@ -437,7 +441,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 // a missed action may come from a host of before (the computer's, a side stood in for)
                 val hosts=m.optJSONArray("hosts")
                 for (act in m.items("acts")) if (!applyAct(act,hosts)) break
-                sent?.let { send(it) }
+                if (!resyncing) sent?.let { send(it) }
                 // the host or a seat may have changed while away, missed actions or none
                 if (!resyncing) { controls(); controlChanged() }
             } else {
