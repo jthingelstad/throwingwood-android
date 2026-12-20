@@ -51,7 +51,8 @@ def imports(path):
     if tool:
         out = run(tool, "-p", path)
         dlls = set(re.findall(r"DLL Name: (\S+)", out))
-        symbols = set(re.findall(r"^\s+\d+\s+(\w+)\s*$", out, re.M))
+        # "    0001a0b0      12  memcpy": address, hint, name
+        symbols = set(re.findall(r"^\s+[0-9a-fA-F]+\s+\d+\s+(\w+)\s*$", out, re.M))
     else:
         out = run("dumpbin", "/nologo", "/imports", path)
         dlls = {l.strip() for l in out.splitlines() if l.strip().lower().endswith(".dll")} - {os.path.basename(path)}
