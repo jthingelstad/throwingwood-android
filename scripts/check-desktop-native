@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Fail if a desktop JNI library imports the platform's maths.
+
+The engine's floats must be musl's (the web's) to the last bit. Lua's maths is
+compiled in from musl and renamed twm_* (engine/src/main/cpp/CMusl), so the
+desktop libraries must import none of libm (macOS libSystem, glibc's libm,
+Windows' ucrt/msvcrt). Reads each library's undefined or imported symbols:
+nm on macOS and Linux, llvm-objdump (or dumpbin) on Windows.
+
+Usage: scripts/check-desktop-native [library ...]
+With no arguments it checks the libraries ./gradlew :desktop:assemble builds.
+"""
+import os, platform, re, shutil, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NAMES = os.path.join(ROOT, "engine/src/main/cpp/CMusl/include/twm_names.h")
+
+def library(project, name):
+    system = platform.system()
+    file = {"Darwin": f"lib{name}.dylib", "Windows": f"{name}.dll"}.get(system, f"lib{name}.so")
+    return os.path.join(ROOT, project, "build", "desktop", file)
+
+# Everything twm_names.h renames, and the float and long double forms of the
+# libm functions among them, plus libm's other entry points a compiler might
+# reach for.
+def forbidden():
+    names = set()
+    for line in open(NAMES):
+        m = re.match(r"#define (\w+) twm_", line)
+        if m: names.add(m.group(1))
+    names |= {"sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp2", "expm1", "log1p",
+              "cbrt", "hypot", "round", "trunc", "modf", "remainder", "fma", "nearbyint",
+              "rint", "lrint", "llrint", "lround", "llround", "copysign", "nextafter"}
+    for n in list(names):
+        if not n.startswith("_"): names |= {n + "f", n + "l"}
+    return names
+
+def run(*cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+def imports(path):
+    system = platform.system()
+    if system == "Darwin":
+        return {s[1:] if s.startswith("_") else s for s in run("nm", "-u", path).split()}, set()
+    if system == "Linux":
+        out = run("nm", "-D", "--undefined-only", path)
+        symbols = {line.split()[-1].split("@")[0] for line in out.splitlines() if line.strip()}
+        needed = set(re.findall(r"\(NEEDED\).*\[(.+)\]", run("readelf", "-d", path)))
+        return symbols, needed
+    tool = shutil.which("llvm-objdump")
+    if tool:
+        out = run(tool, "-p", path)
+        dlls = set(re.findall(r"DLL Name: (\S+)", out))
+        symbols = set(re.findall(r"^\s+\d+\s+(\w+)\s*$", out, re.M))
+    else:
+        out = run("dumpbin", "/nologo", "/imports", path)
+        dlls = {l.strip() for l in out.splitlines() if l.strip().lower().endswith(".dll")} - {os.path.basename(path)}
+        symbols = set(re.findall(r"^\s+[0-9A-Fa-f]+\s+(\w+)\s*$", out, re.M))
+    return symbols, dlls
+
+def main():
+    paths = sys.argv[1:] or [library("engine", "kubb"), library("input", "gamepads")]
+    bad = forbidden()
+    failed = False
+    for path in paths:
+        symbols, dlls = imports(path)
+        # A parser that saw nothing would pass anything: every library here
+        # imports something from the C library.
+        if not symbols & {"malloc", "free", "memcpy", "memset", "strlen", "realloc", "SDL_PollEvent"}:
+            print(f"{path}: read no C library imports; the check cannot tell", file=sys.stderr)
+            failed = True
+            continue
+        found = sorted(symbols & bad)
+        math_libs = sorted(d for d in dlls if re.match(r"(libm\.so|api-ms-win-crt-math-)", d, re.I))
+        if found or math_libs:
+            print(f"{path}: imports the platform's maths: {' '.join(found + math_libs)}", file=sys.stderr)
+            failed = True
+        else:
+            print(f"{os.path.basename(path)}: {len(symbols)} imports, no platform maths")
+    sys.exit(1 if failed else 0)
+
+main()
