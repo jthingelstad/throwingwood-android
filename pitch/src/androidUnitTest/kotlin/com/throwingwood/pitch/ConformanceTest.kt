@@ -76,6 +76,60 @@ class ConformanceTest {
         for (name in gaps.keys) assertTrue(name,name in names)
     }
 
+    /** A Pitch on a stand-in socket, for the cases the recordings do not hold. */
+    private inner class Rig(hashes: List<Pair<JSONObject,String>>) {
+        val scheduler=TestCoroutineScheduler()
+        val engine=Stand(hashes)
+        val out=mutableListOf<JSONObject>()
+        val sockets=mutableListOf<Pair<Socket,WebSocketListener>>()
+        val pitch=Pitch(Transport(Endpoints.debug,Memory().also { it.put("pitch.cnfzmnpqrstu.player","bob") },"3.2.0"),
+            engine,CoroutineScope(StandardTestDispatcher(scheduler)+Job()),"cnfzmnpqrstu",false,"Lucky Larch","standard","",false)
+        init {
+            pitch.open={ _,listener -> Socket(out).also { socket ->
+                sockets+=socket to listener
+                listener.onOpen(socket,Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+            } }
+            pitch.connect(); scheduler.runCurrent()
+        }
+        fun get(frame: String) { sockets.last().let { it.second.onMessage(it.first,frame) }; scheduler.runCurrent() }
+        fun drop() { sockets.last().let { it.first.gone=true; it.second.onFailure(it.first,IOException("dropped"),null) }; scheduler.advanceTimeBy(1000); scheduler.runCurrent() }
+    }
+    private val members="""[{"id":"alice","role":"player","connected":true},{"id":"bob","role":"player","connected":true}]"""
+    private val started="""{"t":"start","m":"alice","v":1,"s":3,"n":1,"h":"h0","snap":"s0","meta":{"engine":"3.2"},"doc":{"started":true,"match":{"players":{"A":[{"id":"alice"}],"B":[{"id":"bob"}]}}}}"""
+    private fun a(x: Int)=JSONObject().put("k","throw").put("x",x)
+
+    @Test fun aReturnToTheLobbyClearsTheMatch() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        assertEquals(1,rig.pitch.n)
+        // the engine's backToLobby leaves `match` null: the lobby again, PLAY AGAIN answerable
+        rig.get("""{"t":"doc","s":4,"v":2,"doc":{"started":false,"match":null}}""")
+        assertEquals(0,rig.pitch.n)
+    }
+
+    @Test fun anUnansweredActionCountsOnceOnAResume() {
+        val rig=Rig(listOf(a(2) to "h2",a(3) to "h3"))
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        val mine=rig.out.last().getString("id")
+        rig.drop()
+        val join=rig.out.last()
+        assertEquals("join",join.getString("t"))
+        assertEquals(1,join.getInt("seq"))
+        // two actions missed behind this client's own, unanswered: both taken, no resync
+        rig.get("""{"t":"joined","s":7,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":3,"h":"h3","full":false,"hosts":["alice"],"acts":[""" +
+            """{"t":"act","m":"alice","s":5,"id":"a2","n":1,"seq":2,"a":${a(2)},"h":"h2"},{"t":"act","m":"alice","s":6,"id":"a3","n":1,"seq":3,"a":${a(3)},"h":"h3"}]}}""")
+        assertTrue(rig.out.none { it.optString("t")=="resync" })
+        assertEquals(3,rig.pitch.seq)
+        assertEquals("act",rig.out.last().getString("t"))
+        rig.get("""{"t":"ok","re":"act","id":"$mine","n":1,"seq":1,"s":4,"dup":true}""")
+        assertEquals(3,rig.pitch.seq)
+        assertEquals(emptyList<String>(),rig.pitch.outbox)
+    }
+
     private class Memory: Credentials {
         val map=mutableMapOf<String,String>()
         override fun read(key: String)=map[key]
