@@ -193,6 +193,9 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     private var joinAgain: () -> Unit = {}
     private fun resync() {
         if (resyncing) return
+        // the engine here may hold an action the pitch refused: a join before the state's
+        // rebuild asks for the whole match
+        held=false
         resyncing=true
         send(obj("t" to "resync"))
     }
@@ -382,9 +385,10 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     }
     /** Another member's action at the next seq, an unanswered own one counted as held. False when
      *  it is not the next one: the whole pitch is asked for. */
-    private fun applyAct(f: JSONObject): Boolean {
+    private fun applyAct(f: JSONObject, hosts: JSONArray?=null): Boolean {
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
-        val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to context(),"check" to true))
+        val ctx=context().also { if (hosts!=null && hosts.length()>0) it.put("host",hosts) }
+        val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to ctx,"check" to true))
         require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
         seq=f.optInt("seq"); controls(); onMove(result,f.getJSONObject("a"))
         return true
@@ -426,7 +430,9 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 rebuilding=false
                 head=m
                 held=true
-                for (act in m.items("acts")) if (!applyAct(act)) break
+                // a missed action may come from a host of before (the computer's, a side stood in for)
+                val hosts=m.optJSONArray("hosts")
+                for (act in m.items("acts")) if (!applyAct(act,hosts)) break
                 sent?.let { send(it) }
                 // the host or a seat may have changed while away, missed actions or none
                 if (!resyncing) { controls(); controlChanged() }

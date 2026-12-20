@@ -118,6 +118,31 @@ class ConformanceTest {
         assertTrue("no resume from a match never installed: $join",!join.has("n") && !join.has("seq"))
     }
 
+    @Test fun aRefusedActionThenADropAsksForTheWholeMatch() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        val mine=rig.out.last().getString("id")
+        rig.get("""{"t":"refused","id":"$mine","n":1,"seq":1,"why":"seq","head":{"n":1,"seq":1,"h":"x1"}}""")
+        rig.drop()
+        val join=rig.out.last()
+        assertEquals("join",join.getString("t"))
+        assertTrue("no resume against the refused action: $join",!join.has("n") && !join.has("seq"))
+    }
+
+    @Test fun missedActionsAreCheckedWithTheHostsOfTheMatch() {
+        val rig=Rig(listOf(a(1) to "h1"))
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.drop()
+        rig.get("""{"t":"joined","s":5,"v":1,"host":"bob","members":$members,"match":{"n":1,"seq":1,"h":"h1","full":false,"hosts":["alice","bob"],"acts":[""" +
+            """{"t":"act","m":"alice","s":4,"id":"a1","n":1,"seq":1,"a":${a(1)},"h":"h1"}]}}""")
+        assertEquals(1,rig.pitch.seq)
+        assertEquals("[\"alice\",\"bob\"]",rig.engine.lastCtx?.optJSONArray("host").toString())
+    }
+
     @Test fun nothingIsWrittenWhileAResyncIsOut() {
         val rig=Rig(emptyList())
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
@@ -171,6 +196,7 @@ class ConformanceTest {
         override val version="3.2.0"
         var hash=""
         var nextDoc: JSONObject?=null
+        var lastCtx: JSONObject?=null
         override fun call(method: String, argument: JSONObject?): JSONObject {
             val value: Any? = when (method) {
                 "pitch.announce" -> JSONObject()
@@ -182,6 +208,7 @@ class ConformanceTest {
                 "names.check" -> return JSONObject().put("allowed",true).put("names",JSONArray())
                 "applyFrom" -> {
                     val a=argument!!.getJSONObject("a")
+                    lastCtx=argument.optJSONObject("ctx")
                     hash=hashes.first { same(it.first,a) }.second
                     return JSONObject().put("ok",true)
                 }
