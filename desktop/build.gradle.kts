@@ -23,6 +23,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
     testImplementation(kotlin("test"))
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.google.zxing:core:3.5.3")
 }
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),

@@ -11,6 +11,8 @@ import androidx.compose.ui.window.*
 import com.throwingwood.app.*
 import com.throwingwood.input.*
 import com.throwingwood.pitch.Endpoints
+import com.throwingwood.pitch.SteamTickets
+import java.util.UUID
 import kotlinx.coroutines.delay
 import java.awt.Dimension
 import java.awt.event.KeyEvent
@@ -37,9 +39,26 @@ fun main(args:Array<String>) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun play(args:Array<String>) = application {
+    // A loopback-only ticket double for testing the app before the SDK is available.
+    val simulated="--local-steam" in args
     val accounts="--local-accounts" in args
-    val game=remember { Game(appData(),localPitches=Endpoints.debug.takeIf { accounts || "--local-pitches" in args },
+    val game=if(simulated) {
+        val players=remember {
+            SteamPlayers(appData(), Endpoints.debug).apply {
+                select(SteamUser("local-test", "Local player") {
+                    SteamTickets.Ticket("aa"+UUID.randomUUID().toString().replace("-","")) {}
+                })
+            }
+        }
+        DisposableEffect(players) { onDispose { players.close() } }
+        players.game ?: return@application
+    } else remember { Game(appData(),localPitches=Endpoints.debug.takeIf { accounts || "--local-pitches" in args },
         localAccounts=accounts) }
+    key(game) { GameWindow(game) }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable private fun ApplicationScope.GameWindow(game:Game) {
     val keyboard=remember { Keyboard() }
     val state=rememberWindowState(width=1280.dp,height=800.dp)
     LaunchedEffect(game.fullscreen) {
@@ -61,7 +80,7 @@ private fun play(args:Array<String>) = application {
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
             val dispatcher=KeyEventDispatcher { event ->
                 // Normal text editing on the email/code form, including letters bound to play.
-                val editing=game.page==Page.ACCOUNT && event.keyCode !in
+                val editing=game.page==Page.ACCOUNT && game.editingAccount && event.keyCode !in
                     listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
                 manager.focusedWindow===window && !editing && keyboard.dispatch(event,game::press) {
                     game.fullscreen=!game.fullscreen

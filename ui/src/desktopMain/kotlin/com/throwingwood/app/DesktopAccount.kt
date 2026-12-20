@@ -2,11 +2,11 @@ package com.throwingwood.app
 
 import androidx.compose.runtime.*
 import com.throwingwood.engine.*
-import com.throwingwood.pitch.Refusal
-import com.throwingwood.pitch.SteamAccount
+import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
+import org.json.JSONObject
 
-/** Local account page. Steam buttons require a real ticket provider. */
+/** Local account page. Both the ticket provider and rollout switch are required for QR. */
 @Composable internal fun DesktopAccount(g:Game, login:SteamAccount) {
     val scope=rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
@@ -14,7 +14,18 @@ import kotlinx.coroutines.*
     var sent by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var linkCandidate by remember { mutableStateOf<String?>(null) }
+    var pair by remember { mutableStateOf<SteamPair?>(null) }
+    var unlinked by remember { mutableStateOf(false) }
+    var choice by remember { mutableStateOf<SteamAccount.NewPlayer?>(null) }
     val busy=g.authenticating
+    val steam=g.steam
+    val canPair=steam!=null && g.enabled("steamPair")
+    fun accepted(player:JSONObject, email:Boolean=false) {
+        pair=null
+        linkCandidate=if(email)player.getString("id") else null
+        sent=false; address=""; code=""; choice=null; unlinked=false
+        g.setAccount(player)
+    }
     fun request(action:suspend ()->Unit) {
         if(g.authenticating)return
         g.authenticating=true
@@ -22,65 +33,103 @@ import kotlinx.coroutines.*
         scope.launch {
             try { action() }
             catch(e:CancellationException) { throw e }
+            catch(e:SteamAccount.NewPlayer) { choice=e; code="" }
             catch(e:Exception) {
+                val finishing=pair!=null
+                if(finishing || (e as? Refusal)?.message=="steam-linked")unlinked=false
+                pair=null
+                if(choice!=null) { choice=null; sent=false }
                 message=when((e as? Refusal)?.message) {
                     "steam-unlinked" -> "Sign in by email, then choose Link Steam."
-                    "steam-linked" -> "One of these accounts is already linked. No changes were made."
+                    "steam-linked" -> "One of these accounts is already linked. Try signing in with Steam."
                     "email-required" -> "Sign out and verify your email again to link Steam."
+                    "account-changed" -> "The player changed. Check the Steam user and sign in again."
+                    "pair-expired" -> "This request is no longer available. Start again on Steam."
                     "expired" -> "Request a new email code."
-                    else -> "Could not finish. Check the local service and try again."
+                    "slow-down" -> "Please wait before trying again."
+                    else -> if(finishing) "Couldn’t confirm the result. Sign in with Steam to check."
+                        else "Could not finish. Check your connection and try again."
                 }
             } finally { g.refreshPlayer(); g.authenticating=false }
         }
     }
     val player=g.player
+    val pending=pair
+    val create=choice
+    SideEffect { g.editingAccount=player==null && pending==null && create==null && !login.hasSession }
+    DisposableEffect(g) { onDispose { g.editingAccount=false } }
+    if(pending!=null && steam!=null) {
+        SteamPhone(pending,steam.name,busy,
+            close={ pair=null; message=it },
+            cancel={ request { pending.cancel(); pair=null; message="Request cancelled." } },
+            finish={ tag -> request {
+                check(g.enabled("steamPair"))
+                unlinked=false
+                accepted(pending.finish(tag))
+                message="Steam linked. Either sign-in now opens this player."
+            } })
+        return
+    }
     if(player!=null) {
         Heading("Account")
-        Copy(player.child("card").str("name","Signed in"))
+        Copy(listOf(player.child("card").str("name","Signed in"),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
         if(g.enabled("emotes")) Act("Locker · "+g.chips.optInt("balance")+" chips",enabled=!busy){g.push(Page.LOCKER)}
         if(g.enabled("badges")) Act("Badges",enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
-        if(login.available && linkCandidate==id) {
-            Copy("Link the current Steam user to this account to use the same player with either sign-in.")
+        if(steam!=null && linkCandidate==id && "steam" !in player.strings("linked")) {
+            Copy("Link Steam user ${steam.name.take(40)} to this player to use either sign-in.")
             Act("Link Steam",color=Gold,enabled=!busy) {
                 request {
                     login.link(id)
                     linkCandidate=null
-                    message="Steam linked. Either sign-in now opens this account."
+                    message="Steam linked. Either sign-in now opens this player."
                 }
             }
         }
         Act("Sign out",enabled=!busy) {
-            request {
-                login.signOut()
-                linkCandidate=null
-                g.setAccount(null)
-            }
+            request { login.signOut(); linkCandidate=null; g.setAccount(null) }
         }
+    } else if(login.hasSession) {
+        Heading("Account")
+        if(busy) Copy("Checking your player…")
+        else {
+            Act("Try again",color=Gold) { g.restoreLogin() }
+            Act("Sign out") { request { login.signOut() } }
+        }
+    } else if(create!=null) {
+        Heading("Create a player?")
+        Copy("No player uses this email. Already play? Go back and use your other sign-in to keep your games.")
+        Copy(create.address)
+        Act("Use another email",enabled=!busy) { choice=null; sent=false; address=""; message="" }
+        Act("Create player",enabled=!busy) { request { accepted(login.create(create),true) } }
     } else {
         Heading("Sign in")
         if(!sent) {
-            if(login.available) Act("Sign in with Steam",enabled=!busy) {
-                request { g.setAccount(login.signIn()); linkCandidate=null }
+            if(steam!=null) {
+                Copy("Steam user · "+steam.name.take(40))
+                Act(if(unlinked && canPair)"Link with phone" else "Sign in with Steam",color=Gold,enabled=!busy) {
+                    request {
+                        if(unlinked && canPair)pair=login.startPair()
+                        else try { accepted(login.signIn()) }
+                        catch(e:Refusal) {
+                            if(e.message!="steam-unlinked" || !g.enabled("steamPair"))throw e
+                            unlinked=true
+                            pair=login.startPair()
+                        }
+                    }
+                }
             }
             Copy("Use your Throwing Wood email to keep your existing player.")
             Field("Email",address) { if(!busy)address=it.take(254) }
-            Act("Send code",color=Gold,enabled=!busy && '@' in address) {
+            Act("Send code",color=if(steam==null) Gold else Paper,enabled=!busy && '@' in address) {
                 request { login.start(address); sent=true }
             }
         } else {
             Copy("Enter the six-digit code sent to $address.")
             Field("Code",code) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
             Act("Verify",color=Gold,enabled=!busy && code.length==6) {
-                request {
-                    val account=login.verify(address,code)
-                    g.setAccount(account)
-                    linkCandidate=account.getString("id")
-                    sent=false
-                    code=""
-                    address=""
-                }
+                request { accepted(login.verify(address,code),true) }
             }
             Act("Change email",enabled=!busy) { sent=false; code=""; message="" }
         }

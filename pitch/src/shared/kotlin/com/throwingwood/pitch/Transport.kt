@@ -34,12 +34,23 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         .connectionPool(ConnectionPool(5,4,TimeUnit.SECONDS)).retryOnConnectionFailure(false).build()
     private val ws = http.newBuilder().pingInterval(20,TimeUnit.SECONDS).build()
     private val monitor = Any()
+    @Volatile private var closed = false
     @Volatile private var session = vault.read("account")
     val signedIn get() = session!=null
+    /** Retire an entire desktop user. Never let a late login repopulate their vault. */
+    fun retire() {
+        synchronized(monitor) { closed=true; session=null }
+        http.dispatcher.cancelAll()
+    }
     private fun request(url: String) = Request.Builder().url(url).header("User-Agent","ThrowingWood/$version ($client)")
-    suspend fun send(path: String, method: String="GET", body: JSONObject?=null): JSONObject =
+    suspend fun send(path: String, method: String="GET", body: JSONObject?=null,
+                     expectedSteamTag: String?=null): JSONObject =
         withContext(Dispatchers.IO) {
-            val cookie = session
+            val pair = client=="desktop" && path.startsWith("account/steam/pair/")
+            val cookie = synchronized(monitor) {
+                if (closed || (pair && session!=null)) throw CancellationException("Session changed")
+                session
+            }
             val req = request(endpoints.api+"/api/"+path)
             // active: this app plays on one device at a time (API.md "The device in use")
             if (cookie!=null) req.header("Cookie",cookie).header("x-throwing-wood-tz",TimeZone.getDefault().id)
@@ -53,10 +64,12 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                     obj()
                 }
                 synchronized(monitor) {
-                    if (cookie!=session) throw CancellationException("Session changed")
+                    if (closed || cookie!=session) throw CancellationException("Session changed")
                     val name = if (endpoints.local) "tw_session" else "__Host-tw_session"
                     val new = Cookie.parseAll(res.request.url,res.headers).firstOrNull { it.name==name }
-                    val login = (path=="account/verify" || path=="account/steam") && res.isSuccessful
+                    val login = (path=="account/verify" || path=="account/steam" || path=="account/create") && res.isSuccessful
+                    if (login && expectedSteamTag!=null && result.child("account").str("tag")!=expectedSteamTag)
+                        throw Refusal(409,obj("error" to "account-changed"))
                     if (login && (new==null || new.value.isBlank() || new.expiresAt<=System.currentTimeMillis() ||
                             result.child("account").str("id").isBlank())) throw Refusal(502,obj())
                     if (login ||
@@ -71,6 +84,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
             }
         }
     fun open(code: String, listener: WebSocketListener): WebSocket {
+        check(!closed)
         require(validCode(code))
         return ws.newWebSocket(request(endpoints.socket+"/ws?pitch="+code).build(),listener)
     }
