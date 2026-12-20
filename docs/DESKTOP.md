@@ -142,8 +142,11 @@ owner-only ACL on Windows) in `guests/`, and the app says so once on
 standard error. `-Dthrowingwood.keyring=off` chooses the files; the desktop
 tests use it so that no game under test touches a player's store. The first
 run with a store moves the files of earlier builds into it and deletes
-them. A key the store refuses stays in its file and is moved on a later
-run, so a member id is never dropped.
+them. A store failure never drops or replaces a key: a value the store
+refuses waits in `<hash>.pending` and wins later, a refused deletion leaves
+`<hash>.deleted` hiding the stored value, a key the store cannot read is
+answered from memory for that run, and a member id made while the store was
+missing gives way to the stored original when it returns.
 
 ### Local guest experiment
 
