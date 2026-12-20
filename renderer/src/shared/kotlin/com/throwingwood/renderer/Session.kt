@@ -82,6 +82,9 @@ class Session(val engine: Engine) {
     /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
     var allowed: () -> Boolean = { true }
     var changed: () -> Unit = {}
+    /** Online: a watcher with actions waiting behind this one (Pitch.behind). Its playback
+     *  and the rest after it end at once; a player is never hurried. */
+    var hurry: () -> Boolean = { false }
     var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var save: (JSONObject) -> Unit = {}
     var held: (JSONObject) -> Unit = {}
@@ -297,6 +300,13 @@ class Session(val engine: Engine) {
             return
         }
         if (paused) return
+        if (mode==Mode.ONLINE && !pending && (playing || pause>0) && hurry()) {
+            // behind: the throw on screen goes to its end with no knocks, bursts or rest
+            playing=false; pause=0.0
+            playback.clear(); bursts=emptyList(); hits=emptyList()
+            refresh()
+            return
+        }
         if(playing || pause>0)playback.hits.tick(seconds)
         if (movingCamera) {
             begin("frame",obj("dt" to if(reduced) .4 else seconds,"plan" to planning))

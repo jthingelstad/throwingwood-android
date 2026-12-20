@@ -61,6 +61,20 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
     private var waiting=false
     private val inbound=ArrayDeque<JSONObject>()
     val canWrite get()=connected && !rebuilding && sent==null && !observer
+    /** Actions received and not yet shown: what a watcher is behind by. */
+    val backlog get()=inbound.count { it.str("t")=="act" }
+    private var controlsSomething=false
+    /**
+     * A watcher (the web's Game.watcher()): in a match with no side of its own and no seat it
+     * plays, the host's computer seats included. Only a watcher is hurried ([behind]).
+     */
+    val watching get()=n>0 && (observer || playingSide==null && !controlsSomething)
+    /**
+     * A watcher with actions waiting behind the one on its board (the web's
+     * Game.catchingUp()): the board skips that playback and the rest after it, so a
+     * watcher stays within the current turn. Asked each frame; false the moment it is live.
+     */
+    val behind get()=watching && backlog>0
     fun call(method: String,args: JSONObject=obj())=engine.call("pitch.$method",args).opt("value")
     private fun context()=obj("players" to match.opt("players"),"cpu" to match.opt("cpu"),"host" to host,
         "connected" to JSONArray(members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }))
@@ -220,6 +234,8 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
             controls()
             controlChanged()
         }
+        // the next action waiting behind the playback, at once rather than on the next poll
+        if (inbound.isNotEmpty() && available()) drain()
     }
     private fun controls() {
         controlsDue=false
@@ -228,6 +244,7 @@ class Pitch(private val api: Transport, private val engine: Engine, private val 
         val control=if (observer) obj("sides" to JSONArray(),"cpu" to false) else
             call("controlFor",obj("ctx" to context(),"me" to member,"need" to need)) as JSONObject
         engine.call("setControl",control)
+        controlsSomething=(control.optJSONArray("sides")?.length() ?: 0)>0 || control.optBoolean("cpu")
         shown=!observer && runCatching { permission() }.getOrDefault(false)
         engine.call("setView",obj("side" to (control.optJSONArray("sides")?.optString(0)?.takeIf { it in listOf("A","B") }?:"A"),"watch" to "tv"))
         if (!canWrite || need.str("kind")!="togo") return
