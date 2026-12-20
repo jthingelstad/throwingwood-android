@@ -73,8 +73,9 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     val playingSide:String? get()=if(observer)null else listOf("A","B").firstOrNull { side->
         match.child("players").items(side).any {it.str("id")==member && !it.optBoolean("cpu")}
     }
-    /** The match number: the lobby's match header, else the last start or head the pitch sent. */
-    val n get()=match.optInt("n").takeIf { it>0 } ?: matchN
+    /** The match number: 0 while the lobby holds no match (backToLobby sets it null), else its
+     *  header's, or the last start or head the pitch sent when the header has none. */
+    val n get()=doc.optJSONObject("match")?.let { m -> m.optInt("n").takeIf { it>0 } ?: matchN } ?: 0
     private var matchN=0
     var seq=0
         private set
@@ -167,7 +168,7 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
                 "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
                     // resume: the document version and the last action held, an unanswered own one included
-                    if (held) it.put("v",version).put("n",n).put("seq",seq+if (sent?.str("t")=="act") 1 else 0)
+                    if (held) it.put("v",version).put("n",n).put("seq",heldSeq())
                 }
             joinAgain={ socket?.send(hello().toString()) }
             socket=open(code,object: WebSocketListener(){
@@ -380,13 +381,15 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
     /** Another member's action at the next seq, an unanswered own one counted as held. False when
      *  it is not the next one: the whole pitch is asked for. */
     private fun applyAct(f: JSONObject): Boolean {
-        val pending=if (sent?.str("t")=="act") 1 else 0
-        if (f.optInt("n")!=n || f.optInt("seq")!=seq+1+pending) { resync(); return false }
+        if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
         val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to context(),"check" to true))
         require(result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h"))
         seq=f.optInt("seq"); controls(); onMove(result,f.getJSONObject("a"))
         return true
     }
+    /** The last action this client holds: the pitch's head as it has it, or its own sent action
+     *  still unanswered when that is later (it was applied here before it was sent). */
+    private fun heldSeq()=maxOf(seq,sent?.takeIf { it.str("t")=="act" }?.optInt("seq") ?: 0)
     private fun say(message: String) { status=message; update() }
     private fun rebuild() {
         require(match.str("engine").ifEmpty { start.child("meta").str("engine") }.substringBefore("+")=="3.2")
@@ -422,7 +425,8 @@ class Pitch(private val api: Transport, private val engine: Lua, private val sco
                 head=m
                 for (act in m.items("acts")) if (!applyAct(act)) break
                 sent?.let { send(it) }
-                if (!resyncing) controls()
+                // the host or a seat may have changed while away, missed actions or none
+                if (!resyncing) { controls(); controlChanged() }
             } else {
                 // the whole pitch: an action not yet answered is in its log or lost with the match
                 sent=null
