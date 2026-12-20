@@ -43,11 +43,8 @@ class WordsContractTest {
         "checked below" to setOf("rows","values","throwLine","newerNote","newerOff"),
     )
 
-    /** Rows newer than the contract vendored at `WEB`: Kubb Stacking (engine 3.3.0, Jamie
-     *  2026-12-20), whose words are the web's src/ui/lobby-words.js on its stacking change,
-     *  held meanwhile by the desktop StackingTest. Take it out when `WEB` moves to a commit
-     *  whose words.json has it; [theStackingWordsAreTheWebs] then holds the note and the line. */
-    private val newerThanContract=setOf("stacking")
+    /** Rows newer than the contract vendored at `WEB`: none while `WEB` is current. */
+    private val newerThanContract=setOf<String>()
 
     @Test fun theStackingWordsAreTheWebs() {
         if (!lobby.getJSONObject("rows").has("stacking")) return
