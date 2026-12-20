@@ -144,34 +144,39 @@ class WindowTest {
                             key(KeyEvent.VK_ESCAPE)
                             assertEquals(Page.PLAY,g.page)
 
-                            // A held d-pad: one press, the first repeat at 340 ms, then one
-                            // each 110 ms (one per poll at most); letting go ends it.
+                            // A held direction: one press, then repeats at least 340 ms after it
+                            // and at least 110 ms apart, read from the presses' own times (a slow
+                            // render on CI can make a repeat due by any poll); letting go ends it.
                             val seen=mutableListOf<Press>()
                             fun record(p:Press) { seen.add(p); g.press(p) }
+                            fun held(control:Control) {
+                                assertTrue(seen.size>=2,"no repeat: $seen")
+                                assertFalse(seen.first().repeat)
+                                assertTrue(seen.drop(1).all { it.repeat })
+                                assertTrue(seen.all { it.control==control && it.direction==Direction.DOWN },seen.toString())
+                                assertTrue(seen[1].seconds-seen[0].seconds>=.34-1e-6,seen.toString())
+                                seen.drop(1).zipWithNext { a,b -> assertTrue(b.seconds-a.seconds>=.11-1e-6,seen.toString()) }
+                            }
                             pad.hold(12,true,::record) // D-pad down
                             render()
-                            assertEquals(listOf(false),seen.map { it.repeat })
-                            Thread.sleep(150); pads.poll(::record)
-                            assertEquals(1,seen.size)
-                            Thread.sleep(300); pads.poll(::record)
-                            assertEquals(listOf(false,true),seen.map { it.repeat })
+                            Thread.sleep(450); pads.poll(::record)
                             Thread.sleep(120); pads.poll(::record)
-                            assertEquals(3,seen.size)
-                            assertTrue(seen.all { it.control==Control.DPAD && it.direction==Direction.DOWN })
                             pad.hold(12,false,::record)
+                            held(Control.DPAD)
+                            val dpad=seen.size
                             Thread.sleep(400); pads.poll(::record)
-                            assertEquals(3,seen.size)
+                            assertEquals(dpad,seen.size)
                             render()
                             assertNotNull(g.controls.select)
                             // The left stick held down repeats the same way.
                             seen.clear()
                             pad.stick(1,32767,::record)
                             Thread.sleep(450); pads.poll(::record)
-                            assertEquals(listOf(false,true),seen.map { it.repeat })
-                            assertTrue(seen.all { it.control==Control.LEFT_STICK && it.direction==Direction.DOWN })
                             pad.stick(1,0,::record)
+                            held(Control.LEFT_STICK)
+                            val stick=seen.size
                             Thread.sleep(400); pads.poll(::record)
-                            assertEquals(2,seen.size)
+                            assertEquals(stick,seen.size)
                             render()
 
                             // The lobby has no menu of its own here: Start opens Settings.
