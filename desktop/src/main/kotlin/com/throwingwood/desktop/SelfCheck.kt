@@ -1,6 +1,7 @@
 package com.throwingwood.desktop
 
 import com.throwingwood.engine.Engine
+import com.throwingwood.engine.EngineCatalog
 import com.throwingwood.engine.obj
 import com.throwingwood.input.Gamepads
 import org.json.JSONObject
@@ -18,7 +19,8 @@ internal fun selfCheck(): Int = try {
         "selfcheck.json is missing"
     }.use { it.readBytes().decodeToString() })
     val version = Engine().use { engine ->
-        check(engine.version == golden.getString("version")) {
+        // a corpus keeps its minor's version across hash-neutral patches (3.2.1's says 3.2.0)
+        check(EngineCatalog.majorMinor(engine.version) == EngineCatalog.majorMinor(golden.getString("version"))) {
             "engine ${engine.version}, fixture ${golden.getString("version")}"
         }
         // golden.matches()[1] in the fixture's drive.lua.
