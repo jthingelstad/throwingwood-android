@@ -28,18 +28,50 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {
 }
 static void restore_locale(locale_t *previous) { uselocale(*previous); }
 #define LUA_LOCALE locale_t previous __attribute__((cleanup(restore_locale))) = uselocale(engine_locale)
+#elif defined(_WIN32)
+// The CRT has no uselocale. Make this thread's locale its own for the call,
+// set it to C, then put back both the locale and the thread's mode.
+#include <locale.h>
+#include <stdio.h>
+typedef struct { int mode; char name[512]; } saved_locale;
+static saved_locale enter_c_locale(void) {
+    saved_locale s;
+    s.mode = _configthreadlocale(_ENABLE_PER_THREAD_LOCALE);
+    const char *now = setlocale(LC_ALL, NULL);
+    if (now && strlen(now) < sizeof s.name) strcpy(s.name, now); else s.name[0] = 0;
+    setlocale(LC_ALL, "C");
+    return s;
+}
+static void restore_locale(saved_locale *s) {
+    if (s->name[0]) setlocale(LC_ALL, s->name);
+    if (s->mode != -1) _configthreadlocale(s->mode);
+}
+#define LUA_LOCALE saved_locale previous __attribute__((cleanup(restore_locale))) = enter_c_locale()
 #else
 #define LUA_LOCALE ((void)0)
 #endif
 
 #define ENGINE(name) Java_com_throwingwood_engine_Engine_##name
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+static int milliseconds(lua_State *L) {
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    lua_pushnumber(L, (double)(now.QuadPart / frequency.QuadPart) * 1000.0 +
+                      (double)(now.QuadPart % frequency.QuadPart) * 1000.0 / (double)frequency.QuadPart);
+    return 1;
+}
+#else
 static int milliseconds(lua_State *L) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     lua_pushnumber(L, ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6);
     return 1;
 }
+#endif
 static int push(JNIEnv *e, lua_State *L, jbyteArray a) {
     jsize n = (*e)->GetArrayLength(e, a);
     jbyte *bytes = (*e)->GetByteArrayElements(e, a, NULL);

@@ -1,3 +1,4 @@
+import org.gradle.process.ProcessForkOptions
 plugins {
     kotlin("jvm")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -21,12 +22,20 @@ dependencies {
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
+// Windows finds a JNI library's own dependencies (SDL3.dll) on PATH, not
+// beside the library, so the native directories go on PATH there too.
+fun ProcessForkOptions.nativeLibraries() {
+    if (os != "windows") return
+    val key = environment.keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+    environment(key, libraries.asPath + File.pathSeparator + (environment[key] ?: ""))
+}
 tasks.assemble {
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
 }
 tasks.named<JavaExec>("run") {
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
     systemProperty("java.library.path", libraries.asPath)
+    nativeLibraries()
 }
 tasks.test {
     dependsOn(":input:buildVirtualPad")
@@ -37,4 +46,5 @@ tasks.test {
     systemProperty("java.library.path", libraries.asPath)
     // Games under test keep keys in their temporary folders, never in the player's store.
     systemProperty("throwingwood.keyring", "off")
+    nativeLibraries()
 }
