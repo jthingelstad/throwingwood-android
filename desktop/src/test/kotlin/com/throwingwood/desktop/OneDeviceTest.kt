@@ -104,8 +104,11 @@ class OneDeviceTest {
             until("joined") { pitch.connected }
             api.socket!!.send("""{"t":"error","code":"elsewhere"}""")
             until("let go") { pitch.elsewhere && !pitch.connected }
+            // a resync or send still due must not connect again (Codex, #23)
+            withContext(coroutineContext) { pitch.connect() }
             delay(1500)
             assertEquals(1,api.joins.size,"no reconnect")
+            assertTrue(pitch.elsewhere)
         }
     }
 }
