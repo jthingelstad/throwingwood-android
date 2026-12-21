@@ -9,23 +9,33 @@ from engine_calls import called, check, listed, sources, ROOT
 class Scan(unittest.TestCase):
     def test_each_way_a_call_reaches_the_engine(self):
         files = [
-            ("renderer/src/shared/A.kt", 'engine.call("hash"); s.aim("setTarget",obj()); begin("frame",args)'),
-            ("ui/src/androidMain/B.kt", 'r.call("optionsOf",obj()); board.call("renameStart")'),
-            ("pitch/src/shared/kotlin/com/throwingwood/pitch/Pitch.kt",
-             'fun x()=call("announce",obj()); callOn(lua,"startMatch",args); lua.call("names.roll")'),
+            ("renderer/src/shared/A.kt", 'engine.call("hash"); s.aim("setTarget",obj())'),
+            (engine_calls.SESSION, 'begin("frame",args)'),
+            ("ui/src/androidMain/B.kt", 'r.call("optionsOf",obj()); board.call("renameStart"); r.edit("joinTeam",obj())'),
+            ("ui/src/shared/C.kt", 's.aim(if(row==0)"stepArc" else "stepSide",obj("step" to 1)); prefs.edit().apply()'),
+            (engine_calls.ENGINE, 'fun call(method: String)\nversion = call("engineVersion").getString("version")'),
+            (engine_calls.PITCH, 'fun x()=call("announce",obj()); callOn(lua,"startMatch",args); lua.call("names.roll")'),
         ]
-        self.assertEqual(set(called(files)), {"hash", "setTarget", "frame", "pitch.optionsOf", "renameStart",
-                                              "pitch.announce", "pitch.startMatch", "names.roll"})
+        self.assertEqual(set(called(files)), {
+            "hash", "setTarget", "frame", "pitch.optionsOf", "renameStart", "pitch.joinTeam", "stepArc",
+            "stepSide", "engineVersion", "pitch.announce", "pitch.startMatch", "names.roll"})
+
+    def test_begin_is_sessions_alone(self):
+        self.assertEqual(called([("ui/src/shared/D.kt", 'matchEnd.begin("x",n); begin("y")')]), {})
 
     def test_a_computed_name_must_be_a_known_forwarder(self):
-        with self.assertRaisesRegex(ValueError, "computed name"):
-            called([("ui/src/shared/C.kt", "engine.call(name,obj())")])
-        called([("renderer/src/shared/kotlin/com/throwingwood/renderer/Session.kt", "        engine.call(method,args)")])
+        for rel, code in [("ui/src/shared/C.kt", "engine.call(name,obj())"), ("ui/src/shared/C.kt", "r.edit(what,obj())"),
+                          (engine_calls.ENGINE, "call(method,null)"), ("ui/src/shared/C.kt", "s.aim(next(),obj())")]:
+            with self.assertRaisesRegex(ValueError, "computed name"):
+                called([(rel, code)])
+        called([(engine_calls.SESSION, "        engine.call(method,args)"),
+                (engine_calls.PITCH, 'val next=call(method,args.put("doc",doc)); lua.call("pitch.$method",args)')])
 
     def test_the_real_sources(self):
         names = called(sources())
         for known in ("apply", "hash", "new", "frame", "setTarget", "replayStep", "pitch.optionsOf",
-                      "pitch.startMatch", "names.roll", "wood.palette"):
+                      "pitch.startMatch", "names.roll", "wood.palette", "engineVersion", "useTune", "setClient",
+                      "stepArc", "stepSide", "pitch.setOptions", "pitch.joinTeam", "pitch.backToLobby"):
             self.assertIn(known, names)
 
 
