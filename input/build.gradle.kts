@@ -10,7 +10,11 @@ kotlin {
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
         // the web's control map (contract/platforms.json `input`), read by ControlsContractTest
-        named("desktopTest").dependencies { implementation("org.json:json:20250517") }
+        // as a resource, so a sync that changes it reruns the tests
+        named("desktopTest") {
+            dependencies { implementation("org.json:json:20250517") }
+            resources.srcDir("../pitch/src/androidUnitTest/resources")
+        }
     }
 }
 
