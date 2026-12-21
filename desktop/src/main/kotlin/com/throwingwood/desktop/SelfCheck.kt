@@ -13,7 +13,8 @@ import java.security.Security
  * Loads `kubb` and plays the first golden match (m01) to its first throw, checking the
  * hashes against the vendored fixture (so musl's maths came along); loads `gamepads`,
  * which loads SDL3, and starts its gamepad subsystem; and finds SunEC, which TLS needs
- * and jdeps cannot see. Prints one line and returns the exit status.
+ * and jdeps cannot see; and finds the licenses Settings shows, beside the launcher. Prints one
+ * line and returns the exit status.
  */
 internal fun selfCheck(): Int = try {
     val fixtures = JSONObject(checkNotNull(object {}.javaClass.getResourceAsStream("/selfcheck.json")) {
@@ -45,8 +46,10 @@ internal fun selfCheck(): Int = try {
     }
     Gamepads().close()
     checkNotNull(Security.getProvider("SunEC")) { "no SunEC provider (jdk.crypto.ec): TLS would fail" }
+    val notices = checkNotNull(com.throwingwood.app.desktopNotices()) { "no licenses/ beside the launcher" }
+    check("== SDL3" in notices && "== Libraries" in notices) { "the licenses lack SDL3's or the libraries'" }
     println("self-check ok: app $desktopVersion, m01 engines $versions, " +
-        "SDL3 gamepads, SunEC; libraries from ${System.getProperty("java.library.path")}")
+        "SDL3 gamepads, SunEC, licenses; libraries from ${System.getProperty("java.library.path")}")
     0
 } catch (error: Throwable) {
     System.err.println("self-check failed: $error")

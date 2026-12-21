@@ -102,7 +102,7 @@ import kotlin.random.Random
             }
             val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
             PitchRow(scene,p.label(),line,action,open) {
-                if(action=="OPEN") open() else enter(action=="WATCH")
+                if(action==PitchList.OPEN) open() else enter(action=="WATCH")
             }
         }
         if(g.pitches.str("next")!="") Act("More",id="more"){load(g.pitches.str("next"))}

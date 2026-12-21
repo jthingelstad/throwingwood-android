@@ -16,6 +16,7 @@ class OnlineTest {
         assertEquals("WATCH",directoryAction(obj("state" to "playing", "free" to 0)))
         assertEquals("OPEN",directoryAction(obj("pin" to true, "players" to 1, "free" to 1)))
         assertEquals("OPEN",directoryAction(obj("players" to 0)))
+        assertEquals("OPEN",directoryAction(obj("house" to true, "free" to 0, "state" to "idle")))
     }
 
     @Test fun twoPlayersThrowForFirstAndReconnect() {

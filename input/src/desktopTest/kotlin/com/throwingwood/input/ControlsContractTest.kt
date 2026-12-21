@@ -91,11 +91,9 @@ class ControlsContractTest {
             assertEquals(row(3).getString(column),g.north,"$source north")
             assertEquals(row(7).getString(column),g.trigger,"$source trigger")
             assertEquals(row(4).getString(column)+" "+row(5).getString(column),g.shoulders,"$source shoulders")
-            // Known difference: the web draws the menu button as ☰ on Xbox and PlayStation;
-            // these apps name it (Start, Options). Changing what players see is a product
-            // call, reported 2026-12-21; the Switch's + agrees.
-            val web=row(9).getString(column)
-            if(source==Source.SWITCH) assertEquals(web,g.menu) else assertEquals("☰",web)
+            // The menu button as the web draws it: ☰ on Xbox and PlayStation, + on the Switch
+            // (Jamie, 2026-12-21, in place of Start and Options).
+            assertEquals(row(9).getString(column),g.menu,"$source menu")
         }
     }
 

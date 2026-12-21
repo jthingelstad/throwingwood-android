@@ -19,8 +19,7 @@ platforms.json gives it), keep this app in step with it:
 
 - `contract/platforms.json` itself: its `switches` examples hold `ReleaseSettings.social`
   (`ContractTest`), its `input` control map and menu keys hold the action table and the
-  pad glyphs (`input` `ControlsContractTest`; the one known difference, the menu button's
-  name where the web draws ☰, is listed there).
+  pad glyphs, the menu button's ☰ included (`input` `ControlsContractTest`).
   Its `input.keys`, the web's key table, holds the desktop's keyboard (`input`
   `DesktopKeysContractTest`): every key INPUTS.md lists does what it does on the web; Enter
   sends the Email and Code fields as the web's `submit` sends its forms; each web-only key the desktop lacks, and the window's own F11, is listed there with why.
@@ -167,6 +166,12 @@ parent POM) names, then the full texts of what is bundled from source (this game
 kubb-engine, Lua, musl's maths and the two fonts), then every LICENSE and NOTICE text the
 libraries' jars carry, each once. `./gradlew :app:debugThirdPartyNotices` or
 `:desktop:thirdPartyNotices` writes it alone.
+
+Settings shows it under **Open-source licenses** (`Page.NOTICES`, `NoticeList`), a plain
+list of its paragraphs: Android reads the asset (`NoticesTest` on a device); the desktop
+finds `licenses/` beside the launcher from the jars' folder in each OS's image and adds
+SDL3's (`NoticesTest`, and the packaged image's `--self-check`). A development run of the
+desktop has no notices and says where they ship.
 
 ## Visual checks
 
