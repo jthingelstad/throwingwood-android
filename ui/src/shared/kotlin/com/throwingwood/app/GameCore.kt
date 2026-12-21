@@ -211,7 +211,10 @@ abstract class GameCore(
         t.put("submitted",true)
         // with the last snapshot as `final` when it lines up and fits, so the api pays at once
         val g=SoloGame.message(t,t.str("engine").ifEmpty { engine.version },client)
-        runCatching { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
+        // the checkpoint goes only once the result is safely queued: a failed write (a full
+        // disk) keeps the match to be queued again, so the finished match is never lost
+        try { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
+        catch(e:Exception) { t.remove("submitted"); throw e }
         checkpoints.clear(); saveExists=false
         retryResults()
     }
