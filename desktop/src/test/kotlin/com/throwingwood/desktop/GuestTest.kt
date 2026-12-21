@@ -109,7 +109,7 @@ class GuestTest {
                     Game(dir.resolve("a"),local).use { one ->
                         Game(dir.resolve("b"),local).use { two ->
                             val games=listOf(one,two)
-                            one.join("abcdefgh",true)
+                            one.join("abcdefgh",make=true)
                             two.join("abcdefgh")
                             suspend fun until(label:String,predicate:()->Boolean) {
                                 repeat(1000) {

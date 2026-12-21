@@ -164,7 +164,7 @@ class TwoEnginesTest {
                                 }
                                 error(label+" "+games.joinToString { "${it.page}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}" })
                             }
-                            one.join("abcdefgh",true)
+                            one.join("abcdefgh",make=true)
                             two.join("abcdefgh")
                             until("join"){games.all {it.pitch?.canWrite==true}}
                             assertTrue(one.pitch!!.mine)

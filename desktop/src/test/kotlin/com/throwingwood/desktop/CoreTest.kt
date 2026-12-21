@@ -23,7 +23,12 @@ class CoreTest {
         override var page=Page.BOARD
         override var signed=true
         override var accountId="first"
-        override val pitch:Pitch?=null
+        override val name="Player 1"
+        var shown=mutableListOf<Page>()
+        override fun showPage(p:Page) { shown+=p; page=p }
+        override fun startAgain(r:Pitch) {}
+        var floor:String?=null
+        override fun onlineUpdate()=floor
         override val store:CatalogStore?=null
         override val api=Transport(Endpoints(site,site.replace("http","ws"),site,true),object:Credentials {
             override fun read(key:String):String?=null
@@ -208,5 +213,22 @@ class CoreTest {
                 } finally { coroutineContext.cancelChildren();g.engines.close() }
             }
         } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun theFloorAndTheSwitchKeepABuildOffline()=core { g->
+        g.join("abcdefgh")
+        assertEquals("Online play is temporarily unavailable.",g.error)
+        assertNull(g.pitch)
+        g.settings("pitches")
+        g.floor="3.3.0"
+        g.error=""
+        g.join("abcdefgh")
+        assertEquals("Update to play online.",g.error)
+        assertNull(g.pitch)
+        assertTrue(g.shown.isEmpty())
+        g.floor=null
+        assertNull(g.onlineRefusal())
+        assertFailsWith<IllegalArgumentException> { g.join("../bad") }
+        assertFalse(g.throwLocked)
     }
 }
