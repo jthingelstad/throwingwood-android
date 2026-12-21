@@ -43,10 +43,11 @@ against its own corpus; a failure is a determinism bug, never a fixture to regen
 From kubb-engine 3.3.1 each `engine.json` lists `calls`: every method `kubbCall` answers,
 with the release it arrived in. `scripts/engine_calls.py` (in CI's `changes` job, on
 every pull request) reads every call this app's main sources make and checks each is in
-every carried engine's list. The sources call the engine through `engine.call("x")` and
-Session's `aim("x")` and `begin("x")` (the session's `x`), and through a Pitch's
-`call("x")` and `callOn(lua, "x")` (`pitch.x`). A call with a computed name must be one
-of the forwarders the script knows, so a new one fails until the script reads it. An
+every carried engine's list. The sources call the engine through `engine.call("x")`,
+Engine's own `call("x")` and Session's `aim("x")` and `begin("x")` (the session's `x`),
+and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`); a name
+chosen in place counts each of its names. A name passed in as a parameter must be one of
+the forwarders the script knows, so a new one fails until the script reads it. An
 engine with no `calls` (3.3.0 and older) is skipped with a note.
 `scripts/fixtures/engine-main.json`, the engine's main at 2d16fab (3.3.1), keeps the
 check live before the app carries such an engine: when 3.3.1 or later is vendored, the

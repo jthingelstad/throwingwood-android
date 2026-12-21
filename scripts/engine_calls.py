@@ -7,10 +7,12 @@ app makes must be in each carried engine's list. An engine whose engine.json has
 `calls` (before 3.3.1) is skipped with a note. scripts/fixtures/engine-main.json, a copy
 of the engine's main, keeps the check live before the app takes such a tag.
 
-The calls are read from the main sources: `engine.call("x")` and Session's `aim("x")` and
-`begin("x")` are the session's `x`; a Pitch's `call("x")` (`r` in the lobby's screens) and
-its `callOn(lua, "x")` are `pitch.x`. A call with a computed name must be a known
-forwarder, so a new one fails until this script reads its names.
+The calls are read from the main sources (FORMS): `engine.call("x")`, Engine's own
+`call("x")`, Session's `aim("x")` and `begin("x")` are the session's `x`; a Pitch's
+`call("x")`, `callOn(lua, "x")` and `edit("x")` (and `r.call` in the lobby's screens) are
+`pitch.x`. A name chosen in place (`if (a) "stepArc" else "stepSide"`) counts each name.
+A name that is a parameter must be a known forwarder, so a new one fails until this
+script reads its callers.
 
 Usage: python3 scripts/engine_calls.py [engine.json ...]   (default: every carried engine)
 """
@@ -23,17 +25,26 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("engine", "renderer", "pitch", "ui", "app", "desktop", "input")
 MAIN = re.compile(r"/src/(main|shared|commonMain|androidMain|desktopMain)/")
 ASSETS = ROOT / "engine/src/main/assets"
+ENGINE = "engine/src/shared/kotlin/com/throwingwood/engine/Engine.kt"
+SESSION = "renderer/src/shared/kotlin/com/throwingwood/renderer/Session.kt"
+PITCH = "pitch/src/shared/kotlin/com/throwingwood/pitch/Pitch.kt"
+# Every way a name reaches the engine: (pattern before the argument list, the files it
+# applies in (None: all), the argument that names the method, the namespace).
+# A receiver group of `r` (a Pitch in the lobby's screens) reads as the pitch's call.
+FORMS = [
+    (re.compile(r'(?P<receiver>[A-Za-z_?!)\]]+)\.call\('), None, 0, ""),
+    (re.compile(r'(?<![.\w])call\('), {ENGINE}, 0, ""),
+    (re.compile(r'(?<![.\w])call\('), {PITCH}, 0, "pitch."),
+    (re.compile(r'(?<![.\w])callOn\('), {PITCH}, 1, "pitch."),
+    (re.compile(r'\.aim\('), None, 0, ""),
+    (re.compile(r'(?<![.\w])begin\('), {SESSION}, 0, ""),
+    (re.compile(r'(?<!prefs)\.edit\('), None, 0, "pitch."),
+]
+# The calls whose name is a parameter: each forwards its callers' names, read above.
 FORWARDERS = {
-    "renderer/src/shared/kotlin/com/throwingwood/renderer/Session.kt": {
-        "engine.call(method,args)",
-        'val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))',
-    },
-    "pitch/src/shared/kotlin/com/throwingwood/pitch/Pitch.kt": {
-        'private fun callOn(lua: Lua,method: String,args: JSONObject)=lua.call("pitch.$method",args).opt("value")',
-    },
+    (SESSION, "method"), (PITCH, "method"), (PITCH, '"pitch.$method"'),
 }
-LITERAL = r'"([A-Za-z.]+)"'
-COMPUTED = re.compile(r'\.call\((?!' + LITERAL + r')')
+NAME = re.compile(r'"([A-Za-z][A-Za-z.]*)"')
 
 
 def sources(root=ROOT):
@@ -44,24 +55,59 @@ def sources(root=ROOT):
                 yield rel, path.read_text()
 
 
+def arguments(text, start):
+    """The top-level arguments of the call whose list opens at text[start]."""
+    args, depth, quote, current = [], 0, False, ""
+    for i in range(start, len(text)):
+        c = text[i]
+        if quote:
+            current += c
+            if c == '"' and text[i - 1] != "\\":
+                quote = False
+            continue
+        if c == '"':
+            quote = True
+        elif c in "([{":
+            depth += 1
+            if depth == 1:
+                continue
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                return [a.strip() for a in args + [current]]
+        elif c == "," and depth == 1:
+            args.append(current)
+            current = ""
+            continue
+        current += c
+    return []
+
+
 def called(files):
     """Each engine call the sources make, with the files that make it."""
     found = {}
-    def add(name, rel):
-        found.setdefault(name, set()).add(rel)
     for rel, text in files:
-        for receiver, name in re.findall(r'([A-Za-z_?!)\]]+)\.call\(' + LITERAL, text):
-            add("pitch." + name if receiver == "r" else name, rel)
-        if rel.endswith("/pitch/Pitch.kt"):
-            for name in re.findall(r'(?<![.\w])call\(' + LITERAL, text):
-                add("pitch." + name, rel)
-            for name in re.findall(r'callOn\([^,]+,' + LITERAL, text):
-                add("pitch." + name, rel)
-        for name in re.findall(r'(?:\.aim|(?<![.\w])begin)\(' + LITERAL, text):
-            add(name, rel)
-        for line in text.splitlines():
-            if COMPUTED.search(line) and line.strip() not in FORWARDERS.get(rel, ()):
-                raise ValueError(f"{rel}: an engine call with a computed name; teach scripts/engine_calls.py its names: {line.strip()}")
+        for pattern, where, index, namespace in FORMS:
+            if where is not None and rel not in where:
+                continue
+            for m in pattern.finditer(text):
+                if text[:m.start()].rstrip().endswith("fun"):
+                    continue
+                args = arguments(text, m.end() - 1)
+                if len(args) <= index or not args[index]:
+                    continue
+                arg = args[index]
+                prefix = "pitch." if m.groupdict().get("receiver") == "r" else namespace
+                names = NAME.findall(arg)
+                literal = NAME.fullmatch(arg) is not None
+                if not names or (not literal and "$" in arg):
+                    if (rel, arg) not in FORWARDERS:
+                        line = text[:m.start()].count("\n") + 1
+                        raise ValueError(f"{rel}:{line}: an engine call with a computed name ({arg}); "
+                                         "teach scripts/engine_calls.py its names")
+                    continue
+                for name in names:
+                    found.setdefault(prefix + name, set()).add(rel)
     return found
 
 
