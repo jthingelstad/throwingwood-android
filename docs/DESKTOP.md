@@ -302,6 +302,14 @@ offline ("Online play is temporarily unavailable."), and so does a floor above
 `appStore`, which leaves nothing to update to. A build below a floor Steam can
 meet shows "Update to play online.". The `pitches` switch applies after the
 floor, as on Android. Loopback builds ignore the floor and the switch.
+`supported` is not read: a Steam build is never shut out of offline play.
+
+The web serves this block since throwingwood-web e7c02590 (2026-12-21).
+`SteamFloorTest` holds the production path to a recorded copy of
+throwingwood.com/versions.json (`desktop/src/test/resources/versions-steam.json`):
+the block's names, this build online, an older one asked to update, and the
+file without the block keeping it offline. Re-record it when the web changes the
+block.
 
 ## Verify
 
