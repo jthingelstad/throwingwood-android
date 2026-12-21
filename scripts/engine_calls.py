@@ -4,8 +4,8 @@
 Since kubb-engine 3.3.1, `engine.json` lists every method `kubbCall` answers, with the
 release it arrived in (kubb-engine docs/CLIENTS.md, "diff your wrappers"). Every call the
 app makes must be in each carried engine's list. An engine whose engine.json has no
-`calls` (before 3.3.1) is skipped with a note. scripts/fixtures/engine-main.json, a copy
-of the engine's main, keeps the check live before the app takes such a tag.
+`calls` (before 3.3.1, so the carried 3.2) is skipped with a note; the newest carried
+engine (3.3.2 and later) is checked against its own list.
 
 The calls are read from the main sources (FORMS): `engine.call("x")`, Engine's own
 `call("x")`, Session's `aim("x")` and `begin("x")` are the session's `x`; a Pitch's
@@ -140,7 +140,7 @@ def check(paths):
 
 
 if __name__ == "__main__":
-    targets = sys.argv[1:] or [*carried(), ROOT / "scripts/fixtures/engine-main.json"]
+    targets = sys.argv[1:] or list(carried())
     problems, notes = check(targets)
     print("\n".join(notes))
     if problems:

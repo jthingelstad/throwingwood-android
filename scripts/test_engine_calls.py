@@ -45,10 +45,10 @@ class Diff(unittest.TestCase):
         path.write_text(json.dumps(dict(version="9.9.9", **fields)))
         return path
 
-    def test_the_engine_mains_list_has_every_call(self):
-        fixture = json.loads((ROOT / "scripts/fixtures/engine-main.json").read_text())
-        self.assertEqual(len(listed(fixture)), 162)
-        problems, _ = check([ROOT / "scripts/fixtures/engine-main.json"])
+    def test_the_newest_carried_engine_lists_every_call(self):
+        newest = next(engine_calls.carried())
+        self.assertIsNotNone(listed(json.loads(newest.read_text())), f"{newest}: no calls (before 3.3.1)")
+        problems, _ = check([newest])
         self.assertEqual(problems, [])
 
     def test_a_missing_call_and_an_engine_without_calls(self):

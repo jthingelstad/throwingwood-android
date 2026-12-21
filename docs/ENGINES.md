@@ -48,10 +48,9 @@ Engine's own `call("x")` and Session's `aim("x")` and `begin("x")` (the session'
 and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`); a name
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
-engine with no `calls` (3.3.0 and older) is skipped with a note.
-`scripts/fixtures/engine-main.json`, the engine's main at 2d16fab (3.3.1), keeps the
-check live before the app carries such an engine: when 3.3.1 or later is vendored, the
-carried engine's own list is checked, and a call the engine dropped fails there.
+engine with no `calls` (3.3.0 and older, so the carried 3.2.1) is skipped with a note;
+the newest carried engine (3.3.2) is checked against its own list, so a call the engine
+drops fails there.
 
 ## How each match picks its engine
 
@@ -88,7 +87,7 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 3.3 and 3.2 (since Kubb Stacking, engine 3.3.0); the golden suite,
+The build carries 3.3.2 and 3.2.1 (3.3 since Kubb Stacking, engine 3.3.0); the golden suite,
 `StackingTest` and the desktop two-engine tests (`twoEngines`) play the real 3.2. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
