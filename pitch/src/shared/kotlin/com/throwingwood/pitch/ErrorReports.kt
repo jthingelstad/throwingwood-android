@@ -27,7 +27,7 @@ enum class ErrorMode { HOME, PRACTICE, SOLO, WATCH, PITCH, OBSERVE, SETTINGS, OT
 /** One report's `r`: the API's fields for an app, and no others. */
 class ErrorReport private constructor(val message: String, val stack: List<String>, val version: String?,
                                       val build: String?, val engine: String?, val mode: ErrorMode?,
-                                      val detail: JSONObject? = null) {
+                                      val detail: JSONObject? = null, val client: String = CLIENT) {
     /** What makes two reports the same error: its source, message and first frame. */
     val key get() = listOf("error", message, stack.firstOrNull().orEmpty()).joinToString("\n")
 
@@ -37,9 +37,9 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
         version?.let { r.put("version", it) }
         build?.let { r.put("build", it) }
         engine?.let { r.put("engine", it) }
-        r.put("client", CLIENT)
+        r.put("client", client)
         mode?.let { r.put("mode", it.label) }
-        r.put("os", CLIENT)
+        r.put("os", client)
         if (detail != null) {
             r.put("v", ErrorDetail.VERSION)
             for (k in listOf("context", "crumbs", "game")) detail.opt(k)?.let { r.put(k, it) }
@@ -66,7 +66,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
 
         /** The report, or null for a message that is blank once scrubbed. */
         fun make(message: String, stack: List<String>, version: String?, build: String?, engine: String?,
-                 mode: ErrorMode?, detail: JSONObject? = null): ErrorReport? {
+                 mode: ErrorMode?, detail: JSONObject? = null, client: String = CLIENT): ErrorReport? {
             val text = ErrorScrub.message(message).trim().let { it.take(it.offsetByCodePoints(0, minOf(MESSAGE_MAX, it.codePointCount(0, it.length)))) }
             if (text.isEmpty()) return null
             val frames = mutableListOf<String>()
@@ -79,7 +79,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
                 frames += f
             }
             return ErrorReport(text, frames, version?.takeIf(VERSION::matches), build?.takeIf(BUILD::matches),
-                engine?.takeIf(VERSION::matches), mode, detail)
+                engine?.takeIf(VERSION::matches), mode, detail, client)
         }
 
         /**
@@ -164,7 +164,9 @@ class ErrorReporter(
     private val build: String?,
     private val tally: ErrorTally,
     private val now: () -> Long = System::currentTimeMillis,
-    private val send: (String, JSONObject) -> Unit = ::plainPost,
+    /** The API's `client` and `os`: `android`, or `steam` once the api takes it. */
+    private val client: String = ErrorReport.CLIENT,
+    private val send: (String, JSONObject) -> Unit = { url, body -> plainPost(url, body, client) },
 ) {
     /** versions.json's `features.errorReports`, asked at each report. */
     @Volatile var isOn: () -> Boolean = { true }
@@ -189,10 +191,10 @@ class ErrorReporter(
                              version: String? = this.version, build: String? = this.build,
                              kept: JSONObject? = null): Boolean {
         if (!allowed || !runCatching { isOn() }.getOrDefault(false)) return false
-        if (ErrorReport.make(message, stack, version, build, engine, mode)?.key.let { it == null || it in sent }) return false
+        if (ErrorReport.make(message, stack, version, build, engine, mode, client = client)?.key.let { it == null || it in sent }) return false
         if (launchCount >= PER_LAUNCH) return false
         val detail = kept ?: detail?.let { runCatching { it() }.getOrNull() ?: JSONObject() }
-        val r = ErrorReport.make(message, stack, version, build, engine, mode, detail) ?: return false
+        val r = ErrorReport.make(message, stack, version, build, engine, mode, detail, client) ?: return false
         val day = utcDay(now())
         val today = if (tally.day() == day) tally.count() else 0
         if (today >= PER_DAY) return false
@@ -225,8 +227,8 @@ class ErrorReporter(
         }
 
         /** The plain POST: no cookies, no credentials, fire and forget. */
-        fun plainPost(url: String, body: JSONObject) {
-            val req = Request.Builder().url(url).header("User-Agent", "ThrowingWood (android)")
+        fun plainPost(url: String, body: JSONObject, client: String = ErrorReport.CLIENT) {
+            val req = Request.Builder().url(url).header("User-Agent", "ThrowingWood ($client)")
                 .post(body.toString().toRequestBody("application/json".toMediaType())).build()
             http.newCall(req).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {}

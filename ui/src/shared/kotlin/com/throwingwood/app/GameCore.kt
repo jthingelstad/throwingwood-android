@@ -252,30 +252,51 @@ abstract class GameCore(
         }
     }
 
+    // Being seen: the counts and the error reports
+    abstract val counts:Counts
+    abstract val reports:ErrorReporter
+    /** Where in the app the player is, for an error report's `mode`. */
+    fun errorMode()=when(page) {
+        Page.PLAY->ErrorMode.HOME
+        Page.SETTINGS->ErrorMode.SETTINGS
+        Page.LOBBY->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
+        Page.BOARD,Page.END,Page.MENU,Page.SHEET->when(session.mode) {
+            Session.Mode.PRACTICE->ErrorMode.PRACTICE
+            Session.Mode.BACKYARD->ErrorMode.SOLO
+            Session.Mode.REPLAY->ErrorMode.WATCH
+            Session.Mode.ONLINE->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
+        }
+        else->ErrorMode.OTHER
+    }
+    /** A caught error worth a report (ErrorReporter decides), and a crumb for the next one. */
+    fun report(e:Throwable) {
+        reports.report(e,session.engine.version,errorMode())
+        Crumbs.add("error",e.javaClass.simpleName)
+    }
+
     // Online play: joining and leaving a pitch (the web's backend/pitch-server/PROTOCOL.md)
     /** Replaces what is shown with [p], back to an empty history (a tab on Android). */
     protected abstract fun showPage(p:Page)
-    /** Joined [r], before it connects: the platform counts it. */
+    /** Joined [r], before it connects. */
     protected open fun joined(r:Pitch,watch:Boolean,make:Boolean) {}
     /** A new match on [r] is on the board. */
     protected open fun matchBegins(r:Pitch,watch:Boolean) {}
-    /** Something went wrong inside the pitch that the player did not cause. */
-    protected open fun pitchProblem(e:Throwable) {}
+
     /** Every change [r] reports. */
     protected open fun pitchChanged(r:Pitch) {}
     /** The host asked [r] for the next match. */
     protected abstract fun startAgain(r:Pitch)
     /**
-     * Why this build may not play online now, in the player's words, or null: an update
-     * the floor asks for ([onlineUpdate]), then the `pitches` switch.
+     * Why this build may not play online now, in the player's words, or null: the
+     * platform's floor ([online]), then the `pitches` switch.
      */
-    open fun onlineRefusal():String? = when {
-        onlineUpdate()!=null -> "Update to play online."
-        !enabled("pitches") -> "Online play is temporarily unavailable."
-        else -> null
+    open fun onlineRefusal():String? = when(online()) {
+        ReleaseSettings.Online.UPDATE -> "Update to play online."
+        ReleaseSettings.Online.OFF -> UNAVAILABLE
+        ReleaseSettings.Online.OPEN -> if(enabled("pitches")) null else UNAVAILABLE
     }
-    /** The version this build must update to before it plays online, or null. */
-    protected open fun onlineUpdate():String? = null
+    /** This build against its platform's online floor in versions.json. */
+    protected open fun online()=ReleaseSettings.Online.OPEN
     /** Back to no pitch: the pitch is left, the board is the newest engine's and empty. */
     protected fun leavePitch() {
         quietEmotes()
@@ -301,13 +322,14 @@ abstract class GameCore(
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
-        r.problem=::pitchProblem
+        r.problem=::report
         var lastMatch=0
         r.installed={
             if(lastMatch!=r.n) {
                 lastMatch=r.n
                 matchEnd.clear()
                 prize=obj()
+                if(!watch)counts.add(Counts.Event.START_ONLINE)
                 matchBegins(r,watch)
             }
             session.hurry={ pitch===r && r.behind }
@@ -328,6 +350,7 @@ abstract class GameCore(
         r.onMove={ result,action -> session.stroke.cancel(); session.remote(result,action) }
         r.startAgain={ startAgain(r) }
         r.onEmote=::showEmote
+        counts.add(when{ make->Counts.Event.CREATED; watch->Counts.Event.WATCHED; else->Counts.Event.JOINED })
         joined(r,watch,make)
         showPage(Page.LOBBY)
         r.connect()
@@ -342,6 +365,7 @@ abstract class GameCore(
     companion object {
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=2500L
+        const val UNAVAILABLE="Online play is temporarily unavailable."
     }
 }
 

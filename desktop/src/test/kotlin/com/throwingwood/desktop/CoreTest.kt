@@ -27,8 +27,10 @@ class CoreTest {
         var shown=mutableListOf<Page>()
         override fun showPage(p:Page) { shown+=p; page=p }
         override fun startAgain(r:Pitch) {}
-        var floor:String?=null
-        override fun onlineUpdate()=floor
+        var floor=ReleaseSettings.Online.OPEN
+        override fun online()=floor
+        override val counts=Counts(false,"0.0.0","Steam test")
+        override val reports=ErrorReporter(false,"http://127.0.0.1:9/api/report","0.0.0",null,FileTally(File(dir,"tally")))
         override val store:CatalogStore?=null
         override val api=Transport(Endpoints(site,site.replace("http","ws"),site,true),object:Credentials {
             override fun read(key:String):String?=null
@@ -220,15 +222,43 @@ class CoreTest {
         assertEquals("Online play is temporarily unavailable.",g.error)
         assertNull(g.pitch)
         g.settings("pitches")
-        g.floor="3.3.0"
+        g.floor=ReleaseSettings.Online.UPDATE
         g.error=""
         g.join("abcdefgh")
         assertEquals("Update to play online.",g.error)
+        g.floor=ReleaseSettings.Online.OFF
+        assertEquals(GameCore.UNAVAILABLE,g.onlineRefusal())
         assertNull(g.pitch)
         assertTrue(g.shown.isEmpty())
-        g.floor=null
+        g.floor=ReleaseSettings.Online.OPEN
         assertNull(g.onlineRefusal())
         assertFailsWith<IllegalArgumentException> { g.join("../bad") }
         assertFalse(g.throwLocked)
+    }
+
+    @Test fun theDailyCapSurvivesARestart() {
+        val dir=Files.createTempDirectory("tally").toFile()
+        try {
+            val file=File(dir,"error-tally")
+            assertNull(FileTally(file).day())
+            FileTally(file).set("2026-12-21",3)
+            assertEquals("2026-12-21",FileTally(file).day())
+            assertEquals(3,FileTally(file).count())
+            file.writeText("not json")
+            assertNull(FileTally(file).day())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun aLoopbackDesktopIsNeverProductionAndPlaysWithoutTheFloor() {
+        val dir=Files.createTempDirectory("loopback").toFile()
+        try {
+            runBlocking(Dispatchers.Main) {
+                Game(dir).use { g-> assertFalse(g.production); assertEquals(GameCore.UNAVAILABLE,g.onlineRefusal()) }
+                Game(dir,Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true)).use { g->
+                    assertFalse(g.production)
+                    assertNull(g.onlineRefusal())
+                }
+            }
+        } finally { dir.deleteRecursively() }
     }
 }

@@ -33,9 +33,9 @@ class Game(val context: Application,scope:CoroutineScope):
     val local=AndroidBuild.DEBUG || localDevice()
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
     private val sends=!local && runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isFailure
-    val counts=Counts(sends,AndroidBuild.VERSION_NAME)
+    override val counts=Counts(sends,AndroidBuild.VERSION_NAME,"Android")
     override val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),AndroidBuild.VERSION_NAME,AndroidBuild.BETA)
-    val reports=ErrorReporter(sends,api.endpoints.api+"/api/report",AndroidBuild.VERSION_NAME,
+    override val reports=ErrorReporter(sends,api.endpoints.api+"/api/report",AndroidBuild.VERSION_NAME,
         AndroidBuild.VERSION_CODE.toString(),Crashes.tally(context)).also {
         it.isOn={ feature("errorReports") }
     }
@@ -118,19 +118,6 @@ class Game(val context: Application,scope:CoroutineScope):
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
-    /** Where in the app the player is, for an error report's `mode`. */
-    fun errorMode()=when(page) {
-        Page.PLAY->ErrorMode.HOME
-        Page.SETTINGS->ErrorMode.SETTINGS
-        Page.LOBBY->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
-        Page.BOARD,Page.END,Page.MENU,Page.SHEET->when(session.mode) {
-            Session.Mode.PRACTICE->ErrorMode.PRACTICE
-            Session.Mode.BACKYARD->ErrorMode.SOLO
-            Session.Mode.REPLAY->ErrorMode.WATCH
-            Session.Mode.ONLINE->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
-        }
-        else->ErrorMode.OTHER
-    }
     /**
      * Version 2's detail for an error report made now (ErrorDetail.kt): the device's moment,
      * the crumbs, and the game on the board with every name a placeholder. Reads; calls no Lua.
@@ -259,8 +246,7 @@ class Game(val context: Application,scope:CoroutineScope):
         }
         // the type and where, never the message: it can quote what the player typed
         android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+ErrorReport.frames(e).take(3).joinToString(" "))
-        reports.report(e,session.engine.version,errorMode())
-        Crumbs.add("error",e.javaClass.simpleName)
+        report(e)
     }
     fun push(next:Page) {
         if(next in collectionPages)refreshLists()
@@ -478,17 +464,10 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     override fun showPage(p:Page)=tab(p)
     /** Only the Play build has a store to update from; a Preview is never locked out. */
-    override fun onlineUpdate()=if(context.packageName=="com.throwingwood.app")
-        ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME) else null
-    override fun joined(r:Pitch,watch:Boolean,make:Boolean) {
-        code=r.code
-        counts.add(when{make->Event.CREATED;watch->Event.WATCHED;else->Event.JOINED})
-    }
-    override fun matchBegins(r:Pitch,watch:Boolean) {
-        earnedBefore=levelKeys()
-        if(!watch)counts.add(Event.START_ONLINE)
-    }
-    override fun pitchProblem(e:Throwable) { reports.report(e,session.engine.version,errorMode()); Crumbs.add("error",e.javaClass.simpleName) }
+    override fun online()=if(context.packageName=="com.throwingwood.app" &&
+        ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME)!=null) ReleaseSettings.Online.UPDATE else ReleaseSettings.Online.OPEN
+    override fun joined(r:Pitch,watch:Boolean,make:Boolean) { code=r.code }
+    override fun matchBegins(r:Pitch,watch:Boolean) { earnedBefore=levelKeys() }
     override fun startAgain(r:Pitch)=runTask { r.start(stamp()) }
     /** The throw chosen in Settings, told to the pitch so every seat in its lobby shows it. */
     fun chooseThrow(level:String) {

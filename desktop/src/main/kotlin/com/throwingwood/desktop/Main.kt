@@ -52,7 +52,11 @@ private fun play(args:Array<String>) = application {
         }
         DisposableEffect(players) { onDispose { players.close() } }
         players.game ?: return@application
-    } else remember { Game(appData(),localPitches=Endpoints.debug.takeIf { accounts || "--local-pitches" in args },
+    } else remember { Game(appData(),site=when {
+            "--production" in args -> Endpoints.production
+            accounts || "--local-pitches" in args -> Endpoints.debug
+            else -> null
+        },
         localAccounts=accounts) }
     key(game) { GameWindow(game) }
 }

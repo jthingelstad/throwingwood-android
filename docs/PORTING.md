@@ -194,7 +194,8 @@ symbol check examines both ABIs in the packaged APK and bundle.
 Release builds on physical devices can submit only the fixed screen and
 action counts in Counts.kt. The collector, three-minute batch and daily
 in-memory random ID follow the Apple analytics rules. No player or pitch
-values are accepted. Debug, emulator and instrumentation runs disable it.
+values are accepted. Debug, emulator and instrumentation runs disable it. A desktop build counts only when pointed at production
+([Desktop](DESKTOP.md#pointed-at-production)), with its Steam platform.
 
 The same builds report the app's own errors as the Apple apps do: `POST
 /api/report` with `kind: "error"` and `client: "android"` (the web's API.md,
