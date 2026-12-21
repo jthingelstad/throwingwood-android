@@ -74,8 +74,9 @@ The image lands in `desktop/build/depot/<os>/`:
 
 Beside the launcher are `game_actions.vdf` (Steam Input's actions, see
 [STEAM.md](STEAM.md)) and `licenses/` (SDL3's zlib license, Lua's and musl's,
-which are compiled into `kubb`, the engine's and this repository's). The Java
-runtime's own notices are in its `legal/` folder.
+which are compiled into `kubb`, the engine's and this repository's, and
+`third-party-notices.txt`, every bundled library's licence and notices, docs/PORTING.md
+"Licence notices"). The Java runtime's own notices are in its `legal/` folder.
 
 * **Runtime.** jpackage from the JDK 21 toolchain links a runtime of only the
   modules the jars use, listed in `runtimeModules` in

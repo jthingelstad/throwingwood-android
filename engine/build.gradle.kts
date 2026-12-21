@@ -1,4 +1,4 @@
-plugins { id("com.android.library"); kotlin("multiplatform") }
+plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.multiplatform) }
 kotlin {
     androidTarget()
     jvm("desktop")
@@ -8,12 +8,12 @@ kotlin {
         named("desktopMain") {
             kotlin.srcDir("src/shared/kotlin")
             resources.srcDir("src/main/assets")
-            dependencies { api("org.json:json:20250517") }
+            dependencies { api(libs.json) }
         }
         named("desktopTest") {
             kotlin.srcDir("src/golden/kotlin")
             resources.srcDir("src/androidTest/assets")
-            dependencies { implementation("junit:junit:4.13.2") }
+            dependencies { implementation(libs.junit) }
         }
     }
 }
@@ -23,8 +23,8 @@ android {
     defaultConfig { minSdk = 29 }
 }
 dependencies {
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
+    testImplementation(libs.junit)
+    testImplementation(libs.json)
 }
 android {
     ndkVersion = "30.0.16248370"
@@ -46,8 +46,8 @@ android {
     }
 }
 dependencies {
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }
 android { testBuildType = providers.gradleProperty("engineTestType").getOrElse("debug") }
 

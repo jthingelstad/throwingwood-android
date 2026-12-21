@@ -1,4 +1,4 @@
-plugins { id("com.android.library"); kotlin("multiplatform") }
+plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.multiplatform) }
 kotlin {
     androidTarget()
     jvm("desktop")
@@ -8,7 +8,7 @@ kotlin {
             kotlin.srcDir("src/shared/kotlin")
             resources.srcDir("src/main/assets")
             resources.srcDir("../app/src/main/res/font")
-            dependencies { api("org.jetbrains.compose.ui:ui-desktop:1.9.1") }
+            dependencies { api(libs.compose.desktop.ui) }
         }
         commonMain.dependencies {
             implementation(project(":engine"))
@@ -22,6 +22,6 @@ android {
     defaultConfig { minSdk = 29 }
 }
 dependencies {
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
+    testImplementation(libs.junit)
+    testImplementation(libs.json)
 }

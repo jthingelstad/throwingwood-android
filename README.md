@@ -53,4 +53,5 @@ for local account and pitch services, verification, limitations and release setu
 ## License
 
 [MIT](LICENSE). The vendored engine, Lua, musl, Apple and web artwork, fonts and
-sound samples include their own notices under the modules’ source directories.
+sound samples include their own notices under the modules’ source directories. Every
+package carries `third-party-notices.txt`, the licences of everything it bundles.
