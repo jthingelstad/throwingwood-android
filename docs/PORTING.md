@@ -100,8 +100,8 @@ instrumented run) plays every n-th match from the k-th; the shards together are
 the whole corpus. CI runs them side by side to stay near five minutes
 (`scripts/ci.py`):
 
-- the JVM goldens in two shards on Linux and macOS and three on Windows;
-- the release library's goldens on the x86_64 emulator in two shards;
+- the JVM goldens in three shards on Linux and Windows and two on macOS;
+- the release library's goldens on the x86_64 emulator in three shards;
 - macOS only when the native library or the engines' own files change;
 - the app's instrumented tests only when its screens, input or app code change,
   with main's push running them after a PR that left them out, and every nightly.

@@ -9,7 +9,8 @@ import sys
 
 FULL = {"android", "desktop", "golden", "package", "distribution", "emulator", "native"}
 # The JVM goldens' shards by runner, sized for CI's five minutes (Windows is the slowest).
-SHARDS = {"ubuntu-latest": 2, "macos-latest": 2, "windows-latest": 3}
+SHARDS = {"ubuntu-latest": 3, "macos-latest": 2, "windows-latest": 3}
+DEVICE_SHARDS = 3
 # What the emulator's instrumented tests exercise: the app, its screens and their input.
 UI = re.compile(r"app/src/(main|androidTest)/|(ui|renderer)/src/(androidMain|shared|main)/|input/src/(androidMain|commonMain)/")
 
@@ -54,7 +55,7 @@ def outputs(selected):
     goldens = [dict(os=os, shard=f"{k}/{n}") for os, n in SHARDS.items()
                if "golden" in selected and (os != "macos-latest" or "native" in selected) for k in range(n)]
     device = (["ui"] if "emulator" in selected else []) + \
-        (["golden 0/2", "golden 1/2"] if "golden" in selected else [])
+        ([f"golden {k}/{DEVICE_SHARDS}" for k in range(DEVICE_SHARDS)] if "golden" in selected else [])
     return {**{key: str(key in selected).lower() for key in sorted(FULL)},
             "goldens": json.dumps(dict(include=goldens) if goldens else dict(include=[dict(os="none", shard="none")])),
             "device": json.dumps(device or ["none"])}
@@ -79,7 +80,7 @@ def tests():
     assert plan(["engine/src/shared/kotlin/Engine.kt"]) == {"android", "desktop", "golden", "emulator"}
     assert plan(["input/src/androidMain/a.kt", "ui/src/desktopMain/b.kt"]) == {"android", "desktop", "package", "emulator"}
     full = outputs(FULL)
-    assert len(json.loads(full["goldens"])["include"]) == 7 and json.loads(full["device"]) == ["ui", "golden 0/2", "golden 1/2"]
+    assert len(json.loads(full["goldens"])["include"]) == 8 and json.loads(full["device"]) == ["ui", "golden 0/3", "golden 1/3", "golden 2/3"]
     kotlin = json.loads(outputs(plan(["engine/src/shared/kotlin/Engine.kt"]))["goldens"])["include"]
     assert {g["os"] for g in kotlin} == {"ubuntu-latest", "windows-latest"}
     assert outputs({"desktop"})["device"] == '["none"]' and "none" in outputs({"desktop"})["goldens"]
