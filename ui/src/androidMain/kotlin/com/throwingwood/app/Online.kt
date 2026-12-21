@@ -140,6 +140,8 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
         else Field("Four-digit PIN (optional)",pin){pin=it.filter(Char::isDigit).take(4)}
         Act("Make pitch",id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
             g.runTask {
+                // a build below the floor or offline makes no pitch it could not enter
+                g.onlineRefusal()?.let { g.error=it; return@runTask }
                 val quick=mode=="quick"
                 val data=obj("name" to if(title.isBlank())JSONObject.NULL else title.trim(),"scene" to scene,
                     "mode" to mode.takeUnless{quick},"quick" to true.takeIf{quick},"pin" to pin.takeIf{!quick && it.isNotEmpty()},
