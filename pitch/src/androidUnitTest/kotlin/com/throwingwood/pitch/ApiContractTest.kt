@@ -1,7 +1,6 @@
 package com.throwingwood.pitch
 
 import org.json.JSONObject
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,8 +15,8 @@ class ApiContractTest {
         assertTrue(ErrorReport.CLIENT==ApiNames.ANDROID_CLIENT)
     }
 
-    /** Until the api names a Steam front its reports are `other`: this fails when it does, to move. */
-    @Test fun steamIsNotYetAFront() {
-        assertFalse(ApiNames.STEAM_CLIENT in list("fronts"))
+    /** A Steam build's reports name the api's `steam` front, as `client` and `os` (API.md "Errors"). */
+    @Test fun steamsFrontIsTheApis() {
+        assertTrue(ApiNames.STEAM_CLIENT in list("fronts"))
     }
 }

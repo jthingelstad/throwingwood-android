@@ -48,7 +48,7 @@ platforms.json gives it), keep this app in step with it:
     as the contract spells it: `Android`, and `steamPlatform()` for each OS and CPU a
     Steam build ships for.
   - `ApiContractTest`: the push device's `platform` and the error reports' `client`
-    (`ApiNames`); a Steam build's `steam` is not yet one of the api's fronts.
+    (`ApiNames`): `android`, and a Steam build's `steam`, both api fronts.
   - `NumbersContractTest`: the reconnect backoff, keep-alive and emote timings and limits
     (`Tunes`), the shared numbers this app has.
 - `backend/pitch-server/conformance/`, the pitch server's recorded exchanges.
