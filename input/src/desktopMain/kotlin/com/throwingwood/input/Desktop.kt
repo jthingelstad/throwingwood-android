@@ -30,7 +30,17 @@ class Keyboard {
         val key = event.keyCode
         if (event.id == KEY_RELEASED) down.remove(key)
         if (event.id != KEY_PRESSED || event.isMetaDown || event.isControlDown || event.isAltDown) return null
-        val control = when(key) {
+        val control = control(key) ?: return null
+        val direction = direction(key, event.isShiftDown)
+        return Press(control,Source.KEYBOARD,eventSeconds(event.`when`),direction,!down.add(key))
+    }
+
+    companion object {
+        /**
+         * The control an AWT key code presses (DesktopKeysContractTest holds these to the
+         * web's key table), or null for a key the game does not read.
+         */
+        fun control(key:Int):Control? = when(key) {
             VK_SPACE -> Control.SPACE
             VK_ENTER -> Control.ENTER
             VK_ESCAPE -> Control.ESC
@@ -44,16 +54,15 @@ class Keyboard {
             VK_Q -> Control.Q
             VK_E -> Control.E
             VK_V -> Control.V
-            else -> return null
+            else -> null
         }
-        val direction = when(key) {
+        fun direction(key:Int,shift:Boolean):Direction = when(key) {
             VK_UP,VK_W -> UP
             VK_DOWN,VK_S -> DOWN
             VK_LEFT,VK_A -> LEFT
             VK_RIGHT,VK_D -> RIGHT
-            else -> if(event.isShiftDown) BACKWARD else FORWARD
+            else -> if(shift) BACKWARD else FORWARD
         }
-        return Press(control,Source.KEYBOARD,eventSeconds(event.`when`),direction,!down.add(key))
     }
 }
 
