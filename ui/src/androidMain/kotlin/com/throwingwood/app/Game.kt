@@ -22,7 +22,14 @@ import java.util.UUID
 import kotlin.random.Random
 
 private val android.content.Context.preferences by preferencesDataStore(name="device")
-class Game(val context: Application): AndroidViewModel(context) {
+/** Ties the [Game] to the activity's ViewModel: its scope, and its end when the activity is finished. */
+class GameModel(context: Application): AndroidViewModel(context) {
+    val game=Game(context,viewModelScope)
+    override fun onCleared() { game.close() }
+}
+
+class Game(val context: Application,scope:CoroutineScope):
+    GameCore(EngineCatalog(context.assets,AndroidBuild.VERSION_NAME),scope) {
     val controls=Controls(com.throwingwood.input.Source.TOUCH)
     val local=AndroidBuild.DEBUG || localDevice()
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
@@ -35,17 +42,10 @@ class Game(val context: Application): AndroidViewModel(context) {
     }
     val files = context.noBackupFilesDir
     val art = File(files,"art").apply { mkdirs() }
-    /** Every engine this build carries (docs/ENGINES.md); each its own Lua state, an older one made when a match needs it. */
-    val engines = EngineCatalog(context.assets,AndroidBuild.VERSION_NAME)
-    /** The newest engine: new solo, practice and local matches, the lobby's reducers. */
-    val engine = engines.engine()
-    val scenes=engine.call("scenes").items("scenes")
-    val session=Session(engine)
     private var canvas:PitchCanvas?=null
     /** Made the first time the board or a preview draws, from the board's engine. */
     val drawing get()=canvas ?: PitchCanvas(session.engine).also { canvas=it }
-    /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
-    fun useEngine(e:Engine) { session.use(e); canvas?.use(e) }
+    override fun drawWith(e:Engine) { canvas?.use(e) }
     var backyard by mutableStateOf(Backyard())
     var draftName by mutableStateOf("")
     var draftMode by mutableStateOf("quick")
@@ -53,7 +53,7 @@ class Game(val context: Application): AndroidViewModel(context) {
     var draftScene by mutableStateOf("")
     private var shownPage by mutableStateOf(Page.PLAY)
     /** The page shown; each change is an error report's `screen` breadcrumb. */
-    var page:Page
+    override var page:Page
         get()=shownPage
         set(next) {
             shownPage=next
@@ -86,31 +86,21 @@ class Game(val context: Application): AndroidViewModel(context) {
     var offeredOpening=false
     val overBoard get()=Page.BOARD in pages || Page.END in pages
     private val pages=mutableListOf<Page>()
-    var error by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var revision by mutableIntStateOf(0)
     var guest by mutableStateOf(randomName())
     var sound by mutableStateOf(true)
     var haptics by mutableStateOf(true)
     var reduced by mutableStateOf(false)
     var left by mutableStateOf(false)
     var account by mutableStateOf(obj())
-    var versions by mutableStateOf(obj())
     var chips by mutableStateOf(obj())
     var badges by mutableStateOf(obj())
-    val store=CatalogStore(api,art)
-    var lists by mutableStateOf(Catalogs())
-    var emotes by mutableStateOf(obj())
     var pitches by mutableStateOf(obj())
     var games by mutableStateOf(obj())
     var detail by mutableStateOf(obj())
     var lookup by mutableStateOf(obj())
-    var pitch by mutableStateOf<Pitch?>(null)
+    override var pitch by mutableStateOf<Pitch?>(null)
+    override val store=CatalogStore(api,art)
     var prize by mutableStateOf(obj())
-    var selected by mutableStateOf(obj())
-    var bubble by mutableStateOf<Bubble?>(null)
-    /** The emote picker's page turn while it shows (Page Up and Down, LB and RB). */
-    var pickTurn:((Boolean)->Boolean)?=null
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}
@@ -118,7 +108,6 @@ class Game(val context: Application): AndroidViewModel(context) {
     private var openingLink:Uri?=null
     var pendingPitch by mutableStateOf("")
     var display by mutableStateOf(false)
-    var toast by mutableStateOf("")
     var sheet by mutableStateOf(obj())
     var loaded by mutableStateOf(false)
     private val checkpoints = Checkpoints(files)
@@ -127,16 +116,12 @@ class Game(val context: Application): AndroidViewModel(context) {
     var gifts by mutableStateOf<List<JSONObject>>(emptyList())
     var giftBalance by mutableStateOf<Int?>(null)
     private var newsAsked=false
-    val signed get() = account.has("id")
+    override val signed get() = account.has("id")
     val card get() = account.child("card")
     val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
-    fun enabled(key:String)=ReleaseSettings.social(versions,key)
-    /** versions.json's `features` switch for a riskier way in: off hides it, never stops what is under way. */
-    fun feature(key:String)=ReleaseSettings.feature(versions,key)
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
-    private var bubbleJob: Job?=null
     private val pending=mutableSetOf<String>()
     /** Where in the app the player is, for an error report's `mode`. */
     fun errorMode()=when(page) {
@@ -183,7 +168,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         Crumbs.add("screen",screenOf(page))
         reports.detail=::errorDetail
         Crashes.install(context,AndroidBuild.VERSION_NAME,AndroidBuild.VERSION_CODE.toString(),{ session.engine.version },{ errorMode() },::errorDetail)
-        if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
+        if(!local)scope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             // a player's controls held back by its own playback, and the next action waiting
             if(session.mode==Session.Mode.ONLINE && !session.busy)pitch?.playbackFinished()
@@ -205,18 +190,15 @@ class Game(val context: Application): AndroidViewModel(context) {
             }
         }
         session.save=::saveSolo
-        viewModelScope.launch {
-            val config=runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj())
-            throwsMade=config.optInt("throws")
-            guest=config.str("guest",guest)
-            sound=config.optBoolean("sound",true)
-            haptics=config.optBoolean("haptics",true)
-            reduced=config.optBoolean("reduced")
-            left=config.optBoolean("left")
-            backyard=Backyard(config.str("scene","day"),config.str("level","standard"),config.str("opening","2-4-6"),
-                config.str("raising","hand"),config.str("wind","off"),config.optBoolean("togo",true),
-                config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") },
-                stacking=config.optBoolean("stacking"))
+        scope.launch {
+            val config=Preferences.of(runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj()))
+            throwsMade=config.throws
+            guest=config.guest.ifEmpty { guest }
+            sound=config.sound
+            haptics=config.haptics
+            reduced=config.reduced
+            left=config.left
+            backyard=config.backyard
             session.reduced=reduced
             loaded=true
             persist()
@@ -250,15 +232,12 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun persist() {
-        val b=backyard
-        val data=obj("throws" to throwsMade,"guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,"reduced" to reduced,
-            "scene" to b.scene,"level" to b.level,"raising" to b.raising,"wind" to b.wind,
-            "togo" to b.togo,"stacking" to b.stacking,"opening" to b.opening,"a" to JSONArray(b.a),"b" to JSONArray(b.b))
+        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left).json()
         session.reduced=reduced
-        viewModelScope.launch { context.preferences.edit { it[configKey]=data.toString() } }
+        scope.launch { context.preferences.edit { it[configKey]=data.toString() } }
     }
     fun runTask(show:Boolean=true, work: suspend () -> Unit) {
-        viewModelScope.launch {
+        scope.launch {
             if(show) busy=true
             try { work() }
             catch(e: CancellationException) { throw e }
@@ -312,11 +291,10 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun home() {
-        botJob?.cancel()
         controls.reset()
         pitch?.leave(); pitch=null; display=false;session.abandon();useEngine(engine)
         session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
-        session.stroke.cancel(); bubble=null
+        session.stroke.cancel(); quietEmotes()
         tab(Page.PLAY)
     }
     var initialScene="day"
@@ -443,7 +421,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         val current=matchEnd.begin(r,n,owner,made) ?: return
         val still={ current() && r.paymentMade==made && owner==account.str("id") && pitch===r && r.n==n &&
             !r.elsewhere && session.mode==Session.Mode.ONLINE }
-        viewModelScope.launch {
+        scope.launch {
             val found=PitchChips.lookup(api,owner,r.code,made,n,still)
             if(!still()) return@launch
             found?.let { (paid,answer)->
@@ -589,7 +567,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         require(Transport.validCode(id))
         pitch?.leave()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
-        val r=Pitch(api,engines,viewModelScope,id,watch,name,backyard.level,pin,make)
+        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make)
         code=id; pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
@@ -628,54 +606,6 @@ class Game(val context: Application): AndroidViewModel(context) {
         tab(Page.LOBBY)
         r.connect()
     }
-    fun refreshLists() { viewModelScope.launch { lists=store.refresh() } }
-    fun showEmote(id:String,role:String="you",member:String="") {
-        if(!lists.has(id)) {
-            val r=pitch
-            val match=r?.n
-            viewModelScope.launch {
-                lists=store.refresh(id)
-                if(pitch===r && match==r?.n && lists.has(id))display(id,role,member)
-            }
-        } else {
-            display(id,role,member)
-            if(soundIndex.str("catalogRevision")!=catalog.str("catalogRevision"))refreshLists()
-        }
-    }
-    private fun display(id:String,role:String,member:String) {
-        if(known.none { it.str("id")==id }) return
-        bubbleJob?.cancel()
-        val name=pitch?.members?.objects()?.find { it.str("id")==member }?.child("me")?.str("name").orEmpty()
-        bubble=Bubble(id,role,member,name)
-        bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
-    }
-    fun sendEmote(id:String) {
-        if(signed && (id in owned || id in favorites)) {
-            react(id,pitch,::showEmote)
-            if(pitch?.let { it.watching || it.observer } != true)session.banterAnswer(id,session.viewerSide)?.let(::botEmote)
-        }
-    }
-    private var botJob: Job?=null
-    /**
-     * A bot's emote (the web's docs/EMOTES.md "Bots"): after the engine's delay, at the bot's
-     * place with its name, unless a throw is playing by then. Shown whether signed in or not;
-     * never sent or counted.
-     */
-    fun botEmote(e:JSONObject) {
-        val id=e.str("id")
-        if(id.isEmpty() || !enabled("emotes")) return
-        botJob?.cancel()
-        val asked=session.matchKey()
-        botJob=viewModelScope.launch {
-            delay(e.optLong("delay").coerceAtLeast(0))
-            if(session.matchKey()!=asked) return@launch
-            if(session.busy || page!=Page.BOARD && page!=Page.END) return@launch
-            if(!lists.has(id) || known.none { it.str("id")==id }) return@launch
-            bubbleJob?.cancel()
-            bubble=Bubble(id,session.botRole(e),"",e.str("name"))
-            bubbleJob=viewModelScope.launch { delay(2500); bubble=null }
-        }
-    }
     /**
      * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),
      * so Settings shows the Throw row locked (PitchSocial.THROW_LOCKED), free again at the end.
@@ -688,7 +618,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         backyard=backyard.copy(level=level);persist()
         pitch?.setThrow(level)
     }
-    override fun onCleared() { counts.flush();pitch?.leave();engines.close() }
+    fun close() { counts.flush();pitch?.leave();engines.close() }
 }
 
 internal val Game.accounts get() = true

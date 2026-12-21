@@ -42,7 +42,7 @@ class ReviewTest {
         }
         SystemClock.sleep(4300)
         main {
-            g=ViewModelProvider.create(activity as MainActivity)[Game::class.java]
+            g=ViewModelProvider.create(activity as MainActivity)[GameModel::class.java].game
             check(g.local && g.loaded)
             check(!g.signed && g.pitch==null)
             g.guest="Brave Birch"

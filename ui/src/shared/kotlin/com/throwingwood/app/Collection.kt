@@ -24,14 +24,14 @@ import com.throwingwood.pitch.PitchSocial
 
 internal val collectionPages=setOf(Page.LOCKER,Page.BADGES,Page.PICK,Page.EMOTE,Page.SHOP)
 data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
-val Game.catalog get()=lists.catalog
-val Game.soundIndex get()=lists.sounds
-val Game.definitions get()=lists.badges
-val Game.known get() = catalog.items("emotes")
-val Game.owned get() = emotes.strings("owned").toSet()
-val Game.favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
+val GameCore.catalog get()=lists.catalog
+val GameCore.soundIndex get()=lists.sounds
+val GameCore.definitions get()=lists.badges
+val GameCore.known get() = catalog.items("emotes")
+val GameCore.owned get() = emotes.strings("owned").toSet()
+val GameCore.favorites get()=emotes.strings("fav").ifEmpty { known.filter { it.optBoolean("defaultAvailable") }.map { it.str("id") } }
 
-fun Game.price(item:JSONObject)=emotes.child("prices").optInt(item.str("tier","flags"))
+fun GameCore.price(item:JSONObject)=emotes.child("prices").optInt(item.str("tier","flags"))
 
 suspend fun Game.saveFavorites(ids:List<String>) {
     emotes=api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(ids)))
