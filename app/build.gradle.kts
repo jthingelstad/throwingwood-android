@@ -14,11 +14,11 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         manifestPlaceholders["launcherName"] = "Throwing Wood"
         manifestPlaceholders["verifyLinks"] = "true"
         buildConfigField("boolean", "BETA", "false")
-        versionName = "3.2.0"
+        versionName = "3.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true; resValues = true }
