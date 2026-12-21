@@ -4,7 +4,6 @@ import com.throwingwood.pitch.Counts.Event
 
 import android.app.Application
 import android.net.Uri
-import android.util.AtomicFile
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,7 +34,7 @@ class Game(val context: Application,scope:CoroutineScope):
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
     private val sends=!local && runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isFailure
     val counts=Counts(sends,AndroidBuild.VERSION_NAME)
-    val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),AndroidBuild.VERSION_NAME,AndroidBuild.BETA)
+    override val api = Transport(if(local) Endpoints.debug else Endpoints.production,Vault(context),AndroidBuild.VERSION_NAME,AndroidBuild.BETA)
     val reports=ErrorReporter(sends,api.endpoints.api+"/api/report",AndroidBuild.VERSION_NAME,
         AndroidBuild.VERSION_CODE.toString(),Crashes.tally(context)).also {
         it.isOn={ feature("errorReports") }
@@ -46,7 +45,6 @@ class Game(val context: Application,scope:CoroutineScope):
     /** Made the first time the board or a preview draws, from the board's engine. */
     val drawing get()=canvas ?: PitchCanvas(session.engine).also { canvas=it }
     override fun drawWith(e:Engine) { canvas?.use(e) }
-    var backyard by mutableStateOf(Backyard())
     var draftName by mutableStateOf("")
     var draftMode by mutableStateOf("quick")
     var draftPin by mutableStateOf("")
@@ -92,15 +90,12 @@ class Game(val context: Application,scope:CoroutineScope):
     var reduced by mutableStateOf(false)
     var left by mutableStateOf(false)
     var account by mutableStateOf(obj())
-    var chips by mutableStateOf(obj())
-    var badges by mutableStateOf(obj())
     var pitches by mutableStateOf(obj())
     var games by mutableStateOf(obj())
     var detail by mutableStateOf(obj())
     var lookup by mutableStateOf(obj())
     override var pitch by mutableStateOf<Pitch?>(null)
     override val store=CatalogStore(api,art)
-    var prize by mutableStateOf(obj())
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}
@@ -110,19 +105,20 @@ class Game(val context: Application,scope:CoroutineScope):
     var display by mutableStateOf(false)
     var sheet by mutableStateOf(obj())
     var loaded by mutableStateOf(false)
-    private val checkpoints = Checkpoints(files)
-    var saveExists by mutableStateOf(checkpoints.exists)
+    override val checkpoints = Checkpoints(files)
+    override val results = ResultQueue(files,"result-")
+    override val client = "android"
     /** Gifts the api gave and this player has not seen (API.md "Gifts"), for the card over the home. */
     var gifts by mutableStateOf<List<JSONObject>>(emptyList())
     var giftBalance by mutableStateOf<Int?>(null)
     private var newsAsked=false
     override val signed get() = account.has("id")
+    override val accountId get() = account.str("id")
     val card get() = account.child("card")
     val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
-    private val pending=mutableSetOf<String>()
     /** Where in the app the player is, for an error report's `mode`. */
     fun errorMode()=when(page) {
         Page.PLAY->ErrorMode.HOME
@@ -160,8 +156,6 @@ class Game(val context: Application,scope:CoroutineScope):
         }
         return Crumbs.shared.detail(ErrorMoment.context(),extra)
     }
-    /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for [errorDetail]. */
-    @Volatile private var keptGame:Pair<String,String>?=null
     init {
         ErrorMoment.start(context)
         session.acted={ Crumbs.add("play",it) }
@@ -189,6 +183,7 @@ class Game(val context: Application,scope:CoroutineScope):
                 }
             }
         }
+        saveExists=checkpoints.exists
         session.save=::saveSolo
         scope.launch {
             val config=Preferences.of(runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj()))
@@ -235,6 +230,9 @@ class Game(val context: Application,scope:CoroutineScope):
         val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left).json()
         session.reduced=reduced
         scope.launch { context.preferences.edit { it[configKey]=data.toString() } }
+    }
+    override fun requestEnded(failure:Exception?) {
+        if (failure is Refusal && failure.status==401 && !api.signedIn) clearAccount()
     }
     fun runTask(show:Boolean=true, work: suspend () -> Unit) {
         scope.launch {
@@ -360,87 +358,16 @@ class Game(val context: Application,scope:CoroutineScope):
         session.open(Session.Mode.REPLAY,t)
         tab(Page.BOARD)
     }
-    private fun store(key:String,text:String) {
-        val file=AtomicFile(File(files,key))
-        val output=file.startWrite()
-        try { output.write(text.encodeToByteArray()); file.finishWrite(output) }
-        catch(e: Exception) { file.failWrite(output); throw e }
-    }
-    private fun read(key:String)=JSONObject(AtomicFile(File(files,key)).readFully().decodeToString())
-    private fun saveSolo(t:JSONObject) {
-        if(!t.has("uuid")) t.put("uuid",UUID.randomUUID()).put("level",backyard.level)
-            .put("owner",account.str("id"))
-        if (!t.optBoolean("done")) {
-            checkpoints.save(t); saveExists=true
-            return
-        }
-        if(t.optBoolean("submitted")) return
-        t.put("submitted",true)
-        // with the last snapshot as `final` when it lines up and fits, so the api pays at once
-        val g=SoloGame.message(t,t.str("engine").ifEmpty { engine.version })
-        val key="result-"+t.str("uuid")
-        store(key,obj("owner" to t.str("owner"),"g" to g,"at" to System.currentTimeMillis()).toString())
-        checkpoints.clear(); saveExists=false
-        retryGames()
-    }
-    private fun retryGames() {
-        val owner=account.str("id")
-        val recent=files.listFiles()?.filter { it.name.startsWith("result-") }?.sortedByDescending { it.lastModified() }.orEmpty()
-        recent.forEachIndexed { i,file ->
-            if(file.name in pending) return@forEachIndexed
-            if(i>=8 || System.currentTimeMillis()-file.lastModified()>86_400_000) { file.delete(); return@forEachIndexed }
-            if(owner.isEmpty()) return@forEachIndexed
-            val entry=read(file.name)
-            if(entry.str("owner").isEmpty()) store(file.name,entry.put("owner",owner).toString())
-            if(entry.str("owner")!=owner) return@forEachIndexed
-            pending+=file.name
-            runTask(false) {
-                try {
-                    if (account.str("id")!=owner) return@runTask
-                    val r=api.send("game","POST",obj("forAccount" to owner,"g" to entry.getJSONObject("g")))
-                    if (file.name=="result-"+session.track.str("uuid")) {
-                        prize=r.child("reward")
-                        r.str("tag").takeIf { ErrorDetail.MATCH_TAG.matches(it) }?.let { keptGame=session.track.str("uuid") to it }
-                    }
-                    file.delete(); loadRewards()
-                } finally { pending-=file.name }
-            }
-        }
-    }
-    /**
-     * A pitch match is paid when the api verifies it, after the end card is up: ask
-     * account/chips for the payment naming this pitch and match (PitchChips) and show it on
-     * the card, then load the badges, which the same verification counted. Signed in, a seat.
-     */
-    private val matchEnd=MatchEnd()
-    private fun pitchPayment(r:Pitch) {
-        if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
-        val n=r.n
-        val owner=account.str("id")
-        val made=r.paymentMade
-        val current=matchEnd.begin(r,n,owner,made) ?: return
-        val still={ current() && r.paymentMade==made && owner==account.str("id") && pitch===r && r.n==n &&
-            !r.elsewhere && session.mode==Session.Mode.ONLINE }
-        scope.launch {
-            val found=PitchChips.lookup(api,owner,r.code,made,n,still)
-            if(!still()) return@launch
-            found?.let { (paid,answer)->
-                prize=paid.put("preview",answer.optBoolean("preview"))
-                if (made==null) chips=answer
-            }
-            loadRewards()
-        }
-    }
     fun clearAccount() {
-        matchEnd.clear()
-        account=obj(); badges=obj(); chips=obj(); emotes=obj(); games=obj(); prize=obj(); pitches=obj()
+        forgetRewards()
+        account=obj(); games=obj(); pitches=obj()
         gifts=emptyList(); giftBalance=null
         api.vault.put("push",null)
     }
     fun refreshAccount() {
         refreshLists()
         if (!api.signedIn || !enabled("accounts")) return
-        runTask(false) { account=api.send("account").child("account"); retryGames(); loadRewards(); loadNews()
+        runTask(false) { account=api.send("account").child("account"); retryResults(); loadRewards(); loadNews()
             api.vault.read("claim")?.let { saved->
                 val claim=JSONObject(saved)
                 val owner=account.str("id")
@@ -451,12 +378,6 @@ class Game(val context: Application,scope:CoroutineScope):
                     loadRewards()
                 }
             } }
-    }
-    fun loadRewards() {
-        if (!signed || !enabled("badges")) return
-        runTask(false) { chips=api.send("account/chips") }
-        runTask(false) { badges=api.send("account/badges") }
-        if(enabled("emotes"))runTask(false) { emotes=api.send("account/emotes") }
     }
     /** Asks once a launch, signed in, for gifts not yet seen (it pays any that are due). A
      *  failed call shows nothing and never holds up the home. */

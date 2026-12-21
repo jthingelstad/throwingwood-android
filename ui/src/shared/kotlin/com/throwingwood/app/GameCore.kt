@@ -7,6 +7,8 @@ import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.util.UUID
 
 /**
  * The game's platform-neutral state and logic, one copy for Android and the desktop. Each
@@ -116,6 +118,133 @@ abstract class GameCore(
         }
     }
 
+    // The player's choices for solo play
+    var backyard by mutableStateOf(Backyard())
+
+    // The account and its rewards (the web's backend/api/API.md "Badges")
+    abstract val api:Transport
+    /** The signed-in account's id, or "" signed out. */
+    abstract val accountId:String
+    var chips by mutableStateOf(obj())
+    var badges by mutableStateOf(obj())
+    var prize by mutableStateOf(obj())
+    protected val matchEnd=MatchEnd()
+    private var rewardsJob:Job?=null
+    /**
+     * After every account request: [failure] is what went wrong, or null. The platform
+     * drops the account when the api no longer knows the session.
+     */
+    protected abstract fun requestEnded(failure:Exception?)
+    /** Before the rewards load (the desktop reads versions.json again then). */
+    protected open suspend fun beforeRewards() {}
+    /** True while the account this was asked for is still the one in use (the desktop's account generation). */
+    protected open fun sameAccount():()->Boolean = { true }
+    /** Signed out or another account: nothing the last one loaded stays. */
+    protected fun forgetRewards() {
+        matchEnd.clear()
+        rewardsJob?.cancel()
+        chips=obj(); badges=obj(); emotes=obj(); prize=obj()
+    }
+    private suspend fun account(work:suspend ()->Unit) {
+        var failure:Exception?=null
+        try { work() }
+        catch(e:CancellationException) { throw e }
+        catch(e:Exception) { failure=e }
+        finally { requestEnded(failure) }
+    }
+    /** The chips, badges and emotes (the emotes behind their own switch); the newest ask wins. */
+    fun loadRewards() {
+        if(!signed) return
+        rewardsJob?.cancel()
+        rewardsJob=scope.launch {
+            beforeRewards()
+            if(!enabled("badges")) return@launch
+            launch { account { chips=api.send("account/chips") } }
+            launch { account { badges=api.send("account/badges") } }
+            if(enabled("emotes"))launch { account { emotes=api.send("account/emotes") } }
+        }
+    }
+    /**
+     * A pitch match is paid when the api verifies it, after the end card is up: ask
+     * account/chips for the payment naming this pitch and match (PitchChips) and show it on
+     * the card, then load the badges, which the same verification counted. Signed in, a seat.
+     */
+    protected fun pitchPayment(r:Pitch) {
+        if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
+        val n=r.n
+        val owner=accountId
+        val made=r.paymentMade
+        val current=matchEnd.begin(r,n,owner,made) ?: return
+        val same=sameAccount()
+        val still={ current() && same() && r.paymentMade==made && owner==accountId && pitch===r && r.n==n &&
+            !r.elsewhere && session.mode==Session.Mode.ONLINE }
+        scope.launch {
+            account {
+                val found=PitchChips.lookup(api,owner,r.code,made,n,still)
+                if(!still()) return@account
+                found?.let { (paid,answer)->
+                    prize=paid.put("preview",answer.optBoolean("preview"))
+                    if (made==null) chips=answer
+                }
+                loadRewards()
+            }
+        }
+    }
+
+    // Solo matches: the kept game and the finished ones waiting for the api
+    protected abstract val checkpoints:Checkpoints
+    protected abstract val results:ResultQueue
+    /** The `client` a finished solo match names (the api's `game`). */
+    protected abstract val client:String
+    var saveExists by mutableStateOf(false)
+    /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
+    @Volatile protected var keptGame:Pair<String,String>?=null
+    private val submitting=mutableSetOf<String>()
+    /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
+    protected fun saveSolo(t:JSONObject) {
+        if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
+        if (!t.optBoolean("done")) {
+            checkpoints.save(t); saveExists=true
+            return
+        }
+        if(t.optBoolean("submitted")) return
+        t.put("submitted",true)
+        // with the last snapshot as `final` when it lines up and fits, so the api pays at once
+        val g=SoloGame.message(t,t.str("engine").ifEmpty { engine.version },client)
+        runCatching { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
+        checkpoints.clear(); saveExists=false
+        retryResults()
+    }
+    /**
+     * Sends the waiting results this account owns, newest first. A result finished signed
+     * out belongs to the first account that signs in here; others wait for their own.
+     */
+    protected fun retryResults() {
+        val owner=accountId
+        for(uuid in results.recent()) {
+            if(uuid in submitting) continue
+            if(owner.isEmpty()) continue
+            val entry=results.read(uuid) ?: continue
+            if(entry.str("owner").isEmpty()) runCatching { results.add(uuid,entry.put("owner",owner)) }
+            if(entry.str("owner")!=owner) continue
+            submitting+=uuid
+            scope.launch {
+                try {
+                    account {
+                        if(accountId!=owner) return@account
+                        val r=api.send("game","POST",obj("forAccount" to owner,"g" to entry.child("g")))
+                        results.remove(uuid)
+                        if(accountId==owner && session.mode==Session.Mode.BACKYARD && session.track.str("uuid")==uuid) {
+                            prize=r.child("reward")
+                            r.str("tag").takeIf { ErrorDetail.MATCH_TAG.matches(it) }?.let { keptGame=uuid to it }
+                        }
+                        loadRewards()
+                    }
+                } finally { submitting-=uuid }
+            }
+        }
+    }
+
     companion object {
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=2500L
@@ -156,5 +285,33 @@ data class Preferences(
             guest=config.str("guest"),sound=config.optBoolean("sound",true),reduced=config.optBoolean("reduced"),
             throws=config.optInt("throws"),haptics=config.optBoolean("haptics",true),left=config.optBoolean("left"),
             lag=config.num("lag").coerceIn(0.0,.25))
+    }
+}
+
+/**
+ * Finished solo matches waiting for the api, one atomic file each: `<prefix><uuid>` in
+ * [dir]. Only the newest eight, at most a day old, are kept.
+ */
+class ResultQueue(private val dir:File,private val prefix:String="",private val now:()->Long=System::currentTimeMillis) {
+    private fun file(uuid:String):Checkpoints {
+        require(ID.matches(uuid))
+        return Checkpoints(dir,prefix+uuid)
+    }
+    fun add(uuid:String,entry:JSONObject)=file(uuid).save(entry)
+    fun read(uuid:String):JSONObject?=runCatching { file(uuid).read() }.getOrNull()
+    fun remove(uuid:String)=file(uuid).clear()
+    /** The results to send, newest first; past the eighth or a day old, each is deleted. */
+    fun recent():List<String> {
+        val found=dir.listFiles()?.filter { it.isFile && it.name.startsWith(prefix) && ID.matches(it.name.removePrefix(prefix)) }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        return found.mapIndexedNotNull { i,f->
+            val uuid=f.name.removePrefix(prefix)
+            if(i>=KEEP || now()-f.lastModified()>DAY) { remove(uuid); null } else uuid
+        }
+    }
+    companion object {
+        private val ID=Regex("[a-f0-9-]{36}")
+        const val KEEP=8
+        const val DAY=86_400_000L
     }
 }

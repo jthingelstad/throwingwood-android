@@ -21,7 +21,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     val drawing=PitchCanvas(engine)
     override fun drawWith(e:Engine) { drawing.use(e) }
     val controls=Controls(Source.MOUSE)
-    private val checkpoints=Checkpoints(dir)
+    override val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
     private val config=Preferences.of(if(settings.exists) settings.read() else obj())
     val name=config.guest.ifBlank {
@@ -32,18 +32,15 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     var player by mutableStateOf<JSONObject?>(null)
         private set
     override val signed get()=player!=null
+    override val accountId get()=player?.str("id").orEmpty()
     val friends=localPitches!=null
     val card get()=player?.child("card") ?: obj()
-    var chips by mutableStateOf(obj())
-    var badges by mutableStateOf(obj())
-    var prize by mutableStateOf(obj())
     var sound by mutableStateOf(config.sound)
     val art by lazy { File(dir,"art").apply { mkdirs() } }
     private val catalogs by lazy { CatalogStore(api,art) }
     override val store get()=if(friends) catalogs else null
-    private val results=File(dir,"results")
-    private val submitting=mutableSetOf<String>()
-    private var rewardsJob:Job?=null
+    override val results=ResultQueue(File(dir,"results"))
+    override val client="desktop"
     private var generation=0
     private var before:Set<String>?=null
     val newBadges get()=before?.let { old-> earned().filterNot { it.key() in old } }.orEmpty()
@@ -77,14 +74,12 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         }
         Transport(local,credentials,desktopVersion,client="desktop")
     }
-    val api by transport
+    override val api by transport
     val login=if(localAccounts)SteamAccount(api,steam?.tickets) else null
     var authenticating by mutableStateOf(false)
     var editingAccount=false
     private var making:Job?=null
     fun replayBot():String?=null
-    var backyard by mutableStateOf(config.backyard)
-    var saveExists by mutableStateOf(checkpoints.exists)
     var correction by mutableDoubleStateOf(config.lag)
     var reduced by mutableStateOf(config.reduced)
     var fullscreen by mutableStateOf(false)
@@ -107,24 +102,12 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             session.banter()?.let(::botEmote)
             if(session.kind=="over" && !session.busy && page==Page.BOARD) {
                 page=Page.END
-                pitch?.let { payment(it) }
+                pitch?.let { pitchPayment(it) }
             }
         }
-        session.save={ track ->
-            if(!track.has("uuid")) track.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level)
-                .put("owner",player?.str("id").orEmpty()).put("bot",backyard.b.first())
-            if(track.optBoolean("done")) {
-                val owner=track.str("owner")
-                if(accounts && owner.isNotBlank() && !track.optBoolean("submitted") && track.str("uuid").matches(Regex("[a-f0-9-]{36}"))) {
-                    track.put("submitted",true)
-                    Checkpoints(results,track.str("uuid")).save(obj("owner" to owner,
-                        "g" to SoloGame.message(track,track.str("engine").ifEmpty { engine.version },"desktop")))
-                    retryResults()
-                }
-                checkpoints.clear()
-            } else checkpoints.save(track)
-            saveExists=checkpoints.exists
-        }
+        backyard=config.backyard
+        saveExists=checkpoints.exists
+        session.save=::saveSolo
         persist()
         if (steam!=null && login!=null) {
             scope.launch {
@@ -265,11 +248,10 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
 
     fun setAccount(account:JSONObject?) {
         if(retired)return
-        matchEnd.clear()
         generation++
-        rewardsJob?.cancel()
+        forgetRewards()
         player=account
-        chips=obj();badges=obj();emotes=obj();selected=obj();prize=obj();before=null
+        selected=obj();before=null
         toast="";busy=false
         if(!signed) {
             if(page in collectionPages)home()
@@ -292,71 +274,14 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             }
         }
     }
-    private fun loadRewards() {
-        if(!signed)return
-        rewardsJob?.cancel()
-        rewardsJob=scope.launch {
-            val settings=withContext(Dispatchers.IO) {
-                runCatching { JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText()) }.getOrNull()
-            }
-            if(settings!=null)versions=settings
-            if(!enabled("badges"))return@launch
-            suspend fun fetch(key:String,apply:(JSONObject)->Unit) {
-                try { apply(api.send("account/$key")) }
-                catch(e:CancellationException) { throw e }
-                catch(_:Exception) { refreshPlayer() }
-            }
-            launch { fetch("chips"){chips=it} }
-            launch { fetch("badges"){badges=it} }
-            if(enabled("emotes"))launch { fetch("emotes"){emotes=it} }
+    override suspend fun beforeRewards() {
+        val settings=withContext(Dispatchers.IO) {
+            runCatching { JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText()) }.getOrNull()
         }
+        if(settings!=null)versions=settings
     }
-
-    /** A saved game and a queued result both belong to the original player. */
-    private fun retryResults() {
-        val owner=player?.str("id") ?: return
-        results.listFiles()?.filter { it.isFile && it.name.matches(Regex("[a-f0-9-]{36}")) }
-            ?.sortedByDescending { it.lastModified() }?.forEachIndexed { i,file->
-                if(file.name in submitting)return@forEachIndexed
-                if(i>=8 || System.currentTimeMillis()-file.lastModified()>86_400_000) {
-                    file.delete();return@forEachIndexed
-                }
-                val entry=runCatching { Checkpoints(results,file.name).read() }.getOrNull() ?: return@forEachIndexed
-                if(entry.str("owner")!=owner)return@forEachIndexed
-                submitting+=file.name
-                runTask(false) {
-                    try {
-                        val result=api.send("game","POST",obj("forAccount" to owner,"g" to entry.child("g")))
-                        file.delete()
-                        if(player?.str("id")==owner) {
-                            if(session.mode==Session.Mode.BACKYARD && session.track.str("uuid")==file.name)
-                                prize=result.child("reward")
-                            loadRewards()
-                        }
-                    } finally { submitting-=file.name }
-                }
-            }
-    }
-    private val matchEnd=MatchEnd()
-    private fun payment(r:Pitch) {
-        if(!signed || !enabled("badges") || r.observer || r.playingSide==null)return
-        val number=r.n
-        val started=generation
-        val owner=player?.str("id").orEmpty()
-        val made=r.paymentMade
-        val current=matchEnd.begin(r,number,owner,made) ?: return
-        val still={ current() && r.paymentMade==made && started==generation && r===pitch && r.n==number && !r.elsewhere }
-        runTask(false) {
-            val found=PitchChips.lookup(api,owner,r.code,made,number,still)
-            if(still()) {
-                found?.let { (paid,answer)->
-                    prize=paid.put("preview",answer.optBoolean("preview"))
-                    if (made==null) chips=answer
-                }
-                loadRewards()
-            }
-        }
-    }
+    override fun requestEnded(failure:Exception?)=refreshPlayer()
+    override fun sameAccount():()->Boolean { val started=generation; return { started==generation } }
     fun refreshPlayer() {
         if(login?.hasSession==false && signed)setAccount(null)
     }
@@ -406,7 +331,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             stack.clear()
             page=if(session.kind=="over")Page.END else Page.BOARD
-            if(page==Page.END)payment(r)
+            if(page==Page.END)pitchPayment(r)
         }
         r.controlChanged={
             if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {

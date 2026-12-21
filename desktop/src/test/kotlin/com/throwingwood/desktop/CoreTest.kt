@@ -7,24 +7,43 @@ import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.json.JSONArray
+import org.json.JSONObject
+import okhttp3.mockwebserver.*
+import java.io.File
+import java.net.InetAddress
+import java.nio.file.Files
+import java.util.UUID
 import kotlin.test.*
 
 /** The shared game core (ui/src/shared GameCore.kt) on its own: what Android and the desktop both run. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CoreTest {
-    private class Core(scope:CoroutineScope):GameCore(EngineCatalog(),scope) {
+    private class Core(scope:CoroutineScope,dir:File,site:String="http://127.0.0.1:9"):GameCore(EngineCatalog(),scope) {
         override fun drawWith(e:Engine) {}
         override var page=Page.BOARD
         override var signed=true
+        override var accountId="first"
         override val pitch:Pitch?=null
         override val store:CatalogStore?=null
+        override val api=Transport(Endpoints(site,site.replace("http","ws"),site,true),object:Credentials {
+            override fun read(key:String):String?=null
+            override fun put(key:String,value:String?) {}
+        },"0.0.0",client="desktop")
+        override val checkpoints=Checkpoints(dir)
+        public override val results=ResultQueue(dir,"result-")
+        override val client="desktop"
+        val failures=mutableListOf<Exception?>()
+        override fun requestEnded(failure:Exception?) { failures+=failure }
+        init { session.save=::saveSolo }
+        fun retry()=retryResults()
         fun settings(vararg on:String) { versions=obj("schema" to 1,"social" to obj(*on.map { it to true }.toTypedArray())) }
     }
     private fun catalog(vararg ids:String)=Catalogs(obj("catalogRevision" to "r","emotes" to JSONArray(ids.mapIndexed { i,id->
         obj("id" to id,"defaultAvailable" to (i<8),"name" to id) })),obj("catalogRevision" to "r"))
     private fun core(test:suspend TestScope.(Core)->Unit)=runTest {
-        val core=Core(this)
-        try { test(core) } finally { core.engines.close() }
+        val dir=Files.createTempDirectory("core").toFile()
+        val core=Core(this,dir)
+        try { test(core) } finally { core.engines.close();dir.deleteRecursively() }
     }
     private val wave=obj("id" to "wave-1","name" to "Beginner","side" to "B","delay" to 400)
 
@@ -103,5 +122,68 @@ class CoreTest {
         assertEquals(chosen,Preferences.of(chosen.json()))
         assertEquals(.25,Preferences.of(obj("lag" to 3)).lag)
         assertEquals(0.0,Preferences.of(obj("lag" to -1)).lag)
+    }
+
+    @Test fun theQueueKeepsTheNewestEightForADay() {
+        val dir=Files.createTempDirectory("queue").toFile()
+        try {
+            var now=10*ResultQueue.DAY
+            val queue=ResultQueue(dir,"result-") { now }
+            val ids=List(10) { UUID.randomUUID().toString() }
+            ids.forEachIndexed { i,id-> queue.add(id,obj("n" to i)); File(dir,"result-$id").setLastModified(now-ResultQueue.DAY+1000L*i) }
+            File(dir,"result-not-a-uuid").writeText("{}")
+            File(dir,"backyard").writeText("{}")
+            assertFailsWith<IllegalArgumentException> { queue.add("../x",obj()) }
+            assertEquals(ids.takeLast(8).reversed(),queue.recent())
+            assertFalse(File(dir,"result-"+ids[0]).exists())
+            assertTrue(File(dir,"backyard").exists() && File(dir,"result-not-a-uuid").exists())
+            assertEquals(9,queue.read(ids[9])?.optInt("n"))
+            now+=2001
+            assertEquals(ids.takeLast(7).reversed(),queue.recent(),"a day old")
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun aResultFinishedSignedOutGoesToTheFirstAccount() {
+        val dir=Files.createTempDirectory("results").toFile()
+        val sent=mutableListOf<JSONObject>()
+        val server=MockWebServer().apply {
+            dispatcher=object:Dispatcher() {
+                override fun dispatch(request:RecordedRequest)=when(request.path) {
+                    "/api/game" -> { sent+=JSONObject(request.body.readUtf8())
+                        MockResponse().setBody(obj("reward" to obj("amount" to 4),"tag" to "ABCD2345").toString()) }
+                    else -> MockResponse().setResponseCode(401).setBody("{}")
+                }
+            }
+            start(InetAddress.getByName("127.0.0.1"),0)
+        }
+        try {
+            runBlocking {
+                val g=Core(this,dir,"http://127.0.0.1:${server.port}")
+                try {
+                    g.signed=false;g.accountId=""
+                    g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",12))
+                    assertTrue(g.saveExists)
+                    g.session.act(obj("type" to "resign","side" to "A"))
+                    assertFalse(g.saveExists)
+                    val uuid=g.session.track.str("uuid")
+                    assertEquals("",g.results.read(uuid)?.str("owner"))
+                    g.signed=true;g.accountId="first"
+                    g.retry()
+                    withTimeout(8000) { while(g.prize.optInt("amount")!=4)delay(10) }
+                    assertEquals("first",sent.single().str("forAccount"))
+                    assertEquals("desktop",sent.single().child("g").str("client"))
+                    assertNull(g.results.read(uuid))
+                    // a match already submitted is never queued twice
+                    g.session.track.put("done",true)
+                    g.session.save(g.session.track)
+                    assertTrue(g.results.recent().isEmpty())
+                    // the rewards ask fails: the platform hears of it
+                    g.settings("badges")
+                    g.loadRewards()
+                    withTimeout(8000) { while(g.failures.none { it is Refusal })delay(10) }
+                    assertEquals(401,(g.failures.first { it is Refusal } as Refusal).status)
+                } finally { coroutineContext.cancelChildren();g.engines.close() }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
     }
 }
