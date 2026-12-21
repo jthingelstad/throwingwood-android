@@ -26,7 +26,8 @@ android {
     // release key: Preview and Play come out of Gradle unsigned (docs/PREVIEW.md).
     signingConfigs.getByName("debug") {
         storeFile = file(providers.of(DebugKeystore::class) {
-            parameters.path.set(providers.gradleProperty("debugKeystore")
+            // a relative -PdebugKeystore is the project root's, as Gradle's own paths are
+            parameters.path.set(providers.gradleProperty("debugKeystore").map { rootProject.file(it).path }
                 .orElse(System.getProperty("user.home") + "/.android/throwingwood-debug.keystore"))
         }.get())
         storePassword = DebugKeystore.PASSWORD

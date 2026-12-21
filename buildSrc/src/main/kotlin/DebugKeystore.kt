@@ -18,7 +18,7 @@ abstract class DebugKeystore : ValueSource<String, DebugKeystore.Parameters> {
     @get:Inject abstract val exec: ExecOperations
 
     override fun obtain(): String {
-        val store = File(parameters.path.get())
+        val store = File(parameters.path.get()).absoluteFile
         if (!store.isFile) {
             store.parentFile.mkdirs()
             val keytool = File(System.getProperty("java.home"), "bin/keytool" + if (File.separatorChar == '\\') ".exe" else "")
