@@ -7,11 +7,16 @@ fun engineResources(root: String): EngineFiles = { path ->
     checkNotNull(Engine::class.java.getResourceAsStream("/$root/$path")) { "$root/$path" }.use { it.readBytes() }
 }
 
+val desktopVersion: String by lazy {
+    checkNotNull(Engine::class.java.getResourceAsStream("/throwingwood-version.txt"))
+        .bufferedReader().use { it.readText().trim() }.also { check(it.isNotBlank()) }
+}
+
 /** The newest engine alone, from the jar's resources. */
-fun Engine() = Engine("desktop 3.2.0", engineResources("Engine"))
+fun Engine() = Engine("desktop $desktopVersion", engineResources("Engine"))
 
 /** Every engine the build carries: `Engine/`, and `Engines/<mm>/` for each one [Supported.older] names. */
-fun EngineCatalog(client: String = "desktop 3.2.0") =
+fun EngineCatalog(client: String = "desktop $desktopVersion") =
     EngineCatalog(client, engineResources("Engine"), Supported.older.associateWith { engineResources("Engines/$it") })
 
 /**

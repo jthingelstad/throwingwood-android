@@ -70,3 +70,17 @@ tasks.named<Test>("desktopTest") {
     inputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
     systemProperty("java.library.path", nativeDir)
 }
+
+// Embed Android's app version in the desktop library for the UI, transport and Lua.
+val desktopVersion = rootProject.extra["desktopVersion"] as String
+val versionResource = tasks.register("versionResource") {
+    val dir = layout.buildDirectory.dir("generated/desktopVersion")
+    inputs.property("version", desktopVersion)
+    outputs.dir(dir)
+    doLast {
+        val file = dir.get().file("throwingwood-version.txt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(desktopVersion)
+    }
+}
+kotlin.sourceSets.named("desktopMain") { resources.srcDir(versionResource) }

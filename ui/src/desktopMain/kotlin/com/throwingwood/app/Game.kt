@@ -89,7 +89,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
                 }
             }
         }
-        Transport(local,credentials,engine.version,client="desktop")
+        Transport(local,credentials,desktopVersion,client="desktop")
     }
     val api by transport
     val login=if(localAccounts)SteamAccount(api,steam?.tickets) else null
@@ -290,6 +290,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
 
     fun setAccount(account:JSONObject?) {
         if(retired)return
+        matchEnd.clear()
         generation++
         rewardsJob?.cancel()
         player=account
@@ -365,11 +366,13 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
                 }
             }
     }
+    private val matchEnd=MatchEnd()
     private fun payment(r:Pitch) {
         if(!signed || !enabled("badges") || r.observer || r.playingSide==null)return
         val number=r.n
         val started=generation
-        val still={ started==generation && r===pitch && r.n==number }
+        val current=matchEnd.begin(r,number,player?.str("id").orEmpty()) ?: return
+        val still={ current() && started==generation && r===pitch && r.n==number && !r.elsewhere }
         runTask(false) {
             val found=PitchChips.payment({ if(api.signedIn)api.send("account/chips") else null },r.code,number,still)
             if(still()) {
@@ -440,13 +443,24 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         r.update={
+            if(pitch===r && r.elsewhere && page!=Page.LOBBY) {
+                session.abandon()
+                stack.clear()
+                page=Page.LOBBY
+                matchEnd.clear()
+            }
             refreshPlayer()
             if(r.connected && r.n==0 && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END))page=Page.LOBBY
             revision++
         }
         r.onEmote=::showEmote
+        var installedNumber=0
         r.installed={
-            begin()
+            if(installedNumber!=r.n) {
+                installedNumber=r.n
+                matchEnd.clear()
+                begin()
+            }
             session.hurry={pitch===r && r.behind}
             session.gate=r::permission
             session.allowed={r.canWrite && r.shown}
@@ -474,6 +488,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         if(retired)return
         retired=true
         active=false
+        matchEnd.clear()
         generation++
         pitch?.leave()
         scope.cancel()

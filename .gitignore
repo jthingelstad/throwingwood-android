@@ -28,3 +28,5 @@ play-service-account*.json
 .kotlin/
 **/google-services.json
 firebase.local.properties
+
+scripts/__pycache__/

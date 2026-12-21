@@ -12,6 +12,7 @@ case ${1:-} in
   *) usage ;;
 esac
 apk=$2
+python3 "$(dirname "$0")/engine_inventory.py" "$apk"
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 info=$("$tools/aapt2" dump badging "$apk")
 grep -Fq "package: name='$id' " <<<"$info" || fail "Wrong package for $1"

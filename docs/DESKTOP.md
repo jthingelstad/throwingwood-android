@@ -103,8 +103,9 @@ scripts/check-app-image
 ```
 
 It runs the image's own launcher with `--self-check`, which opens no window:
-it loads both native libraries, plays the first golden match to its first
-throw and checks both hashes against the vendored fixture, starts SDL3's
+it loads both native libraries, plays the first golden match on each
+carried engine to its first throw, checks both hashes against that minor’s
+vendored fixture, starts SDL3's
 gamepads, finds SunEC, prints one line and exits 0. Then it runs
 `scripts/check-desktop-native` on the libraries as packaged. The **package**
 job in CI builds the image on macOS, Linux and Windows with SDL 3.2.22
@@ -328,3 +329,12 @@ Wood Test* service. See `desktop/build/review/` for
 * The Linux image is built on Ubuntu 24.04, newer than the Steam Linux
   Runtime the Deck runs games in; build it inside the Steam Runtime's SDK
   container (sniper) before it ships there.
+
+
+### Engine inventory
+
+The desktop app version comes from Android’s versionName. Each match records
+its own engine. Before writing an artifact receipt, scripts/artifact.py compares
+the exact set of packaged Lua files, manifests and licenses against the vendor
+inventory. The receipt includes every engine tag and manifest digest. The same
+check runs on Android APK and AAB files.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Make a receipt for one tested release input. Never signs, uploads or publishes."""
 import hashlib
+from engine_inventory import inspect
 import json
 from pathlib import Path
 import re
@@ -22,7 +23,7 @@ def receipt(channel, path):
     with path.open("rb") as f:
         for block in iter(lambda: f.read(1024*1024), b""):
             h.update(block)
-    return dict(schema=1, channel=channel, file=path.name, sha256=h.hexdigest(),
+    return dict(schema=1, engines=inspect(path), channel=channel, file=path.name, sha256=h.hexdigest(),
                 commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                 version=re.search(r'versionName = "([^"]+)"', app)[1],
                 versionCode=int(re.search(r'versionCode = (\d+)', app)[1]) if not channel.startswith("steam") else None,

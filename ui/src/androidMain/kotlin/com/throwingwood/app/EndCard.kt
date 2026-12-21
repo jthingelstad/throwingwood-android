@@ -73,7 +73,8 @@ fun EndCard(g:Game) {
                     }
                     Text(endSentence(need,::name),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp)
                 }
-                if (g.prize.has("amount")) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),
+                if (g.prize.has("amount") &&
+            com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.chips.optBoolean("preview"))) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),
                     gap,Alignment.CenterVertically) {
                     val amount = g.prize.optInt("amount")
                     Art("chip.png",Modifier.size(40.dp))

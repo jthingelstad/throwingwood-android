@@ -1,6 +1,7 @@
 package com.throwingwood.pitch
 
 import com.throwingwood.engine.Lua
+import com.throwingwood.engine.objects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -49,13 +50,6 @@ internal fun same(a: Any?, b: Any?): Boolean = when {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConformanceTest {
-    /** Scenarios this client does not replay yet, and why. Each must still fail, so a fix
-     *  shows here and leaves the list. */
-    private val gaps=mapOf(
-        "throw-locked" to "START is built by the engine's pitch layer here (Pitch.start, with the match header " +
-            "and meta of its own), and `me` has no `ready`: READY is the web's alone (Jamie, 2026-12-15)",
-    )
-
     private val names=javaClass.getResource("/conformance")!!.let { java.io.File(it.toURI()) }
         .list()!!.filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }.sorted()
 
@@ -63,17 +57,9 @@ class ConformanceTest {
         assertTrue(names.size>=15)
         val failures=mutableListOf<String>()
         for (name in names) {
-            val error=runCatching { replay(name) }.exceptionOrNull()
-            when {
-                name in gaps && error==null -> failures+="$name passes now: take it off the known gaps"
-                name !in gaps && error!=null -> failures+="$name: ${error.message}"
-            }
+            runCatching { replay(name) }.exceptionOrNull()?.let { failures+="$name: ${it.message}" }
         }
         assertTrue(failures.joinToString("\n"),failures.isEmpty())
-    }
-
-    @Test fun everyKnownGapIsAScenario() {
-        for (name in gaps.keys) assertTrue(name,name in names)
     }
 
     /** A Pitch on a stand-in socket, for the cases the recordings do not hold. */
@@ -270,8 +256,22 @@ class ConformanceTest {
     private fun replay(name: String) {
         val d=JSONObject(javaClass.getResource("/conformance/$name.json")!!.readText())
         val you=d.getString("you")
-        val steps=d.getJSONArray("frames").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.filter { it.optString("conn")==you }
+        val mine=d.getJSONArray("frames").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.filter { it.optString("conn")==you }
         val all=d.getJSONArray("frames").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        // The fixture's host builds START and READY in the web UI. Install the
+        // identical server start broadcast, then exercise our real setThrow.
+        val steps=if (name!="throw-locked") mine else mine.mapNotNull { step ->
+            val frame=step.getJSONObject("frame")
+            when {
+                frame.getString("t")=="start" -> all.single { it.optString("dir")=="server->client" &&
+                    it.getJSONObject("frame").optString("t")=="start" && it.optString("conn")=="bob" }
+                frame.optString("re")=="start" && frame.optString("t")=="ok" -> null
+                frame.getString("t")=="me" -> JSONObject(step.toString()).also {
+                    it.getJSONObject("frame").getJSONObject("me").remove("ready")
+                }
+                else -> step
+            }
+        }
         // every action the fixture shows, with the hash after it
         val hashes=all.mapNotNull { it.optJSONObject("frame") }.flatMap { f ->
             listOfNotNull(f.takeIf { it.optString("t")=="act" })+
@@ -365,6 +365,12 @@ class ConformanceTest {
 
         val e=d.getJSONObject("expect")
         val first=firstJoin.getString("member")
+        e.optJSONObject("throw")?.let { expected ->
+            assertEquals(expected.getString("asked"),out.last { it.optString("t")=="me" }
+                .getJSONObject("me").getString("throw"))
+            val kept=pitch.members.objects().single { it.getString("id")==first }.getJSONObject("me")
+            assertEquals(expected.getString("kept"),kept.getString("throw"))
+        }
         if (e.has("joined")) assertEquals("joined",e.getBoolean("joined"),pitch.connected)
         when (e.optString("member")) {
             "kept" -> assertEquals("member",first,pitch.you)

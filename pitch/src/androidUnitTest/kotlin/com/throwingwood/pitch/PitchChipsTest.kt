@@ -9,6 +9,23 @@ import org.junit.Test
 
 /** A pitch match's chips row (PitchChips), as the web's tests/net/pitch-chips.test.mjs. */
 class PitchChipsTest {
+    @Test fun installedTwiceRematchAndAccountChange() {
+        val card=MatchEnd()
+        val room=Any()
+        val first=card.begin(room,1,"A")!!
+        assertNull(card.begin(room,1,"A"))
+        val next=card.begin(room,2,"A")!!
+        assertEquals(false,first())
+        val other=card.begin(room,2,"B")!!
+        assertEquals(false,next())
+        assertEquals(true,other())
+        card.clear()
+        assertEquals(false,other())
+        assertEquals(true,card.begin(room,2,"B")!!())
+        assertEquals(false,MatchEnd.showPrize(false,false))
+        assertEquals(true,MatchEnd.showPrize(false,true))
+    }
+
     private fun entry(pitch:String?,n:Int?,amount:Int=40,kind:String="match")=JSONObject()
         .put("at",1).put("kind",kind).put("amount",amount).also { e ->
             if (pitch!=null) e.put("pitch",pitch)
