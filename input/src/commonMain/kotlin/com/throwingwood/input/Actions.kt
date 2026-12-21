@@ -79,9 +79,9 @@ data class Input(val action: Action, val source: Source, val seconds: Double, va
 
 data class Glyphs(val south:String,val east:String,val north:String,val trigger:String,val menu:String,val shoulders:String)
 val Source.glyphs: Glyphs? get() = when(this) {
-    Source.PLAYSTATION -> Glyphs("×","○","△","R2","Options","L1 R1")
+    Source.PLAYSTATION -> Glyphs("×","○","△","R2","☰","L1 R1")
     Source.SWITCH -> Glyphs("B","A","X","ZR","+","L R")
-    Source.XBOX -> Glyphs("A","B","Y","RT","Start","LB RB")
+    Source.XBOX -> Glyphs("A","B","Y","RT","☰","LB RB")
     else -> null
 }
 

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.*
 
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.GUIDE,Page.SHEET,Page.FEEDBACK)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -81,10 +81,14 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
-                                Heading(when(page){Page.FEEDBACK->"Feedback";else->"How to throw"},30,Modifier.weight(1f))
+                                Heading(when(page){Page.FEEDBACK->"Feedback";Page.NOTICES->NOTICES;else->"How to throw"},30,Modifier.weight(1f))
                                 Quiet("Back",id="back"){g.back()}
                             }
-                            if(page==Page.FEEDBACK) Account(g) else GamePages(g)
+                            when(page) {
+                                Page.FEEDBACK -> Account(g)
+                                Page.NOTICES -> NoticeList(notices())
+                                else -> GamePages(g)
+                            }
                         }
                     }
                     if(compact && (page==Page.MENU || page==Page.SETTINGS))Version(g)

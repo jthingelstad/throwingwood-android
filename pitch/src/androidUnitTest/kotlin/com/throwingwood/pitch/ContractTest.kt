@@ -41,4 +41,13 @@ class ContractTest {
         val rows=(0 until pages.length()).fold(emptyList<JSONObject>()) { rows,i-> PitchList.append(rows,pages.getJSONArray(i).objects().toList()) }
         assertEquals(social.getJSONArray("actions").let { a-> (0 until a.length()).map(a::getString) },rows.map { PitchList.action(it).lowercase() })
     }
+
+    @Test fun aFullIdleHouseOpensAsOnTheWeb() {
+        fun row(vararg pairs:Pair<String,Any?>)=JSONObject().apply { pairs.forEach { (k,v)-> put(k,v ?: JSONObject.NULL) } }
+        assertEquals("JOIN",PitchList.action(row("house" to true,"free" to null)))
+        assertEquals("JOIN",PitchList.action(row("house" to true,"free" to 1)))
+        assertEquals("WATCH",PitchList.action(row("house" to true,"free" to 0,"state" to "playing")))
+        assertEquals(PitchList.OPEN,PitchList.action(row("house" to true,"free" to 0,"state" to "idle")))
+        assertEquals("the web's rowAction word","open",PitchList.OPEN.lowercase())
+    }
 }

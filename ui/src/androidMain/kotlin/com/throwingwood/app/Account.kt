@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
             MenuRow("Feedback",id="feedback"){g.push(Page.FEEDBACK)}
             if(g.local)Copy("Local play · services on this computer only",color=Muted)
             else MenuRow("Privacy",id="privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
+            MenuRow(NOTICES,id="licenses"){g.push(Page.NOTICES)}
         }
         Page.FEEDBACK -> {
             var msg by remember {mutableStateOf("")}
@@ -201,4 +202,10 @@ fun Game.tagLink(tag:String)="https://play.throwingwood.com/t/"+tag.removePrefix
 fun avatarChoices(all:List<JSONObject>):List<JSONObject> {
     val four=all.filter{it.has("team")}.map{it.str("scene")}.toSet()
     return all.filter{it.str("scene") !in four}+all.filter{it.str("scene") in four}
+}
+
+/** assets/third-party-notices.txt, which ThirdPartyNotices writes into every variant. */
+@Composable fun notices():String? {
+    val ctx=LocalContext.current
+    return remember { runCatching { ctx.assets.open("third-party-notices.txt").use { it.readBytes().decodeToString() } }.getOrNull() }
 }

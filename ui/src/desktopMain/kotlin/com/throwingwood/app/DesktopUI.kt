@@ -175,6 +175,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     Label("Display")
     Act("Latency check  ·  ${(g.correction*1000).roundToInt()} ms"){ g.calibrate() }
     Act(if(g.fullscreen)"Windowed" else "Fullscreen"){g.fullscreen=!g.fullscreen}
+    MenuRow(NOTICES){g.push(Page.NOTICES)}
 }
 @Composable fun GamePages(g:Game) {
     val s=g.session

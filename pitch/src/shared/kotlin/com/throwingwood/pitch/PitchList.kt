@@ -11,20 +11,22 @@ object PitchList {
         return previous+incoming.filter { seen.add(it.str("code")) }
     }
 
+    /** The word a row says when it opens the pitch's card: the contract's `pitchCard.open`. */
+    const val OPEN="OPEN"
+
     /**
      * A row's live action, as the web's rowAction: JOIN a house or a pitch with players and a
-     * free seat, WATCH a full one playing, else OPEN its card. Two of the iPhone's: a pitch
-     * with a PIN opens its card first, and a house always has a door.
+     * free seat, WATCH a full one playing, else OPEN (a full idle house too, as on the web).
+     * One of the iPhone's: a pitch with a PIN opens its card first.
      */
     fun action(p:JSONObject):String {
-        if (p.optBoolean("pin")) return "OPEN"
+        if (p.optBoolean("pin")) return OPEN
         val house=p.optBoolean("house")
         val free=if(p.isNull("free")) null else p.optInt("free")
         return when {
             (house || p.optInt("players")>0) && (free?.let { it>0 } ?: house) -> "JOIN"
             free==0 && p.str("state") in listOf("playing","match") -> "WATCH"
-            house -> "JOIN"
-            else -> "OPEN"
+            else -> OPEN
         }
     }
 }
