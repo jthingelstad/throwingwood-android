@@ -140,6 +140,7 @@ the gold mark. A held throw button cannot supply a second tap.
 | View | V | Y |
 | Move focus | Tab or arrows | D-pad or left stick |
 | Select | Enter or Space | A |
+| Send the Email or Code field | Enter | |
 | Next / previous | Page Down / Page Up | RB / LB |
 | Place a penalty kubb | Arrows, then Enter on Confirm | Left stick, then A on Confirm |
 

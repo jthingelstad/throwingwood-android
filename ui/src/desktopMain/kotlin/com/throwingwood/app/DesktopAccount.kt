@@ -1,6 +1,8 @@
 package com.throwingwood.app
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
@@ -121,19 +123,33 @@ import org.json.JSONObject
                 }
             }
             Copy("Use your Throwing Wood email to keep your existing player.")
-            Field("Email",address) { if(!busy)address=it.take(254) }
-            Act("Send code",color=if(steam==null) Gold else Paper,enabled=!busy && '@' in address) {
-                request { login.start(address); sent=true }
-            }
+            val canSend=!busy && '@' in address
+            fun send() { if(canSend) request { login.start(address); sent=true } }
+            Field("Email",address,modifier=Modifier.submits(g,::send)) { if(!busy)address=it.take(254) }
+            Act("Send code",color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {
             Copy("Enter the six-digit code sent to $address.")
-            Field("Code",code) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
-            Act("Verify",color=Gold,enabled=!busy && code.length==6) {
-                request { accepted(login.verify(address,code),true) }
-            }
+            val canVerify=!busy && code.length==6
+            fun verify() { if(canVerify) request { accepted(login.verify(address,code),true) } }
+            Field("Code",code,modifier=Modifier.submits(g,::verify)) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
+            Act("Verify",color=Gold,enabled=canVerify) { verify() }
             Act("Change email",enabled=!busy) { sent=false; code=""; message="" }
         }
     }
     if(message.isNotEmpty()) Copy(message)
     Act("Back",enabled=!busy) { g.back() }
+}
+
+/**
+ * Enter in this field calls [go], as the web's account forms send on Enter (its `submit` key).
+ * Main's key dispatcher runs [Game.submit] while the field has focus.
+ */
+@Composable private fun Modifier.submits(g:Game, go:()->Unit):Modifier {
+    val current by rememberUpdatedState(go)
+    val action=remember(g) { { current() } }
+    DisposableEffect(g) { onDispose { if(g.submit===action)g.submit=null } }
+    return onFocusChanged {
+        if(it.isFocused)g.submit=action
+        else if(g.submit===action)g.submit=null
+    }
 }

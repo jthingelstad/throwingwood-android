@@ -22,8 +22,8 @@ platforms.json gives it), keep this app in step with it:
   pad glyphs (`input` `ControlsContractTest`; the one known difference, the menu button's
   name where the web draws ☰, is listed there).
   Its `input.keys`, the web's key table, holds the desktop's keyboard (`input`
-  `DesktopKeysContractTest`): every key INPUTS.md lists does what it does on the web; each
-  web-only key the desktop lacks, and the window's own F11, is listed there with why.
+  `DesktopKeysContractTest`): every key INPUTS.md lists does what it does on the web; Enter
+  sends the Email and Code fields as the web's `submit` sends its forms; each web-only key the desktop lacks, and the window's own F11, is listed there with why.
 - Its `references`, in `references/`: `social-contract.json` (the error scrubber and the
   directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
   engine in the desktop's `ContractTest`), `solo-3.3-seed22.json` (the web's solo match

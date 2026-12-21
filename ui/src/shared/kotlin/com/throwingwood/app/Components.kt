@@ -50,8 +50,8 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Line(content:@Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth(),gap,Alignment.CenterVertically,content)
 }
-@Composable fun Field(label:String,value:String,lines:Int=1,onChange:(String)->Unit) {
-    OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners)
+@Composable fun Field(label:String,value:String,lines:Int=1,modifier:Modifier=Modifier,onChange:(String)->Unit) {
+    OutlinedTextField(value,onChange,modifier.fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners)
 }
 @Composable fun Choice(name:String,active:String,values:List<String>,change:(String)->Unit) {
     if(name.isNotEmpty()) Title(name,20)
