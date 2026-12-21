@@ -21,8 +21,10 @@ platforms.json gives it), keep this app in step with it:
   (`ContractTest`), its `input` control map and menu keys hold the action table and the
   pad glyphs, the menu button's ☰ included (`input` `ControlsContractTest`).
   Its `input.keys`, the web's key table, holds the desktop's keyboard (`input`
-  `DesktopKeysContractTest`): every key INPUTS.md lists does what it does on the web; Enter
-  sends the Email and Code fields as the web's `submit` sends its forms; each web-only key the desktop lacks, and the window's own F11, is listed there with why.
+  `DesktopKeysContractTest`): every action whose `only` is null (every client's) does what
+  it does on the web; Enter sends the Email and Code fields as the web's `submit` sends its
+  forms; each action the desktop lacks must be `only` ["web"] and is listed there with why,
+  as is the window's own F11.
 - Its `references`, in `references/`: `social-contract.json` (the error scrubber and the
   directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
   engine in the desktop's `ContractTest`), `solo-3.3-seed22.json` (the web's solo match

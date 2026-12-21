@@ -6,15 +6,17 @@ import kotlin.test.*
 
 /**
  * The desktop's keyboard against the web's key table (contract/platforms.json `input.keys`,
- * the web's src/game/inputs.js keyRows): each row is [action, KeyboardEvent codes, whether
- * the workstream's INPUTS.md lists it]. Every key INPUTS.md lists does here what it does on
- * the web; a web key this app does not have is in [ABSENT] with why; every key this app reads
- * is the web's, or in [DESKTOP_ONLY].
+ * the web's src/game/inputs.js keyRows): each row is [action, KeyboardEvent codes, `only`],
+ * `only` null where every client with a keyboard has the action, else the fronts that do
+ * (["web"]). Every action for every client does here what it does on the web; a web-only
+ * key this app does not have is in [ABSENT] with why; every key this app reads is the
+ * web's, or in [DESKTOP_ONLY].
  */
 class DesktopKeysContractTest {
     private val rows = JSONObject(javaClass.getResource("/platforms.json")!!.readText()).getJSONObject("input")
         .getJSONArray("keys").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
-        .map { Triple(it.getString(0), it.getJSONArray(1).let { k -> (0 until k.length()).map { i -> k.getString(i) } }, it.getBoolean(2)) }
+        .map { Triple(it.getString(0), it.getJSONArray(1).let { k -> (0 until k.length()).map { i -> k.getString(i) } },
+            if (it.isNull(2)) null else it.getJSONArray(2).let { o -> (0 until o.length()).map { i -> o.getString(i) } }) }
 
     /** KeyboardEvent.code (the key's place) as AWT's key code. */
     private val awt = mapOf(
@@ -62,7 +64,7 @@ class DesktopKeysContractTest {
      */
     private val FIELDS = setOf("submit")
 
-    /** The web's keys this app does not have (none of them in INPUTS.md), and why. */
+    /** The web's keys this app does not have (each `only` ["web"] in the table), and why. */
     private val ABSENT = mapOf(
         "planHold" to "holding Shift or B to keep the plan open: the desktop's plan keys step it directly (R F Q E), with no hold",
         "first" to "Home in the web's plan sliders and scene tiles: the desktop has neither control",
@@ -84,7 +86,10 @@ class DesktopKeysContractTest {
         assertEquals(listed.sumOf { it.size }, listed.flatten().toSet().size, "an action listed twice")
         assertEquals(emptySet<String>(), actions.toSet() - listed.flatten().toSet(), "a web key action neither handled nor listed")
         assertEquals(emptySet<String>(), listed.flatten().toSet() - actions.toSet(), "listed here but not the web's")
-        for ((action, _, inputs) in rows) if (inputs) assertTrue(action in MEANS, "INPUTS.md lists $action: the desktop must have it")
+        for ((action, _, only) in rows) {
+            if (only == null) assertTrue(action in MEANS || action in FIELDS, "every client has $action: the desktop must too")
+            else assertTrue(action in ABSENT, "$action is only ${only}'s: the desktop has none")
+        }
     }
 
     @Test fun everyKeyDoesWhatItDoesOnTheWeb() {

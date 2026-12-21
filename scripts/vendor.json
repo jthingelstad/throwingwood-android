@@ -344,7 +344,7 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
-    "pitch/src/androidUnitTest/resources/platforms.json": "35a2af7f050cb8e80ea82b0915925117a02805c3360bdba00cf91128b38be9ed",
+    "pitch/src/androidUnitTest/resources/platforms.json": "8d1ce691ecab5abc786b2c0d04b4a2c3bbdba4be9eedabc998452f275477b9c0",
     "pitch/src/androidUnitTest/resources/references/API.md": "7970fd54de6190cb1f31acb21478d11770a99295bcb08daf682e1bb35cd7f298",
     "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "b2f3f1a9fc4ca27e1a2a9673af81e75e919377809e790a0e6bb8038020b5e0dd",
     "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "433d3e3234b10e1dd32cf1c100ccecc4ba948055dc627fb84f32ba9af17a31d0",
@@ -476,5 +476,5 @@
   "older": [
     "v3.2.1"
   ],
-  "web": "c5a3a4ab6f9e899ec5887d0390bdbf18ede4550a"
+  "web": "65a0c96e2bbafd4b69628eac5deeffe8cadc514c"
 }
