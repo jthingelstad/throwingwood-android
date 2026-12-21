@@ -37,6 +37,12 @@ class Keyboard {
 
     companion object {
         /**
+         * Whether a key sends the text field being typed in, as the web's `submit` does
+         * (DesktopKeysContractTest holds it to the web's key table). Alt+Enter stays full screen.
+         */
+        fun submits(key:Int):Boolean = key==VK_ENTER
+
+        /**
          * The control an AWT key code presses (DesktopKeysContractTest holds these to the
          * web's key table), or null for a key the game does not read.
          */

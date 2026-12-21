@@ -55,12 +55,18 @@ class DesktopKeysContractTest {
         "previous" to Means(Context.MENU, Action.PREVIOUS),
     )
 
+    /**
+     * Web actions a text field does here, not the game: Enter sends the desktop's Email and
+     * Code fields (DesktopAccount), as it sends the web's account, make-pitch and pin forms.
+     * The desktop has no make-pitch or pin field.
+     */
+    private val FIELDS = setOf("submit")
+
     /** The web's keys this app does not have (none of them in INPUTS.md), and why. */
     private val ABSENT = mapOf(
         "planHold" to "holding Shift or B to keep the plan open: the desktop's plan keys step it directly (R F Q E), with no hold",
         "first" to "Home in the web's plan sliders and scene tiles: the desktop has neither control",
         "last" to "End in the web's plan sliders and scene tiles: the desktop has neither control",
-        "submit" to "Enter sends the web's account, make-pitch and pin forms; the desktop's Email and Code fields send with their button (reported 2026-12-21)",
         "pause" to "the web's replay player; the desktop has no replay player",
     ) + listOf("Left", "Right", "Up", "Down", "Ahead", "Back", "West", "East", "In", "Out", "Reset").associate {
         "camera$it" to "a watcher's free camera (the web's docs/OBSERVER.md): the desktop's watching has none"
@@ -74,9 +80,10 @@ class DesktopKeysContractTest {
     @Test fun everyWebKeyIsHandledOrListed() {
         val actions = rows.map { it.first }
         assertEquals(actions.size, actions.toSet().size, "an action twice")
-        assertEquals(emptySet(), MEANS.keys intersect ABSENT.keys)
-        assertEquals(emptySet(), actions.toSet() - MEANS.keys - ABSENT.keys, "a web key action neither handled nor listed")
-        assertEquals(emptySet(), (MEANS.keys + ABSENT.keys) - actions.toSet(), "listed here but not the web's")
+        val listed: List<Set<String>> = listOf(MEANS.keys, FIELDS, ABSENT.keys)
+        assertEquals(listed.sumOf { it.size }, listed.flatten().toSet().size, "an action listed twice")
+        assertEquals(emptySet<String>(), actions.toSet() - listed.flatten().toSet(), "a web key action neither handled nor listed")
+        assertEquals(emptySet<String>(), listed.flatten().toSet() - actions.toSet(), "listed here but not the web's")
         for ((action, _, inputs) in rows) if (inputs) assertTrue(action in MEANS, "INPUTS.md lists $action: the desktop must have it")
     }
 
@@ -100,5 +107,12 @@ class DesktopKeysContractTest {
         val read = (0..0xFFFF).filter { Keyboard.control(it) != null }.toSet()
         assertEquals(emptySet(), read - web, "the desktop reads a key the web's table gives no action")
         for (key in DESKTOP_ONLY.keys) assertNull(Keyboard.control(key), "${getKeyText(key)} is the window's, not the game's")
+    }
+
+    @Test fun enterSendsAFieldAsOnTheWeb() {
+        val web = rows.filter { it.first == "submit" }.flatMap { it.second }.map { awt.getValue(it) }.toSet()
+        assertTrue(web.isNotEmpty(), "the web's table has no submit key")
+        val sends = (0..0xFFFF).filter { Keyboard.submits(it) }.toSet()
+        assertEquals(web, sends, "the keys that send a desktop field are not the web's submit keys")
     }
 }

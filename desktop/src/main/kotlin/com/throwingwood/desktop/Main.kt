@@ -82,7 +82,14 @@ private fun play(args:Array<String>) = application {
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
-            val dispatcher=KeyEventDispatcher { event ->
+            val dispatcher=KeyEventDispatcher dispatch@{ event ->
+                // Enter sends the focused email or code field, as the web's forms do.
+                val submit=game.submit
+                if(manager.focusedWindow===window && game.page==Page.ACCOUNT && game.editingAccount && submit!=null &&
+                    Keyboard.submits(event.keyCode) && !event.isAltDown) {
+                    if(event.id==KeyEvent.KEY_PRESSED)submit()
+                    return@dispatch true
+                }
                 // Normal text editing on the email/code form, including letters bound to play.
                 val editing=game.page==Page.ACCOUNT && game.editingAccount && event.keyCode !in
                     listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
