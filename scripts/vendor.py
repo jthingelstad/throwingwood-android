@@ -24,7 +24,7 @@ OLDER = ["v3.2.1"]
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "82b6b756b787c846bceb697960b48ddae02fa4fb"
+WEB = "e7c02590ee293dfe24f9ebcd156fcba1fbadf4ea"
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"

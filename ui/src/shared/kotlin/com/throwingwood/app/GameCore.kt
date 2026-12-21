@@ -303,11 +303,7 @@ abstract class GameCore(
      * Why this build may not play online now, in the player's words, or null: the
      * platform's floor ([online]), then the `pitches` switch.
      */
-    open fun onlineRefusal():String? = when(online()) {
-        ReleaseSettings.Online.UPDATE -> "Update to play online."
-        ReleaseSettings.Online.OFF -> UNAVAILABLE
-        ReleaseSettings.Online.OPEN -> if(enabled("pitches")) null else UNAVAILABLE
-    }
+    open fun onlineRefusal():String? = refusal(online(),enabled("pitches"))
     /** This build against its platform's online floor in versions.json. */
     protected open fun online()=ReleaseSettings.Online.OPEN
     /** Back to no pitch: the pitch is left, the board is the newest engine's and empty. */
@@ -379,6 +375,12 @@ abstract class GameCore(
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=com.throwingwood.pitch.Tunes.EMOTE_PLAY_MS
         const val UNAVAILABLE="Online play is temporarily unavailable."
+        /** The floor's verdict, then the `pitches` switch, in the player's words; null: may play. */
+        fun refusal(online:ReleaseSettings.Online,pitches:Boolean):String? = when(online) {
+            ReleaseSettings.Online.UPDATE -> "Update to play online."
+            ReleaseSettings.Online.OFF -> UNAVAILABLE
+            ReleaseSettings.Online.OPEN -> if(pitches) null else UNAVAILABLE
+        }
     }
 }
 
