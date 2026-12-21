@@ -377,7 +377,7 @@ abstract class GameCore(
 
     companion object {
         /** How long an emote stays up, as on the web. */
-        const val BUBBLE_MS=2500L
+        const val BUBBLE_MS=com.throwingwood.pitch.Tunes.EMOTE_PLAY_MS
         const val UNAVAILABLE="Online play is temporarily unavailable."
     }
 }

@@ -21,7 +21,7 @@ class Counts(private val enabled:Boolean,private val version:String,private val 
         START_PRACTICE("practice_started"), END_SOLO("match_finished_solo"), END_ONLINE("match_finished_online"),
         RESIGN("match_resigned"), CREATED("pitch_created"), JOINED("pitch_joined"), WATCHED("pitch_watched"),
         FOLLOWED("pitch_followed"), PUSH_OPENED("push_opened"),
-        SHARED("share_card_made"), OPENED("replay_opened"), SENT("feedback_sent"), ACCOUNT("account_created"),
+        SHARED("share_card_made"), SENT("feedback_sent"), ACCOUNT("account_created"),
         DAY("scene_day"), BEACH("scene_beach"), NIGHT("scene_night"), TOURNAMENT("scene_tournament"),
         COURT("scene_court"), SNOW("scene_snow"), BW("scene_bw"), NEON("scene_neon"), MARS("scene_mars"),
         BEGINNER("opponent_beginner"), CLUB("opponent_club"), PRO("opponent_pro")

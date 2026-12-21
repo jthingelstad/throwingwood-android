@@ -96,8 +96,8 @@ suspend fun Game.buy(id:String) {
                 Act("Preview again",id="preview-again"){attempt++}
                 if(owned) {
                     val selected=id in fav
-                    if(!selected && fav.size>=8) Copy("Remove a favorite to make room in your quick eight.")
-                    Act(if(selected)"Remove favorite" else "Add favorite",color=Gold,enabled=!g.busy && if(selected)fav.size>1 else fav.size<8) {
+                    if(!selected && fav.size>=com.throwingwood.pitch.Tunes.FAV_MAX) Copy("Remove a favorite to make room in your quick eight.")
+                    Act(if(selected)"Remove favorite" else "Add favorite",color=Gold,enabled=!g.busy && if(selected)fav.size>1 else fav.size<com.throwingwood.pitch.Tunes.FAV_MAX) {
                         val next=if(selected) fav-id else fav+id
                         g.runTask{g.saveFavorites(next)}
                     }
