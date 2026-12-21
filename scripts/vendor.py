@@ -4,7 +4,7 @@ The engines this build carries (docs/ENGINES.md), decided here and nowhere else:
 release every new match plays on, in engine/src/main/assets/Engine/, and OLDER, the older
 releases a pitch or a kept match may still need, each in Engines/<major.minor>/ beside it.
 Each engine's golden driver and corpus go with it: the newest's in GOLDEN, an older one's in
-GOLDEN/engines/<major.minor>/. OLDER's major.minors are also written as compiled code
+GOLDEN/older/<major.minor>/. OLDER's major.minors are also written as compiled code
 (SUPPORTED), so the app never carries an engine folder this list does not name.
 
 A patch of the newest: change TAG, run sync, then the tests. A new minor: put the old TAG
@@ -80,7 +80,7 @@ def check_older():
 def sync():
     check_older()
     # every engine and corpus written afresh: nothing of a dropped engine stays behind
-    for path in (ENGINE, ENGINES, f"{GOLDEN}/engines"):
+    for path in (ENGINE, ENGINES, f"{GOLDEN}/older"):
         shutil.rmtree(ROOT/path, ignore_errors=True)
     for tag in (TAG, *OLDER):
         for src in ENGINE_PATHS:
@@ -160,7 +160,7 @@ def check():
         check_engine(tag)
     # no engine folder and no corpus that OLDER does not name
     named={minor(tag) for tag in OLDER}
-    for folder in (ROOT/ENGINES, ROOT/GOLDEN/"engines"):
+    for folder in (ROOT/ENGINES, ROOT/GOLDEN/"older"):
         for path in (folder.iterdir() if folder.is_dir() else []):
             assert path.name in named, f"{path.relative_to(ROOT)} is not in OLDER (run sync)"
     assert (ROOT/SUPPORTED).read_text()==supported(), f"{SUPPORTED} differs from OLDER (run sync)"
