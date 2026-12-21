@@ -341,7 +341,7 @@ jobs:
       - name: Package the app image
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew :desktop:packageAppImage
+          ./gradlew :desktop:packageAppImage --configuration-cache
       - name: Self-check the image with no SDL3 but its own
         run: |
           mv "$SDL_PREFIX" "$SDL_PREFIX.hidden"
