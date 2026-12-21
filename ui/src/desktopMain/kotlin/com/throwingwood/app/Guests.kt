@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.LobbyWords
 import com.throwingwood.pitch.Transport
+import com.throwingwood.pitch.ACTIVE_LINE
+import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
 /** Deliberately loopback-only in this build. All code entry works on a D-pad. */
@@ -38,7 +40,10 @@ import com.throwingwood.renderer.stamp
     Heading(LobbyWords.QUICK)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(r.status)
-    if(!r.connected) Act("Reconnect"){r.connect()}
+    if(r.elsewhere) {
+        Copy(ACTIVE_LINE)
+        Act(ACTIVE_USE_HERE,enabled=!g.busy){g.runTask { r.useHere() }}
+    } else if(!r.connected) Act("Reconnect"){r.connect()}
     else {
         Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
             for(side in listOf("A","B")) {

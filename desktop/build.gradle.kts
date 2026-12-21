@@ -60,8 +60,7 @@ tasks.test {
 // ./gradlew :desktop:packageAppImage writes desktop/build/depot/<os>/.
 
 // The game's version is Android's versionName, kept in one place.
-val appVersion = Regex("""versionName = "([^"]+)"""").find(rootProject.file("app/build.gradle.kts").readText())
-    ?.groupValues?.get(1) ?: error("no versionName in app/build.gradle.kts")
+val appVersion = rootProject.extra["desktopVersion"] as String
 // The runtime's modules: what jdeps finds in the app's jars (packageAppImage fails
 // if it finds one not listed), and jdk.crypto.ec, the SunEC provider TLS needs,
 // which jdeps cannot see because it is a service.
@@ -75,19 +74,25 @@ fun jdkTool(name: String) = javaToolchains.launcherFor { languageVersion.set(Jav
 
 // The self-check's golden hashes: m01's start and first throw from the vendored fixture.
 val selfCheckFixture = tasks.register("selfCheckFixture") {
-    val fixture = project(":engine").file("src/androidTest/assets/hashes.json")
+    val fixtures = project(":engine").fileTree("src/androidTest/assets") {
+        include("hashes.json", "engines/*/hashes.json")
+    }
     val out = layout.buildDirectory.dir("generated/selfcheck")
-    inputs.file(fixture)
+    inputs.files(fixtures).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(out)
     doLast {
-        val golden = groovy.json.JsonSlurper().parse(fixture) as Map<*, *>
-        val m01 = (golden["matches"] as List<*>).first() as Map<*, *>
-        check(m01["name"] == "m01-grass-off-A") { "the fixture's first match is ${m01["name"]}" }
-        val first = ((m01["actions"] as List<*>).first() as Map<*, *>)["hash"]
+        val cases = fixtures.files.sortedBy { it.path }.associate { fixture ->
+            val golden = groovy.json.JsonSlurper().parse(fixture) as Map<*, *>
+            val m01 = (golden["matches"] as List<*>).first() as Map<*, *>
+            check(m01["name"] == "m01-grass-off-A")
+            val first = ((m01["actions"] as List<*>).first() as Map<*, *>)["hash"]
+            golden["version"].toString().substringBeforeLast(".") to
+                mapOf("version" to golden["version"], "start" to m01["start"], "first" to first)
+        }
+        check(cases.size == fixtures.files.size)
         val file = out.get().file("selfcheck.json").asFile
         file.parentFile.mkdirs()
-        file.writeText(groovy.json.JsonOutput.toJson(mapOf("version" to golden["version"],
-            "start" to m01["start"], "first" to first)) + "\n")
+        file.writeText(groovy.json.JsonOutput.toJson(cases) + "\n")
     }
 }
 sourceSets.main { resources.srcDir(selfCheckFixture) }

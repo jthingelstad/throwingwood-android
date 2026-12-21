@@ -32,7 +32,7 @@ object Crashes {
     }
 
     /** `version`, `build` and `engine` are this run's, kept with a crash for the next run to send. */
-    fun install(context: Context, version: String, build: String, engine: String, mode: () -> ErrorMode,
+    fun install(context: Context, version: String, build: String, engine: () -> String, mode: () -> ErrorMode,
                 detail: () -> JSONObject? = { null }) {
         if (installed) return
         installed = true
@@ -44,7 +44,7 @@ object Crashes {
                 Log.e("ThrowingWood", "Crash ${error.javaClass.simpleName} " + frames.take(3).joinToString(" "))
                 val kept = obj("message" to ErrorReport.describe(error), "stack" to JSONArray(frames),
                     "mode" to runCatching { mode().label }.getOrNull(),
-                    "version" to version, "build" to build, "engine" to engine,
+                    "version" to version, "build" to build, "engine" to engine(),
                     "detail" to runCatching { detail() }.getOrNull())
                 val atomic = AtomicFile(file)
                 val out = atomic.startWrite()

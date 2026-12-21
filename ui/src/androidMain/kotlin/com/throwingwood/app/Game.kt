@@ -182,7 +182,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         session.acted={ Crumbs.add("play",it) }
         Crumbs.add("screen",screenOf(page))
         reports.detail=::errorDetail
-        Crashes.install(context,AndroidBuild.VERSION_NAME,AndroidBuild.VERSION_CODE.toString(),engine.version,{ errorMode() },::errorDetail)
+        Crashes.install(context,AndroidBuild.VERSION_NAME,AndroidBuild.VERSION_CODE.toString(),{ session.engine.version },{ errorMode() },::errorDetail)
         if(!local)viewModelScope.launch {while(isActive){delay(180000);counts.flush()}}
         session.changed={
             // a player's controls held back by its own playback, and the next action waiting
@@ -283,7 +283,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
         // the type and where, never the message: it can quote what the player typed
         android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+ErrorReport.frames(e).take(3).joinToString(" "))
-        reports.report(e,engine.version,errorMode())
+        reports.report(e,session.engine.version,errorMode())
         Crumbs.add("error",e.javaClass.simpleName)
     }
     fun push(next:Page) {
@@ -307,7 +307,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             Page.LOBBY,Page.END -> home()
             else -> {
                 page=pages.removeLastOrNull() ?: Page.PLAY
-                if(page==Page.BOARD && session.mode==Session.Mode.ONLINE && session.kind=="over" && !session.busy)page=Page.END
+                if(page==Page.BOARD && session.mode==Session.Mode.ONLINE && session.kind=="over" && !session.busy) { page=Page.END; pitch?.let(::pitchPayment) }
             }
         }
     }
@@ -434,10 +434,14 @@ class Game(val context: Application): AndroidViewModel(context) {
      * account/chips for the payment naming this pitch and match (PitchChips) and show it on
      * the card, then load the badges, which the same verification counted. Signed in, a seat.
      */
+    private val matchEnd=MatchEnd()
     private fun pitchPayment(r:Pitch) {
         if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
         val n=r.n
-        val still={ pitch===r && r.n==n && session.mode==Session.Mode.ONLINE }
+        val owner=account.str("id")
+        val current=matchEnd.begin(r,n,owner) ?: return
+        val still={ current() && owner==account.str("id") && pitch===r && r.n==n &&
+            !r.elsewhere && session.mode==Session.Mode.ONLINE }
         viewModelScope.launch {
             val found=PitchChips.payment({ if(api.signedIn) api.send("account/chips") else null },r.code,n,still)
             if(!still()) return@launch
@@ -446,6 +450,7 @@ class Game(val context: Application): AndroidViewModel(context) {
         }
     }
     fun clearAccount() {
+        matchEnd.clear()
         account=obj(); badges=obj(); chips=obj(); emotes=obj(); games=obj(); prize=obj(); pitches=obj()
         gifts=emptyList(); giftBalance=null
         api.vault.put("push",null)
@@ -586,14 +591,15 @@ class Game(val context: Application): AndroidViewModel(context) {
         r.update={
             if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) tab(Page.LOBBY)
             // the account went to another device: the lobby says so, with USE HERE
-            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { session.abandon(); tab(Page.LOBBY) }
+            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); tab(Page.LOBBY) }
             revision++
         }
         r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
-        r.problem={ reports.report(it,engine.version,errorMode()); Crumbs.add("error",it.javaClass.simpleName) }
+        r.problem={ reports.report(it,session.engine.version,errorMode()); Crumbs.add("error",it.javaClass.simpleName) }
         var lastMatch=0
         r.installed={
             if(lastMatch!=r.n) {
+                matchEnd.clear()
                 lastMatch=r.n;earnedBefore=levelKeys();prize=obj()
                 if(!watch)counts.add(Event.START_ONLINE)
             }
@@ -603,6 +609,7 @@ class Game(val context: Application): AndroidViewModel(context) {
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
             tab(if(session.kind=="over") Page.END else Page.BOARD)
+            if(page==Page.END) pitchPayment(r)
         }
         r.controlChanged={
             if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
