@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.*
 
+/** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
+internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
 internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
 
 @Composable internal fun Modifier.appear():Modifier {
@@ -55,7 +57,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
         // The guide and the score sheet can extend beyond their only button.
-        if(page==Page.GUIDE || page==Page.SHEET) DisposableEffect(scroll) {
+        if(page in scrolledPages) DisposableEffect(scroll) {
             g.controls.scrollPage={ forward ->
                 val step=scroll.viewportSize*.8f
                 scroll.dispatchRawDelta(if(forward) step else -step)!=0f

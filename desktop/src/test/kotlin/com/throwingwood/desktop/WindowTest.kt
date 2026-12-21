@@ -109,6 +109,27 @@ private fun untilPenalty(g:Game) {
 class WindowTest {
     /** Start on Home, the lobby, the end card and the pitch menu; a held d-pad and stick
      *  repeating at the web's pace; a penalty kubb placed with the stick and the arrows. */
+    /** Settings' licenses take no focus, so a controller scrolls them (Codex on #67). */
+    @Test fun aControllerScrollsTheLicenses() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("notices-test").toFile()
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render() = repeat(3) { time+=100_000_000; scene.render(time).close() }
+                try {
+                    render()
+                    g.push(Page.SETTINGS); render()
+                    assertNull(g.controls.scrollPage,"Settings moves focus, not the page")
+                    g.push(Page.NOTICES); render()
+                    assertNotNull(g.controls.scrollPage,"the licenses scroll")
+                    g.back(); render()
+                    assertNull(g.controls.scrollPage)
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun padsOnMenusAndPenalty() = SwingUtilities.invokeAndWait {
         val dir=Files.createTempDirectory("pads-test").toFile()
         val out=File("build/review/1280x800").apply { mkdirs() }
