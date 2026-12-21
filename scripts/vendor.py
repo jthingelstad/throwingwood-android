@@ -46,7 +46,7 @@ def engine_dir(tag):
     return ENGINE if tag == TAG else f"{ENGINES}/{minor(tag)}"
 
 def golden_dir(tag):
-    return GOLDEN if tag == TAG else f"{GOLDEN}/engines/{minor(tag)}"
+    return GOLDEN if tag == TAG else f"{GOLDEN}/older/{minor(tag)}"
 
 def supported():
     names = ", ".join(f'"{minor(tag)}"' for tag in OLDER)

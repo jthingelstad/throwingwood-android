@@ -13,7 +13,7 @@ This page is how this app carries several: Android and the Steam builds alike.
 - `TAG`, the newest: `engine/src/main/assets/Engine/`, its golden driver and corpus in
   `engine/src/androidTest/assets/`.
 - `OLDER`, newest first: each in `engine/src/main/assets/Engines/<major.minor>/`, its
-  golden driver and corpus in `engine/src/androidTest/assets/engines/<major.minor>/`.
+  golden driver and corpus in `engine/src/androidTest/assets/older/<major.minor>/`.
 - `engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt`, written by `sync`:
   OLDER's major.minors as compiled code. The app reads an older engine's assets only when
   this list names it.

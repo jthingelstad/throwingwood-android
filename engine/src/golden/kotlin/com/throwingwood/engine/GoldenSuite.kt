@@ -7,7 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The golden tests, for every engine the build carries: each against its own corpus
- *  (the newest's beside the probe, an older one's in `engines/<mm>/`, scripts/vendor.py). */
+ *  (the newest's beside the probe, an older one's in `older/<mm>/`, so a case-insensitive disk never folds it into the
+ *  library's own `Engines/`; scripts/vendor.py). */
 abstract class GoldenSuite {
     companion object {
         /** The matches in each carried engine's golden corpus, by major.minor. */
@@ -21,7 +22,7 @@ abstract class GoldenSuite {
 
     private fun eachEngine(test: (Engine, String) -> Unit) = catalog().use { catalog ->
         assertEquals(listOf(Supported.NEWEST) + Supported.older, catalog.carries)
-        for (mm in minors(catalog)) test(catalog.engine(mm), if (mm == catalog.newest) "" else "engines/$mm/")
+        for (mm in minors(catalog)) test(catalog.engine(mm), if (mm == catalog.newest) "" else "older/$mm/")
     }
 
     @Test fun mathProbe() = eachEngine { engine, _ ->

@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Check a Play bundle before it is uploaded. Never signs, uploads or publishes.
+
+Usage: scripts/check-aab app.aab --last last-play-receipt.json
+       scripts/check-aab app.aab --first        (the first Play upload only)
+       scripts/check-aab app.aab --ci           (CI: every check but the receipt's order)
+"""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_aab import allowlist, gradle, last_code, library_errors, manifest_errors, parse_xmltree, proto_apk  # noqa: E402
+
+
+def manifest(bundle):
+    home = os.environ.get("ANDROID_HOME") or sys.exit("Set ANDROID_HOME")
+    with tempfile.TemporaryDirectory() as temporary:
+        apk = Path(temporary, "manifest.apk")
+        proto_apk(bundle, apk)
+        return parse_xmltree(subprocess.check_output(
+            [os.path.join(home, "build-tools/36.0.0/aapt2"), "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
+            text=True))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("bundle")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--last", help="the receipt of the last bundle sent to Play")
+    group.add_argument("--first", action="store_true", help="no bundle has been sent to Play yet")
+    group.add_argument("--ci", action="store_true", help="a build check, not a release: no receipt to compare")
+    args = parser.parse_args()
+    bundle = Path(args.bundle)
+    if not bundle.is_file() or bundle.suffix != ".aab":
+        sys.exit("Expected an .aab file")
+    previous = last_code(args.last) if args.last else None
+    errors = manifest_errors(manifest(bundle), previous, gradle(), allowlist()) + library_errors(bundle)
+    for error in errors:
+        print(error, file=sys.stderr)
+    if errors:
+        sys.exit(1)
+    print("Verified %s for Play" % bundle.name)
+
+
+if __name__ == "__main__":
+    main()
