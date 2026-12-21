@@ -9,6 +9,8 @@ kotlin {
     jvm("desktop")
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
+        // the web's control map (contract/platforms.json `input`), read by ControlsContractTest
+        named("desktopTest").dependencies { implementation("org.json:json:20250517") }
     }
 }
 

@@ -25,6 +25,9 @@ def plan(files):
             jobs.update(("android", "desktop", "package", "distribution"))
         elif path.startswith(("app/src/main/AndroidManifest", "app/src/preview/", "app/src/selfBuilt/", "app/src/release/")):
             jobs.update(("android", "distribution"))
+        elif path.startswith("pitch/src/androidUnitTest/resources/"):
+            # the web's contract files: the desktop and input tests read them too
+            jobs.update(("android", "desktop"))
         elif path.startswith(("app/src/main/kotlin/", "app/src/androidTest/", "app/src/test/")) or re.match(
                 r"(pitch|input|renderer|ui)/src/android(Main|UnitTest|InstrumentedTest)/", path):
             jobs.add("android")
@@ -44,6 +47,7 @@ def tests():
     assert plan(["pitch/src/shared/kotlin/Pitch.kt"]) == {"android", "desktop"}
     assert plan(["engine/src/main/cpp/A.c", "README.md"]) == FULL
     assert plan(["input/src/androidMain/a.kt", "ui/src/desktopMain/b.kt"]) == {"android", "desktop", "package"}
+    assert plan(["pitch/src/androidUnitTest/resources/platforms.json"]) == {"android", "desktop"}
 
 
 if __name__ == "__main__":

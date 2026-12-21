@@ -11,15 +11,20 @@ A patch of the newest: change TAG, run sync, then the tests. A new minor: put th
 in OLDER, set TAG, run sync, then the tests. To stop carrying an engine: take it out of
 OLDER and run sync.
 """
-import hashlib, json, re, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The checkouts it reads from (kubb-engine, throwingwood-apple, throwingwood-web): beside this
+# one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
+# are read, never a working tree.
+REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
 TAG = "v3.3.0"
 OLDER = ["v3.2.1"]
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
-# The web, the reference client: its words contract and the pitch server's conformance fixtures.
-WEB = "fb9a28e0fcdf2370406afd240f5b03240a0da5b3"
+# The web, the reference client: contract/platforms.json and every file it names (its words
+# contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
+WEB = "c74ebf5d259e215f09acc6707fb2fd81e30ab10d"
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
@@ -54,7 +59,7 @@ def supported():
             "}\n")
 
 def read(repo, *args):
-    return subprocess.check_output(["git", "-C", ROOT.parent/repo, *args])
+    return subprocess.check_output(["git", "-C", REPOS/repo, *args])
 
 def install(repo, ref, src, dest, keep=lambda name: True):
     for line in read(repo, "ls-tree", "-r", ref, "--", src).decode().splitlines():
@@ -99,8 +104,27 @@ def sync():
         apple(fonts+name, ART+"/"+name)
     apple("ThrowingWood/Assets.xcassets/AppIcon.appiconset/AppIcon.png",APP+"/res/drawable-nodpi/king.png")
     apple("LICENSE",ART+"/LICENSE-ios")
+    shutil.rmtree(ROOT/WEB_TESTS, ignore_errors=True)
+    install("throwingwood-web",WEB,"contract/platforms.json",WEB_TESTS+"/platforms.json")
     install("throwingwood-web",WEB,"contract/words.json",WEB_TESTS+"/words.json")
     install("throwingwood-web",WEB,"backend/pitch-server/conformance",WEB_TESTS+"/conformance")
+    for name in json.loads((ROOT/WEB_TESTS/"platforms.json").read_bytes())["references"]:
+        install("throwingwood-web",WEB,name,web_reference(name))
+
+def web_reference(name):
+    """Where a file platforms.json's `references` names is installed: by its own name."""
+    return f"{WEB_TESTS}/references/{Path(name).name}"
+
+def check_web():
+    """Every file platforms.json names is here, byte for byte as it says."""
+    platforms=json.loads((ROOT/WEB_TESTS/"platforms.json").read_bytes())
+    named={WEB_TESTS+"/words.json": platforms["words"]}
+    named.update({f"{WEB_TESTS}/conformance/{n}": h for n,h in platforms["conformance"].items()})
+    named.update({web_reference(n): h for n,h in platforms["references"].items()})
+    for path,digest in named.items():
+        assert (ROOT/path).is_file(), f"{path}: named by platforms.json, not installed (run sync)"
+        assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest, f"{path}: not the bytes platforms.json names"
+    print(len(named), "web contract files verified")
 
 def inventory():
     files={}
@@ -140,6 +164,7 @@ def check():
         for path in (folder.iterdir() if folder.is_dir() else []):
             assert path.name in named, f"{path.relative_to(ROOT)} is not in OLDER (run sync)"
     assert (ROOT/SUPPORTED).read_text()==supported(), f"{SUPPORTED} differs from OLDER (run sync)"
+    check_web()
 
 lock=ROOT/"scripts/vendor.json"
 if sys.argv[1:]==["sync"]:

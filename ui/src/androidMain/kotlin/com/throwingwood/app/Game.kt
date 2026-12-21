@@ -416,7 +416,7 @@ class Game(val context: Application,scope:CoroutineScope):
     fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
         runTask {
             val result=api.send("pitches/list?filter=$filter&q=${Uri.encode(q)}$location"+if(cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}")
-            if(cursor.isNotBlank()) result.put("pitches",JSONArray(pitches.items("pitches")+result.items("pitches")))
+            if(cursor.isNotBlank()) result.put("pitches",JSONArray(PitchList.append(pitches.items("pitches"),result.items("pitches"))))
             pitches=result
         }
     }

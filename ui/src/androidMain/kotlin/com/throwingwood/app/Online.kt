@@ -111,17 +111,7 @@ import kotlin.random.Random
 }
 // The iPhone directory separates the row (pitch card) from its live action.
 // A House is a socket lobby without a corresponding pitch card.
-fun directoryAction(p:JSONObject):String {
-    if (p.optBoolean("pin")) return "OPEN"
-    val house=p.optBoolean("house")
-    val free=if(p.isNull("free")) null else p.optInt("free")
-    return when {
-        (house || p.optInt("players")>0) && (free?.let { it>0 } ?: house) -> "JOIN"
-        free==0 && p.str("state") in listOf("playing","match") -> "WATCH"
-        house -> "JOIN"
-        else -> "OPEN"
-    }
-}
+fun directoryAction(p:JSONObject)=PitchList.action(p)
 @Composable fun PitchRow(scene:String,title:String,line:String,action:String,open:(()->Unit)?=null,tap:()->Unit) {
     Row(Modifier.fillMaxWidth().woodClick(onClick=open ?: tap).padding(vertical=3.dp),gap,Alignment.CenterVertically) {
         SceneArt(scene,Modifier.size(84.dp,51.dp).outline(Mint,6,2))

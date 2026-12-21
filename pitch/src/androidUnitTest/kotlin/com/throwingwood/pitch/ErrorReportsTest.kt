@@ -22,12 +22,12 @@ class ErrorReportsTest {
         ErrorReporter(allowed, "http://127.0.0.1:8798/api/report", "3.2.0", "1", tally, { now }) { _, body -> sent += body }
 
     @Test fun scrubsAsTheWebDoes() {
-        // the same cases as the web's scrubMessage and the Apple apps' ErrorScrub
+        // the web's own cases (social-contract.json `redact`, tags and pitch paths) are in
+        // ContractTest; these are the ones it does not yet carry
         assertEquals("GET https://throwingwood.com/api/pitch failed",
             ErrorScrub.message("GET https://throwingwood.com/api/pitch?code=abc#x failed"))
         assertEquals("open https://play.throwingwood.com/p/-", ErrorScrub.message("open https://play.throwingwood.com/p/k7m2p9qx"))
         assertEquals("pitch - closed", ErrorScrub.message("pitch k7m2p9qxr3 closed"))
-        assertEquals("tag #- and /t/-", ErrorScrub.message("tag #K7M2P9QX and /t/k7m2p9qx"))
         assertEquals("at /home/-/app and -", ErrorScrub.message("at /home/someone/app and 123e4567-e89b-12d3-a456-426614174000"))
         assertEquals("a b", ErrorScrub.message("a\u0007b"))
         // ordinary words are not pitch codes: no digit
