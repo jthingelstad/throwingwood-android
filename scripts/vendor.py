@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v3.3.0"
+TAG = "v3.3.2"
 OLDER = ["v3.2.1"]
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words

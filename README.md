@@ -5,7 +5,7 @@ other side’s kubbs and knock over the king last. The [iPhone app](https://gith
 is the design reference. The [web game](https://play.throwingwood.com) defines the online protocol.
 
 The Kotlin Multiplatform project runs the tagged
-[kubb-engine](https://github.com/jthingelstad/kubb-engine) 3.3.0 release directly, with 3.2 beside it for pitches with older apps.
+[kubb-engine](https://github.com/jthingelstad/kubb-engine) 3.3.2 release directly, with 3.2 beside it for pitches with older apps.
 There is no Play distribution yet.
 
 ## Try it on desktop
