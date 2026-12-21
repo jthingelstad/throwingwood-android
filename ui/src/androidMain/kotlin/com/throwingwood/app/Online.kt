@@ -307,8 +307,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             Copy(p.child("city").str("name")+" "+p.str("country"))
             if(p.has("withYou"))Copy("${p.optInt("withYou")} games with you")
             p.items("pitchList").forEach {q->Act(q.label()){g.pitchCard(q.str("code"))}}
-            val levels=p.child("badges")
-            FlowRow {levels.keys().forEach {id->BadgeImage(g,id,levels.str(id))}}
+            FlowRow {com.throwingwood.pitch.ApiReaders.earnedBadges(p).forEach {(id,level)->BadgeImage(g,id,level.toString())}}
         } else {
             Copy(p.child("pitch").label())
             p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
@@ -322,7 +321,7 @@ fun Game.watch(r:JSONObject) {
     replay(r.put("names","check"))
 }
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
-    val data=api.send("replay","POST",obj("pitch" to code,"n" to n))
+    val data=api.replay(code,n)
     watch(data.child("replay"))
 }
 

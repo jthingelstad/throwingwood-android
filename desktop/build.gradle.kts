@@ -47,6 +47,10 @@ tasks.named<JavaExec>("run") {
     nativeLibraries()
 }
 tasks.test {
+    // ApiExchangesTest reads every module's main sources for the api routes the app sends
+    inputs.files(listOf("pitch", "ui", "desktop", "app").map { m ->
+        rootProject.fileTree(m) { include("src/*/kotlin/**/*.kt"); exclude("src/*Test/**", "src/test/**") }
+    }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("apiSources")
     dependsOn(":input:buildVirtualPad")
     inputs.file(project(":engine").layout.buildDirectory.file("desktop/"+System.mapLibraryName("kubb")))
     for (lib in listOf("gamepads","virtualpad"))
