@@ -13,48 +13,36 @@ import java.util.UUID
 import kotlin.random.Random
 
 class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null,
-           carried:EngineCatalog?=null) : AutoCloseable {
+           carried:EngineCatalog?=null) : GameCore(carried ?: EngineCatalog(),CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)),
+    AutoCloseable {
     private val partition=steam?.scope(requireNotNull(localPitches))
     private val dir=if(partition==null) root else File(root,"steam/$partition")
     private var retired=false
-    /** Every engine this build carries (docs/ENGINES.md); each its own Lua state, an older one made when a match needs it. */
-    val engines=carried ?: EngineCatalog()
-    /** The newest engine: new solo, practice and local matches, the lobby's reducers. */
-    val engine=engines.engine()
-    val session=Session(engine)
     val drawing=PitchCanvas(engine)
-    /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
-    fun useEngine(e:Engine) { session.use(e); drawing.use(e) }
-    val scenes=engine.call("scenes").items("scenes")
+    override fun drawWith(e:Engine) { drawing.use(e) }
     val controls=Controls(Source.MOUSE)
     private val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
-    private val config=if(settings.exists) settings.read() else obj()
-    val name=config.str("guest").ifBlank {
+    private val config=Preferences.of(if(settings.exists) settings.read() else obj())
+    val name=config.guest.ifBlank {
         engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     }
     val face="day-king"
     val accounts=localAccounts
     var player by mutableStateOf<JSONObject?>(null)
         private set
-    val signed get()=player!=null
+    override val signed get()=player!=null
     val friends=localPitches!=null
     val card get()=player?.child("card") ?: obj()
     var chips by mutableStateOf(obj())
     var badges by mutableStateOf(obj())
-    var emotes by mutableStateOf(obj())
-    var selected by mutableStateOf(obj())
     var prize by mutableStateOf(obj())
-    var lists by mutableStateOf(Catalogs())
-    var pickTurn:((Boolean)->Boolean)?=null
-    var toast by mutableStateOf("")
-    var bubble by mutableStateOf<Bubble?>(null)
-    var sound by mutableStateOf(config.optBoolean("sound",true))
+    var sound by mutableStateOf(config.sound)
     val art by lazy { File(dir,"art").apply { mkdirs() } }
-    private val store by lazy { CatalogStore(api,art) }
+    private val catalogs by lazy { CatalogStore(api,art) }
+    override val store get()=if(friends) catalogs else null
     private val results=File(dir,"results")
     private val submitting=mutableSetOf<String>()
-    private var bubbleJob:Job?=null
     private var rewardsJob:Job?=null
     private var generation=0
     private var before:Set<String>?=null
@@ -66,10 +54,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         before=if(badges.has("badges"))earned().map { it.key() }.toSet() else null
         if(friends)refreshLists()
     }
-    var busy by mutableStateOf(false)
-    var pitch by mutableStateOf<Pitch?>(null)
+    override var pitch by mutableStateOf<Pitch?>(null)
         private set
-    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val transport=lazy {
         val local=requireNotNull(localPitches).also { require(it.local) }
         // Never share account cookies with another desktop build or OS vault user.
@@ -97,22 +83,17 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     var editingAccount=false
     private var making:Job?=null
     fun replayBot():String?=null
-    var revision by mutableIntStateOf(0)
-    var backyard by mutableStateOf(Backyard(config.str("scene","day"),config.str("level","standard"),
-        config.str("opening","2-4-6"),config.str("raising","hand"),config.str("wind","off"),
-        config.optBoolean("togo",true),config.strings("a"),config.strings("b").ifEmpty { listOf("beginner") },
-        stacking=config.optBoolean("stacking")))
+    var backyard by mutableStateOf(config.backyard)
     var saveExists by mutableStateOf(checkpoints.exists)
-    var correction by mutableDoubleStateOf(config.num("lag").coerceIn(0.0,.25))
-    var reduced by mutableStateOf(config.optBoolean("reduced"))
+    var correction by mutableDoubleStateOf(config.lag)
+    var reduced by mutableStateOf(config.reduced)
     var fullscreen by mutableStateOf(false)
     var padSeen by mutableStateOf(false)
-    var page by mutableStateOf(Page.PLAY)
+    override var page by mutableStateOf(Page.PLAY)
     private val stack=mutableListOf<Page>()
     val overBoard get() = Page.BOARD in stack
     var initialScene="day"
     var sceneSelected:(String)->Unit={}
-    var error by mutableStateOf("")
     var check by mutableStateOf<LatencyCheck?>(null)
     var botMenu by mutableStateOf<BotOptions?>(null)
     var confirmed by mutableStateOf<Confirmation?>(null)
@@ -167,10 +148,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         }
     }
     fun persist() {
-        val b=backyard
-        settings.save(obj("guest" to name,"scene" to b.scene,"level" to b.level,"opening" to b.opening,
-            "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"stacking" to b.stacking,"a" to JSONArray(b.a),
-            "b" to JSONArray(b.b),"lag" to correction,"sound" to sound,"reduced" to reduced))
+        settings.save(config.copy(backyard=backyard,guest=name,sound=sound,reduced=reduced,lag=correction).json())
     }
     fun push(next:Page) {
         if(page==Page.BOARD)session.stroke.cancel()
@@ -196,9 +174,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     }
     fun home() {
         making?.cancel()
-        botJob?.cancel()
-        bubbleJob?.cancel()
-        bubble=null
+        quietEmotes()
         prize=obj()
         before=null
         busy=false
@@ -285,8 +261,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             else -> attempt { controls.play(this,event) }
         }
     }
-    private var versions by mutableStateOf(obj())
-    fun enabled(key:String)=friends && ReleaseSettings.social(versions,key)
+    override fun enabled(key:String)=friends && super.enabled(key)
 
     fun setAccount(account:JSONObject?) {
         if(retired)return
@@ -316,10 +291,6 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
                 refreshPlayer()
             }
         }
-    }
-    private fun refreshLists() {
-        if(!friends)return
-        scope.launch { lists=store.refresh() }
     }
     private fun loadRewards() {
         if(!signed)return
@@ -384,47 +355,6 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
                 }
                 loadRewards()
             }
-        }
-    }
-    fun sendEmote(id:String) {
-        if(signed && id in owned) {
-            react(id,pitch,::showEmote)
-            if(pitch?.let { it.watching || it.observer } != true)session.banterAnswer(id,session.viewerSide)?.let(::botEmote)
-        }
-    }
-    private var botJob:Job?=null
-    /**
-     * A bot's emote (the web's docs/EMOTES.md "Bots"): after the engine's delay, at the bot's
-     * place with its name, unless a throw is playing by then. Shown whether signed in or not;
-     * never sent or counted.
-     */
-    fun botEmote(e:JSONObject) {
-        val id=e.str("id")
-        if(id.isEmpty() || !enabled("emotes")) return
-        botJob?.cancel()
-        val asked=session.matchKey()
-        botJob=scope.launch {
-            delay(e.optLong("delay").coerceAtLeast(0))
-            if(session.matchKey()!=asked) return@launch
-            if(session.busy || page!=Page.BOARD && page!=Page.END || !lists.has(id)) return@launch
-            bubbleJob?.cancel()
-            bubble=Bubble(id,session.botRole(e),"",e.str("name"))
-            bubbleJob=scope.launch { delay(2500); bubble=null }
-        }
-    }
-    private fun showEmote(id:String,role:String,member:String) {
-        val current=pitch
-        val match=current?.n
-        bubbleJob?.cancel()
-        bubbleJob=scope.launch {
-            bubble=null
-            if(!lists.has(id) && friends)lists=store.refresh(id)
-            else if(friends && soundIndex.str("catalogRevision")!=catalog.str("catalogRevision"))refreshLists()
-            if(!lists.has(id) || pitch!==current || match!=pitch?.n)return@launch
-            val name=current?.members?.objects()?.find { it.str("id")==member }?.child("me")?.str("name").orEmpty()
-            bubble=Bubble(id,role,member,name)
-            delay(2500)
-            bubble=null
         }
     }
     fun refreshPlayer() {

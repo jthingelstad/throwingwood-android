@@ -22,7 +22,8 @@ class WoodApplication : android.app.Application() {
 }
 
 class MainActivity:ComponentActivity() {
-    private val game by viewModels<Game>()
+    private val model by viewModels<GameModel>()
+    private val game get()=model.game
     private val controller = Controller()
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked==MotionEvent.ACTION_DOWN) game.controls.source=Source.TOUCH

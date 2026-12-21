@@ -17,7 +17,7 @@ class ControllerTest {
         val intent=Intent(i.targetContext,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity=i.startActivitySync(intent) as MainActivity
         lateinit var g:Game
-        i.runOnMainSync { g=ViewModelProvider.create(activity)[Game::class.java] }
+        i.runOnMainSync { g=ViewModelProvider.create(activity)[GameModel::class.java].game }
         repeat(100) { if(!g.loaded)SystemClock.sleep(50) }
         i.runOnMainSync {
             check(g.local && g.loaded)
