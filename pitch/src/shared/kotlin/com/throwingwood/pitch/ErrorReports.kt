@@ -27,7 +27,8 @@ enum class ErrorMode { HOME, PRACTICE, SOLO, WATCH, PITCH, OBSERVE, SETTINGS, OT
 /** One report's `r`: the API's fields for an app, and no others. */
 class ErrorReport private constructor(val message: String, val stack: List<String>, val version: String?,
                                       val build: String?, val engine: String?, val mode: ErrorMode?,
-                                      val detail: JSONObject? = null, val client: String = CLIENT) {
+                                      val detail: JSONObject? = null, val client: String = CLIENT,
+                                      val os: String = client) {
     /** What makes two reports the same error: its source, message and first frame. */
     val key get() = listOf("error", message, stack.firstOrNull().orEmpty()).joinToString("\n")
 
@@ -39,7 +40,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
         engine?.let { r.put("engine", it) }
         r.put("client", client)
         mode?.let { r.put("mode", it.label) }
-        r.put("os", client)
+        r.put("os", os)
         if (detail != null) {
             r.put("v", ErrorDetail.VERSION)
             for (k in listOf("context", "crumbs", "game")) detail.opt(k)?.let { r.put(k, it) }
@@ -66,7 +67,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
 
         /** The report, or null for a message that is blank once scrubbed. */
         fun make(message: String, stack: List<String>, version: String?, build: String?, engine: String?,
-                 mode: ErrorMode?, detail: JSONObject? = null, client: String = CLIENT): ErrorReport? {
+                 mode: ErrorMode?, detail: JSONObject? = null, client: String = CLIENT, os: String = client): ErrorReport? {
             val text = ErrorScrub.message(message).trim().let { it.take(it.offsetByCodePoints(0, minOf(MESSAGE_MAX, it.codePointCount(0, it.length)))) }
             if (text.isEmpty()) return null
             val frames = mutableListOf<String>()
@@ -79,7 +80,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
                 frames += f
             }
             return ErrorReport(text, frames, version?.takeIf(VERSION::matches), build?.takeIf(BUILD::matches),
-                engine?.takeIf(VERSION::matches), mode, detail, client)
+                engine?.takeIf(VERSION::matches), mode, detail, client, os)
         }
 
         /**
@@ -164,8 +165,10 @@ class ErrorReporter(
     private val build: String?,
     private val tally: ErrorTally,
     private val now: () -> Long = System::currentTimeMillis,
-    /** The API's `client` and `os`: `android`, or `steam` once the api takes it. */
+    /** The API's `client`: `android` or `steam`. */
     private val client: String = ErrorReport.CLIENT,
+    /** The API's `os`: Android's is its client; a Steam build's the computer's ([steamOs]). */
+    private val os: String = client,
     private val send: (String, JSONObject) -> Unit = { url, body -> plainPost(url, body, client) },
 ) {
     /** versions.json's `features.errorReports`, asked at each report. */
@@ -191,10 +194,10 @@ class ErrorReporter(
                              version: String? = this.version, build: String? = this.build,
                              kept: JSONObject? = null): Boolean {
         if (!allowed || !runCatching { isOn() }.getOrDefault(false)) return false
-        if (ErrorReport.make(message, stack, version, build, engine, mode, client = client)?.key.let { it == null || it in sent }) return false
+        if (ErrorReport.make(message, stack, version, build, engine, mode, client = client, os = os)?.key.let { it == null || it in sent }) return false
         if (launchCount >= PER_LAUNCH) return false
         val detail = kept ?: detail?.let { runCatching { it() }.getOrNull() ?: JSONObject() }
-        val r = ErrorReport.make(message, stack, version, build, engine, mode, detail, client) ?: return false
+        val r = ErrorReport.make(message, stack, version, build, engine, mode, detail, client, os) ?: return false
         val day = utcDay(now())
         val today = if (tally.day() == day) tally.count() else 0
         if (today >= PER_DAY) return false

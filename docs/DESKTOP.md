@@ -285,8 +285,9 @@ No test or packaged image passes it. Only such a build:
 
 * counts, with the platform `Steam macOS arm64`, `Steam Windows x64` or
   `Steam Linux x64` (Counts.kt `steamPlatform`), as Android's builds do;
-* reports its own errors with `client` and `os` `"steam"` (the api's `steam`
-  front), within the same caps and behind `features.errorReports`;
+* reports its own errors with `client: "steam"` (the api's `steam` front) and the
+  computer's `os`, `mac`, `windows` or `linux` (Counts.kt `steamOs`), within the same
+  caps and behind `features.errorReports`;
 * obeys versions.json's `features` switches and its `steam` block:
 
 ```json

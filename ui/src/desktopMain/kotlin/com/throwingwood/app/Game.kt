@@ -83,7 +83,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val api by transport
     override val counts=Counts(production,desktopVersion,steamPlatform())
     override val reports=ErrorReporter(production,(site ?: Endpoints.debug).api+"/api/report",desktopVersion,null,
-        FileTally(File(dir,"error-tally")),client=com.throwingwood.pitch.ApiNames.STEAM_CLIENT).also {
+        FileTally(File(dir,"error-tally")),client=com.throwingwood.pitch.ApiNames.STEAM_CLIENT,os=com.throwingwood.pitch.steamOs()).also {
         it.isOn={ feature("errorReports") }
         it.detail={ Crumbs.shared.detail(obj("device" to "desktop")) }
     }

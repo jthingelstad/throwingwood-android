@@ -69,3 +69,13 @@ fun steamPlatform(os:String=System.getProperty("os.name").orEmpty(),arch:String=
     val cpu=if(arch.lowercase() in setOf("aarch64","arm64")) "arm64" else "x64"
     return "Steam $system $cpu"
 }
+
+/**
+ * A Steam build's error-report `os`, from the JVM's `os.name`: `mac`, `windows` or `linux`,
+ * the api's names for them (the web's ERROR_OSES), as [steamPlatform] names the same three.
+ */
+fun steamOs(os:String=System.getProperty("os.name").orEmpty()):String=os.lowercase().let { when {
+    it.startsWith("mac") -> "mac"
+    it.startsWith("windows") -> "windows"
+    else -> "linux"
+} }
