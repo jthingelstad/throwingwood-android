@@ -7,8 +7,8 @@ package com.throwingwood.pitch
 object ApiNames {
     /** A push device's `platform` (Android only: the desktop registers no device). */
     const val ANDROID_DEVICE="android"
-    /** An error report's `client`, the api's front: Android's is one of the api's fronts ... */
+    /** An error report's `client`, the api's front: Android's ... */
     const val ANDROID_CLIENT="android"
-    /** ... a Steam build's is not yet, so the api files it as `other` until it names one. */
+    /** ... and a Steam build's, which sends it as its `os` too. */
     const val STEAM_CLIENT="steam"
 }
