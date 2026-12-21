@@ -96,6 +96,32 @@ scripts/check-native
 ./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release
 ```
 
+The engine tests compare the Apple math probe and every golden match of each
+carried engine against its own corpus (3.3's 34 matches and 1,233 actions,
+3.2's 32 and 1,150). Never refresh expected results to make these tests pass.
+
+`-PgoldenShard=k/n` on `:engine:desktopTest` (or
+`-Pandroid.testInstrumentationRunnerArguments.goldenShard=k/n` on the
+instrumented run) plays every n-th match from the k-th; the shards together are
+the whole corpus. CI runs them side by side to stay near five minutes
+(`scripts/ci.py`):
+
+- the JVM goldens in three shards on Linux and Windows and two on macOS;
+- the release library's goldens on the x86_64 emulator in four shards;
+- macOS only when the native library or the engines' own files change;
+- the app's instrumented tests only when its screens, input or app code change,
+  with main's push running them after a PR that left them out, and every nightly.
+
+The emulator boots from a cached AVD snapshot.
+
+To import the pinned sources from sibling repositories run
+`python3 scripts/vendor.py sync`. The lock records the exact Apple revision
+and every vendored file hash. The power test CSV is from the same Apple
+renderer fixtures. The landing stills, chip and emote button are from the
+web repo at 06791586 under public/landing and public/art/emotes.
+
+### The build
+
 The Android build runs independently of SDL3. Every plugin and library version is in
 `gradle/libs.versions.toml`; the build files name them as `libs.…`.
 
@@ -128,29 +154,6 @@ parent POM) names, then the full texts of what is bundled from source (this game
 kubb-engine, Lua, musl's maths and the two fonts), then every LICENSE and NOTICE text the
 libraries' jars carry, each once. `./gradlew :app:debugThirdPartyNotices` or
 `:desktop:thirdPartyNotices` writes it alone.
-
-The engine tests compare the Apple math probe and every golden match of each
-carried engine against its own corpus (3.3's 34 matches and 1,233 actions,
-3.2's 32 and 1,150). Never refresh expected results to make these tests pass.
-
-`-PgoldenShard=k/n` on `:engine:desktopTest` (or
-`-Pandroid.testInstrumentationRunnerArguments.goldenShard=k/n` on the
-instrumented run) plays every n-th match from the k-th; the shards together are
-the whole corpus. CI runs them side by side to stay near five minutes
-(`scripts/ci.py`):
-
-- the JVM goldens in three shards on Linux and Windows and two on macOS;
-- the release library's goldens on the x86_64 emulator in four shards;
-- macOS only when the native library or the engines' own files change;
-- the app's instrumented tests only when its screens, input or app code change,
-  with main's push running them after a PR that left them out, and every nightly.
-
-The emulator boots from a cached AVD snapshot.
-To import the pinned sources from sibling repositories run
-`python3 scripts/vendor.py sync`. The lock records the exact Apple revision
-and every vendored file hash. The power test CSV is from the same Apple
-renderer fixtures. The landing stills, chip and emote button are from the
-web repo at 06791586 under public/landing and public/art/emotes.
 
 ## Visual checks
 
@@ -268,9 +271,8 @@ stack is at most 60 lines and 8000 characters, the whole report 200 KB.
 ### Error reports, version 2
 
 A report carries `v: 2` and what leads to the cause (the web's API.md "An
-error report", "Version 2"; Jamie, 2026-12-18), ported from the web's
-`src/net/error-detail.js` and `src/net/crumbs.js` into
-`pitch/.../ErrorDetail.kt` with the web's own test cases:
+error report", "Version 2"; Jamie, 2026-12-18). `pitch/.../ErrorDetail.kt` is the
+web's `src/net/error-detail.js` and `src/net/crumbs.js`, held to the web's own test cases:
 
 - `context`, the moment: time since launch, in the background or not, online,
   the pitch connection, the screen, the board's phase and need, whose turn,
@@ -319,11 +321,10 @@ A report's `context` may carry the match's tags (web #539, the web's API.md
 
 Never a player's tag: no field carries one, and the api refuses `playerTag`.
 A tag lets a report be found from its match, so a report that carries one is
-linked to the account that played it, which `/privacy/` has to say. Jamie
-approved sending them on 2026-12-18 ("Approve match tags"), with web #540 and
-iPhone #341.
+linked to the account that played it, which `/privacy/` has to say (Jamie's decision,
+2026-12-18; the web and the iPhone send the same).
 
-Play's Data safety answers are unchanged: diagnostics (crash logs and other
+Play's Data safety answers: diagnostics (crash logs and other
 diagnostic data), collected, not linked to the player, not shared, and none
 of it is a name, an id or anything typed.
 
@@ -338,9 +339,7 @@ New badge levels use the served 256 px icon when the app has no bundled art.
 The public files contain no ownership information. Purchases and favorites come
 from the signed-in account, and a purchase rejoins an open pitch with a new card.
 
-Android Preview 3 reads catalogs on startup and uses bundled badge art. It needs
-one update for the icon fallback and in-session refresh. Subsequent additions
-using the current schema and media formats need no package changes.
+New emotes and badges in the current schema and media formats need no app update.
 
 ## The bots' emotes
 
