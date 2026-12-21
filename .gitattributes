@@ -1,0 +1,3 @@
+# Tagged engine bytes must survive a Windows checkout unchanged.
+engine/src/main/assets/Engine/** -text
+engine/src/main/assets/Engines/** -text
