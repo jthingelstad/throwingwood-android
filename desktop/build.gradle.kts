@@ -27,6 +27,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
+// The web's contract files as scripts/vendor.py installs them (pitch-transition.json and the rest)
+sourceSets.test { resources.srcDir("../pitch/src/androidUnitTest/resources/references") }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
 // Windows finds a JNI library's own dependencies (SDL3.dll) on PATH, not

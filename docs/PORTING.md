@@ -12,8 +12,20 @@ number, follow the web and say so in the pull request.
 
 ## Held to the web
 
-Two files from the web, vendored by `scripts/vendor.py` at the web commit `WEB` (with the
-engine and the iPhone's art, and checked the same way), keep this app in step with it:
+The web's `contract/platforms.json` and every file it names, vendored by
+`scripts/vendor.py` at the web commit `WEB` into `pitch/src/androidUnitTest/resources`
+(with the engine and the iPhone's art; `check` also holds each named file to the hash
+platforms.json gives it), keep this app in step with it:
+
+- `contract/platforms.json` itself: its `switches` examples hold `ReleaseSettings.social`
+  (`ContractTest`), its `input` control map and menu keys hold the action table and the
+  pad glyphs (`input` `ControlsContractTest`; the one known difference, the menu button's
+  name where the web draws ☰, is listed there).
+- Its `references`, in `references/`: `social-contract.json` (the error scrubber and the
+  directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
+  engine in the desktop's `ContractTest`), `solo-3.3-seed22.json` (the web's solo match
+  replays to its end hash on the desktop), `pitch-transition.json` (the desktop's
+  `TwoEnginesTest`), and API.md, PROTOCOL.md and `replay-north-south.json` for reading.
 
 - `contract/words.json`, the words other clients mirror. `WordsContractTest` holds
   `LobbyWords`, `PitchSocial` and the account-in-use words (`ACTIVE_*` in `Pitch.kt`) to
@@ -24,7 +36,9 @@ engine and the iPhone's art, and checked the same way), keep this app in step wi
   as a known gap with the reason.
 
 To take a newer web: set `WEB` in `scripts/vendor.py` to a commit on the web's `main`,
-run `python3 scripts/vendor.py sync`, then `./gradlew :pitch:testDebugUnitTest`. A new
+run `python3 scripts/vendor.py sync` (from a worktree kept elsewhere, with
+`THROWINGWOOD_REPOS` set to the folder holding the other checkouts), then
+`./gradlew :pitch:testDebugUnitTest :input:desktopTest :desktop:test`. A new
 web word or scenario that fails is a parity finding: fix it here, or list it with the
 reason. Never change the web's files to fit this app.
 

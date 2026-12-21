@@ -342,6 +342,13 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
+    "pitch/src/androidUnitTest/resources/platforms.json": "7fed92219f1e0c7051daf6e53be3ea962dcb74b55cac08870bd84201a8af29f6",
+    "pitch/src/androidUnitTest/resources/references/API.md": "7a64def151bf1777c02f0467ca07120ad60c4d6125c30b48c6f6ebf68bbe5a2d",
+    "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "c0f87d73a09764a1585e1dd5e3e23b1c0e81f30ee383e0ef82c3ce06a85aeeb7",
+    "pitch/src/androidUnitTest/resources/references/pitch-transition.json": "871090bc8d116c7fe51a79daa76eb3fecf4941023781d2a2c9bb5fe6005f830c",
+    "pitch/src/androidUnitTest/resources/references/replay-north-south.json": "067288505ea7375b888c7f1ba54e658fa30fbe8438ccd3a6218fd10fb183ef0f",
+    "pitch/src/androidUnitTest/resources/references/social-contract.json": "6f271b62b06e8202b19baa490d91242164f4ef7527ef233675b01959e1a6ee5c",
+    "pitch/src/androidUnitTest/resources/references/solo-3.3-seed22.json": "16e6403c50b60b2a023c8cf0c83f2ca4f72e4d1185b448288b2656e15bc76219",
     "pitch/src/androidUnitTest/resources/words.json": "bb06a275e79055ae1c0bd0877d598baae83cb80c99c37ba9f63d5ca8afa6720e",
     "renderer/src/main/assets/Art/avatars/beach-baton-256.png": "1c6b520924dee2e47730bd11304a8a1fe9e2470249d9f0aff845f3853bb083b6",
     "renderer/src/main/assets/Art/avatars/beach-king-256.png": "c97c4fe232c7f4a6cd7412a7ca137e98d5fc55a546056d8abac4a06eeba90afd",
@@ -466,5 +473,5 @@
   "older": [
     "v3.2.1"
   ],
-  "web": "fb9a28e0fcdf2370406afd240f5b03240a0da5b3"
+  "web": "c74ebf5d259e215f09acc6707fb2fd81e30ab10d"
 }
