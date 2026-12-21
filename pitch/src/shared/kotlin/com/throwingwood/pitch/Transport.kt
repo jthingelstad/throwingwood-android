@@ -83,6 +83,11 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                 result
             }
         }
+    /** A pitch's kept replay, or match [n]'s (API.md "replay": GET `?pitch=<code>&n=<match>`). */
+    suspend fun replay(code: String, n: Int? = null): JSONObject {
+        require(validCode(code))
+        return send("replay?pitch=$code" + (n?.let { "&n=$it" } ?: ""))
+    }
     fun open(code: String, listener: WebSocketListener): WebSocket {
         check(!closed)
         require(validCode(code))

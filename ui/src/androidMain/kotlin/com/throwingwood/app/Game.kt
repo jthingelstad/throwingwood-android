@@ -455,7 +455,7 @@ class Game(val context: Application,scope:CoroutineScope):
             } else if(Transport.validCode(path.last())) runTask {
                 val n=uri.fragment?.toIntOrNull()
                 val code=path.last()
-                val r=api.send("replay","POST",obj("pitch" to code,"n" to n))
+                val r=api.replay(code,n)
                 if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)
             }
             "t" -> byTag(path.last())

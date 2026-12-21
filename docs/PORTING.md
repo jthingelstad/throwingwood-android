@@ -25,7 +25,17 @@ platforms.json gives it), keep this app in step with it:
   directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
   engine in the desktop's `ContractTest`), `solo-3.3-seed22.json` (the web's solo match
   replays to its end hash on the desktop), `pitch-transition.json` (the desktop's
-  `TwoEnginesTest`), and API.md, PROTOCOL.md and `replay-north-south.json` for reading.
+  `TwoEnginesTest`), `api-exchanges.json` (below), and API.md, PROTOCOL.md and
+  `replay-north-south.json` for reading.
+- `contract/api-exchanges.json`, a recorded request and answer for every api route. The
+  desktop's `ApiExchangesTest` holds the app to it:
+  - every route the sources `send` is a recorded route with that method;
+  - every recorded route is one the app calls or is listed with why not;
+  - each exchange of a called route is served from 127.0.0.1 through the app's own
+    `Transport`, with its status, refusal and session handling checked;
+  - each answer that succeeds is decoded with what the app reads from it: its readers
+    (`GameLog`, `PitchList`, `PitchChips`, `Gifts`, `ApiReaders`) and the fields its
+    screens read.
 
 - `contract/words.json`, the words, names and numbers other clients mirror. Each test
   holds what this app has equal to it and lists every other entry with why, so a new or
