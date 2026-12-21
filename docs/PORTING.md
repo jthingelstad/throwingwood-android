@@ -90,8 +90,23 @@ plugin uses the compatibility flags in `gradle.properties` to keep the KMP
 Android targets and the separate debug and release instrumented suites.
 Migrate those targets before upgrading to AGP 10.
 
-The engine tests compare the Apple math probe and all 32 golden matches
-(1,150 actions), for each carried engine against its own corpus. Never refresh expected results to make these tests pass.
+The engine tests compare the Apple math probe and every golden match of each
+carried engine against its own corpus (3.3's 34 matches and 1,233 actions,
+3.2's 32 and 1,150). Never refresh expected results to make these tests pass.
+
+`-PgoldenShard=k/n` on `:engine:desktopTest` (or
+`-Pandroid.testInstrumentationRunnerArguments.goldenShard=k/n` on the
+instrumented run) plays every n-th match from the k-th; the shards together are
+the whole corpus. CI runs them side by side to stay near five minutes
+(`scripts/ci.py`):
+
+- the JVM goldens in two shards on Linux and macOS and three on Windows;
+- the release library's goldens on the x86_64 emulator in two shards;
+- macOS only when the native library or the engines' own files change;
+- the app's instrumented tests only when its screens, input or app code change,
+  with main's push running them after a PR that left them out, and every nightly.
+
+The emulator boots from a cached AVD snapshot.
 To import the pinned sources from sibling repositories run
 `python3 scripts/vendor.py sync`. The lock records the exact Apple revision
 and every vendored file hash. The power test CSV is from the same Apple

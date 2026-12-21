@@ -25,7 +25,10 @@ jobs:
       golden: ${{ steps.plan.outputs.golden }}
       distribution: ${{ steps.plan.outputs.distribution }}
       package: ${{ steps.plan.outputs.package }}
-      windows: ${{ steps.plan.outputs.windows }}
+      emulator: ${{ steps.plan.outputs.emulator }}
+      native: ${{ steps.plan.outputs.native }}
+      goldens: ${{ steps.plan.outputs.goldens }}
+      device: ${{ steps.plan.outputs.device }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +44,8 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             python3 scripts/ci.py HEAD^1 HEAD
           elif [[ $(python3 scripts/verified.py check.yml) == true ]]; then
-            python3 scripts/ci.py --skip
+            # the PR's run covered this tree; only the emulator, if it left that out
+            python3 scripts/ci.py --after-pr HEAD^1 HEAD
           else
             python3 scripts/ci.py --full
           fi
@@ -85,25 +89,116 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/bundle/release/*.aab*
             app/build/outputs/apk/preview/*.apk*
+
+  device:
+    needs: changes
+    if: needs.changes.outputs.emulator == 'true' || needs.changes.outputs.golden == 'true'
+    # On an x86_64 emulator, beside the build: the app's instrumented tests when its
+    # screens change ("ui"), and the release library's goldens in two shards. The
+    # booted AVD is cached as a snapshot (saved by main's and the nightly's runs).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.device) }}
+    name: device (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Build the test packages before the emulator starts
+        run: |
+          if [ "${{ matrix.part }}" = ui ]; then ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          else ./gradlew :engine:assembleReleaseAndroidTest -PengineTestType=release; fi
+      - uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-35-x86_64-default-v1
+      - if: steps.avd.outputs.cache-hit != 'true'
+        name: Boot once and save the AVD snapshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD snapshot saved for the cache"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: default
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            ./gradlew :app:connectedDebugAndroidTest
-            if [ "${{ needs.changes.outputs.golden }}" = true ]; then ./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release; fi
+          # one line: the runner runs each line of a script on its own
+          script: >-
+            if [ "${{ matrix.part }}" = ui ]; then ./gradlew :app:connectedDebugAndroidTest; else ./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release -Pandroid.testInstrumentationRunnerArguments.goldenShard=$(echo "${{ matrix.part }}" | cut -d" " -f2); fi
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ strategy.job-index }}
           path: '**/build/outputs/androidTest-results/**/*.xml'
+
+  golden:
+    needs: changes
+    if: needs.changes.outputs.golden == 'true'
+    # The JVM goldens without an Android SDK, in shards side by side (scripts/ci.py
+    # SHARDS). macOS runs only for the native library and the engines' own files.
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.goldens) }}
+    name: golden (${{ matrix.os }} ${{ matrix.shard }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y ninja-build
+      - if: runner.os == 'macOS'
+        run: which ninja || brew install ninja
+      # clang (LLVM, preinstalled) targets the MSVC ABI: it needs the
+      # Windows SDK, the UCRT headers and the linker from this environment.
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Run JVM goldens without an Android SDK
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          ./gradlew :engine:desktopTest -PgoldenShard=${{ matrix.shard }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.os }}-${{ strategy.job-index }}
+          path: engine/build/test-results/desktopTest/*.xml
+
   engine:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
@@ -124,16 +219,6 @@ jobs:
         run: sudo apt-get install -y ninja-build
       - if: runner.os == 'macOS'
         run: which ninja || brew install ninja
-      - name: Run JVM goldens without an Android SDK
-        if: needs.changes.outputs.golden == 'true'
-        run: |
-          unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew :engine:desktopTest
-      - if: always() && needs.changes.outputs.golden == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-${{ matrix.os }}
-          path: engine/build/test-results/desktopTest/*.xml
       - if: runner.os == 'Linux'
         uses: libsdl-org/setup-sdl@v1
         with:
@@ -154,13 +239,9 @@ jobs:
   windows:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    # Two jobs side by side to keep within CI's five minutes: the goldens,
-    # and the desktop build with its tests and the platform maths check.
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(needs.changes.outputs.windows) }}
-    name: windows (${{ matrix.part }})
+    # The desktop build with its tests and the platform maths check; the goldens
+    # are the golden job's.
+    name: windows (desktop)
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -179,33 +260,21 @@ jobs:
         with:
           arch: x64
       - run: clang --version && cmake --version && ninja --version
-      - if: matrix.part == 'engine'
-        name: Run JVM goldens without an Android SDK
-        run: |
-          unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew :engine:desktopTest
-      - if: matrix.part == 'engine' && always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-windows-latest
-          path: engine/build/test-results/desktopTest/*.xml
-      - if: matrix.part == 'desktop'
-        name: SDL 3.2.22, the official Windows release
+      - name: SDL 3.2.22, the official Windows release
         run: |
           curl -fsSL -o "$RUNNER_TEMP/sdl.zip" \
             https://github.com/libsdl-org/SDL/releases/download/release-3.2.22/SDL3-devel-3.2.22-VC.zip
           echo "093821fcd2b0eafedc86e93713687136872a6556966db036feba2672f58586ed  $RUNNER_TEMP/sdl.zip" | sha256sum -c
           7z x -bd -o"$RUNNER_TEMP" "$RUNNER_TEMP/sdl.zip" >/dev/null
           echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/SDL3-3.2.22" >> "$GITHUB_ENV"
-      - if: matrix.part == 'desktop'
-        name: Build desktop and play through the window tests
+      - name: Build desktop and play through the window tests
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
           ./gradlew :desktop:assemble :input:desktopTest :desktop:test
-      - if: matrix.part == 'desktop' && (success() || failure())
+      - if: success() || failure()
         name: The native libraries import no platform maths
         run: python scripts/check-desktop-native
-      - if: matrix.part == 'desktop' && always()
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: desktop-windows-latest
@@ -297,7 +366,7 @@ jobs:
           retention-days: 7
 
   check:
-    needs: [changes, android, engine, windows, package]
+    needs: [changes, android, device, golden, engine, windows, package]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -313,4 +382,7 @@ jobs:
             .android.result == expected($plan.android) and
             .engine.result == expected($plan.desktop) and
             .windows.result == expected($plan.desktop) and
-            .package.result == expected($plan.package)'
+            .package.result == expected($plan.package) and
+            .golden.result == expected($plan.golden) and
+            .device.result == (if $plan.emulator == "true" or $plan.golden == "true"
+              then "success" else "skipped" end)'

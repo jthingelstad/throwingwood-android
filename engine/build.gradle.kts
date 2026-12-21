@@ -69,6 +69,11 @@ tasks.named<Test>("desktopTest") {
     maxParallelForks = 2
     inputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
     systemProperty("java.library.path", nativeDir)
+    // -PgoldenShard=k/n plays every n-th golden match from the k-th (CI's shards)
+    providers.gradleProperty("goldenShard").orNull?.let {
+        systemProperty("golden.shard", it)
+        inputs.property("goldenShard", it)
+    }
 }
 
 // Embed Android's app version in the desktop library for the UI, transport and Lua.

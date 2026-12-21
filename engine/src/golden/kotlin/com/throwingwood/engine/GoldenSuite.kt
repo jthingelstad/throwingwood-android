@@ -13,7 +13,16 @@ abstract class GoldenSuite {
     companion object {
         /** The matches in each carried engine's golden corpus, by major.minor. */
         val CORPUS = mapOf("3.3" to 34, "3.2" to 32)
+        /** "k/n" plays every n-th match from the k-th (CI's shards side by side); none, all. */
+        fun shard(text: String?): Pair<Int, Int> {
+            if (text.isNullOrEmpty()) return 0 to 1
+            val (k, n) = text.split("/").map { it.toInt() }
+            require(n >= 1 && k in 0 until n) { "golden shard $text" }
+            return k to n
+        }
     }
+    /** This run's share of each corpus: k/n plays the matches whose index is k mod n. */
+    open fun shard(): Pair<Int, Int> = 0 to 1
     abstract fun text(file: String): String
     abstract fun catalog(): EngineCatalog
     /** The engines this suite plays: every carried one, or a share of them (the JVM runs
@@ -26,6 +35,7 @@ abstract class GoldenSuite {
     }
 
     @Test fun mathProbe() = eachEngine { engine, _ ->
+        if (shard().first != 0) return@eachEngine
         val probes = JSONObject(text("math-probe.json")).items("probes")
         val args = JSONArray()
         probes.forEach { p ->
@@ -47,7 +57,11 @@ abstract class GoldenSuite {
         val matches = fixture.items("matches")
         // each corpus's size, by the engine that recorded it (3.3 added two Kubb Stacking matches)
         assertEquals(engine.minor, CORPUS[engine.minor], matches.size)
+        val (k, n) = shard()
+        var played = 0
         matches.forEachIndexed { i, match ->
+            if (i % n != k) return@forEachIndexed
+            played++
             val play = JSONObject(engine.trusted(
                 "return tw.web.json.encode(tw.golden.play(tw.golden.matches()[${i+1}]))"))
             val name = match.getString("name")
@@ -63,8 +77,10 @@ abstract class GoldenSuite {
                 actions++
             }
         }
-        // every action of the corpus compared: 1,233 in 3.3's, 1,150 in 3.2's
-        assertEquals(matches.sumOf { it.items("actions").size }, actions)
-        assertTrue(actions > 1000)
+        // every action of this share compared (the whole corpus: 1,233 in 3.3's, 1,150 in 3.2's)
+        assertEquals((matches.indices.count { it % n == k }), played)
+        assertEquals(matches.filterIndexed { i, _ -> i % n == k }.sumOf { it.items("actions").size }, actions)
+        assertTrue(actions > 0)
+        if (n == 1) assertTrue(actions > 1000)
     }
 }
