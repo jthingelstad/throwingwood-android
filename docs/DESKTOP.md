@@ -277,6 +277,30 @@ and has no sign-in. It is limited to loopback. The socket tests use a local mock
 to check reconnect and pass turns between two independent guest engines.
 A full match against the development server remains to be checked.
 
+### Pointed at production
+
+Every build plays on loopback or not at all unless it is started with
+`--production`, which points it at throwingwood.com (`Endpoints.production`).
+No test or packaged image passes it. Only such a build:
+
+* counts, with the platform `Steam macOS arm64`, `Steam Windows x64` or
+  `Steam Linux x64` (Counts.kt `steamPlatform`), as Android's builds do;
+* reports its own errors with `client: "steam"`, within the same caps and
+  behind `features.errorReports` (the api must accept that client first);
+* obeys versions.json's `features` switches and its `steam` block:
+
+```json
+"steam": { "appStore": "3.3.0", "onlinePlay": "3.3.0", "supported": null }
+```
+
+`appStore` is the newest version on Steam and `onlinePlay` the oldest that may
+play online, or null for no floor. Unlike Android's block, a missing file, a
+missing block, a missing `onlinePlay` or a value the build cannot read keeps it
+offline ("Online play is temporarily unavailable."), and so does a floor above
+`appStore`, which leaves nothing to update to. A build below a floor Steam can
+meet shows "Update to play online.". The `pitches` switch applies after the
+floor, as on Android. Loopback builds ignore the floor and the switch.
+
 ## Verify
 
 ```sh

@@ -12,10 +12,18 @@ import kotlinx.coroutines.*
 import java.util.UUID
 import kotlin.random.Random
 
-class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null,
+/**
+ * The desktop game. [site] is where it plays online: null for none (the default build),
+ * the loopback servers of development and tests, or [Endpoints.production], which only
+ * `--production` asks for. Only a production build counts, reports its errors and obeys
+ * versions.json's `steam` floor.
+ */
+class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null,
            carried:EngineCatalog?=null) : GameCore(carried ?: EngineCatalog(),CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)),
     AutoCloseable {
-    private val partition=steam?.scope(requireNotNull(localPitches))
+    private val partition=steam?.scope(requireNotNull(site))
+    /** Pointed at throwingwood.com: counts, error reports and the online floor are on. */
+    val production=site?.local==false
     private val dir=if(partition==null) root else File(root,"steam/$partition")
     private var retired=false
     val drawing=PitchCanvas(engine)
@@ -33,7 +41,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         private set
     override val signed get()=player!=null
     override val accountId get()=player?.str("id").orEmpty()
-    val friends=localPitches!=null
+    val friends=site!=null
     val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
     val art by lazy { File(dir,"art").apply { mkdirs() } }
@@ -52,7 +60,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         if(friends)refreshLists()
     }
     private val transport=lazy {
-        val local=requireNotNull(localPitches).also { require(it.local) }
+        val local=requireNotNull(site)
         // Never share account cookies with another desktop build or OS vault user.
         val credentials=object:Credentials {
             val guests=Vault(File(dir,"guests"))
@@ -73,6 +81,12 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         Transport(local,credentials,desktopVersion,client="desktop")
     }
     override val api by transport
+    override val counts=Counts(production,desktopVersion,steamPlatform())
+    override val reports=ErrorReporter(production,(site ?: Endpoints.debug).api+"/api/report",desktopVersion,null,
+        FileTally(File(dir,"error-tally")),client="steam").also {
+        it.isOn={ feature("errorReports") }
+        it.detail={ Crumbs.shared.detail(obj("device" to "desktop")) }
+    }
     val login=if(localAccounts)SteamAccount(api,steam?.tickets) else null
     var authenticating by mutableStateOf(false)
     var editingAccount=false
@@ -100,6 +114,8 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             session.banter()?.let(::botEmote)
             if(session.kind=="over" && !session.busy && page==Page.BOARD) {
                 page=Page.END
+                if(session.mode!=Session.Mode.REPLAY)
+                    counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
                 pitch?.let { pitchPayment(it) }
             }
         }
@@ -107,15 +123,17 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         saveExists=checkpoints.exists
         session.save=::saveSolo
         persist()
-        if (steam!=null && login!=null) {
-            scope.launch {
-                val settings=runCatching {
-                    JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText())
-                }.getOrNull()
-                if(!retired && settings!=null)versions=settings
-            }
-            if(login.hasSession) restoreLogin()
+        Crumbs.add("screen",Counts.Event.HOME.label)
+        // production asks at once (until it answers, the floor keeps the build offline); the
+        // loopback builds as before, with Steam or with the rewards
+        if(production || steam!=null && login!=null) scope.launch {
+            val settings=withContext(Dispatchers.IO) { runCatching {
+                JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText())
+            }.getOrNull() }
+            if(!retired && settings!=null)versions=settings
         }
+        if(production) scope.launch { while(isActive) { delay(180_000); counts.flush() } }
+        if (steam!=null && login!=null && login.hasSession) restoreLogin()
     }
     fun restoreLogin() {
         val account=login ?: return
@@ -176,18 +194,20 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         // a kept match carries on on the engine it was made on; a new one is the newest's
         if(resume) useEngine(engines.engineFor(options.str("engine")))
         session.open(Session.Mode.BACKYARD,options,options.str("level",backyard.level))
+        if(!resume) { counts.add(Counts.Event.START_SOLO); counts.scene(session.scene); counts.opponent(backyard.b.first()) }
         page=if(session.kind=="over")Page.END else Page.BOARD
     }
     fun practice(scene:String=backyard.scene) = attempt {
         home()
         begin()
         session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level)
+        counts.add(Counts.Event.START_PRACTICE); counts.scene(scene)
         page=Page.BOARD
     }
     fun attempt(block:()->Unit) {
         try { block() }
         catch(e:NotCarried) { error=EngineWords.OLD_REPLAY }
-        catch(e:Exception) { error=e.message ?: "Could not open the game." }
+        catch(e:Exception) { report(e); error=e.message ?: "Could not open the game." }
     }
 
     fun pressed(time:Double) = session.tap(time,correction)
@@ -257,7 +277,10 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
             if(show)busy=true
             try { work() }
             catch(e:CancellationException) { throw e }
-            catch(_:Exception) { if(started==generation && show)error="Could not finish. Please try again." }
+            catch(e:Exception) {
+                report(e)
+                if(started==generation && show)error="Could not finish. Please try again."
+            }
             finally {
                 if(started==generation && show)busy=false
                 refreshPlayer()
@@ -290,10 +313,12 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     override fun showPage(p:Page) { stack.clear(); page=p }
     /** A build with no site plays no one; the loopback servers of development and tests are always open. */
     override fun onlineRefusal()=when {
-        !friends -> "Online play is temporarily unavailable."
-        api.endpoints.local -> null
+        !friends -> UNAVAILABLE
+        !production -> null
         else -> super.onlineRefusal()
     }
+    /** Steam's floor: without a `steam` block it can read, a production build stays offline. */
+    override fun online()=ReleaseSettings.steamOnline(versions,desktopVersion)
     override fun matchBegins(r:Pitch,watch:Boolean)=begin()
     override fun pitchChanged(r:Pitch)=refreshPlayer()
     override fun startAgain(r:Pitch)=attempt { r.start(stamp()) }
@@ -301,6 +326,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         if(retired)return
         retired=true
         active=false
+        counts.flush()
         matchEnd.clear()
         generation++
         pitch?.leave()
@@ -313,3 +339,12 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
 }
 
 data class Confirmation(val title:String,val detail:String,val label:String,val cancel:()->Unit,val yes:()->Unit)
+
+/** The error reports' day and count (ErrorReporter's daily cap), in one small file. */
+class FileTally(file:File):ErrorTally {
+    private val store=Checkpoints(file.parentFile,file.name)
+    private fun read()=runCatching { store.read() }.getOrNull() ?: obj()
+    override fun day()=read().optString("day").ifEmpty { null }
+    override fun count()=read().optInt("count")
+    override fun set(day:String,count:Int) { runCatching { store.save(obj("day" to day,"count" to count)) } }
+}

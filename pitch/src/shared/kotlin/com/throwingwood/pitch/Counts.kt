@@ -10,7 +10,11 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Only fixed values can enter the counter. No account, cookie, URL or game state. */
-class Counts(private val enabled:Boolean,private val version:String) {
+/**
+ * [platform] is the client's one spelling (the web's docs/ANALYTICS.md "Platform"): `Android`,
+ * or Steam with its OS and CPU, `Steam macOS arm64` ([steamPlatform]).
+ */
+class Counts(private val enabled:Boolean,private val version:String,private val platform:String) {
     enum class Event(val label:String) {
         HOME("/home"), PRACTICE("/practice"), SOLO("/solo"), LOBBY("/online/lobby"), ONLINE("/online/match"),
         REPLAY("/replay"), SETTINGS("/settings"), START_SOLO("match_started_solo"), START_ONLINE("match_started_online"),
@@ -41,7 +45,7 @@ class Counts(private val enabled:Boolean,private val version:String) {
         if(!enabled || events.isEmpty())return
         val rows=JSONArray(events.map{(e,n)->obj("kind" to if(e.label.startsWith("/"))"screen" else "action","name" to e.label,"count" to n)})
         events.clear()
-        val payload=obj("platform" to "Android","app_version" to version,"client_key" to client,"events" to rows)
+        val payload=obj("platform" to platform,"app_version" to version,"client_key" to client,"events" to rows)
         val req=Request.Builder().url("https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm")
             .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
         http.newCall(req).enqueue(object:Callback{
@@ -49,4 +53,19 @@ class Counts(private val enabled:Boolean,private val version:String) {
             override fun onResponse(call:Call,response:Response){response.close()}
         })
     }
+}
+
+/**
+ * The desktop's platform, Steam with its OS and CPU (Jamie, 2026-12-21: "Steam should be
+ * labeled including the architecture"): `Steam macOS arm64`, `Steam Windows x64`,
+ * `Steam Linux x64`. [os] and [arch] are the JVM's `os.name` and `os.arch`.
+ */
+fun steamPlatform(os:String=System.getProperty("os.name").orEmpty(),arch:String=System.getProperty("os.arch").orEmpty()):String {
+    val system=os.lowercase().let { when {
+        it.startsWith("mac") -> "macOS"
+        it.startsWith("windows") -> "Windows"
+        else -> "Linux"
+    } }
+    val cpu=if(arch.lowercase() in setOf("aarch64","arm64")) "arm64" else "x64"
+    return "Steam $system $cpu"
 }
