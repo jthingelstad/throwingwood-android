@@ -300,6 +300,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     fun make() {
         if(busy || !friends)return
+        // a build below the floor or offline makes no pitch it could not enter
+        onlineRefusal()?.let { error=it; return }
         busy=true
         making=scope.launch {
             try {

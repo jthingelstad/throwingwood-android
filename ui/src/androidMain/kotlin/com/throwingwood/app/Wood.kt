@@ -80,20 +80,7 @@ fun android.content.Context.share(t:String) {
     }
 }
 @Composable private fun Screens(g:Game) {
-    LaunchedEffect(g.page){
-        when(g.page){
-            Page.PLAY->Event.HOME
-            Page.SETTINGS->Event.SETTINGS
-            Page.LOBBY->Event.LOBBY
-            Page.BOARD->when(g.session.mode){
-                Session.Mode.BACKYARD->Event.SOLO
-                Session.Mode.ONLINE->Event.ONLINE
-                Session.Mode.PRACTICE->Event.PRACTICE
-                Session.Mode.REPLAY->Event.REPLAY
-            }
-            else->null
-        }?.let(g.counts::add)
-    }
+    LaunchedEffect(g.page){ g.screen()?.let(g.counts::add) }
     val tabs=buildList {
         if(g.enabled("pitches"))add(Page.PITCHES)
         if(g.signed && g.enabled("badges") && (g.enabled("chips") || g.chips.optBoolean("preview")))add(Page.LOCKER)

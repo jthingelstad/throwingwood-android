@@ -43,6 +43,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         c.focus={focus.moveFocus(it)}
         g.session.reduced=g.reduced
     }
+    // each page's screen count, as Android's (counted only by a production build)
+    LaunchedEffect(g.page) { g.screen()?.let(g.counts::add) }
     MaterialTheme(colorScheme=lightColorScheme(primary=skin.ink,onPrimary=skin.paper,surface=skin.paper,onSurface=skin.ink)) {
         CompositionLocalProvider(LocalSkin provides skin,LocalGame provides g,LocalControls provides c,
             LocalStill provides g.reduced,LocalContentColor provides skin.ink) {

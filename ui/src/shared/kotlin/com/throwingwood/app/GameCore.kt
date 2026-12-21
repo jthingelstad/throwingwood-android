@@ -254,6 +254,19 @@ abstract class GameCore(
 
     // Being seen: the counts and the error reports
     abstract val counts:Counts
+    /** The screen a page counts as (the fixed list, docs/ANALYTICS.md); both UIs add it when the page changes. */
+    fun screen():Counts.Event? = when(page) {
+        Page.PLAY -> Counts.Event.HOME
+        Page.SETTINGS -> Counts.Event.SETTINGS
+        Page.LOBBY -> Counts.Event.LOBBY
+        Page.BOARD -> when(session.mode) {
+            Session.Mode.BACKYARD -> Counts.Event.SOLO
+            Session.Mode.ONLINE -> Counts.Event.ONLINE
+            Session.Mode.PRACTICE -> Counts.Event.PRACTICE
+            Session.Mode.REPLAY -> Counts.Event.REPLAY
+        }
+        else -> null
+    }
     abstract val reports:ErrorReporter
     /** Where in the app the player is, for an error report's `mode`. */
     fun errorMode()=when(page) {

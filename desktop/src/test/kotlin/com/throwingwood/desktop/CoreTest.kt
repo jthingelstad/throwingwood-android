@@ -261,4 +261,16 @@ class CoreTest {
             }
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun eachPageCountsItsScreen()=core { g->
+        g.page=Page.PLAY
+        assertEquals(Counts.Event.HOME,g.screen())
+        g.page=Page.SETTINGS
+        assertEquals(Counts.Event.SETTINGS,g.screen())
+        g.page=Page.BOARD
+        g.session.open(Session.Mode.PRACTICE,Backyard(togo=false).options("Player 1",12))
+        assertEquals(Counts.Event.PRACTICE,g.screen())
+        g.page=Page.END
+        assertNull(g.screen())
+    }
 }
