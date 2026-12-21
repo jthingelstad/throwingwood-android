@@ -33,6 +33,18 @@ object PitchChips {
         else -> null
     }
 
+    /** The creation time comes only from a capable Worker. Never guess it from
+     * the public listing. Older servers still use the recent payments list. */
+    suspend fun lookup(api:Transport,owner:String,pitch:String,made:Long?,n:Int,still:()->Boolean):
+            Pair<JSONObject,JSONObject>? {
+        val request=JSONObject().put("forAccount",owner).put("pitch",pitch).put("made",made).put("n",n)
+        return payment({
+            if (!api.signedIn) null
+            else if (made==null) api.send("account/chips")
+            else api.send("account/chips/match","POST",request)
+        },pitch,n,still,exact=made!=null)
+    }
+
     /**
      * Asks [mine] (account/chips, null signed out) after each of [waits] until match [n] of
      * [pitch] is paid, while [still] (the end card is still this match's). The payment with
@@ -40,12 +52,27 @@ object PitchChips {
      * paid within the tries. A refused call is tried again at the next wait.
      */
     suspend fun payment(mine:suspend ()->JSONObject?,pitch:String,n:Int,still:()->Boolean={ true },
-                        waits:List<Long> = WAITS):Pair<JSONObject,JSONObject>? {
+                        waits:List<Long> = WAITS,exact:Boolean=false):Pair<JSONObject,JSONObject>? {
         for (wait in waits) {
             delay(wait)
             if (!still()) return null
-            val answer=try { mine() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { continue }
+            val answer=try { mine() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Refusal) {
+                if (e.payload.optString("error") in listOf("signed-out","account-changed","badges-off")) return null
+                continue
+            } catch(e:Exception) { continue }
                 ?: return null
+            if (!still()) return null
+            if (exact) {
+                when (answer.optString("status")) {
+                    "pending","unavailable" -> continue
+                    "paid" -> {
+                        val amount=whole(answer.opt("amount"))?.takeIf { it>0 } ?: return null
+                        val balance=whole(answer.opt("balance"))?.takeIf { it>=0 } ?: return null
+                        return JSONObject().put("amount",amount).put("balance",balance) to answer
+                    }
+                    else -> return null
+                }
+            }
             paymentFor(answer,pitch,n)?.let { return it to answer }
         }
         return null

@@ -371,12 +371,17 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         if(!signed || !enabled("badges") || r.observer || r.playingSide==null)return
         val number=r.n
         val started=generation
-        val current=matchEnd.begin(r,number,player?.str("id").orEmpty()) ?: return
-        val still={ current() && started==generation && r===pitch && r.n==number && !r.elsewhere }
+        val owner=player?.str("id").orEmpty()
+        val made=r.paymentMade
+        val current=matchEnd.begin(r,number,owner,made) ?: return
+        val still={ current() && r.paymentMade==made && started==generation && r===pitch && r.n==number && !r.elsewhere }
         runTask(false) {
-            val found=PitchChips.payment({ if(api.signedIn)api.send("account/chips") else null },r.code,number,still)
+            val found=PitchChips.lookup(api,owner,r.code,made,number,still)
             if(still()) {
-                found?.let { (paid,answer)->prize=paid;chips=answer }
+                found?.let { (paid,answer)->
+                    prize=paid.put("preview",answer.optBoolean("preview"))
+                    if (made==null) chips=answer
+                }
                 loadRewards()
             }
         }

@@ -9,6 +9,25 @@ import org.junit.Test
 
 /** A pitch match's chips row (PitchChips), as the web's tests/net/pitch-chips.test.mjs. */
 class PitchChipsTest {
+    @Test fun exactResultWaitsForVerificationAndStopsOnAChangedCard() = runBlocking {
+        val paid=JSONObject().put("status","paid").put("amount",4).put("balance",6)
+        val pending=JSONObject().put("status","pending")
+        var asks=0
+        suspend fun ask(f:()->JSONObject)=PitchChips.payment({ asks++; f() },"abc",2,
+            waits=listOf(0L,0L,0L),exact=true)
+        assertEquals(4,ask { if (asks==1) pending else paid }!!.first.getInt("amount"))
+        assertEquals(2,asks)
+        assertNull(ask { JSONObject().put("status","unpaid") })
+        assertEquals(3,asks)
+        var current=true
+        assertNull(PitchChips.payment({ current=false; paid },"abc",2,{current},listOf(0L),exact=true))
+        val card=MatchEnd()
+        val room=Any()
+        val before=card.begin(room,1,"self",42L)!!
+        card.begin(room,1,"self",43L)
+        assertEquals(false,before())
+    }
+
     @Test fun installedTwiceRematchAndAccountChange() {
         val card=MatchEnd()
         val room=Any()
