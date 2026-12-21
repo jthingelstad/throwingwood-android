@@ -2,7 +2,6 @@ package com.throwingwood.input
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import kotlin.test.*
 
 /**
@@ -12,7 +11,7 @@ import kotlin.test.*
  * Xbox, PlayStation, Switch, ...].
  */
 class ControlsContractTest {
-    private val input=JSONObject(File("../pitch/src/androidUnitTest/resources/platforms.json").readText()).getJSONObject("input")
+    private val input=JSONObject(javaClass.getResource("/platforms.json")!!.readText()).getJSONObject("input")
     private val controls=input.getJSONArray("controls").let { a-> (0 until a.length()).map { a.getJSONArray(it) } }
     private fun JSONArray.text(i:Int)=if(isNull(i)) null else getString(i)
 
