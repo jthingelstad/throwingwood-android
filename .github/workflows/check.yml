@@ -94,7 +94,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.emulator == 'true' || needs.changes.outputs.golden == 'true'
     # On an x86_64 emulator, beside the build: the app's instrumented tests when its
-    # screens change ("ui"), and the release library's goldens in three shards. The
+    # screens change ("ui"), and the release library's goldens in four shards. The
     # booted AVD is cached as a snapshot (saved by main's and the nightly's runs).
     strategy:
       fail-fast: false
