@@ -80,12 +80,13 @@ tasks.named<Test>("desktopTest") {
 val desktopVersion = rootProject.extra["desktopVersion"] as String
 val versionResource = tasks.register("versionResource") {
     val dir = layout.buildDirectory.dir("generated/desktopVersion")
-    inputs.property("version", desktopVersion)
+    val version = desktopVersion // the action reads this, never the script (configuration cache)
+    inputs.property("version", version)
     outputs.dir(dir)
     doLast {
         val file = dir.get().file("throwingwood-version.txt").asFile
         file.parentFile.mkdirs()
-        file.writeText(desktopVersion)
+        file.writeText(version)
     }
 }
 kotlin.sourceSets.named("desktopMain") { resources.srcDir(versionResource) }
