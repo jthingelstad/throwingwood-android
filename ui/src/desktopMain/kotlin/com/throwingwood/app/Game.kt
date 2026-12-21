@@ -24,7 +24,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
     override val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
     private val config=Preferences.of(if(settings.exists) settings.read() else obj())
-    val name=config.guest.ifBlank {
+    override val name=config.guest.ifBlank {
         engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     }
     val face="day-king"
@@ -51,8 +51,6 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         before=if(badges.has("badges"))earned().map { it.key() }.toSet() else null
         if(friends)refreshLists()
     }
-    override var pitch by mutableStateOf<Pitch?>(null)
-        private set
     private val transport=lazy {
         val local=requireNotNull(localPitches).also { require(it.local) }
         // Never share account cookies with another desktop build or OS vault user.
@@ -161,15 +159,7 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         prize=obj()
         before=null
         busy=false
-        pitch?.leave()
-        pitch=null
-        session.gate={true}
-        session.allowed={true}
-        session.hurry={false}
-        session.commit={_,_->}
-        session.held={}
-        session.abandon()
-        useEngine(engine)
+        leavePitch()
         controls.reset()
         stack.clear()
         page=Page.PLAY
@@ -291,59 +281,22 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
         making=scope.launch {
             try {
                 val response=api.send("pitches","POST",obj("quick" to true,"name" to JSONObject.NULL,"scene" to backyard.scene))
-                join(response.child("pitch").getString("code"),true)
+                join(response.child("pitch").getString("code"),make=true)
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) { error="Could not open a Quick Pitch. Check the local server." }
             finally { busy=false; refreshPlayer() }
         }
     }
-    fun join(code:String,create:Boolean=false,watch:Boolean=false) = attempt {
-        require(friends && Transport.validCode(code))
-        val r=Pitch(api,engines,scope,code,watch,name,backyard.level,"",create)
-        pitch=r
-        r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
-        r.update={
-            if(pitch===r && r.elsewhere && page!=Page.LOBBY) {
-                session.abandon()
-                stack.clear()
-                page=Page.LOBBY
-                matchEnd.clear()
-            }
-            refreshPlayer()
-            if(r.connected && r.n==0 && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END))page=Page.LOBBY
-            revision++
-        }
-        r.onEmote=::showEmote
-        var installedNumber=0
-        r.installed={
-            if(installedNumber!=r.n) {
-                installedNumber=r.n
-                matchEnd.clear()
-                begin()
-            }
-            session.hurry={pitch===r && r.behind}
-            session.gate=r::permission
-            session.allowed={r.canWrite && r.shown}
-            session.commit=r::act
-            session.held=r::remember
-            // the match's own engine: a pitch on an older one plays on that Lua state
-            useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
-            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
-            stack.clear()
-            page=if(session.kind=="over")Page.END else Page.BOARD
-            if(page==Page.END)pitchPayment(r)
-        }
-        r.controlChanged={
-            if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
-                session.stroke.cancel()
-                session.refresh()
-            }
-        }
-        r.startAgain={attempt { r.start(stamp()) }}
-        r.onMove={ result,action -> session.stroke.cancel(); session.remote(result,action) }
-        page=Page.LOBBY
-        r.connect()
+    override fun showPage(p:Page) { stack.clear(); page=p }
+    /** A build with no site plays no one; the loopback servers of development and tests are always open. */
+    override fun onlineRefusal()=when {
+        !friends -> "Online play is temporarily unavailable."
+        api.endpoints.local -> null
+        else -> super.onlineRefusal()
     }
+    override fun matchBegins(r:Pitch,watch:Boolean)=begin()
+    override fun pitchChanged(r:Pitch)=refreshPlayer()
+    override fun startAgain(r:Pitch)=attempt { r.start(stamp()) }
     override fun close() {
         if(retired)return
         retired=true
@@ -360,8 +313,3 @@ class Game(root:File,localPitches:Endpoints?=null,localAccounts:Boolean=false,va
 }
 
 data class Confirmation(val title:String,val detail:String,val label:String,val cancel:()->Unit,val yes:()->Unit)
-
-/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
-fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
-    r.match.child("players").items(side).find { it.str("id")==r.you }
-}?.let { it.str("throw").ifBlank { "standard" } }

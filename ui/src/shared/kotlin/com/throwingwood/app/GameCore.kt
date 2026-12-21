@@ -33,7 +33,11 @@ abstract class GameCore(
 
     abstract var page:Page
     abstract val signed:Boolean
-    abstract val pitch:Pitch?
+    /** The pitch this device is in, or null. */
+    var pitch by mutableStateOf<Pitch?>(null)
+        protected set
+    /** The player's name on a pitch. */
+    abstract val name:String
     var revision by mutableIntStateOf(0)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
@@ -248,6 +252,93 @@ abstract class GameCore(
         }
     }
 
+    // Online play: joining and leaving a pitch (the web's backend/pitch-server/PROTOCOL.md)
+    /** Replaces what is shown with [p], back to an empty history (a tab on Android). */
+    protected abstract fun showPage(p:Page)
+    /** Joined [r], before it connects: the platform counts it. */
+    protected open fun joined(r:Pitch,watch:Boolean,make:Boolean) {}
+    /** A new match on [r] is on the board. */
+    protected open fun matchBegins(r:Pitch,watch:Boolean) {}
+    /** Something went wrong inside the pitch that the player did not cause. */
+    protected open fun pitchProblem(e:Throwable) {}
+    /** Every change [r] reports. */
+    protected open fun pitchChanged(r:Pitch) {}
+    /** The host asked [r] for the next match. */
+    protected abstract fun startAgain(r:Pitch)
+    /**
+     * Why this build may not play online now, in the player's words, or null: an update
+     * the floor asks for ([onlineUpdate]), then the `pitches` switch.
+     */
+    open fun onlineRefusal():String? = when {
+        onlineUpdate()!=null -> "Update to play online."
+        !enabled("pitches") -> "Online play is temporarily unavailable."
+        else -> null
+    }
+    /** The version this build must update to before it plays online, or null. */
+    protected open fun onlineUpdate():String? = null
+    /** Back to no pitch: the pitch is left, the board is the newest engine's and empty. */
+    protected fun leavePitch() {
+        quietEmotes()
+        pitch?.leave(); pitch=null
+        session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
+        session.abandon(); session.stroke.cancel()
+        useEngine(engine)
+    }
+    /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
+    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false) {
+        onlineRefusal()?.let { error=it; return }
+        require(Transport.validCode(id))
+        pitch?.leave()
+        if(session.mode==Session.Mode.ONLINE) session.abandon()
+        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make)
+        pitch=r
+        r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
+        r.update={
+            // the account went to another device: the lobby says so, with USE HERE
+            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
+            pitchChanged(r)
+            if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
+            revision++
+        }
+        r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
+        r.problem=::pitchProblem
+        var lastMatch=0
+        r.installed={
+            if(lastMatch!=r.n) {
+                lastMatch=r.n
+                matchEnd.clear()
+                prize=obj()
+                matchBegins(r,watch)
+            }
+            session.hurry={ pitch===r && r.behind }
+            // only while the pitch can take an action: none is waiting for its answer
+            session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.commit=r::act; session.held=r::remember
+            // the match's own engine: a pitch on an older one plays on that Lua state
+            useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
+            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
+            showPage(if(session.kind=="over") Page.END else Page.BOARD)
+            if(page==Page.END) pitchPayment(r)
+        }
+        r.controlChanged={
+            if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
+                session.stroke.cancel()
+                session.refresh()
+            }
+        }
+        r.onMove={ result,action -> session.stroke.cancel(); session.remote(result,action) }
+        r.startAgain={ startAgain(r) }
+        r.onEmote=::showEmote
+        joined(r,watch,make)
+        showPage(Page.LOBBY)
+        r.connect()
+    }
+    /**
+     * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),
+     * so Settings shows the Throw row locked (PitchSocial.THROW_LOCKED), free again at the end.
+     */
+    val throwLocked get()=pitch?.let { r-> session.mode==Session.Mode.ONLINE && r.n>0 && session.kind!="over" &&
+        listOf("A","B").any { side-> r.match.child("players").items(side).any { it.str("id")==r.you } } } ?: false
+
     companion object {
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=2500L
@@ -318,3 +409,8 @@ class ResultQueue(private val dir:File,private val prefix:String="",private val 
         const val DAY=86_400_000L
     }
 }
+
+/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
+fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
+    r.match.child("players").items(side).find { it.str("id")==r.you }
+}?.let { it.str("throw").ifBlank { "standard" } }

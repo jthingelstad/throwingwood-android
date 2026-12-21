@@ -94,7 +94,6 @@ class Game(val context: Application,scope:CoroutineScope):
     var games by mutableStateOf(obj())
     var detail by mutableStateOf(obj())
     var lookup by mutableStateOf(obj())
-    override var pitch by mutableStateOf<Pitch?>(null)
     override val store=CatalogStore(api,art)
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
@@ -115,7 +114,7 @@ class Game(val context: Application,scope:CoroutineScope):
     override val signed get() = account.has("id")
     override val accountId get() = account.str("id")
     val card get() = account.child("card")
-    val name get() = card.str("name",guest)
+    override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
@@ -290,9 +289,7 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     fun home() {
         controls.reset()
-        pitch?.leave(); pitch=null; display=false;session.abandon();useEngine(engine)
-        session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
-        session.stroke.cancel(); quietEmotes()
+        leavePitch(); display=false
         tab(Page.PLAY)
     }
     var initialScene="day"
@@ -479,60 +476,20 @@ class Game(val context: Application,scope:CoroutineScope):
             "t" -> byTag(path.last())
         }
     }
-    fun join(id:String,watch:Boolean=false, pin:String="",make:Boolean=false) {
-        if(context.packageName=="com.throwingwood.app" && ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME)!=null) {
-            error="Update to play online."
-            return
-        }
-        if(!enabled("pitches")){error="Online play is temporarily unavailable.";return}
-        require(Transport.validCode(id))
-        pitch?.leave()
-        if(session.mode==Session.Mode.ONLINE) session.abandon()
-        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make)
-        code=id; pitch=r
-        r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
-        r.update={
-            if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) tab(Page.LOBBY)
-            // the account went to another device: the lobby says so, with USE HERE
-            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); tab(Page.LOBBY) }
-            revision++
-        }
-        r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
-        r.problem={ reports.report(it,session.engine.version,errorMode()); Crumbs.add("error",it.javaClass.simpleName) }
-        var lastMatch=0
-        r.installed={
-            if(lastMatch!=r.n) {
-                matchEnd.clear()
-                lastMatch=r.n;earnedBefore=levelKeys();prize=obj()
-                if(!watch)counts.add(Event.START_ONLINE)
-            }
-            session.hurry={ pitch===r && r.behind }
-            session.gate=r::permission; session.allowed={ r.shown }; session.commit=r::act; session.held=r::remember
-            // the match's own engine: a pitch on an older one plays on that Lua state
-            useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
-            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
-            tab(if(session.kind=="over") Page.END else Page.BOARD)
-            if(page==Page.END) pitchPayment(r)
-        }
-        r.controlChanged={
-            if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
-                session.stroke.cancel()
-                session.refresh()
-            }
-        }
-        r.onMove={ result,action -> session.stroke.cancel();session.remote(result,action) }
-        r.startAgain={ runTask { r.start(stamp()) } }
-        r.onEmote=::showEmote
+    override fun showPage(p:Page)=tab(p)
+    /** Only the Play build has a store to update from; a Preview is never locked out. */
+    override fun onlineUpdate()=if(context.packageName=="com.throwingwood.app")
+        ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME) else null
+    override fun joined(r:Pitch,watch:Boolean,make:Boolean) {
+        code=r.code
         counts.add(when{make->Event.CREATED;watch->Event.WATCHED;else->Event.JOINED})
-        tab(Page.LOBBY)
-        r.connect()
     }
-    /**
-     * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),
-     * so Settings shows the Throw row locked (PitchSocial.THROW_LOCKED), free again at the end.
-     */
-    val throwLocked get()=pitch?.let { r-> session.mode==Session.Mode.ONLINE && r.n>0 && session.kind!="over" &&
-        listOf("A","B").any { side-> r.match.child("players").items(side).any { it.str("id")==r.you } } } ?: false
+    override fun matchBegins(r:Pitch,watch:Boolean) {
+        earnedBefore=levelKeys()
+        if(!watch)counts.add(Event.START_ONLINE)
+    }
+    override fun pitchProblem(e:Throwable) { reports.report(e,session.engine.version,errorMode()); Crumbs.add("error",e.javaClass.simpleName) }
+    override fun startAgain(r:Pitch)=runTask { r.start(stamp()) }
     /** The throw chosen in Settings, told to the pitch so every seat in its lobby shows it. */
     fun chooseThrow(level:String) {
         if(throwLocked) return
@@ -546,8 +503,3 @@ internal val Game.accounts get() = true
 internal val Game.friends get() = true
 
 /** An emote on screen: its id, its place (you, opponent or spectator) and who sent it. */
-
-/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
-fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
-    r.match.child("players").items(side).find { it.str("id")==r.you }
-}?.let { it.str("throw").ifBlank { "standard" } }

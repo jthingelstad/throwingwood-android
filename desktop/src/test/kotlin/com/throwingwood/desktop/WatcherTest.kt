@@ -89,7 +89,7 @@ class WatcherTest {
                         }
                         // one at a time, so the first is the host
                         for ((i,g) in games.withIndex()) {
-                            g.join("abcdefgh",i==0)
+                            g.join("abcdefgh",make=i==0)
                             until("join $i") { handler.joins()==i+1 }
                         }
                         until("joined") { games.all { it.pitch?.connected==true } }
