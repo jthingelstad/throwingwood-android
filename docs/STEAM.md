@@ -1,10 +1,10 @@
 # Throwing Wood on Steam
 
 The Steam build is the desktop app (`desktop/`, [DESKTOP.md](DESKTOP.md)) with Steam's
-parts added. The inputs follow the workstream's INPUTS.md: Steam Input with two action
+parts. The inputs follow the workstream's INPUTS.md: Steam Input with two action
 sets (call 9), and Steam Input as the only rebinding (call 8).
 
-## Built
+## What is here
 
 - **The action sets.** [`desktop/steam/game_actions.vdf`](../desktop/steam/game_actions.vdf)
   is the In-Game Actions file Steam reads: the `game` set (throw, aim, where you stand, the
@@ -88,13 +88,13 @@ per OS) and their launch options as above; upload a build of the three (SteamPip
 and the Deck; and, before the macOS and Windows depots go to players, sign and notarize
 them (DESKTOP.md "Before Steam").
 
-## Waiting on the SDK and the App ID
+## What needs the SDK and the App ID
 
-Nothing here reads Steam yet. Once the Steamworks SDK and the App ID exist:
+Nothing in the game reads Steam until the Steamworks SDK and the App ID exist. With them:
 
 1. **The Steamworks layer.** A small native bridge to `steam_api` (the flat C API), built
    by the same CMake as the engine and the pads, and loaded only when Steam started the
-   game. Without Steam (CI, a plain desktop build) the game runs as today on SDL3.
+   game. Without Steam (CI, a plain desktop build) the game runs on SDL3 alone.
    `SteamAPI_RestartAppIfNecessary` sends a copy started outside Steam back through it.
    Valve's redistributables (`steam_api64.dll`, `libsteam_api.so`, `libsteam_api.dylib`)
    ship in the depot, never in this repository: the SDK's license does not allow them in

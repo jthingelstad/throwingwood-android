@@ -164,8 +164,8 @@ reason and keeps the kubb where it is. The raise row's Auto takes focus the
 same way.
 
 The last device used determines the prompts. PlayStation and Switch pads
-show their own labels at the same physical positions. Touch uses the existing
-Android tray and gestures. There is no rebinding screen.
+show their own labels at the same physical positions. Touch uses Android's
+tray and gestures. There is no rebinding screen.
 
 The latency check is under Settings. Tap when the ring crosses the gold line.
 The check uses the median of the last six valid offsets across eight sweeps,
@@ -221,8 +221,8 @@ items named *Throwing Wood* in the login Keychain on macOS, generic
 credentials *Throwing Wood/…* in Credential Manager on Windows, and the
 Secret Service (GNOME Keyring, KWallet) over D-Bus on Linux. Each item is
 named by the SHA-256 of its key. The stores are reached through
-[JNA](https://github.com/java-native-access/jna), the only dependency
-added for them. The store is used only after a probe item is written, read
+[JNA](https://github.com/java-native-access/jna), the only dependency they
+need. The store is used only after a probe item is written, read
 and deleted within five seconds. On macOS a new Java runtime may ask once
 to use the items an earlier one made.
 
@@ -273,10 +273,9 @@ emulator's port reversal applies only to the emulator. Run
 ```
 
 Use **Play a friend** to make a Quick Pitch or join by code. Choose a side
-and let the host start. This path uses the existing pitch client as a guest
+and let the host start. This path uses the shared pitch client as a guest
 and has no sign-in. It is limited to loopback. The socket tests use a local mock
 to check reconnect and pass turns between two independent guest engines.
-A full match against the development server remains to be checked.
 
 ### Pointed at production
 
@@ -312,8 +311,8 @@ scripts/check-desktop-native
 ```
 
 The plain JVM engine tests load the host JNI library. They run the Apple
-math probe, the same 32 golden matches (1,150 actions) as Android, and a
-locale regression, and raise Lua errors through the bridge. Keep the
+math probe, every carried engine's golden matches as Android does (3.3's 34
+matches and 1,233 actions, 3.2's 32 and 1,150), and a locale regression, and raise Lua errors through the bridge. Keep the
 expected results intact. These tests need no SDL. CI runs them on macOS,
 Linux and Windows; the hashes are the same on all three.
 
@@ -338,6 +337,8 @@ Wood Test* service. See `desktop/build/review/` for
 
 * Test real pads, hotplug, display lag and fullscreen on a PC, a Steam Deck
   and a docked TV. The virtual pad checks the SDL event path only.
+* Play a full guest match against the development pitch server; the socket
+  tests cover reconnect and turns against a local mock only.
 * The board's camera during a penalty placement is the thrower's view, so a
   kubb placed near the near baseline sits at the bottom edge of the window.
   The web frames the placement with its own camera (`punishCamera`).
@@ -349,14 +350,12 @@ Wood Test* service. See `desktop/build/review/` for
   the hardened runtime, then notarized and stapled) and a code-signing
   certificate for the Windows executable and DLLs. The images are unsigned
   until those exist.
-* Depots and the Steamworks layer ([STEAM.md](STEAM.md)). The Steam Input
-  action sets are written and the app images are built.
+* Depots and the Steamworks layer ([STEAM.md](STEAM.md)).
 * The Linux image is built on Ubuntu 24.04, newer than the Steam Linux
   Runtime the Deck runs games in; build it inside the Steam Runtime's SDK
   container (sniper) before it ships there.
 
-
-### Engine inventory
+## Engine inventory
 
 The desktop app version comes from Android’s versionName. Each match records
 its own engine. Before writing an artifact receipt, scripts/artifact.py compares
