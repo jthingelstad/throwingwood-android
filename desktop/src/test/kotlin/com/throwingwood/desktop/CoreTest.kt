@@ -18,7 +18,7 @@ import kotlin.test.*
 /** The shared game core (ui/src/shared GameCore.kt) on its own: what Android and the desktop both run. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CoreTest {
-    private class Core(scope:CoroutineScope,dir:File,site:String="http://127.0.0.1:9"):GameCore(EngineCatalog(),scope) {
+    private class Core(scope:CoroutineScope,dir:File,site:String="http://127.0.0.1:9",queue:File=dir):GameCore(EngineCatalog(),scope) {
         override fun drawWith(e:Engine) {}
         override var page=Page.BOARD
         override var signed=true
@@ -30,7 +30,7 @@ class CoreTest {
             override fun put(key:String,value:String?) {}
         },"0.0.0",client="desktop")
         override val checkpoints=Checkpoints(dir)
-        public override val results=ResultQueue(dir,"result-")
+        public override val results=ResultQueue(queue,"result-")
         override val client="desktop"
         val failures=mutableListOf<Exception?>()
         override fun requestEnded(failure:Exception?) { failures+=failure }
@@ -185,5 +185,28 @@ class CoreTest {
                 } finally { coroutineContext.cancelChildren();g.engines.close() }
             }
         } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
+    @Test fun aResultThatCannotBeQueuedKeepsItsMatch() {
+        val dir=Files.createTempDirectory("results").toFile()
+        val queue=File(dir,"queue").apply { writeText("not a folder") }
+        try {
+            runBlocking {
+                val g=Core(this,dir,queue=queue)
+                try {
+                    g.signed=false;g.accountId=""
+                    g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",12))
+                    runCatching { g.session.act(obj("type" to "resign","side" to "A")) }
+                    // the write failed: the match stays saved, not marked sent
+                    assertTrue(g.saveExists)
+                    assertFalse(g.session.track.optBoolean("submitted"))
+                    // once the disk takes it, the same match is queued
+                    queue.delete();queue.mkdirs()
+                    g.session.save(g.session.track)
+                    assertFalse(g.saveExists)
+                    assertEquals(listOf(g.session.track.str("uuid")),g.results.recent())
+                } finally { coroutineContext.cancelChildren();g.engines.close() }
+            }
+        } finally { dir.deleteRecursively() }
     }
 }
