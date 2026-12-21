@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/vendor.py check
       - run: python3 -B scripts/test_engine_inventory.py
+      - run: python3 -B scripts/test_check_aab.py
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,6 +71,8 @@ jobs:
         run: scripts/check-apk selfBuilt app/build/outputs/apk/selfBuilt/app-selfBuilt.apk
       - if: needs.changes.outputs.distribution == 'true'
         run: scripts/check-native
+      - if: needs.changes.outputs.distribution == 'true'
+        run: scripts/check-aab app/build/outputs/bundle/release/app-release.aab --ci
       - if: needs.changes.outputs.distribution == 'true'
         run: |
           python3 scripts/artifact.py play app/build/outputs/bundle/release/app-release.aab

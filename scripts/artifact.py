@@ -30,8 +30,30 @@ def receipt(channel, path):
                 engine=json.loads(Path("scripts/vendor.json").read_text())["engine"])
 
 
+def goldens(path, info):
+    """The arm64 goldens from scripts/device-goldens, for this commit and passed."""
+    result = json.loads(Path(path).read_text())
+    if result.get("commit") != info["commit"]:
+        sys.exit("The goldens ran on another commit")
+    if result.get("abi") != "arm64-v8a" or not result.get("passed") or not result.get("tests"):
+        sys.exit("The arm64 goldens did not pass")
+    if result.get("engines") != [e["tag"] for e in info["engines"]]:
+        sys.exit("The goldens played other engines")
+    return {k: result[k] for k in ("abi", "kind", "sdk", "engines", "tests", "failures", "skipped")}
+
+
 if __name__ == "__main__":
-    channel, artifact = sys.argv[1:]
+    args = sys.argv[1:]
+    proof = None
+    if "--goldens" in args:
+        i = args.index("--goldens")
+        proof = args[i+1]
+        del args[i:i+2]
+    channel, artifact = args
     info = receipt(channel, Path(artifact))
+    if proof:
+        if channel != "play":
+            sys.exit("Only the Play receipt records the arm64 goldens")
+        info["goldens"] = goldens(proof, info)
     Path(artifact + ".manifest.json").write_text(json.dumps(info, indent=2) + "\n")
     print(info["sha256"], info["file"])

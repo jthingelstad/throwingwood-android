@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Release lane: run the engine goldens on an arm64 Android emulator or device.
+
+Plays every carried engine's golden corpus and math probe through the release
+build's libkubb on the one attached arm64 device, and writes the result to
+build/device-goldens.json for `scripts/artifact.py play --goldens`. Not part of PR
+CI (GitHub's hosted runners emulate x86_64 only). Never installs on a phone that
+is not yours to test on.
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from xml.etree import ElementTree
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "engine/build/outputs/androidTest-results/connected"
+OUT = ROOT / "build/device-goldens.json"
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True).strip()
+
+
+def counts(folder):
+    tests = failures = skipped = 0
+    for path in folder.rglob("*.xml"):
+        root = ElementTree.parse(path).getroot()
+        for suite in [root] if root.tag == "testsuite" else root.iter("testsuite"):
+            tests += int(suite.get("tests", 0))
+            failures += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+            skipped += int(suite.get("skipped", 0))
+    return tests, failures, skipped
+
+
+def main():
+    devices = [line.split()[0] for line in adb("devices").splitlines()[1:] if line.endswith("\tdevice")]
+    if len(devices) != 1:
+        sys.exit("Attach exactly one arm64 emulator or device (found %d)" % len(devices))
+    abi = adb("shell", "getprop", "ro.product.cpu.abi")
+    if abi != "arm64-v8a":
+        sys.exit("The device is %s, not arm64-v8a" % abi)
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT):
+        sys.exit("Tracked files changed: run on the clean release commit")
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    subprocess.run(["rm", "-rf", str(RESULTS)], check=True)
+    run = subprocess.run(["./gradlew", ":engine:connectedReleaseAndroidTest", "-PengineTestType=release"], cwd=ROOT)
+    tests, failures, skipped = counts(RESULTS)
+    vendor = json.loads((ROOT / "scripts/vendor.json").read_text())
+    result = dict(schema=1, commit=commit, abi=abi,
+                  kind="emulator" if adb("shell", "getprop", "ro.kernel.qemu") == "1" else "device",
+                  sdk=int(adb("shell", "getprop", "ro.build.version.sdk")),
+                  engines=[vendor["engine"], *vendor.get("older", [])],
+                  tests=tests, failures=failures, skipped=skipped,
+                  passed=run.returncode == 0 and tests > 0 and failures == 0 and skipped == 0)
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(result))
+    if not result["passed"]:
+        sys.exit("The goldens failed on arm64: a determinism bug, never a fixture to regenerate")
+
+
+if __name__ == "__main__":
+    main()

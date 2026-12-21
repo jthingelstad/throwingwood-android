@@ -78,7 +78,7 @@ fun jdkTool(name: String) = javaToolchains.launcherFor { languageVersion.set(Jav
 // The self-check's golden hashes: m01's start and first throw from the vendored fixture.
 val selfCheckFixture = tasks.register("selfCheckFixture") {
     val fixtures = project(":engine").fileTree("src/androidTest/assets") {
-        include("hashes.json", "engines/*/hashes.json")
+        include("hashes.json", "older/*/hashes.json")
     }
     val out = layout.buildDirectory.dir("generated/selfcheck")
     inputs.files(fixtures).withPathSensitivity(PathSensitivity.RELATIVE)

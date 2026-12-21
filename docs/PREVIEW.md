@@ -86,9 +86,28 @@ CI artifacts are build inputs. Never distribute the unsigned files.
 For Preview, after signing and running `scripts/check-apk preview`, run
 `python3 scripts/artifact.py preview "$out"` again for the actual signed file.
 For Play use `./gradlew :app:bundleRelease` on the same clean commit with
-the approved Play configuration. Use the Play upload key, verify the signed
-bundle with jarsigner, and write its receipt with
-`python3 scripts/artifact.py play path/to/signed.aab`. Keep the Play application ID,
+the approved Play configuration. Then, on that commit:
+
+1. Run the engine goldens on arm64 with one arm64 emulator or test device
+   attached (on an Apple silicon Mac, an `arm64-v8a` system image runs
+   natively): `scripts/device-goldens`. It plays every carried engine's corpus
+   and math probe through the release build's libkubb and writes
+   `build/device-goldens.json`. PR CI runs the goldens on x86_64 only, so this
+   is the one arm64 run before players get the bundle. A failure is a
+   determinism bug, never a fixture to regenerate. Shut the emulator down after.
+2. Use the Play upload key and verify the signed bundle with jarsigner.
+3. `scripts/check-aab path/to/signed.aab --last path/to/last-play-receipt.json`
+   (`--first` for the first upload). It checks the package name, that the
+   versionCode is above the last Play receipt's and matches the build file,
+   the targetSdk against the build file and Play's floor, 16 KB alignment of
+   every native library, both ABIs, no unsafe manifest flag, and that every
+   permission is on `scripts/permissions.txt`. A new permission needs Jamie's
+   word and a matching Play data safety answer before it joins that list.
+   CI runs the same checks on the unsigned bundle with `--ci`.
+4. Write the receipt with the goldens in it:
+   `python3 scripts/artifact.py play path/to/signed.aab --goldens build/device-goldens.json`.
+   It refuses goldens from another commit, other engines, or a run that did not pass.
+   Keep each Play receipt: the next release's `--last` reads it. Keep the Play application ID,
 upload key, store signing certificate, version codes and rollout independent
 from Preview. Verify an update through the approved test track, including
 saved games and app links, before promotion. Play uploads and tracks require
