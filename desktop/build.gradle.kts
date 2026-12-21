@@ -5,8 +5,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import javax.imageio.ImageIO
 plugins {
-    kotlin("jvm")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
     application
 }
 kotlin { jvmToolchain(21) }
@@ -19,12 +19,12 @@ val os = when {
 val arch = if (System.getProperty("os.arch") in setOf("arm64","aarch64")) "arm64" else "x64"
 dependencies {
     implementation(project(":ui"))
-    implementation("org.jetbrains.compose.desktop:desktop-jvm-$os-$arch:1.9.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+    implementation("org.jetbrains.compose.desktop:desktop-jvm-$os-$arch:${libs.versions.compose.multiplatform.get()}")
+    implementation(libs.coroutines.swing)
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("com.google.zxing:core:3.5.3")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.zxing.core)
+    testImplementation(libs.coroutines.test)
 }
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 // The web's contract files as scripts/vendor.py installs them (pitch-transition.json and the rest)
@@ -129,10 +129,18 @@ val packageInput = tasks.register<Sync>("packageInput") {
     into(packageDir.map { it.dir("input") })
 }
 
+// The open-source notices, in the depot's licenses folder.
+val thirdPartyNotices = tasks.register<ThirdPartyNotices>("thirdPartyNotices") {
+    product.set("Kubb: Throwing Wood, Steam " + mapOf("macos" to "macOS", "windows" to "Windows", "linux" to "Linux").getValue(os) + " " + arch)
+    noticesFrom(this, configurations.named("runtimeClasspath"), null)
+    outputDir.set(packageDir.map { it.dir("notices") })
+}
+
 val packageAppImage = tasks.register<Exec>("packageAppImage") {
     group = "distribution"
     description = "Builds the self-contained app image Steam installs, in build/depot/<os>."
     dependsOn(packageInput, appIcon, stageNatives)
+    inputs.files(thirdPartyNotices)
     val input = packageDir.get().dir("input").asFile
     val out = packageDir.get().dir("jpackage").asFile
     val depot = depotDir.get().asFile
@@ -174,6 +182,7 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
         rootProject.file("desktop/steam/game_actions.vdf").copyTo(File(depot, "game_actions.vdf"))
         val licenses = File(depot, "licenses").apply { mkdirs() }
         packageDir.get().file("sdl-license/SDL3.txt").asFile.copyTo(File(licenses, "SDL3.txt"))
+        packageDir.get().file("notices/third-party-notices.txt").asFile.copyTo(File(licenses, "third-party-notices.txt"))
         mapOf("LICENSE" to "Throwing-Wood.txt", "engine/src/main/assets/Engine/LICENSE" to "kubb-engine.txt",
             "engine/src/main/cpp/CLua/LICENSE" to "Lua.txt", "engine/src/main/cpp/CMusl/COPYRIGHT" to "musl.txt")
             .forEach { (from, to) -> rootProject.file(from).copyTo(File(licenses, to)) }

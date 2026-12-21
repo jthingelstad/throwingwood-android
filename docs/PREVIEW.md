@@ -17,8 +17,8 @@ to the real services on a phone, including the normal anonymous action
 counts. They do not request the Play beta bonus or include Firebase credentials.
 Pitch and tag links on play.throwingwood.com and throwingwood.com open
 Preview from Preview 3 on: the site's `/.well-known/assetlinks.json` names
-`com.throwingwood.app.preview` with the Preview certificate. Test is
-debug-signed and keeps opening them in the browser. Push notifications are
+`com.throwingwood.app.preview` with the Preview certificate. Test is signed
+with this project's debug key (docs/PORTING.md "Build and verify") and keeps opening them in the browser. Push notifications are
 outside this preview. On the
 emulator the game selects loopback. Use offline play for installation checks.
 Use the debug variant for the local HTTP and WebSocket integration suite.

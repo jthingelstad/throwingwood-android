@@ -96,10 +96,38 @@ scripts/check-native
 ./gradlew :engine:connectedReleaseAndroidTest -PengineTestType=release
 ```
 
-The Android build runs independently of SDL3. The current Android Gradle
-plugin uses the compatibility flags in `gradle.properties` to keep the KMP
-Android targets and the separate debug and release instrumented suites.
-Migrate those targets before upgrading to AGP 10.
+The Android build runs independently of SDL3. Every plugin and library version is in
+`gradle/libs.versions.toml`; the build files name them as `libs.…`.
+
+`gradle.properties` keeps two of AGP 9's compatibility flags, because the build fails
+without either:
+
+- `android.builtInKotlin=false`: with AGP's built-in Kotlin, the KMP modules
+  (`kotlin("multiplatform")` beside `com.android.library`) and the app's
+  `org.jetbrains.kotlin.android` both register a second `kotlin` extension.
+- `android.newDsl=false`: Kotlin Gradle plugin 2.2.10 still casts the Android
+  extension to the old `BaseExtension`.
+
+Both go when the libraries move to the Android KMP library plugin
+(`com.android.kotlin.multiplatform.library`) and the app to built-in Kotlin, before AGP
+10. The separate debug and release instrumented suites of `:engine` move with them.
+
+Debug and self-built APKs sign with this project's own debug key store,
+`~/.android/throwingwood-debug.keystore`, which the build makes with keytool the first
+time (`-PdebugKeystore=path` moves it). It is not the machine's shared
+`~/.android/debug.keystore`, and no release key is ever in Gradle: Preview and Play
+builds come out unsigned and the build refuses a signing config on either
+([PREVIEW.md](PREVIEW.md)).
+
+### Licence notices
+
+`ThirdPartyNotices` (in `buildSrc`) writes `third-party-notices.txt` into each package:
+the app's assets (`assets/third-party-notices.txt`, every variant) and the desktop
+depot's `licenses/`. It lists every bundled library with the licence its Maven POM (or
+parent POM) names, then the full texts of what is bundled from source (this game,
+kubb-engine, Lua, musl's maths and the two fonts), then every LICENSE and NOTICE text the
+libraries' jars carry, each once. `./gradlew :app:debugThirdPartyNotices` or
+`:desktop:thirdPartyNotices` writes it alone.
 
 The engine tests compare the Apple math probe and every golden match of each
 carried engine against its own corpus (3.3's 34 matches and 1,233 actions,

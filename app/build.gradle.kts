@@ -1,7 +1,7 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 android {
     sourceSets.getByName("main").res.setSrcDirs(emptyList<String>())
@@ -20,6 +20,18 @@ android {
         buildConfigField("boolean", "BETA", "false")
         versionName = "3.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    // Debug and self-built APKs sign with this project's own debug key store, outside the
+    // repository and shared by its worktrees (-PdebugKeystore=path moves it). Never a
+    // release key: Preview and Play come out of Gradle unsigned (docs/PREVIEW.md).
+    signingConfigs.getByName("debug") {
+        storeFile = file(providers.of(DebugKeystore::class) {
+            parameters.path.set(providers.gradleProperty("debugKeystore")
+                .orElse(System.getProperty("user.home") + "/.android/throwingwood-debug.keystore"))
+        }.get())
+        storePassword = DebugKeystore.PASSWORD
+        keyAlias = DebugKeystore.ALIAS
+        keyPassword = DebugKeystore.PASSWORD
     }
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     androidResources { noCompress += "wav" }
@@ -53,18 +65,32 @@ android {
             if(config.values.any { it!=null }) config.forEach { (k,v)->resValue("string",k,requireNotNull(v)) }
         }
     }
+    // Only dev builds are signed here: a release or Preview signing config would bring a
+    // release key into Gradle, and the debug key must never sign one of them.
+    for (name in listOf("release", "preview")) check(buildTypes.getByName(name).signingConfig == null) {
+        "$name must come out of Gradle unsigned (docs/PREVIEW.md)"
+    }
     packaging.resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
 }
 dependencies {
     implementation(project(":ui"))
-    implementation(platform("androidx.compose:compose-bom:2025.10.01"))
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.01"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+}
+// The open-source notices, an asset of every variant: assets/third-party-notices.txt.
+androidComponents.onVariants { variant ->
+    val notices = tasks.register<ThirdPartyNotices>(variant.name + "ThirdPartyNotices") {
+        product.set("Kubb: Throwing Wood for Android")
+        noticesFrom(this, provider { variant.runtimeConfiguration }, "android-classes-jar")
+        outputDir.set(layout.buildDirectory.dir("generated/notices/" + variant.name))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(notices, ThirdPartyNotices::outputDir)
 }
 kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)

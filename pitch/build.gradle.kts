@@ -1,4 +1,4 @@
-plugins { id("com.android.library"); kotlin("multiplatform") }
+plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.multiplatform) }
 kotlin {
     androidTarget()
     jvm("desktop")
@@ -7,12 +7,12 @@ kotlin {
         named("desktopMain") {
             kotlin.srcDir("src/shared/kotlin")
             // The OS secret store (Keychain, Credential Manager, Secret Service) without native code of our own.
-            dependencies { implementation("net.java.dev.jna:jna:5.19.1") }
+            dependencies { implementation(libs.jna) }
         }
         commonMain.dependencies {
             implementation(project(":engine"))
-            implementation("com.squareup.okhttp3:okhttp:4.12.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation(libs.okhttp)
+            implementation(libs.coroutines.core)
         }
     }
 }
@@ -22,11 +22,11 @@ android {
     defaultConfig { minSdk = 29 }
 }
 dependencies {
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation(libs.junit)
+    testImplementation(libs.json)
+    testImplementation(libs.coroutines.test)
 }
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    implementation(libs.coroutines.android)
+    testImplementation(libs.okhttp.mockwebserver)
 }

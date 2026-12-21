@@ -1,4 +1,4 @@
-plugins { id("com.android.library"); kotlin("multiplatform") }
+plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.multiplatform) }
 android {
     namespace = "com.throwingwood.input"
     compileSdk = 36
@@ -12,7 +12,7 @@ kotlin {
         // the web's control map (contract/platforms.json `input`), read by ControlsContractTest
         // as a resource, so a sync that changes it reruns the tests
         named("desktopTest") {
-            dependencies { implementation("org.json:json:20250517") }
+            dependencies { implementation(libs.json) }
             resources.srcDir("../pitch/src/androidUnitTest/resources")
         }
     }
