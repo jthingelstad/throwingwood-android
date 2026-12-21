@@ -23,7 +23,7 @@ object PitchSocial {
     /** The watchers' row shows this many faces, then how many more. */
     const val FACES=4
     /** The picker's page: the quick eight's size. */
-    const val PAGE=8
+    const val PAGE=Tunes.EMOTE_PAGE
 
     /**
      * The screen side a watcher's emote comes in from, the same for the same member on every

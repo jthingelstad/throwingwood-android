@@ -27,9 +27,20 @@ platforms.json gives it), keep this app in step with it:
   replays to its end hash on the desktop), `pitch-transition.json` (the desktop's
   `TwoEnginesTest`), and API.md, PROTOCOL.md and `replay-north-south.json` for reading.
 
-- `contract/words.json`, the words other clients mirror. `WordsContractTest` holds
-  `LobbyWords`, `PitchSocial` and the account-in-use words (`ACTIVE_*` in `Pitch.kt`) to
-  it: every web lobby word is this app's and equal, or listed with why it is not here.
+- `contract/words.json`, the words, names and numbers other clients mirror. Each test
+  holds what this app has equal to it and lists every other entry with why, so a new or
+  renamed entry fails until it is taken or listed:
+  - `WordsContractTest`: the lobby's words (`LobbyWords`, `PitchSocial`) and Your games;
+    `WordTablesContractTest`: `active` (`ACTIVE_*` in `Pitch.kt`), `away`, `pin`, `chips`,
+    `pitchCard`, `you`, `end`, `outOfStep` and `scene`.
+  - `AnalyticsContractTest`: every name `Counts` counts is one of the contract's screens
+    and actions (the only names a client may count), and each platform label is spelled
+    as the contract spells it: `Android`, and `steamPlatform()` for each OS and CPU a
+    Steam build ships for.
+  - `ApiContractTest`: the push device's `platform` and the error reports' `client`
+    (`ApiNames`); a Steam build's `steam` is not yet one of the api's fronts.
+  - `NumbersContractTest`: the reconnect backoff, keep-alive and emote timings and limits
+    (`Tunes`), the shared numbers this app has.
 - `backend/pitch-server/conformance/`, the pitch server's recorded exchanges.
   `ConformanceTest` replays each through `Pitch` with a stand-in socket and engine (its
   rules are the folder's README); a scenario this app does not pass is listed in the test

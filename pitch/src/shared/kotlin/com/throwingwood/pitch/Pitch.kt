@@ -325,7 +325,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         scope.launch {
             if (epoch!=generation || left) return@launch
             connected=false; status="Reconnecting…"; Crumbs.add("net","reconnecting"); update()
-            delay(500L shl minOf(retry++,5))
+            delay(Tunes.retryWait(retry++))
             if (epoch==generation && !left) connect()
         }
     }

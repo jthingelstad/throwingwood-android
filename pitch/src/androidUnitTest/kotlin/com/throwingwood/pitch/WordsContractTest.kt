@@ -31,11 +31,11 @@ class WordsContractTest {
     private val notHere=mapOf(
         "the Android and desktop lobby has no such control or line yet (it is smaller than the web's and the iPhone's)" to setOf(
             "away","back","bot","card","cardLine","change","done","edit","emptySide","fill","fillTitle","followNoPush",
-            "games","guest","host","house","invite","lastGame","level","madeBy","menu","more","moveTo","mute","muted",
+            "games","guest","host","house","invite","lastGame","level","madeBy","menu","more","moveTo",
             "noProfile","noShuffle","open","openSeats","options","optionsLine","optionsSub","optionsTitle","orBot","pin",
             "pinLine","pinOn","play","profile","quickNote","remove","removeBot","replay","replayLine","setBy","share",
             "shareGo","shareLine","shuffle","shuffleGo","shuffleName","shuffled","sitHere","sitOut","starts","teamName",
-            "tellTag","unmute","view","watchNone","watchingTitle","withSide","you","yourThrow","line","modes","notes","owner"),
+            "tellTag","view","watchNone","watchingTitle","withSide","you","yourThrow","line","modes","notes","owner"),
         "READY is the web's alone (Jamie, 2026-12-15)" to setOf("ready","notReady","isReady","readyCount"),
         "Sides is the web's alone (Jamie, 2026-12-15)" to setOf("sidesChoice"),
         "the web's line sends a player to the browser's site settings; an app's to its own notification " +

@@ -32,7 +32,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(6,TimeUnit.SECONDS).readTimeout(12,TimeUnit.SECONDS)
         .connectionPool(ConnectionPool(5,4,TimeUnit.SECONDS)).retryOnConnectionFailure(false).build()
-    private val ws = http.newBuilder().pingInterval(20,TimeUnit.SECONDS).build()
+    private val ws = http.newBuilder().pingInterval(Tunes.PING_MS,TimeUnit.MILLISECONDS).build()
     private val monitor = Any()
     @Volatile private var closed = false
     @Volatile private var session = vault.read("account")

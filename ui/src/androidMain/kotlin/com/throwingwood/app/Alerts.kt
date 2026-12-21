@@ -36,7 +36,7 @@ import kotlin.coroutines.resumeWithException
 
 private const val CHANNEL="pitch"
 internal fun Context.allowed()=Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
-private fun device(token:String)=obj("platform" to "android","token" to token)
+private fun device(token:String)=obj("platform" to com.throwingwood.pitch.ApiNames.ANDROID_DEVICE,"token" to token)
 internal fun Context.messagingReady()=FirebaseApp.getApps(this).isNotEmpty()
 private suspend fun token()=suspendCancellableCoroutine<String>{c->
     FirebaseMessaging.getInstance().token.addOnSuccessListener {c.resume(it)}.addOnFailureListener {c.resumeWithException(it)}

@@ -55,7 +55,7 @@ class ErrorReport private constructor(val message: String, val stack: List<Strin
     }
 
     companion object {
-        const val CLIENT = "android"
+        const val CLIENT = ApiNames.ANDROID_CLIENT
         const val MESSAGE_MAX = 300
         const val STACK_LINES = 60
         const val STACK_MAX = 8000

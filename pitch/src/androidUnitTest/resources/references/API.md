@@ -38,6 +38,7 @@ A trailing slash is ignored. Every answer is JSON with `cache-control: no-store`
 | `replay` | GET    | `?pitch=<code>`, or `?pitch=<code>&n=<match>`                    |
 | `reel`   | POST   | `{ "pitch": <code>, "n"?: <game>, "v"?: <kept replay version> }` |
 | `share`  | POST   | `{ "g": { "client"?, "engine", "start", "log", "end" } }`        |
+| `health` | GET    | none ("health" below)                                            |
 
 The account calls (`account/...` and `places`) are in "Accounts" below, and the pitch
 record's (`pitches`, `pitch/<code>`) in "The pitch record".
@@ -427,6 +428,23 @@ A client that does not ask is right: no new client asks.
 The `product` line is `reel` with `outcome: "none"` and `why: "unavailable"`, one a
 request ("Logs").
 
+### health
+
+`GET /api/health` says which build of the api answers (since 2026-12-21): `200`,
+`{ "ok": true, "commit": <sha or null>, "bundle": <sha256 or null> }`, never cached.
+`commit` is the newest commit on `main` that changed any file the bundle is made from
+(`tools/api-bundle.mjs` `sourceCommit`, `+dirty` when a file differed from it, `null`
+from a shallow clone), so a merge that leaves the api's code alone leaves its bundle
+alone; `bundle` is the sha256 of the bundled file itself (`index.js` on the Web
+Function), the `codeHash` the bundler prints. Both are `null` unbundled (tests, the dev
+server). Only the site's routes answer it, behind the origin gate like every app call;
+the push function does not. Its `request` log line has `route: "health"`.
+
+`tools/deploy.mjs` asks it through `throwingwood.com` and `play.throwingwood.com` after
+every deploy, until both answer the bundle the deploy built (the Web Function's while the
+site sends `/api/*` there, else the site function's), and fails the deploy if they do not
+within about 30 seconds. To see what is live: `curl -s https://throwingwood.com/api/health`.
+
 ### share
 
 A match against the computer is played on one device and has no pitch. Sharing it sends
@@ -640,8 +658,9 @@ the vendored engine's `core/scenes.lua` by a test). A body is at most 4 KB.
 `account/start` checks the address (one plain address, at most 254 characters, kept in
 lower case: else `400 bad-email`) and the Cloudflare Turnstile token, server side with the secret key (the widget's site key
 is public and in the web code). There is no age question (Jamie, 2026-12-11: the 13+ box went with kid mode): `over13`, which
-older clients send (App Store 3.0.0), is optional and ignored. `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
-is `observe` by default: the answer is logged and nothing is refused. With `enforce`, a
+older clients send (App Store 3.0.0), is optional and ignored. `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`,
+given on every apply from `"turnstileMode"` in `infra/deployment.json`, so an apply never
+falls back to the template's default) is `observe`: the answer is logged and nothing is refused. With `enforce`, a
 token that does not pass, is missing or could not be checked is `400 turnstile`.
 Turnstile is the website's alone (Jamie, 2026-12-09: "We don't need bot check for iPhone
 sign in. Only web."): a request with no `Origin` header is an app's (a browser always

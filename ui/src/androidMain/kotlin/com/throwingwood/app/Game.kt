@@ -335,7 +335,6 @@ class Game(val context: Application,scope:CoroutineScope):
         if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
         // on the engine it was recorded with; one this build does not carry is a record only
         val recorded=try { engines.engineFor(t.str("engine")) } catch(e:NotCarried) { error=EngineWords.OLD_REPLAY; return }
-        counts.add(Event.OPENED)
         currentReplay=t
         useEngine(recorded)
         session.open(Session.Mode.REPLAY,t)
