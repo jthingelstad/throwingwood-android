@@ -171,7 +171,7 @@ app sends, and nothing else:
 | `engine`                         | no       | The engine the error happened on, its full version, `"1.13.10"`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `client`                         | yes      | `"ios"` (iPhone and iPad), `"tvos"`, `"visionos"`, `"android"` or `"steam"` (the Steam desktop builds): the platform the app runs on.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `mode`                           | no       | `home`, `practice`, `solo`, `watch`, `pitch`, `observe`, `settings` or `other`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `os`                             | no       | The same as `client`: `ios`, `tvos`, `visionos`, `android` or `steam`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `os`                             | no       | The device: `ios` an iPhone, `ipados` an iPad, `mac` the Mac app, `tvos` an Apple TV, `visionos` a Vision Pro; `android` as its `client`; a Steam build the computer's own, `mac`, `windows` or `linux` (`steam` is still taken from older desktop builds). The list is `api.errorOses` in contract/words.json. An Apple build from before 2026-12-21 sends its `client` here (`ios` on an iPhone, iPad and Mac alike), and still passes. `ipados` comes only from the iPad app; the web's `mac` is a browser's.                                                                               |     |
 | `v`, `context`, `crumbs`, `game` | no       | Version 2, as the web's above: `context.osVersion` is the OS's version (`18.2`), `context.device` its class, never its model; `context.pressure` the last memory warning; crumbs from the app's counted screens and actions and its button ids; `game` the session's trail with the same placeholders (the iPhone's `ReportTrail` already pseudonymises member ids).                                                                                                                                                                                                                           |
 
 An app's report carries no `browser`, `installed` or `commit` (each `400 bad-message` from
@@ -660,8 +660,11 @@ lower case: else `400 bad-email`) and the Cloudflare Turnstile token, server sid
 is public and in the web code). There is no age question (Jamie, 2026-12-11: the 13+ box went with kid mode): `over13`, which
 older clients send (App Store 3.0.0), is optional and ignored. `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`,
 given on every apply from `"turnstileMode"` in `infra/deployment.json`, so an apply never
-falls back to the template's default) is `observe`: the answer is logged and nothing is refused. With `enforce`, a
-token that does not pass, is missing or could not be checked is `400 turnstile`.
+falls back to the template's default) is `enforce` since 2026-12-21 (Jamie's approval, after
+a week of `observe`, in which the answer was logged and nothing refused: five web starts,
+all `pass`, each followed by a sign-in): a browser's token that does not pass, is missing
+or could not be checked is `400 turnstile`. `observe` (log the answer, refuse nothing) is
+the template's default and the way back.
 Turnstile is the website's alone (Jamie, 2026-12-09: "We don't need bot check for iPhone
 sign in. Only web."): a request with no `Origin` header is an app's (a browser always
 sends one with a POST; the apps send none), is logged as `turnstile: "app"`, and is never
@@ -1096,7 +1099,18 @@ flight, ends every session, and asks Buttondown to remove the address when this 
 put it on the list (an address signed up on the website's own form stays, even when the
 account later ticked the box: a subscribe that finds the address there already is not the
 account's). A Buttondown
-that does not answer is logged; the account is deleted anyway. Kept matches stay and can contain the names used during play.
+that does not answer is logged; the account is deleted anyway. It also deletes the
+account's one-device recordings from the games bucket: every key a `device`
+log row names as `record` ("Your games"), and nothing else, before any row of the account
+goes. The bucket is versioned, so each leaves a delete marker and its old version expires
+30 days later (docs/PITCH-SERVER.md, `NoncurrentVersionsExpire`): a recording is gone from use at once and from the bucket within
+30 days. A recording that cannot be deleted stops the deletion there (`500`; the log's
+`error` line `account recordings`) with every row still in place, so the retry below asks
+again; a key already gone deletes as nothing. Not found this way, and so kept: a signed-in
+match sent before web 3.0.22 (2026-12-12; its log row has no `record`), one whose log row
+was never written (`games log` failed, or the match came in after the deletion began),
+and a guest's. Pitch matches (`games/pitch/`,
+`replays/`), shared matches and reports stay, and can contain the names used during play.
 Deletion first closes a one-way hash of the random account ID. This marker keeps
 late game deliveries from recreating account rows. The original session can retry
 an interrupted deletion until the last transaction removes the session and address.
@@ -2507,7 +2521,9 @@ its `room#` items were deleted on 2026-11-21.
 
 The pitches stack's private games bucket (`throwing-wood-pitches-games-<account>`): the
 pushes above, `games/browser/` and `reports/` as the rooms function wrote them, and
-`replays/`. Nothing in it is ever served.
+`replays/`. Nothing in it is ever served. The client functions' roles may delete under
+`games/browser/` alone (`EraseDeletedAccountsGames`: a deleted account's recordings,
+"The newsletter, your data, leaving"); no role may delete an object's version.
 
 `replays/<code>/<made, 13 digits>/<n, 4 digits>.json.gz` is the backup of every kept
 replay (`backend/api/records.mjs`): `{ code, made, n, v, hash, replay }`, `replay` the
@@ -2599,9 +2615,12 @@ list. Adding a field is a decision made there.
 | `chips-gift`     | a gift was settled for an account ("Gifts")         | `gift` (its id), `outcome` (`paid`; `already`, another call paid it first; `ineligible`, once an instance; `failed`), `chips` (paid, else 0)                     |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `android`,
-`tvos`, `visionos`, `steam` (the Steam desktop builds, any OS), `other` for any other
+`tvos`, `visionos`, `steam` (the Steam desktop builds, any OS), `ipados` and `mac` (a
+pitch member's `c` from the Apple app on an iPad or the Mac), `other` for any other
 tag, `unknown` when it named none; the Apple TV and Vision Pro have been their own since
-2026-12-18, the Steam builds since 2026-12-21, `other` before). A pitch's
+2026-12-18, the Steam builds, iPad and Mac since 2026-12-21, `other` before; an Apple
+build before that says `ios` on an iPhone, iPad and Mac alike. Before 2026-12-21 a line
+with a `steam` front or seat lost that field). A pitch's
 match lines say which apps it was on (pitch server 39), as counts by the same fronts,
 only those with one or more: `apps` the people's seats (`{ "web": 2, "ios": 1 }`, adding
 up to the people seated), `watching` the members connected with no seat in it

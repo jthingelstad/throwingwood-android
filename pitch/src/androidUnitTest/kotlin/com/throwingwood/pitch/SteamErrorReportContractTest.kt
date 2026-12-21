@@ -15,12 +15,9 @@ class SteamErrorReportContractTest {
         .single { it.getString("id") == "report-error-steam" }
     private val sent = recorded.getJSONObject("request").getJSONObject("body").getJSONObject("r")
 
-    /**
-     * The api's error-report OSes for a computer: the web's `ERROR_OSES` (src/net/errors.js
-     * at the pinned web commit) holds `mac`, `windows` and `linux`; the contract does not
-     * list them yet, so they are named here. Its `steam` OS is the one this app no longer sends.
-     */
-    private val computerOses = setOf("mac", "windows", "linux")
+    /** The OSes the api accepts in an error report: the contract's `api.errorOses` (API.md "Errors"). */
+    private val errorOses = JSONObject(javaClass.getResource("/words.json")!!.readText()).getJSONObject("api")
+        .getJSONArray("errorOses").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
 
     private fun report(os: String) = ErrorReport.make(sent.getString("message"), listOf(sent.getString("stack")),
         sent.getString("version"), sent.getString("build"), sent.getString("engine"), ErrorMode.SOLO,
@@ -31,7 +28,7 @@ class SteamErrorReportContractTest {
         for ((name, os) in listOf("Mac OS X" to "mac", "Windows 11" to "windows", "Linux" to "linux")) {
             val r = report(name)
             assertEquals(os, r.getString("os"))
-            assertTrue(os in computerOses)
+            assertTrue("$os is the api's", os in errorOses)
             assertEquals("steam", r.getString("client"))
             // every other field as recorded: os is the one difference
             assertEquals(sent.keys().asSequence().toSet(), r.keys().asSequence().toSet())
@@ -43,5 +40,6 @@ class SteamErrorReportContractTest {
         val r = ErrorReport.make("IllegalStateException: x", emptyList(), null, null, null, null)!!.body().getJSONObject("r")
         assertEquals("android", r.getString("client"))
         assertEquals("android", r.getString("os"))
+        assertTrue(r.getString("os") in errorOses)
     }
 }

@@ -1470,10 +1470,25 @@
     "fronts": [
       "web",
       "ios",
+      "ipados",
+      "mac",
       "android",
       "tvos",
       "visionos",
       "steam"
+    ],
+    "errorOses": [
+      "ios",
+      "ipados",
+      "android",
+      "mac",
+      "windows",
+      "chromeos",
+      "linux",
+      "tvos",
+      "visionos",
+      "steam",
+      "other"
     ]
   },
   "numbers": {

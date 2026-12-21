@@ -72,7 +72,7 @@ fun steamPlatform(os:String=System.getProperty("os.name").orEmpty(),arch:String=
 
 /**
  * A Steam build's error-report `os`, from the JVM's `os.name`: `mac`, `windows` or `linux`,
- * the api's names for them (the web's ERROR_OSES), as [steamPlatform] names the same three.
+ * the api's names for them (the contract's `api.errorOses`), as [steamPlatform] names the same three.
  */
 fun steamOs(os:String=System.getProperty("os.name").orEmpty()):String=os.lowercase().let { when {
     it.startsWith("mac") -> "mac"
