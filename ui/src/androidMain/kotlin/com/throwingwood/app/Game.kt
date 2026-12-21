@@ -439,13 +439,17 @@ class Game(val context: Application): AndroidViewModel(context) {
         if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
         val n=r.n
         val owner=account.str("id")
-        val current=matchEnd.begin(r,n,owner) ?: return
-        val still={ current() && owner==account.str("id") && pitch===r && r.n==n &&
+        val made=r.paymentMade
+        val current=matchEnd.begin(r,n,owner,made) ?: return
+        val still={ current() && r.paymentMade==made && owner==account.str("id") && pitch===r && r.n==n &&
             !r.elsewhere && session.mode==Session.Mode.ONLINE }
         viewModelScope.launch {
-            val found=PitchChips.payment({ if(api.signedIn) api.send("account/chips") else null },r.code,n,still)
+            val found=PitchChips.lookup(api,owner,r.code,made,n,still)
             if(!still()) return@launch
-            found?.let { (paid,answer)-> prize=paid; chips=answer }
+            found?.let { (paid,answer)->
+                prize=paid.put("preview",answer.optBoolean("preview"))
+                if (made==null) chips=answer
+            }
             loadRewards()
         }
     }

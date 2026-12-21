@@ -31,6 +31,27 @@ class TwoEnginesTest {
     @AfterTest fun clean() { dir.deleteRecursively() }
     private fun two(name:String)=twoEngines(File(dir,"engines-$name"))
 
+    @Test fun webTransitionOnTheTwoPackagedEngines() {
+        val fixture=JSONObject(checkNotNull(javaClass.getResourceAsStream("/pitch-transition.json")).bufferedReader().use { it.readText() })
+        EngineCatalog().use { catalog ->
+            val games=fixture.getJSONArray("games").objects()
+            assertEquals(listOf("3.2","3.3"),games.map { it.str("minor") }.toList())
+            for (game in games) {
+                val engine=catalog.engine(game.str("minor"))
+                engine.call("new",fixture.child("start"))
+                assertEquals(game.str("initial"),engine.call("hash").str("hash"))
+                val steps=game.getJSONArray("actions")
+                assertEquals(2,steps.length())
+                for (step in steps.objects()) {
+                    val need=engine.call("apply",step.child("action")).child("need")
+                    assertEquals(step.getInt("turn"),need.getInt("turn"))
+                    assertEquals(step.str("side"),need.str("side"))
+                    assertEquals(step.str("hash"),engine.call("hash").str("hash"))
+                }
+            }
+        }
+    }
+
     @Test fun aKeptSoloMatchOnTheOlderEngineReopensOnIt() {
         val games=File(dir,"player")
         val catalog=two("solo")

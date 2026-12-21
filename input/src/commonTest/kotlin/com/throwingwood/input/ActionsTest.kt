@@ -31,6 +31,22 @@ class ActionsTest {
         assertEquals(Action.VIEW,Control.NORTH.at(Context.PITCH))
         assertEquals(Action.VIEW,Control.V.at(Context.PITCH))
     }
+    @Test fun holdingTheTriggerThroughAMenuNeverSelectsOrRepeats() {
+        val repeat=Repeater()
+        val axes=Axes(repeat)
+        fun pull(value:Float)=axes.axis(Control.TRIGGER,false,value,Source.XBOX,1.0)
+        assertEquals(Action.THROW,pull(1f)?.resolve(Context.PITCH)?.action)
+        repeat.clear()
+        assertNull(pull(1f)?.resolve(Context.MENU))
+        assertNull(pull(1f)?.resolve(Context.PITCH))
+        assertNull(pull(0f))
+        assertEquals(Action.THROW,pull(1f)?.resolve(Context.PITCH)?.action)
+        assertEquals(Action.PREVIOUS,Control.PAGE_UP.at(Context.MENU))
+        assertEquals(Action.NEXT,Control.PAGE_DOWN.at(Context.MENU))
+        assertNull(Control.PAGE_DOWN.at(Context.MENU,true))
+        assertNull(Control.PAGE_UP.at(Context.PITCH))
+    }
+
     @Test fun triggerIsOneTapUntilReleased() {
         val axes=Axes()
         fun pull(value:Float)=axes.axis(Control.TRIGGER,false,value,Source.XBOX,17.125)

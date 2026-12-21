@@ -34,6 +34,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     constructor(api: Transport, engine: Lua, scope: CoroutineScope, code: String, observer: Boolean, name: String,
                 level: String, pin: String, make: Boolean) : this(api, OneEngine(engine), scope, code, observer, name, level, pin, make)
     /** The newest engine: the lobby's reducers, as the web runs them. */
+    var paymentMade: Long? = null
+        private set
     private val newest by lazy { engines.lua(engines.carries.first()) }
     private val several get() = engines.carries.size > 1
     /** The engine of the match on the board: null in the lobby and for a match this build does not carry. */
@@ -264,6 +266,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
                 "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
                     // resume: the document version and the last action held, an unanswered own one included
+                    if (!observer) it.put("matchPay",1)
                     if (held) it.put("v",version).put("n",n).put("seq",heldSeq())
                 }
             joinAgain={ socket?.send(hello().toString()) }
@@ -542,6 +545,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun receive(f: JSONObject) {
         val type=f.str("t")
         if (type in listOf("joined","state")) {
+            if (type=="joined") paymentMade=f.optLong("made").takeIf { it>0 }
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
             serial=f.optInt("s"); version=f.optInt("v",version); members=f.getJSONArray("members")
             host=f.str("host"); connected=true; retry=0; status=""; resyncing=false

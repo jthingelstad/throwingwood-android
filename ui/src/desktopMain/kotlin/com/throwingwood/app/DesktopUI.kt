@@ -236,7 +236,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         Heading(if(won)"You won!" else "Game over")
         Copy(endSentence(n){if(g.pitch!=null)n.child("teams").str(it,"Team $it") else if(it=="A")"You" else g.backyard.b.first().title()+" Bot"})
         if(g.prize.optInt("amount")>0 &&
-            com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.chips.optBoolean("preview")))Title("+"+g.prize.optInt("amount")+" chips",21)
+            com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title("+"+g.prize.optInt("amount")+" chips",21)
         if(g.newBadges.isNotEmpty())Line {
             g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
         }
