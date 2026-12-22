@@ -78,6 +78,8 @@ class ConformanceTest {
             pitch.connect(); scheduler.runCurrent()
         }
         fun get(frame: String) { sockets.last().let { it.second.onMessage(it.first,frame) }; scheduler.runCurrent() }
+        /** The line goes, before any wait for the next try. */
+        fun cut() { sockets.last().let { it.first.gone=true; it.second.onFailure(it.first,IOException("dropped"),null) }; scheduler.runCurrent() }
         fun drop() { sockets.last().let { it.first.gone=true; it.second.onFailure(it.first,IOException("dropped"),null) }; scheduler.advanceTimeBy(1000); scheduler.runCurrent() }
     }
     private val members="""[{"id":"alice","role":"player","connected":true},{"id":"bob","role":"player","connected":true}]"""
@@ -129,16 +131,67 @@ class ConformanceTest {
         assertEquals("[\"alice\",\"bob\"]",rig.engine.lastCtx?.optJSONArray("host").toString())
     }
 
-    @Test fun anActionAppliedWhileDisconnectedAsksForTheWholeMatch() {
-        val rig=Rig(emptyList())
+    /** The line drops while the throw is still being computed: it is kept, and goes on the
+     *  reconnect as one sent just before the drop does, whether or not the join was out. */
+    @Test fun aThrowReleasedAsTheConnectionDropsIsSentOnTheReconnect() {
+        for (joining in listOf(false,true)) {
+            val rig=Rig(emptyList())
+            rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+            rig.get(started)
+            if (joining) rig.drop() else rig.cut()
+            assertTrue(!rig.pitch.canWrite)
+            fun joins()=rig.out.count { it.optString("t")=="join" }
+            val asked=joins()==2 // the wait is random, and may be none
+            rig.engine.hash="h1"
+            rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+            assertEquals("held for the reconnect",1,rig.pitch.outbox.size)
+            val mine=rig.pitch.outbox.single()
+            rig.scheduler.advanceTimeBy(1000); rig.scheduler.runCurrent()
+            assertEquals("one join, on its own wait",2,joins())
+            assertEquals("a resume that counts it, unless it was made after the join",if (asked) 0 else 1,rig.out.last().getInt("seq"))
+            rig.get("""{"t":"joined","s":5,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":0,"h":"h0","full":false,"hosts":["alice"],"acts":[]}}""")
+            val act=rig.out.last()
+            assertEquals("act",act.getString("t"))
+            assertEquals(mine,act.getString("id"))
+            assertEquals(1,act.getInt("seq"))
+            assertEquals("h1",act.getString("h"))
+            rig.get("""{"t":"ok","re":"act","id":"$mine","n":1,"seq":1,"s":6}""")
+            assertEquals(1,rig.pitch.seq)
+            assertEquals(emptyList<String>(),rig.pitch.outbox)
+            assertTrue(rig.pitch.canWrite)
+            assertTrue(rig.out.none { it.optString("t")=="resync" })
+        }
+    }
+
+    /** The host threw for this member meanwhile: the throw kept here lost its place, so the
+     *  whole match is asked for and the kept throw goes with it. */
+    @Test fun aKeptThrowThatLostItsPlaceAsksForTheWholePitch() {
+        val rig=Rig(listOf(a(2) to "h1b"))
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
         rig.get(started)
         rig.drop()
-        assertTrue(!rig.pitch.canWrite)
-        // a throw finishes in the engine while the join is out: it cannot be sent
         rig.engine.hash="h1"
         rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
-        rig.scheduler.advanceTimeBy(1000); rig.scheduler.runCurrent()
+        rig.get("""{"t":"joined","s":6,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":1,"h":"h1b","full":false,"hosts":["alice"],"acts":[""" +
+            """{"t":"act","m":"alice","s":5,"id":"a1","n":1,"seq":1,"a":${a(2)},"h":"h1b"}]}}""")
+        assertEquals("resync",rig.out.last().getString("t"))
+        assertTrue("the kept throw is not sent",rig.out.none { it.optString("t")=="act" })
+        assertEquals(null,rig.pitch.ended)
+        rig.get("""{"t":"state","s":6,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":1,"h":"h1b","full":true,"log":{"of":1}}}""")
+        assertEquals(emptyList<String>(),rig.pitch.outbox)
+    }
+
+    /** A throw computed as the pitch closed for good is not kept: a join after it asks for
+     *  the whole match, which takes the board back. */
+    @Test fun aThrowThatEndsAfterThePitchClosedAsksForTheWholeMatch() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.get("""{"t":"error","code":"replaced"}""")
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        assertEquals(emptyList<String>(),rig.pitch.outbox)
+        rig.pitch.connect(); rig.scheduler.runCurrent()
         val join=rig.out.last()
         assertEquals("join",join.getString("t"))
         assertTrue("no resume with the board ahead: $join",!join.has("n") && !join.has("seq"))
