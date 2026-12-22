@@ -321,7 +321,7 @@ scripts/check-desktop-native
 ```
 
 The plain JVM engine tests load the host JNI library. They run the Apple
-math probe, every carried engine's golden matches as Android does (3.3's 34
+math probe, every carried engine's golden matches as Android does (3.3's 35
 matches and 1,251 actions, 3.2's 32 and 1,150), and a locale regression, and raise Lua errors through the bridge. Keep the
 expected results intact. These tests need no SDL. CI runs them on macOS,
 Linux and Windows; the hashes are the same on all three.
