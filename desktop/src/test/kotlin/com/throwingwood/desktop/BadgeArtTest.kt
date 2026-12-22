@@ -13,6 +13,8 @@ import java.io.File
 import java.net.InetAddress
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.*
 import kotlinx.coroutines.*
@@ -29,6 +31,21 @@ class BadgeArtTest {
             createGraphics().apply { paint=color;fillRect(0,0,size,size);dispose() }
         },"png",out)
     }.toByteArray()
+    /** [whole] with its pixel data changed and every checksum made right again. */
+    private fun repacked(whole:ByteArray,change:(ByteArray)->ByteArray):ByteArray {
+        val out=Buffer().write(whole,0,8)
+        val from=Buffer().write(whole,8,whole.size-8)
+        while(!from.exhausted()) {
+            val length=from.readInt()
+            val kind=from.readByteArray(4)
+            val body=from.readByteArray(length.toLong()).let { if(String(kind)=="IDAT")change(it) else it }
+            from.readInt()
+            out.writeInt(body.size).write(kind).write(body)
+            out.writeInt(CRC32().apply { update(kind);update(body) }.value.toInt())
+        }
+        return out.readByteArray()
+    }
+    private fun packed(bytes:ByteArray)=ByteArrayOutputStream().also { out-> DeflaterOutputStream(out).use { it.write(bytes) } }.toByteArray()
     private val red=png(Color.RED)
     private val blue=png(Color.BLUE)
 
@@ -113,7 +130,9 @@ class BadgeArtTest {
         art.ask(path)
         val big=red.copyOf(BadgeArt.LIMIT+1)
         val flipped=red.copyOf().also { it[60]=(it[60]+1).toByte() }
-        for((body,code) in listOf("<html>".encodeToByteArray() to 200,red.copyOf(red.size-20) to 200,flipped to 200,
+        assertContentEquals(red,repacked(red) { it })
+        for((body,code) in listOf(repacked(red) { ByteArray(it.size) { 7 } } to 200,repacked(red) { packed(ByteArray(50)) } to 200,
+            repacked(red) { it.copyOf(it.size/2) } to 200,"<html>".encodeToByteArray() to 200,red.copyOf(red.size-20) to 200,flipped to 200,
             png(Color.RED,1025) to 200,big to 200,ByteArray(0) to 200,blue to 404,blue to 500,blue to 302)) {
             site.body=body;site.code=code;site.tag="\"bad\""
             day()
@@ -124,6 +143,27 @@ class BadgeArtTest {
             assertContentEquals(red,art.kept(path))
         }
         assertEquals(1,art.changes(path).value)
+    }
+
+    @Test fun `what the platform cannot draw is not kept`():Unit=home {
+        val art=BadgeArt(Transport(endpoints,object:Credentials {
+            override fun read(key:String):String?=null
+            override fun put(key:String,value:String?) {}
+        },"1",client="desktop"),dir,"1",{clock}) { !it.contentEquals(blue) }
+        art.ask(path)
+        site.body=blue;site.tag="\"two\""
+        day()
+        art.ask(path)
+        assertContentEquals(red,art.kept(path))
+        day()
+        art.ask(path)
+        assertEquals("\"one\"",site.asked.last().second)
+    }
+
+    @Test fun `every carried picture passes for a good one`() {
+        val all=File("../renderer/src/main/assets/Art/badges").listFiles()!!.filter { it.extension=="png" }
+        assertTrue(all.size>50)
+        assertEquals(emptyList(),all.filterNot { BadgeArt.readable(it.readBytes()) }.map { it.name })
     }
 
     @Test fun `offline keeps what is drawn, and tries again in a minute`():Unit=home {
