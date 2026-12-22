@@ -131,8 +131,20 @@ class ConformanceTest {
         assertEquals("[\"alice\",\"bob\"]",rig.engine.lastCtx?.optJSONArray("host").toString())
     }
 
+    /** What the pitch answers the last join with, at [seq] (PROTOCOL.md 7): the actions after
+     *  the join's `seq`, or the whole match for one ahead of the head or with none. */
+    private fun answer(rig: Rig,s: Int,seq: Int,h: String,acts: List<String> = emptyList(),host: String="alice") {
+        val join=rig.out.last { it.optString("t")=="join" }
+        val at=join.optInt("seq",-1)
+        val resumes=at in 0..seq
+        rig.get("""{"t":"joined","s":$s,"v":1,"host":"$host","members":$members,"match":{"n":1,"seq":$seq,"h":"$h",""" +
+            (if (resumes) """"full":false,"hosts":["alice"],"acts":[${acts.drop(at).joinToString(",")}]}}""" else """"full":true,"snap":"s$seq","log":1}}"""))
+        if (!resumes) rig.get("""{"t":"log","n":1,"i":0,"of":1,"start":{"snap":"s0","h0":"h0","meta":{"engine":"3.2"},"hosts":["alice"]},"acts":[${acts.joinToString(",")}]}""")
+    }
+
     /** The line drops while the throw is still being computed: it is kept, and goes on the
-     *  reconnect as one sent just before the drop does, whether or not the join was out. */
+     *  reconnect, whether or not the join was out. The join does not count it: the pitch
+     *  cannot have it, and would send the whole match for an action ahead of its head. */
     @Test fun aThrowReleasedAsTheConnectionDropsIsSentOnTheReconnect() {
         for (joining in listOf(false,true)) {
             val rig=Rig(emptyList())
@@ -140,27 +152,63 @@ class ConformanceTest {
             rig.get(started)
             if (joining) rig.drop() else rig.cut()
             assertTrue(!rig.pitch.canWrite)
-            fun joins()=rig.out.count { it.optString("t")=="join" }
-            val asked=joins()==2 // the wait is random, and may be none
             rig.engine.hash="h1"
             rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
             assertEquals("held for the reconnect",1,rig.pitch.outbox.size)
             val mine=rig.pitch.outbox.single()
             rig.scheduler.advanceTimeBy(1000); rig.scheduler.runCurrent()
-            assertEquals("one join, on its own wait",2,joins())
-            assertEquals("a resume that counts it, unless it was made after the join",if (asked) 0 else 1,rig.out.last().getInt("seq"))
-            rig.get("""{"t":"joined","s":5,"v":1,"host":"alice","members":$members,"match":{"n":1,"seq":0,"h":"h0","full":false,"hosts":["alice"],"acts":[]}}""")
-            val act=rig.out.last()
-            assertEquals("act",act.getString("t"))
-            assertEquals(mine,act.getString("id"))
-            assertEquals(1,act.getInt("seq"))
-            assertEquals("h1",act.getString("h"))
-            rig.get("""{"t":"ok","re":"act","id":"$mine","n":1,"seq":1,"s":6}""")
-            assertEquals(1,rig.pitch.seq)
-            assertEquals(emptyList<String>(),rig.pitch.outbox)
-            assertTrue(rig.pitch.canWrite)
-            assertTrue(rig.out.none { it.optString("t")=="resync" })
+            assertEquals("one join, on its own wait",2,rig.out.count { it.optString("t")=="join" })
+            assertEquals(0,rig.out.last().getInt("seq"))
+            answer(rig,5,0,"h0")
+            assertSentAgain(rig,mine)
         }
+    }
+
+    /** The throw went out into a line already dead: the pitch has no such action, so it sends
+     *  the whole match, and the throw is made again on it and goes again. */
+    @Test fun aThrowLostOnItsWayIsSentAgainOnTheWholeMatch() {
+        val rig=Rig(listOf(a(1) to "h1"))
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        val mine=rig.pitch.outbox.single()
+        rig.drop()
+        assertEquals("it may have arrived: the join counts it",1,rig.out.last().getInt("seq"))
+        answer(rig,5,0,"h0")
+        assertEquals("the board holds it","h1",rig.engine.hash)
+        assertSentAgain(rig,mine)
+    }
+
+    private fun assertSentAgain(rig: Rig,mine: String) {
+        val act=rig.out.last()
+        assertEquals("act",act.getString("t"))
+        assertEquals(mine,act.getString("id"))
+        assertEquals(1,act.getInt("seq"))
+        assertEquals("h1",act.getString("h"))
+        rig.get("""{"t":"ok","re":"act","id":"$mine","n":1,"seq":1,"s":6}""")
+        assertEquals(1,rig.pitch.seq)
+        assertEquals(emptyList<String>(),rig.pitch.outbox)
+        assertTrue(rig.pitch.canWrite)
+        assertTrue(rig.out.none { it.optString("t")=="resync" })
+        assertEquals(null,rig.pitch.ended)
+    }
+
+    /** The match went another way meanwhile and the throw no longer goes on from it: given
+     *  up, and the board is the pitch's. */
+    @Test fun aLostThrowThatNoLongerFitsIsGivenUp() {
+        val rig=Rig(emptyList()) // the engine refuses it now
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.engine.hash="h1"
+        rig.pitch.act(a(1),JSONObject().put("hash","h1").put("snap","s1"))
+        val sent=rig.out.count { it.optString("t")=="act" }
+        rig.drop()
+        answer(rig,5,0,"h0")
+        assertEquals(sent,rig.out.count { it.optString("t")=="act" })
+        assertEquals(emptyList<String>(),rig.pitch.outbox)
+        assertEquals("h0",rig.engine.hash)
+        assertTrue(rig.pitch.canWrite)
     }
 
     /** The host threw for this member meanwhile: the throw kept here lost its place, so the
