@@ -425,13 +425,16 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "n" to header.get("n"),"h" to initial.str("hash"),"snap" to initial.str("snap"),"meta" to meta))
     }
     fun act(action: JSONObject,snapshot: JSONObject) {
-        // the engine has this action already: unsent, the board is ahead of the pitch, so the
-        // next join asks for the whole match rather than resuming
-        if (!canWrite) { held=false; return connect() }
+        // the line dropped while the throw was computed: it waits in the outbox for the
+        // reconnect already on its way, as one sent just before the drop does
+        val waits=!connected && held && !observer && sent?.str("t")!="act"
+        // otherwise the engine has an action the pitch will never get: unsent, the board is
+        // ahead of the pitch, so the next join asks for the whole match rather than resuming
+        if (!canWrite && !waits) { held=false; return connect() }
         val message=obj("t" to "act","n" to n,"seq" to seq+1,"a" to action,"h" to snapshot.str("hash"),
             "snap" to snapshot.str("snap"),"c" to api.client)
         if (matchEngine?.call("need")?.str("kind")=="over") message.put("over",true)
-        write(message)
+        if (waits) { sent=message.put("id",UUID.randomUUID().toString()); update() } else write(message)
     }
     /**
      * The throw changed in Settings: told to the pitch with `me`, so every seat in the lobby
