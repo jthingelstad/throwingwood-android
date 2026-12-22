@@ -71,5 +71,8 @@ class GiftsTest {
         assertEquals("+1,000 chips",Gifts.chips(1000))
         assertEquals("+1 chip",Gifts.chips(1))
         assertEquals("100,000",Gifts.count(100000))
+        assertEquals("1,000 chips",Gifts.balance(1000))
+        assertEquals("1 chip",Gifts.balance(1))
+        assertEquals("0 chips",Gifts.balance(0))
     }
 }

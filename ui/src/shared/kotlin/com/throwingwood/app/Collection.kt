@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.throwingwood.pitch.Gifts
 import com.throwingwood.pitch.PitchSocial
 
 internal val collectionPages=setOf(Page.LOCKER,Page.BADGES,Page.PICK,Page.EMOTE,Page.SHOP)
@@ -54,7 +55,7 @@ suspend fun Game.buy(id:String) {
                 Line {
                     ChipIcon()
                     Column {
-                        Title("${g.chips.optInt("balance")} chips",32)
+                        Title(Gifts.balance(g.chips.optInt("balance")),32)
                         val t=g.chips.child("today")
                         Copy("${t.optInt("paid")} of ${t.optInt("of")} games paid today")
                         Copy("Win streak · ${g.chips.optInt("streak")}")
@@ -106,11 +107,11 @@ suspend fun Game.buy(id:String) {
                     }
                     Copy("Used ${g.emotes.child("used").optInt(id)} times")
                 } else {
-                    Copy("Your balance · ${g.chips.optInt("balance")} chips")
-                    Act("Buy · $price chips",color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
+                    Copy("Your balance · ${Gifts.balance(g.chips.optInt("balance"))}")
+                    Act("Buy · ${Gifts.balance(price)}",color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
                 }
             }
-            if(buy)Confirm("Buy ${item.str("name")}?","Spend $price chips from your Locker.","Buy",{buy=false}){
+            if(buy)Confirm("Buy ${item.str("name")}?","Spend ${Gifts.balance(price)} from your Locker.","Buy",{buy=false}){
                 g.runTask {
                     try { g.buy(id) }
                     catch(e:com.throwingwood.pitch.Refusal) {
@@ -188,7 +189,7 @@ suspend fun Game.buy(id:String) {
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
                     Text(e.str("name"),fontFamily=Head,fontSize=15.sp)
-                    if(g.page==Page.SHOP)Copy(if(id in g.owned)"Owned" else "${g.price(e)} chips",size=12)
+                    if(g.page==Page.SHOP)Copy(if(id in g.owned)"Owned" else Gifts.balance(g.price(e)),size=12)
                 }
             }
         }

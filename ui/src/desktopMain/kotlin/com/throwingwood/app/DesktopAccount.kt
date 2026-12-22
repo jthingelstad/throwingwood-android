@@ -77,7 +77,7 @@ import org.json.JSONObject
         Heading("Account")
         Copy(listOf(player.child("card").str("name","Signed in"),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
-        if(g.enabled("emotes")) Act("Locker · "+g.chips.optInt("balance")+" chips",enabled=!busy){g.push(Page.LOCKER)}
+        if(g.enabled("emotes")) Act("Locker · "+com.throwingwood.pitch.Gifts.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
         if(g.enabled("badges")) Act("Badges",enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
         if(steam!=null && linkCandidate==id && "steam" !in player.strings("linked")) {
