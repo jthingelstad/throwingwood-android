@@ -43,7 +43,7 @@ internal class Arena {
         pane.lineTo(y.x.toFloat(),y.y.toFloat())
         pane.lineTo(end.x.toFloat(),end.y.toFloat())
         pane.lineTo(bottom.x.toFloat(),bottom.y.toFloat())
-        pane.close()
+        pane.finishContour()
     }
     private fun grid(lines:List<Line>,minor:Boolean) {
         bands.forEach { it.rewind() }
