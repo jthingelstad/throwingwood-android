@@ -123,6 +123,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     internal var lastWrite: JSONObject?=null
         private set
     private var sent: JSONObject?=null
+    /** [sent] is an action that never went out: made while the line was down. */
+    private var unsent=false
     private var rebuilding=false
     internal var head=obj()
         private set
@@ -265,9 +267,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             fun hello()=obj("t" to "join","member" to member,"me" to me,
                 "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
                 "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
-                    // resume: the document version and the last action held, an unanswered own one included
+                    // resume: the document version and the last action held, an unanswered own one
+                    // included, but not one the pitch cannot have (ahead of its head, it answers
+                    // with the whole match)
                     if (!observer) it.put("matchPay",1)
-                    if (held) it.put("v",version).put("n",n).put("seq",heldSeq())
+                    if (held) it.put("v",version).put("n",n).put("seq",if (unsent) seq else heldSeq())
                 }
             joinAgain={ socket?.send(hello().toString()) }
             socket=open(code,object: WebSocketListener(){
@@ -367,6 +371,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun write(message: JSONObject) {
         check(canWrite)
         sent=message.put("id",UUID.randomUUID().toString())
+        unsent=false
         send(message)
         update()
     }
@@ -434,7 +439,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val message=obj("t" to "act","n" to n,"seq" to seq+1,"a" to action,"h" to snapshot.str("hash"),
             "snap" to snapshot.str("snap"),"c" to api.client)
         if (matchEngine?.call("need")?.str("kind")=="over") message.put("over",true)
-        if (waits) { sent=message.put("id",UUID.randomUUID().toString()); update() } else write(message)
+        if (waits) { sent=message.put("id",UUID.randomUUID().toString()); unsent=true; update() } else write(message)
     }
     /**
      * The throw changed in Settings: told to the pitch with `me`, so every seat in the lobby
@@ -519,12 +524,24 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** The last action this client holds: the pitch's head as it has it, or its own sent action
      *  still unanswered when that is later (it was applied here before it was sent). */
     private fun heldSeq()=maxOf(seq,sent?.takeIf { it.str("t")=="act" }?.optInt("seq") ?: 0)
+    /** [own] is the action after the head of the match on the board. */
+    private fun next(own: JSONObject?)=own!=null && n>0 && own.optInt("n")==n && own.optInt("seq")==head.optInt("seq")+1
+    /** The match was made again from the pitch's, without this member's action that never
+     *  arrived there: applied here again and sent again, unchanged. One that no longer goes on
+     *  from the head is given up, and the whole match asked for once more. */
+    private fun again(engine: Lua) {
+        val own=sent?.takeIf { it.str("t")=="act" } ?: return
+        if (!next(own)) { sent=null; return }
+        val result=engine.call("applyFrom",obj("a" to own.getJSONObject("a"),"from" to member,"ctx" to context(),"check" to true))
+        if (result.optBoolean("ok") && engine.call("hash").str("hash")==own.str("h")) { unsent=false; send(own) }
+        else { sent=null; if (result.optBoolean("ok")) resync() }
+    }
     private fun say(message: String) { status=message; update() }
     private fun rebuild() {
         // the match's own engine; one this build does not carry is shown, never played
         val mm=EngineCatalog.majorMinor(match.str("engine").ifEmpty { start.child("meta").str("engine") })
         if (mm==null || mm !in engines.carries) {
-            matchEngine=null; oldAt=n; rebuilding=false; held=false
+            matchEngine=null; oldAt=n; rebuilding=false; held=false; sent=null
             status=EngineWords.OLD_MATCH
             return
         }
@@ -543,7 +560,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "head" to obj("h" to head.str("h"),"snap" to head.opt("snap")))
         val result=engine.call("rebuild",args)
         require(result.optBoolean("ok") && result.str("hash")==head.str("h"))
-        seq=head.optInt("seq"); rebuilding=false; held=true; controls(); installed()
+        seq=head.optInt("seq"); rebuilding=false; held=true; again(engine); controls(); installed()
     }
     private fun receive(f: JSONObject) {
         val type=f.str("t")
@@ -559,7 +576,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             m?.optInt("n")?.takeIf { it>0 }?.let { matchN=it }
             if (type=="joined" && held && m!=null && !m.optBoolean("full",true) && m.optInt("n")==n) {
                 // a resume (PROTOCOL.md 7): the actions missed, then every action not yet answered again
-                rebuilding=false
+                rebuilding=false; unsent=false
                 head=m
                 held=true
                 // a missed action may come from a host of before (the computer's, a side stood in for)
@@ -569,9 +586,10 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 // the host or a seat may have changed while away, missed actions or none
                 if (!resyncing) { controls(); controlChanged() }
             } else {
-                // the whole pitch: an action not yet answered is in its log or lost with the match
-                sent=null
+                // the whole pitch: an action not yet answered is in its log, or lost its place to
+                // another's, or is the next one (it never arrived): that one goes again ([again])
                 head=m ?: obj()
+                if (sent?.str("t")!="act" || !next(sent)) sent=null
                 if (n>0) {
                     rebuilding=true; page=0; log=JSONArray()
                     if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
