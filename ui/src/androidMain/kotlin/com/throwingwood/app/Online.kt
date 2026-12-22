@@ -236,7 +236,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             Copy("${g.sceneName(scene)} · ${people.size} here",Modifier.weight(1f))
             Act("Invite",id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
         }
-        if(!r.observer) Copy(LobbyWords.TAP_SEAT)
+        if(!r.observer) LobbyWords.tapSeat(r.you,teams.strings("A")+teams.strings("B"))?.let { Copy(it) }
         for(side in listOf("A","B")){
             HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
             val mine=if(r.you in teams.strings("B"))"B" else "A"
@@ -304,7 +304,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
         Title(p.str("name",result.str("tag")))
         if(kind=="player") {
             Art("Art/avatars/"+p.str("king","day-king")+"-256.png",Modifier.size(96.dp))
-            Copy(p.child("city").str("name")+" "+p.str("country"))
+            PitchSocial.place(p.child("city").str("name"),p.str("country")).ifEmpty { null }?.let { Copy(it) }
             if(p.has("withYou"))Copy("${p.optInt("withYou")} games with you")
             p.items("pitchList").forEach {q->Act(q.label()){g.pitchCard(q.str("code"))}}
             FlowRow {com.throwingwood.pitch.ApiReaders.earnedBadges(p).forEach {(id,level)->BadgeImage(g,id,level.toString())}}

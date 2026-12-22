@@ -132,7 +132,7 @@ import kotlinx.coroutines.withContext
             Act("Find city",id="find-city",enabled=query.trim().length>=2){
                 g.runTask {results=g.api.send("places?q="+Uri.encode(query.trim())).items("places"); if(results.isEmpty())g.toast="No cities found."}
             }
-            results.forEach { c->Act(c.str("name")+", "+c.str("region")+" "+c.str("country")){city=c;results=emptyList()} }
+            results.forEach { c->Act(com.throwingwood.pitch.PitchSocial.place(c.str("name"),c.str("region"),c.str("country"))){city=c;results=emptyList()} }
         }
         Act("Save card",id="save-card",color=Gold,enabled=name.isNotBlank() && !g.busy){
             g.runTask {

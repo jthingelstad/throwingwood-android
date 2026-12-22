@@ -8,6 +8,8 @@ package com.throwingwood.pitch
 object LobbyWords {
     const val SIT="Tap to sit"
     const val TAP_SEAT="Tap a seat to play"
+    /** Over the seats, only for somebody without one: [seated] is everyone on a team. */
+    fun tapSeat(you:String,seated:List<String>)=TAP_SEAT.takeIf { you !in seated }
     const val HOST_STARTS="The host starts the game"
     const val QUICK="Quick Pitch"
     const val QUICK_LINE="today only"
