@@ -69,7 +69,7 @@ class Canvas(private val sk: org.jetbrains.skia.Canvas, val width: Int, val heig
     fun scale(x:Float,y:Float) = sk.scale(x,y)
     fun scale(x:Float,y:Float,cx:Float,cy:Float) = sk.translate(cx,cy).scale(x,y).translate(-cx,-cy)
     fun clipRect(l:Float,t:Float,r:Float,b:Float) = sk.clipRect(Rect(l,t,r,b))
-    fun clipPath(path:Path) = sk.clipPath(path)
+    fun clipPath(path:Path) = sk.clipPath(path,ClipMode.INTERSECT,true)
     fun drawColor(color:Int) = sk.clear(color)
     fun drawPaint(p:Paint) = sk.drawPaint(p.sk)
     fun drawCircle(x:Float,y:Float,r:Float,p:Paint) = sk.drawCircle(x,y,r,p.sk)

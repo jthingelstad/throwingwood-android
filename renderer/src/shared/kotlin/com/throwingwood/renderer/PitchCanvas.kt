@@ -17,7 +17,7 @@ class PitchCanvas(engine: Engine) {
     var left=false
     var displayFont:Typeface=defaultBold
     private var from = engine
-    private var geometry = engine.call("wood.geometry")
+    private var geometry = shapes(engine)
     private var palette = engine.call("wood.palette").child("scenes")
     private var sets = engine.call("wood.sets").child("sets")
     private var field = engine.call("wood.field")
@@ -25,12 +25,17 @@ class PitchCanvas(engine: Engine) {
     fun use(engine: Engine) {
         if (engine===from) return
         from=engine
-        geometry=engine.call("wood.geometry")
+        geometry=shapes(engine)
         palette=engine.call("wood.palette").child("scenes")
         sets=engine.call("wood.sets").child("sets")
         field=engine.call("wood.field")
     }
+    private fun shapes(engine: Engine): Map<String,Profile> {
+        val all = engine.call("wood.geometry")
+        return listOf("king","kubb","baton","stake").associateWith { Profile(all.child(it)) }
+    }
     private val path = Path()
+    private val boundary = Path()
     private val p = newPaint().apply { strokeJoin = Join.ROUND; strokeCap = Cap.ROUND }
     private lateinit var c: Canvas
     private lateinit var cam: Camera
@@ -308,113 +313,161 @@ class PitchCanvas(engine: Engine) {
         scenery.turned=turned
         landscape(time)
     }
+    private var standing=emptyList<Solid>() // the last frame's
     private fun wood(pieces:List<JSONObject>) {
-        val sorted=pieces.sortedByDescending {cam.depth(V(it))}
-        if(!neon)sorted.forEach {piece(it,true)}
-        for(body in sorted) {
+        val light=Light.of(id,scenery.turned)
+        val before=standing
+        val solids=pieces.mapIndexed { i,body ->
+            val shape=geometry[body.str("kind")] ?: geometry.getValue("kubb")
+            before.getOrNull(i)?.takeIf { it.still(body,shape) } ?: Solid(body,shape)
+        }
+        standing=solids
+        shadows(solids,light)
+        for(solid in paintOrder(solids.filter(::seen),cam)) {
             if(night || neon) {
-                val king=body.str("kind")=="king"
+                val king=solid.kind=="king"
                 val rgb=if(neon) {
-                    if(king)0xff5c9d else colors.child("team").child(body.str("team")).optInt("lit",0x2be4ff)
+                    if(king)0xff5c9d else colors.child("team").child(solid.team).optInt("lit",0x2be4ff)
                 } else if(king)0xffcb5c else 0x70fcfc
-                scenery.halo(V(body),if(king).32 else .17,rgb,.5)
+                scenery.halo(solid.center,if(king).32 else .17,rgb,.5)
             }
-            piece(body,false)
+            piece(solid,light)
         }
     }
-    private fun piece(body: JSONObject, shadow: Boolean) {
-        val origin = V(body)
-        val kind = body.str("kind")
-        val dims = geometry.child(kind)
-        val h = dims.num("h",dims.num("length",.15))
-        val r = dims.num("r",dims.num("w",.07)*.5)
-        val depth = cam.depth(origin)
-        if (depth < .05) return
-        val screen = cam.screen(origin)
-        val bound = h*cam.focal/depth
-        if (screen.x < -bound || screen.x > cam.w+bound || screen.y < -bound || screen.y > cam.h+bound) return
-        val q = V(body,"q")
-        val qw = body.num("qw",1.0)
-        fun pose(x: Double, y: Double,z: Double): V {
-            val v = V(x,y,z)
-            val t = q.cross(v)*2.0
-            val world = origin + v + t*qw + q.cross(t)
-            if(!shadow)return world
-            return when(id) {
-                "court"->V(world.x+.23*world.z,world.y-.13*world.z)
-                "mars"->V(world.x+1.72*world.z,world.y-2.34*world.z)
-                else->V(world.x+.55*world.z,world.y-.30*world.z)
-            }
+    private fun seen(s: Solid): Boolean {
+        val at = cam.screen(s.center)
+        if (at.z < .05) return false
+        val bound = s.shape.h*cam.focal/at.z
+        return at.x >= -bound && at.x <= cam.w+bound && at.y >= -bound && at.y <= cam.h+bound
+    }
+    private fun trace(path: Path, screen: List<V>) {
+        screen.forEachIndexed { i,s ->
+            if (i==0) path.moveTo(s.x.toFloat(),s.y.toFloat()) else path.lineTo(s.x.toFloat(),s.y.toFloat())
         }
-        val round = kind=="baton" || kind=="stake"
-        val count = if (round) 10 else 4
+        path.finishContour()
+    }
+    // Every shadow in one fill, so two that overlap are no darker. Stakes cast none (the web's).
+    private fun shadows(solids: List<Solid>, light: Light) {
+        path.rewind()
+        for (s in solids) if (s.kind!="stake") {
+            val ground = cam.clip(s.shadow(light))
+            if (ground.size > 2) trace(path,ground.map(cam::screen))
+        }
+        p.style = Style.FILL
+        p.color = light.shadow ?: ink
+        c.drawPath(path,p)
+    }
+    // Paint in the shade: the web's `shaded`, 42% of the way to ink.
+    private fun shaded(rgb: Int): Int {
+        fun mix(shift: Int) = ((rgb shr shift and 255)*.58+(0x16130f shr shift and 255)*.42).roundToInt() shl shift
+        return Color.BLACK or mix(16) or mix(8) or mix(0)
+    }
+    // The faces are a box's (or a round stick's), cut to the outline of the rounded wood.
+    private fun piece(s: Solid, light: Light) {
+        val stroke = (density*.86f).coerceAtLeast(1f)
+        val edge = if (neon) {
+            if (s.kind=="king") 0xffff5c9d.toInt() else colors.child("team").child(s.team).rgb("lit")
+        } else ink
+        val outline = s.outline.map(cam::screen)
+        val whole = outline.all { it.z >= .05 }
+        // a rounded corner has more points than the screen can show: keep those a third of a dp apart
+        var last: V? = null
+        val rim = if (whole) hull(outline).filter { i ->
+            val v = outline[i]; val l = last
+            (l == null || hypot(v.x-l.x,v.y-l.y) > density*.33).also { if (it) last = v }
+        } else emptyList()
+        if (whole) {
+            boundary.rewind()
+            trace(boundary,rim.map(outline::get))
+            c.save()
+            c.clipPath(boundary)
+        }
+        faces(s,light,stroke,edge)
+        if (whole) {
+            // The clip keeps the inner half of the ink. None from tip to tip of the king's
+            // crown: that is open air, and the faces ink the cuts themselves.
+            if (s.kind!="king") {
+                p.style = Style.STROKE
+                // a far stake is thinner than its ink would be: leave it most of its wood
+                val thin = .35*s.shape.r*cam.focal/cam.depth(s.center)
+                p.strokeWidth = 2*if (s.shape.round) min(stroke,thin.toFloat()) else stroke
+                p.color = edge
+                c.drawPath(boundary,p)
+            } else {
+                val floor = s.shape.h*(s.shape.notch-.5)
+                fun tip(i: Int) = s.shape.outline[3*i+2] > floor
+                for (k in rim.indices) {
+                    val a = rim[k]; val b = rim[(k+1)%rim.size]
+                    if (!tip(a) || !tip(b)) line(outline[a],outline[b],edge,2*stroke)
+                }
+            }
+            c.restore()
+        }
+    }
+    private fun faces(s: Solid, light: Light, stroke: Float, edge: Int) {
+        val shape = s.shape
+        val h = shape.h
+        val round = shape.round
+        val king = s.kind=="king"
+        val kubb = s.kind=="kubb"
+        val count = if (round) 16 else 4
+        // round the outside of the circle or the square, so the faces reach the outline
+        val radius = shape.r/cos(PI/count)
         fun ring(z: Double) = List(count) { i ->
             val angle = PI*2*i/count + PI/4
-            val radius = if (round) r else r*sqrt(2.0)
-            pose(cos(angle)*radius,sin(angle)*radius,z)
+            s.at(cos(angle)*radius,sin(angle)*radius,z)
         }
         val bot = ring(-h/2)
         val top = ring(h/2)
         val wood = colors.child(when {
-            kind=="stake"->"stake"
-            night && kind=="king"->"kingWood"
+            s.kind=="stake"->"stake"
+            night && king->"kingWood"
             else->"wood"
         })
-        val edge=if(neon) {
-            if(kind=="king")0xffff5c9d.toInt() else colors.child("team").child(body.str("team")).rgb("lit")
-        } else ink
-        val stroke = (density*.86f).coerceAtLeast(1f)
-        val dark = if (shadow) ink else wood.rgb("shade")
-        val light = if (shadow) ink else wood.rgb("light")
-        val cap = if (shadow) ink else if (kind=="king") colors.rgb("kingMark") else set.rgb("head",wood.rgb("top"))
-        fun side(index: Int): List<V> {
-            val j = (index+1)%count
-            return listOf(bot[index],bot[j],top[j],top[index])
-        }
-        val king = kind == "king"
-        val notch = 1 - dims.num("crownDepth",.073*h)/h
-        if (king && !shadow) {
-            val floor = ring(h * (notch - .5))
-            face(floor,wood.rgb("endShade",dark))
-        }
-        val faces = (0 until count).map { side(it) } + listOf(top,bot.reversed())
-        for ((idx,v) in faces.withIndex()) {
-            val n = (v[1]-v[0]).cross(v[2]-v[0])
-            if (!shadow && n.dot(cam.eye-v[0]) <= 0) continue
-            if (shadow) {
-                face(v,when(id){"mars"->0xff81513e.toInt();"court"->0xff677c6c.toInt();else->ink})
+        val mark = colors.rgb("kingMark")
+        val notch = shape.notch
+        if (king) face(ring(h*(notch-.5)),wood.rgb("endShade"))
+        val bound = h*cam.focal/cam.depth(s.center)
+        for (idx in 0 until count+2) {
+            val end = idx >= count
+            val j = (idx+1)%count
+            val v = if (!end) listOf(bot[idx],bot[j],top[j],top[idx]) else if (idx==count) top else bot.reversed()
+            val n = (v[1]-v[0]).cross(v[2]-v[0]).unit()
+            if (n.dot(cam.eye-v[0]) <= 0 || king && idx==count) continue
+            val dark = light.shaded(n)
+            val fill = wood.rgb(light.tone(n,end))
+            fun paint(rgb: Int) = if (dark) shaded(rgb) else rgb
+            if (end) {
+                face(v,if (kubb && idx==count && set.has("head")) paint(set.rgb("head")) else fill,stroke,edge)
                 continue
             }
-            if (king && idx == count) continue
-            if (idx>=count) { face(v,if (idx==count) cap else dark,stroke); continue }
-            val fill = if (n.dot(V(-.55,-.85,1.0))>0) light else dark
-            if (!king) face(v,fill,if (round) .45f else stroke,if (round && !neon) fill else edge)
+            if (!king) face(v,fill,if (round) .45f else stroke,if (round) fill else edge)
             fun point(t: Double, h: Double) = v[0]+(v[1]-v[0])*t+(v[3]-v[0])*h
             fun band(start: Double,end: Double,color: Int) = face(listOf(point(0.0,start),point(1.0,start),point(1.0,end),point(0.0,end)),color)
             if (king) {
-                val profile = dims.optJSONArray("crownProfile")
+                val profile = shape.crown
                 val tips = if (profile != null) List(profile.length()) { i ->
                     val cut = profile.getJSONArray(i)
                     point(cut.getDouble(0), 1-(1-notch)*cut.getDouble(1))
                 } else List(5) { point(it*.25, if (it%2==0) 1.0 else notch) }
-                val shape = tips + listOf(point(1.0,0.0),point(0.0,0.0))
-                face(shape,fill)
-                if (set.has("head")) face(tips + listOf(point(1.0,.66),point(0.0,.66)),set.rgb("head"))
-                band(.66,.73,cap)
-                if (bound >= 40*density && fill == light) {
-                    line(cam.screen(point(.0,.6)),cam.screen(point(1.0,.6)),cap,stroke*.7f)
-                    face(listOf(point(.5,.54),point(.72,.47),point(.5,.4),point(.28,.47)),cap)
+                val side = tips + listOf(point(1.0,0.0),point(0.0,0.0))
+                face(side,fill)
+                if (set.has("head")) face(tips + listOf(point(1.0,.66),point(0.0,.66)),paint(set.rgb("head")))
+                band(.66,.73,mark)
+                if (bound >= 40*density && !dark) {
+                    line(cam.screen(point(.0,.6)),cam.screen(point(1.0,.6)),mark,stroke*.7f)
+                    face(listOf(point(.5,.54),point(.72,.47),point(.5,.4),point(.28,.47)),mark)
                 }
                 for (x in listOf(.16,.81)) face(listOf(point(x,.06),point(x+.026,.06),
-                    point(x+.032,.48),point(x,.48)),wood.rgb("grain"))
-                face(shape,Color.TRANSPARENT,stroke,edge)
-            } else if (!round) {
+                    point(x+.032,.48),point(x,.48)),wood.rgb(if (dark) "grainShade" else "grain"))
+                face(side,Color.TRANSPARENT,stroke,edge)
+            } else if (kubb) {
                 val bands = set.optJSONArray("bands")
-                if (bands!=null) for (j in 0 until bands.length()) {
-                    val b=bands.getJSONArray(j)
-                    band(b.getDouble(0),b.getDouble(1),b.getInt(2) or Color.BLACK)
+                if (bands!=null) for (k in 0 until bands.length()) {
+                    val b=bands.getJSONArray(k)
+                    band(b.getDouble(0),b.getDouble(1),paint(b.getInt(2) or Color.BLACK))
                 }
-            } else if (kind=="baton") {
+            } else if (s.kind=="baton") {
                 band(.07,.12,ink); band(.88,.93,ink)
             }
         }
