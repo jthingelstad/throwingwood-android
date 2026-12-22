@@ -111,7 +111,7 @@ scripts/check-native
 ```
 
 The engine tests compare the Apple math probe and every golden match of each
-carried engine against its own corpus (3.3's 34 matches and 1,233 actions,
+carried engine against its own corpus (3.3's 35 matches and 1,251 actions,
 3.2's 32 and 1,150). Never refresh expected results to make these tests pass.
 
 `-PgoldenShard=k/n` on `:engine:desktopTest` (or

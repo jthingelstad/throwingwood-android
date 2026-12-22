@@ -77,7 +77,7 @@ abstract class GoldenSuite {
                 actions++
             }
         }
-        // every action of this share compared (the whole corpus: 1,233 in 3.3's, 1,150 in 3.2's)
+        // every action of this share compared (the whole corpus: 1,251 in 3.3's, 1,150 in 3.2's)
         assertEquals((matches.indices.count { it % n == k }), played)
         assertEquals(matches.filterIndexed { i, _ -> i % n == k }.sumOf { it.items("actions").size }, actions)
         assertTrue(actions > 0)
