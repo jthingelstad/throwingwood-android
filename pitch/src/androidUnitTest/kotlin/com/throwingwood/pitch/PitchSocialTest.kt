@@ -35,6 +35,18 @@ class PitchSocialTest {
         assertEquals("Standard throw",PitchSocial.throwLine(""))
     }
 
+    @Test fun aPlaceLeavesOutWhatItLacks() {
+        assertEquals("Göteborg, Sweden",PitchSocial.place("Göteborg","Sweden"))
+        assertEquals("Minneapolis, Minnesota, United States",PitchSocial.place("Minneapolis","Minnesota","United States"))
+        assertEquals("Sweden",PitchSocial.place("","Sweden"))
+        assertEquals("",PitchSocial.place("",""))
+    }
+
+    @Test fun onlySomebodyWithoutASeatIsToldToTapOne() {
+        assertEquals(LobbyWords.TAP_SEAT,LobbyWords.tapSeat("me",listOf("you")))
+        assertEquals(null,LobbyWords.tapSeat("me",listOf("you","me")))
+    }
+
     @Test fun thePickerOpensOnTheQuickEightThenEveryOwnedEmote() {
         val catalog=(1..30).map { "e$it" }
         val quick=listOf("e3","e1","e2","e4","e5","e6","e7","e8")

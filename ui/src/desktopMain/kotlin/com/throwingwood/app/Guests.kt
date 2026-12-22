@@ -21,7 +21,7 @@ import com.throwingwood.renderer.stamp
     Act(if(g.busy)"Connecting…" else "Make a pitch",color=Gold,enabled=!g.busy){g.make()}
     Label("Join by code")
     Strong(code.uppercase().ifEmpty { "Enter a pitch code" })
-    for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(6)) Line {
+    for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8)) Line {
         for(key in row) Act(key.toString(),mod=Modifier.weight(1f),enabled=!g.busy) {
             if(code.length<24)code+=key
         }

@@ -43,6 +43,9 @@ object PitchSocial {
         else -> "Standard throw"
     }
 
+    /** A place on one line, its empty parts left out (the web's placeText): "Göteborg, Sweden". */
+    fun place(vararg parts:String)=parts.filter { it.isNotBlank() }.joinToString(", ")
+
     /**
      * The picker's pages (the web's pickerPages): the quick eight first, then every other
      * emote owned, in the catalog's order, eight to a page. Any owned emote may be sent: the
