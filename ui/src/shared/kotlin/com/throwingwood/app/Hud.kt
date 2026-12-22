@@ -52,10 +52,9 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val map=s.state.child("minimap")
     val phase=s.stroke.phase
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
-    // a bot's side by its level ("Club Bot"), in a match and in its replay, as the web's
-    fun side(k:String,fallback:String)=names.str(k,fallback).let {
-        if(it!="Computer") it else if(solo) opponent.title()+" Bot" else replayBot?.let { l->l.title()+" Bot" } ?: it
-    }
+    // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
+    val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
+    fun side(k:String,fallback:String)=shownSide(names.str(k,fallback),level)
     val first=if(solo)"You" else side("A","Team A")
     val other=side("B","Team B")
     val online=g.pitch?.match?.child("players")
@@ -64,7 +63,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     fun face(person:JSONObject?,side:String):String{
         val who=g.pitch?.members?.objects()?.find {it.str("id")==person?.str("id")}
         if(who!=null && who.str("id")==g.pitch?.you || solo && side=="A")return "Art/avatars/${g.face}-256.png"
-        if(replayBot!=null && names.str(side)=="Computer") return "Art/bots/bot-$replayBot-256.png"
+        if(!solo && level!=null && names.str(side)=="Computer") return "Art/bots/bot-$level-256.png"
         val bot=if(solo)opponent else person?.str("level","club")
         return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
             "Art/bots/bot-$bot-256.png" else "Art/avatars/"+(who?.child("me")?.child("card")?.str("king","day-king") ?: "day-king")+"-256.png"
@@ -145,7 +144,8 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     Column(mod,horizontalAlignment=if(end)Alignment.End else Alignment.Start) {
         Text(name,fontFamily=Head,fontSize=16.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            repeat(5){Box(Modifier.size(10.dp).outline(if(it<n)color else Paper,1))}
+            // a fifth each at most: on a narrow phone a kubb shrinks and none is cut off
+            repeat(5){Box(Modifier.weight(1f,fill=false).size(10.dp).outline(if(it<n)color else Paper,1))}
         }
     }
 }

@@ -11,6 +11,17 @@ fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
 fun JSONObject.label() = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) com.throwingwood.pitch.LobbyWords.QUICK else str("code","Pitch") } }
 fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
 
+/**
+ * A side's name as a screen shows it (the web's src/ui/bot-words.js): the match names a side the
+ * computer plays "Computer", and players read its level's bot, "Club Bot". Every other name, and a
+ * side whose [level] is not known, is itself.
+ */
+fun shownSide(name: String, level: String?) =
+    if (name=="Computer" && level in listOf("beginner","club","pro")) level!!.title()+" Bot" else name
+
+/** The level of the side the computer plays on this pitch: the lobby's choice, Club when it made none. */
+internal val com.throwingwood.pitch.Pitch.computerLevel get() = doc.child("settings").str("computer","club")
+
 /** EndWords on iPhone. The early king and resignation phrases belong to the losing side. */
 fun endSentence(need: JSONObject, name: (String) -> String): String {
     val result = need.child("winner")

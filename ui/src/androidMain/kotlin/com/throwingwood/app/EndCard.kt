@@ -24,11 +24,11 @@ fun EndCard(g:Game) {
         players?.items(side)?.any { it.str("id")==pitch.you } == true
     }
     val teams = need.child("teams")
-    val soloBot = g.backyard.b.first()
+    val bot = if (pitch==null) g.backyard.b.first() else pitch.computerLevel
     fun name(side:String):String {
         if (side==me) return "You"
         val team = teams.str(side,"Team $side")
-        if (pitch==null && team=="Computer") return soloBot.title()+" Bot"
+        if (team=="Computer") return shownSide(team,bot)
         return players?.items(side)?.singleOrNull()?.str("name",team) ?: team
     }
     val title = when {
@@ -40,7 +40,8 @@ fun EndCard(g:Game) {
         val levels = if(winner=="A") g.backyard.a else g.backyard.b
         (if(winner=="A") listOf("Art/avatars/${g.face}-256.png") else emptyList()) +
             levels.map { "Art/bots/bot-$it-256.png" }
-    } else players?.items(winner).orEmpty().map { person ->
+    } else if (teams.str(winner)=="Computer") listOf("Art/bots/bot-$bot-256.png")
+    else players?.items(winner).orEmpty().map { person ->
         val id = person.str("id")
         val member = pitch.members.objects().find { it.str("id")==id }
         val face = member?.child("me")?.child("card")?.str("king","day") ?: "day"
