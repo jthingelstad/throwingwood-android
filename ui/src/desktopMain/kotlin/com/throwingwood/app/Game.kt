@@ -47,6 +47,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     val art by lazy { File(dir,"art").apply { mkdirs() } }
     private val catalogs by lazy { CatalogStore(api,art) }
     override val store get()=if(friends) catalogs else null
+    private val pictures by lazy { BadgeArt(api,art,desktopVersion) }
+    override val badgeArt get()=if(friends) pictures else null
     override val results=ResultQueue(File(dir,"results"))
     override val client="desktop"
     private var generation=0

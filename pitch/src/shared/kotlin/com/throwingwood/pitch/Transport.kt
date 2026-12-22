@@ -96,6 +96,19 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
     companion object {
         fun validCode(code:String)=Regex("^[2-9a-hjkmnp-z]{8,24}$").matches(code)
     }
+    /** A picture's answer: [bytes] on a 200 of at most the limit, else null (304, refused, too big). */
+    class Served(val bytes:ByteArray?,val etag:String)
+    /** One served picture, asked for again by its [etag]. No cookies or redirects. Throws only with no answer. */
+    fun picture(path:String,etag:String,limit:Int):Served {
+        require(path.matches(Regex("[A-Za-z0-9_./-]{1,250}")) && ".." !in path && !path.startsWith('/'))
+        val req=request(endpoints.site+"/"+path)
+        if(etag.isNotEmpty())req.header("If-None-Match",etag)
+        return http.newCall(req.build()).execute().use { res->
+            val source=res.body?.source()
+            Served(if(res.code!=200 || source==null || source.request(limit+1L))null else source.readByteArray(),
+                res.header("ETag").orEmpty())
+        }
+    }
     /** Only served artwork and configuration. No cookies, redirects or arbitrary origins. */
     suspend fun file(dir: File, path: String, digest: String="", expected: Long=0, validate:(JSONObject)->Boolean={true}): File = withContext(Dispatchers.IO) {
         require(path.matches(Regex("[A-Za-z0-9_./-]{1,250}")) && ".." !in path && !path.startsWith('/'))

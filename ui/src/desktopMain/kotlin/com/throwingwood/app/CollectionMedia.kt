@@ -9,7 +9,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
-import com.throwingwood.pitch.Catalogs
 import kotlinx.coroutines.*
 import org.jetbrains.skia.Image as SkImage
 import org.json.JSONObject
@@ -29,14 +28,12 @@ import javax.sound.sampled.FloatControl
     return bmp
 }
 
-@Composable fun BadgeImage(g:Game,id:String,level:String,mod:Modifier=Modifier.size(62.dp)) {
-    val local="Art/badges/$id-$level-256.png"
-    if(remember(local) { Game::class.java.getResource("/$local")!=null }) {
-        Art(local,mod,id)
-        return
-    }
-    val bmp=Catalogs.icon(g.definitions,id,level)?.let { remote(g,it) }
-    if(bmp!=null)Image(bmp,id,mod) else Box(mod,Alignment.Center) { Title(id.take(1).uppercase(),22) }
+internal fun picture(bytes:ByteArray)=runCatching { SkImage.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+/** The badge's carried picture, or its letter where the app has none. */
+@Composable internal fun CarriedBadge(id:String,level:String,mod:Modifier,desc:String?) {
+    val path="Art/badges/$id-$level-256.png"
+    if(remember(path) { Game::class.java.getResource("/$path")!=null })Art(path,mod,desc)
+    else Box(mod,Alignment.Center) { Title(id.take(1).uppercase(),22) }
 }
 
 private suspend fun playSound(g:Game,sound:JSONObject,crowd:Boolean)=withContext(Dispatchers.IO) {

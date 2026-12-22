@@ -58,6 +58,8 @@ abstract class GameCore(
     var lists by mutableStateOf(Catalogs())
     /** Where the catalogs come from, or null where this build has no site to ask. */
     protected abstract val store:CatalogStore?
+    /** The site's badge pictures kept here, or null where this build has no site to ask. */
+    open val badgeArt:BadgeArt? get()=null
     fun refreshLists() {
         val from=store ?: return
         scope.launch { lists=from.refresh() }

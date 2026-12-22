@@ -355,7 +355,12 @@ catalog reader uses the existing site endpoint and caches public assets without
 account cookies. Reopening the Locker after five minutes rechecks the three
 JSON files. An unknown reaction can ask sooner. A mismatched sound revision
 plays silently and is eligible for another check after thirty seconds.
-New badge levels use the served 256 px icon when the app has no bundled art.
+A badge draws the kept copy of the site's 256 px picture, else the one the app carries.
+Once it is on the screen, `BadgeArt` asks the site for a newer one: at most once a day for
+each picture, by its ETag. A whole PNG of at most 1 MB is kept and takes the drawn one's
+place; anything else changes nothing. The copies take at most 24 MB, and another app
+version (or Android version code) deletes them, so they never hide newer carried art. The
+default desktop build has no site and draws the carried pictures.
 The public files contain no ownership information. Purchases and favorites come
 from the signed-in account, and a purchase rejoins an open pitch with a new card.
 
