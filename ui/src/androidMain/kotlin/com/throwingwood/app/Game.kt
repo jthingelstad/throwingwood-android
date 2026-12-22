@@ -233,7 +233,7 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     fun problem(e:Throwable) {
         error=when(e) {
-            is Refusal -> when(e.status) {
+            is Refusal -> AccountWords.of(e) ?: when(e.status) {
                 401 -> "Sign in to continue."
                 404 -> "That link or code is no longer available."
                 429 -> "Slow down and try again."

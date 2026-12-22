@@ -49,6 +49,7 @@ import org.json.JSONObject
                     "pair-expired" -> "This request is no longer available. Start again on Steam."
                     "expired" -> "Request a new email code."
                     "slow-down" -> "Please wait before trying again."
+                    "bad-email","bad-code","bad-name","bad-king","bad-city","accounts-off" -> AccountWords.of(e as Refusal)!!
                     else -> if(finishing) "Couldn’t confirm the result. Sign in with Steam to check."
                         else "Could not finish. Check your connection and try again."
                 }
