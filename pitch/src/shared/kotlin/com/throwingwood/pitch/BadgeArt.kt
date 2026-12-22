@@ -11,6 +11,8 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.CRC32
+import java.util.zip.DataFormatException
+import java.util.zip.Inflater
 
 /**
  * The site's badge pictures, kept beside the ones the app carries (docs/PORTING.md "Served
@@ -22,7 +24,9 @@ import java.util.zip.CRC32
  * old copy never hides newer carried art.
  */
 class BadgeArt(private val site:Transport,root:File,version:String,
-               private val now:()->Long=System::currentTimeMillis,private val most:Long=MOST) {
+               private val now:()->Long=System::currentTimeMillis,private val most:Long=MOST,
+               /** Whether this platform's own decoder takes a picture, asked before it replaces a good one. */
+               private val draws:(ByteArray)->Boolean={true}) {
     private class Picture { val changes=MutableStateFlow(0);val asking=Mutex() }
     private val pictures=ConcurrentHashMap<String,Picture>()
     private val few=Semaphore(4)
@@ -70,7 +74,7 @@ class BadgeArt(private val site:Transport,root:File,version:String,
         val old=kept(path)
         val answer=site.picture(path,if(old==null)"" else note.str("etag"),LIMIT)
         note.put("asked",now())
-        val bytes=answer.bytes?.takeIf(::readable)
+        val bytes=answer.bytes?.takeIf { readable(it) && draws(it) }
         if(bytes!=null) {
             writeAtomic(file(path),bytes)
             note.put("sha256",bytes.sha()).put("etag",answer.etag)
@@ -101,24 +105,40 @@ class BadgeArt(private val site:Transport,root:File,version:String,
         private const val MOST=24L*1024*1024
         private val HEAD=byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a)
 
-        /** A whole PNG of a sensible size: every chunk's checksum holds, through to its end. */
+        /** A whole PNG of a sensible size: every chunk's checksum holds, and its pixels unpack to every row. */
         fun readable(bytes:ByteArray):Boolean {
             if(bytes.size !in 57..LIMIT || !bytes.copyOf(8).contentEquals(HEAD))return false
             val data=ByteBuffer.wrap(bytes)
             var at=8
-            var pixels=false
-            while(at+12<=bytes.size) {
-                val length=data.getInt(at)
-                if(length<0 || length>bytes.size-at-12)return false
-                val kind=String(bytes,at+4,4,Charsets.ISO_8859_1)
-                val sum=CRC32().apply { update(bytes,at+4,length+4) }.value.toInt()
-                if(sum!=data.getInt(at+8+length))return false
-                if(at==8 && (kind!="IHDR" || length!=13 || data.getInt(16) !in 1..1024 || data.getInt(20) !in 1..1024))return false
-                if(kind=="IDAT" && length>0)pixels=true
-                if(kind=="IEND")return pixels
-                at+=length+12
-            }
-            return false
+            val pixels=Inflater()
+            var unpacked=0L
+            val room=ByteArray(16384)
+            try {
+                while(at+12<=bytes.size) {
+                    val length=data.getInt(at)
+                    if(length<0 || length>bytes.size-at-12)return false
+                    val kind=String(bytes,at+4,4,Charsets.ISO_8859_1)
+                    val sum=CRC32().apply { update(bytes,at+4,length+4) }.value.toInt()
+                    if(sum!=data.getInt(at+8+length))return false
+                    if(at==8 && (kind!="IHDR" || length!=13 || data.getInt(16) !in 1..1024 || data.getInt(20) !in 1..1024))return false
+                    if(kind=="IDAT") {
+                        pixels.setInput(bytes,at+8,length)
+                        while(true) {
+                            val n=pixels.inflate(room)
+                            unpacked+=n
+                            if(n==0 || unpacked>MOST)break
+                        }
+                    }
+                    if(kind=="IEND") {
+                        val bits=when(bytes[25].toInt()) { 0,3->1;2->3;4->2;6->4;else->return false }*bytes[24].toLong()
+                        val rows=data.getInt(20)*(1+(data.getInt(16)*bits+7)/8)
+                        // (an interlaced picture has a few more row starts)
+                        return pixels.finished() && if(bytes[28].toInt()==0)unpacked==rows else unpacked>=rows
+                    }
+                    at+=length+12
+                }
+                return false
+            } catch(_:DataFormatException) { return false } finally { pixels.end() }
         }
     }
 }
