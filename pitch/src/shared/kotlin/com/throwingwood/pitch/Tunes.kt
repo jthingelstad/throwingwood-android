@@ -19,6 +19,9 @@ object Tunes {
     const val RETRY_MAX_MS=10_000L
     /** ... each with this much jitter either way, a quarter (`pitch.retryJitter`). */
     const val RETRY_JITTER=0.25
+    /** So long after a change of host, or after joining, the host before may still have acted
+     *  as host (`pitch.hostLateMs`). */
+    const val HOST_LATE_MS=10_000L
     /** How long an emote plays over its sender (`emotes.playMs`). */
     const val EMOTE_PLAY_MS=2_500L
     /** The emote picker's page: the quick row and each page after it (`emotes.quick`). */

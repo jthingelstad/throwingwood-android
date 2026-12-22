@@ -26,6 +26,7 @@ const val ACTIVE_SHOP="Playing on another device"
  */
 /** Rows of the newest engine's card that are never a newer setting: the web's (scene, and its HIDDEN_ROWS). */
 private val NOT_NEWER=setOf("scene","set","games")
+private fun JSONObject.ids(key: String)=optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
 
 class Pitch(private val api: Transport, private val engines: LuaCatalog, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
@@ -89,7 +90,18 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** The hourly card ask while on this pitch: what keeps this device the one in use. */
     private var renewal: Job?=null
     var host=""
-        private set
+        private set(value) {
+            if (value!=field) hostAt=heardAt
+            field=value
+            if (n>0 && value.isNotEmpty()) hosts+=value
+        }
+    /** Every member who has been host during the match on the board. */
+    private val hosts=linkedSetOf<String>()
+    /** When the host last changed, or this member last joined: by the arrival of its frame. */
+    private var hostAt=0L
+    /** When the frame in hand arrived: it may have waited behind a playback since. */
+    private var heardAt=0L
+    internal var clock: () -> Long = { System.nanoTime()/1_000_000 }
     val mine get()=host==member
     val you get()=member
     val match get()=doc.child("match")
@@ -134,12 +146,13 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         private set
     private var page=0
     private var waiting=false
-    private val inbound=ArrayDeque<JSONObject>()
+    /** The frames not yet taken, each with when it arrived. */
+    private val inbound=ArrayDeque<Pair<JSONObject,Long>>()
     /** The ids of this member's writes not yet answered: one at most. */
     internal val outbox get()=listOfNotNull(sent?.str("id"))
     val canWrite get()=connected && !rebuilding && !resyncing && sent==null && !observer
     /** Actions received and not yet shown: what a watcher is behind by. */
-    val backlog get()=inbound.count { it.str("t")=="act" }
+    val backlog get()=inbound.count { it.first.str("t")=="act" }
     private var controlsSomething=false
     /**
      * A watcher (the web's Game.watcher()): in a match with no side of its own and no seat it
@@ -280,7 +293,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     scope.launch {
                         if (epoch==generation && !left && text!="pong") runCatching {
                             require(text.length<1024*1024)
-                            inbound.addLast(JSONObject(text))
+                            inbound.addLast(JSONObject(text) to clock())
                             require(inbound.size<512)
                             drain()
                         }.onFailure { problem(it); stop("This match is out of step.") }
@@ -354,12 +367,13 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         waiting=true
         try {
             while(inbound.isNotEmpty()) {
-                val f=inbound.first()
+                val (f,at)=inbound.first()
                 if (!available() && f.str("t") !in listOf("emote","cast","ok","pong")) {
                     scope.launch { delay(35); drain() }
                     break
                 }
                 inbound.removeFirst()
+                heardAt=at
                 receive(f)
             }
         } catch (e: Exception) { problem(e); stop("This match is out of step.") }
@@ -507,10 +521,14 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
     }
     /** Another member's action at the next seq, an unanswered own one counted as held. False when
-     *  it is not the next one: the whole pitch is asked for. */
-    private fun applyAct(f: JSONObject, hosts: JSONArray?=null): Boolean {
+     *  it is not the next one: the whole pitch is asked for. Judged by the host there is now; one
+     *  [missed] while away, or heard just after the host changed ([Tunes.HOST_LATE_MS]), by every
+     *  host of the match: a throw made for a player who was away can reach the pitch after they
+     *  came back, and the pitch keeps it (the web's `hostsNow`). */
+    private fun applyAct(f: JSONObject, missed: Boolean=false): Boolean {
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
-        val ctx=context().also { if (hosts!=null && hosts.length()>0) it.put("host",hosts) }
+        val any=missed || heardAt-hostAt<=Tunes.HOST_LATE_MS
+        val ctx=context().also { if (any && hosts.isNotEmpty()) it.put("host",JSONArray(hosts)) }
         val engine=matchEngine ?: run { resync(); return false }
         val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to ctx,"check" to true))
         val taken=result.optBoolean("ok") && engine.call("hash").str("hash")==f.str("h")
@@ -547,6 +565,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
         val engine=engines.lua(mm)
         matchEngine=engine
+        hosts.clear()
+        hosts+=start.ids("hosts").ifEmpty { listOf(match.str("host")) }+host
+        hosts-=""
         val players=match.child("players")
         val known=(players.items("A")+players.items("B")).map { it.str("name") }
         val initial=start.str("snap")
@@ -568,7 +589,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             if (type=="joined") paymentMade=f.optLong("made").takeIf { it>0 }
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
             serial=f.optInt("s"); version=f.optInt("v",version); members=f.getJSONArray("members")
-            host=f.str("host"); connected=true; retry=0; status=""; resyncing=false
+            host=f.str("host"); hostAt=heardAt; connected=true; retry=0; status=""; resyncing=false
             Crumbs.add("net","open")
             // the document comes only when the version this client holds is not the current one
             if (f.has("doc")) doc=f.optJSONObject("doc") ?: obj()
@@ -580,8 +601,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 head=m
                 held=true
                 // a missed action may come from a host of before (the computer's, a side stood in for)
-                val hosts=m.optJSONArray("hosts")
-                for (act in m.items("acts")) if (!applyAct(act,hosts)) break
+                hosts+=m.ids("hosts")
+                for (act in m.items("acts")) if (!applyAct(act,missed=true)) break
                 if (!resyncing) sent?.let { send(it) }
                 // the host or a seat may have changed while away, missed actions or none
                 if (!resyncing) { controls(); controlChanged() }

@@ -70,7 +70,10 @@ class ConformanceTest {
         val sockets=mutableListOf<Pair<Socket,WebSocketListener>>()
         val pitch=Pitch(Transport(Endpoints.debug,Memory().also { it.put("pitch.cnfzmnpqrstu.player","bob") },"3.2.0"),
             engine,CoroutineScope(StandardTestDispatcher(scheduler)+Job()),"cnfzmnpqrstu",false,"Lucky Larch","standard","",false)
+        /** The clock the frames are stamped with, moved by the test. */
+        var now=1_000_000L
         init {
+            pitch.clock={ now }
             pitch.open={ _,listener -> Socket(out).also { socket ->
                 sockets+=socket to listener
                 listener.onOpen(socket,Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1).code(101).message("").build())
@@ -303,6 +306,65 @@ class ConformanceTest {
         assertEquals(emptyList<String>(),rig.pitch.outbox)
     }
 
+    private fun member(s: Int,host: String,away: Boolean=false)=
+        """{"t":"member","s":$s,"host":"$host","member":{"id":"alice","role":"player","connected":${!away}}}"""
+    private fun act(s: Int,seq: Int,from: String,x: Int)=
+        """{"t":"act","m":"$from","s":$s,"id":"r$seq","n":1,"seq":$seq,"a":${a(x)},"h":"h$x"}"""
+
+    /** While a player is away the host throws for them. The one away comes back and hosts
+     *  again, and a throw made just before that arrives just after: the pitch kept it, so it
+     *  counts here too. Later, the same throw is refused as any other. */
+    @Test fun aStandInsThrowCountsJustAfterTheHostChanges() {
+        for (wait in listOf(0L,Tunes.HOST_LATE_MS,Tunes.HOST_LATE_MS+1)) {
+            val rig=Rig(listOf(a(1) to "h1"))
+            rig.engine.hostActs="carol"
+            rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+            rig.get(started)
+            rig.get(member(4,"carol",away=true))
+            rig.now+=60_000
+            rig.get(member(5,"alice"))
+            rig.now+=wait
+            rig.get(act(6,1,"carol",1))
+            val counts=wait<=Tunes.HOST_LATE_MS
+            assertEquals("after $wait ms",if (counts) 1 else 0,rig.pitch.seq)
+            assertEquals("after $wait ms",if (counts) null else "This match is out of step.",rig.pitch.ended?.optString("code"))
+        }
+    }
+
+    /** One that never hosted this match gains nothing from a change of host. */
+    @Test fun aThrowFromOneWhoNeverHostedIsRefusedAsTheHostChanges() {
+        val rig=Rig(listOf(a(1) to "h1"))
+        rig.engine.hostActs="dave"
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.get(member(4,"carol",away=true))
+        rig.get(act(5,1,"dave",1))
+        assertEquals(0,rig.pitch.seq)
+        assertEquals("This match is out of step.",rig.pitch.ended?.optString("code"))
+    }
+
+    /** The frames wait behind a playback: it is when they arrived that counts. */
+    @Test fun aStandInsThrowThatWaitedBehindAPlaybackCounts() {
+        val rig=Rig(listOf(a(1) to "h1"))
+        rig.engine.hostActs="carol"
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.get(member(4,"carol",away=true))
+        var playing=false
+        rig.pitch.available={ !playing }
+        rig.pitch.controlChanged={ playing=true }
+        rig.get(member(5,"alice"))
+        rig.now+=1_000
+        rig.sockets.last().let { it.second.onMessage(it.first,act(6,1,"carol",1)) }
+        rig.scheduler.advanceTimeBy(50)
+        assertEquals(0,rig.pitch.seq)
+        rig.now+=30_000
+        playing=false
+        rig.scheduler.advanceTimeBy(50)
+        assertEquals(1,rig.pitch.seq)
+        assertEquals(null,rig.pitch.ended)
+    }
+
     private class Memory: Credentials {
         val map=mutableMapOf<String,String>()
         override fun read(key: String)=map[key]
@@ -325,6 +387,8 @@ class ConformanceTest {
         var hash=""
         var nextDoc: JSONObject?=null
         var lastCtx: JSONObject?=null
+        /** A member whose actions stand only while it is host (the engine's senderMay). */
+        var hostActs: String?=null
         override fun call(method: String, argument: JSONObject?): JSONObject {
             val value: Any? = when (method) {
                 "pitch.announce" -> JSONObject()
@@ -337,6 +401,10 @@ class ConformanceTest {
                 "applyFrom" -> {
                     val a=argument!!.getJSONObject("a")
                     lastCtx=argument.optJSONObject("ctx")
+                    val host=lastCtx?.opt("host")
+                    val hosts=if (host is JSONArray) (0 until host.length()).map { host.get(it) } else listOf(host)
+                    if (argument.optString("from")==hostActs && hostActs !in hosts)
+                        return JSONObject().put("ok",false).put("why","a throw for the other side")
                     hash=hashes.firstOrNull { same(it.first,a) }?.second ?: return JSONObject().put("ok",false)
                     return JSONObject().put("ok",true)
                 }
