@@ -79,8 +79,8 @@ fun EndCard(g:Game) {
                     gap,Alignment.CenterVertically) {
                     val amount = g.prize.optInt("amount")
                     Art("chip.png",Modifier.size(40.dp))
-                    Title("+$amount "+if(amount==1)"chip" else "chips",21,Ink,Modifier.weight(1f))
-                    Copy(g.prize.optInt("balance").toString())
+                    Title(com.throwingwood.pitch.Gifts.chips(amount),21,Ink,Modifier.weight(1f))
+                    Copy(com.throwingwood.pitch.Gifts.count(g.prize.optInt("balance")))
                 }
                 val earned=g.badges.items("badges").filter {it.str("level").isNotEmpty() &&
                     it.str("id")+"-"+it.str("level") !in g.earnedBefore}

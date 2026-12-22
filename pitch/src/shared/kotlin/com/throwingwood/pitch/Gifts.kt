@@ -62,5 +62,7 @@ object Gifts {
     }
 
     fun count(n:Int):String=NumberFormat.getIntegerInstance(Locale.US).format(n)
+    /** A balance or a price (the web's CHIPS_TEXT.balance): "1,000 chips". */
+    fun balance(n:Int)=if(n==1) "1 chip" else "${count(n)} chips"
     fun chips(n:Int)=if(n==1) "+1 chip" else "+${count(n)} chips"
 }

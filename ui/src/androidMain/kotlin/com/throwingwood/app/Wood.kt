@@ -161,7 +161,7 @@ fun android.content.Context.share(t:String) {
                     if(!compactBar)Spacer(Modifier.weight(1f))
                     if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).woodClick{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
-                        Art("chip.png",Modifier.size(32.dp));Title(g.chips.optInt("balance").toString(),19)
+                        Art("chip.png",Modifier.size(32.dp));Title(com.throwingwood.pitch.Gifts.count(g.chips.optInt("balance")),19)
                     }
                     Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
                 }
