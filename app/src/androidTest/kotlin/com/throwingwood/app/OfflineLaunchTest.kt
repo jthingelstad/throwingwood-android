@@ -56,6 +56,8 @@ class OfflineLaunchTest {
             scope.cancel()
             server?.close()
             vault.put("account",before)
+            // the vault writes in the background, and the test's process ends right after this
+            app.getSharedPreferences("vault",0).edit().commit()
             if(kept!=null) settings.writeBytes(kept) else settings.delete()
         }
     }
