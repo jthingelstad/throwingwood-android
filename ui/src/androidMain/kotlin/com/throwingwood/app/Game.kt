@@ -257,9 +257,9 @@ class Game(val context: Application,scope:CoroutineScope):
     fun tab(next: Page) {
         pages.clear(); error=""; page=next
         when(next) {
-            Page.PITCHES -> listPitches()
+            Page.PITCHES -> { findAccount(); listPitches() }
             Page.LOCKER,Page.BADGES,Page.YOU -> refreshAccount()
-            else -> Unit
+            else -> findAccount()
         }
     }
     fun back() {
@@ -346,6 +346,10 @@ class Game(val context: Application,scope:CoroutineScope):
         gifts=emptyList(); giftBalance=null
         api.vault.put("push",null)
     }
+    /** Signed in on this phone, but the account could not be read: the app was opened with no
+     *  signal. Asked again when the app or a tab comes back, or it looks signed out until the
+     *  next launch. */
+    fun findAccount() { if(settingsLoaded && api.signedIn && !signed) refreshAccount() }
     fun refreshAccount() {
         refreshLists()
         if (!api.signedIn || !enabled("accounts")) return
