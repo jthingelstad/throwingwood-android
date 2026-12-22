@@ -17,9 +17,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.throwingwood.pitch.Catalogs
 import com.throwingwood.pitch.Gifts
 import com.throwingwood.pitch.PitchSocial
 
@@ -131,6 +134,25 @@ suspend fun Game.buy(id:String) {
                 Grid(g,g.known.filter { tier=="all" || it.str("tier","flags")==tier })
             }
         }
+    }
+}
+/**
+ * A badge's picture: the site's kept copy, else the carried one, at once. Once it is on the
+ * screen the site is asked for a newer one (BadgeArt), which takes its place in the same box.
+ */
+@Composable fun BadgeImage(g:GameCore,id:String,level:String,mod:Modifier=Modifier.size(62.dp),desc:String?=id) {
+    val art=g.badgeArt
+    val path=Catalogs.badge(id,level)
+    if(art==null || path==null) { CarriedBadge(id,level,mod,desc);return }
+    key(art,path) {
+        val turn by art.changes(path).collectAsState()
+        val kept=remember(turn) { art.kept(path)?.let(::picture) }
+        var seen by remember { mutableStateOf(false) }
+        // the served list may come after the view: until it does there is nothing to ask
+        val served=Catalogs.icon(g.definitions,id,level)
+        if(seen && served!=null)LaunchedEffect(served) { art.ask(served) }
+        val box=mod.onGloballyPositioned { if(!seen && !it.boundsInWindow().isEmpty)seen=true }
+        if(kept!=null)Image(kept,desc,box) else CarriedBadge(id,level,box,desc)
     }
 }
 @Composable fun Badges(g:Game){

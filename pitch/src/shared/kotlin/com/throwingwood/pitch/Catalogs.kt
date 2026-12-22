@@ -12,12 +12,19 @@ data class Catalogs(val catalog:JSONObject=obj(),val sounds:JSONObject=obj(),val
     val entries get()=catalog.items("emotes")
     fun has(id:String)=entries.any { it.str("id")==id }
     companion object {
+        /** Where the site has a badge's picture, or null for what is no badge's name. */
+        fun badge(id:String,level:String)="art/badges/$id-$level-256.png".takeIf {
+            id.matches(Regex("[a-zA-Z]{1,24}")) && level in listOf("beginner","club","pro","one")
+        }
+        /** The level a card's number names (API.md "Badges": 1 to 3), 1 being a one-level badge's `one`. */
+        fun level(rank:Int,single:Boolean)=when(rank) { 1->if(single)"one" else "beginner";2->"club";3->"pro";else->"" }
+        /** [badge], once the served list says the badge has that level and its picture is there. */
         fun icon(badges:JSONObject,id:String,level:String):String? {
-            if(!id.matches(Regex("[a-zA-Z]{1,24}")) || level !in listOf("beginner","club","pro","one"))return null
+            val path=badge(id,level) ?: return null
             val badge=badges.items("badges").find { it.str("id")==id } ?: return null
             if(!badge.child("levels").has(level))return null
             return badge.str("icon").replace("{level}",level).replace("{size}","256")
-                .takeIf { it=="/art/badges/$id-$level-256.png" }?.drop(1)
+                .takeIf { it=="/$path" }?.drop(1)
         }
     }
 }

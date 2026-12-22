@@ -221,14 +221,14 @@ fun android.content.Context.share(t:String) {
                         val path=when(p){
                             Page.PLAY->"Art/avatars/day-king-256.png"
                             Page.LOCKER->"chip.png"
-                            Page.BADGES->"Art/badges/winner-club-256.png"
                             else->"Art/avatars/${g.face}-256.png"
                         }
                         if(p==Page.PITCHES) Canvas(Modifier.size(24.dp,35.dp).outline(Mint,3)){
                             drawLine(Paper,androidx.compose.ui.geometry.Offset(0f,size.height/2),androidx.compose.ui.geometry.Offset(size.width,size.height/2),2.dp.toPx())
                             for(i in 1..5) for(y in listOf(.16f,.84f)) drawCircle(Ink,1.5.dp.toPx(),androidx.compose.ui.geometry.Offset(i*size.width/6,size.height*y))
                             drawCircle(Gold,2.dp.toPx(),center)
-                        } else Art(path,Modifier.size(dim),p.name)
+                        } else if(p==Page.BADGES) BadgeImage(g,"winner","club",Modifier.size(dim),p.name)
+                        else Art(path,Modifier.size(dim),p.name)
                         if(p!=Page.PLAY) Text(p.name.lowercase().title(),fontFamily=Head,fontSize=15.sp,color=if(selected)Ink else Paper)
                     }
                 }

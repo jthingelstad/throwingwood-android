@@ -307,7 +307,10 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             PitchSocial.place(p.child("city").str("name"),p.str("country")).ifEmpty { null }?.let { Copy(it) }
             if(p.has("withYou"))Copy("${p.optInt("withYou")} games with you")
             p.items("pitchList").forEach {q->Act(q.label()){g.pitchCard(q.str("code"))}}
-            FlowRow {com.throwingwood.pitch.ApiReaders.earnedBadges(p).forEach {(id,level)->BadgeImage(g,id,level.toString())}}
+            FlowRow {com.throwingwood.pitch.ApiReaders.earnedBadges(p).forEach {(id,rank)->
+                val single=g.definitions.items("badges").find {it.str("id")==id}?.child("levels")?.has("one") ?: carriesBadge(id,"one")
+                BadgeImage(g,id,com.throwingwood.pitch.Catalogs.level(rank,single))
+            }}
         } else {
             Copy(p.child("pitch").label())
             p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}

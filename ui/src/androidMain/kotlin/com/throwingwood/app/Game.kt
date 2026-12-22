@@ -95,6 +95,7 @@ class Game(val context: Application,scope:CoroutineScope):
     var detail by mutableStateOf(obj())
     var lookup by mutableStateOf(obj())
     override val store=CatalogStore(api,art)
+    override val badgeArt=BadgeArt(api,art,"${AndroidBuild.VERSION_NAME}+${AndroidBuild.VERSION_CODE}")
     var receipt by mutableStateOf("")
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}

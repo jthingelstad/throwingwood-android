@@ -39,19 +39,12 @@ import java.io.File
 
 @Composable fun ChipIcon()=Art("chip.png",Modifier.size(66.dp))
 
-@Composable fun BadgeImage(g:Game,id:String,level:String,mod:Modifier=Modifier.size(62.dp)) {
-    val context=LocalContext.current
-    val path="Art/badges/$id-$level-256.png"
-    val bundled=remember(path) { runCatching { context.assets.open(path).close() }.isSuccess }
-    val remote=com.throwingwood.pitch.Catalogs.icon(g.definitions,id,level)
-    if(bundled || remote==null) { Art(path,mod,id);return }
-    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,remote) {
-        value=runCatching {
-            val file=g.api.file(g.art,remote)
-            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
-        }.getOrNull()
-    }
-    bmp?.let { Image(it,id,mod) } ?: Art(path,mod,id)
+internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap()
+/** The badge's carried picture, or the king's where the app has none. */
+@Composable internal fun CarriedBadge(id:String,level:String,mod:Modifier,desc:String?)=Art("Art/badges/$id-$level-256.png",mod,desc)
+@Composable internal fun carriesBadge(id:String,level:String):Boolean {
+    val assets=LocalContext.current.assets
+    return remember(id,level) { runCatching { assets.open("Art/badges/$id-$level-256.png").close() }.isSuccess }
 }
 
 @Composable internal fun Still(g:Game,path:String,desc:String?) {
