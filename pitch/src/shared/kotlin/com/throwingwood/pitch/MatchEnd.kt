@@ -18,6 +18,9 @@ class MatchEnd {
     }
 
     companion object {
+        /** The emote button is in every match a player is in, and hides over a replay (the
+         *  web's docs/EMOTES.md): an emote sent there would go nowhere. */
+        fun showEmotes(signed: Boolean, enabled: Boolean, replay: Boolean) = signed && enabled && !replay
         fun showPrize(enabled: Boolean, preview: Boolean) = enabled || preview
     }
 }

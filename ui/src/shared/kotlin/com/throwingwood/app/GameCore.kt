@@ -71,6 +71,7 @@ abstract class GameCore(
     /** Stops a bot's emote waiting to show and the bubble on screen. */
     protected fun quietEmotes() { botJob?.cancel(); bubbleJob?.cancel(); bubble=null }
 
+    val showEmotes get()=MatchEnd.showEmotes(signed,enabled("emotes"),session.mode==Session.Mode.REPLAY)
     /** An emote this player sends: one they own or a favorite, to the pitch or, alone, to the board. */
     fun sendEmote(id:String) {
         if(signed && (id in owned || id in favorites)) {

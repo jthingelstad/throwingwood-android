@@ -95,4 +95,11 @@ class PitchChipsTest {
         assertNull(PitchChips.payment({ asked++; answer() },"abc",3,waits=List(8) { 0L }))
         assertEquals(8,asked)
     }
+
+    @Test fun theEmoteButtonHidesOverAReplay() {
+        assertEquals(true,MatchEnd.showEmotes(true,true,false))
+        assertEquals("a replay has no emote button",false,MatchEnd.showEmotes(true,true,true))
+        assertEquals("a guest has none",false,MatchEnd.showEmotes(false,true,false))
+        assertEquals(false,MatchEnd.showEmotes(true,false,false))
+    }
 }

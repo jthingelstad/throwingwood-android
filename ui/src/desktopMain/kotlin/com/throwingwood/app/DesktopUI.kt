@@ -194,7 +194,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     } else {
         Heading("Menu")
         Act("Back to the pitch",color=Gold){g.back()}
-        if(g.signed && g.enabled("emotes"))MenuRow("Emotes"){g.back();g.push(Page.PICK)}
+        if(g.showEmotes)MenuRow("Emotes"){g.back();g.push(Page.PICK)}
         MenuRow("Settings"){g.push(Page.SETTINGS)}
         if(s.mode==Session.Mode.BACKYARD)MenuRow("Score sheet"){g.push(Page.SHEET)}
         MenuRow("How to throw"){g.push(Page.GUIDE)}
