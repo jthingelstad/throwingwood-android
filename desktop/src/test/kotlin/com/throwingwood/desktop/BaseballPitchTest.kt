@@ -22,11 +22,12 @@ import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
 class BaseballPitchTest {
-    private fun picture(game:Game,name:String,clicks:List<Offset> = emptyList()) {
+    private suspend fun picture(game:Game,name:String,clicks:List<Offset> = emptyList(),afterOpen:suspend ()->Unit={}) {
         val scene=ImageComposeScene(1120,760,Density(1f)) { DesktopUI(game) }
         var time=System.nanoTime()
         try {
             repeat(5) { i ->
+                if(i==2)afterOpen()
                 time+=100_000_000
                 scene.render(time).use { image ->
                     if(i==4) java.io.File("build/review/baseball-pitch","$name.png").apply {
@@ -114,6 +115,7 @@ class BaseballPitchTest {
         val posts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val joins=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val starts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
+        val joinGate=java.util.concurrent.CountDownLatch(1)
         val sockets=linkedMapOf<WebSocket,String>()
         val members=JSONArray()
         var clock=0
@@ -123,6 +125,7 @@ class BaseballPitchTest {
                 val frame=JSONObject(text)
                 when(val type=frame.str("t")) {
                     "join" -> {
+                        if(joins.isEmpty())joinGate.await(20,java.util.concurrent.TimeUnit.SECONDS)
                         joins.add(frame)
                         val member=frame.str("member")
                         val entry=obj("id" to member,"role" to frame.str("role"),"me" to frame.child("me"),"connected" to true)
@@ -215,11 +218,19 @@ class BaseballPitchTest {
                     picture(a,"solo-and-friend",listOf(Offset(560f,116f)))
                     assertEquals(Page.BASEBALL_PITCH,a.page)
                     picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
-                    until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
+                    until("connecting") {a.page==Page.LOBBY}
+                    // Keep the same composition from Connecting through the
+                    // invitation. A fresh scene would hide stale lobby controls.
+                    picture(a,"waiting",listOf(Offset(610f,283f))) {
+                        joinGate.countDown()
+                        until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
+                    }
+                    until("choose eight") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==8}
+                    picture(a,"change-innings",listOf(Offset(710f,283f)))
+                    until("restore nine") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
                     assertEquals(setOf("mode","variant"),posts.single().keySet())
                     assertEquals("baseball",posts.single().str("variant"))
                     assertEquals("invite",posts.single().str("mode"))
-                    picture(a,"waiting")
                     fan.language.deviceChanged(listOf("de"))
                     fan.openInvitation(code,watch=true)
                     until("watch") {fan.pitch?.live==true}
@@ -308,7 +319,7 @@ class BaseballPitchTest {
                     assertEquals(9,b.session.need.child("variant").optInt("innings"))
                     agree()
                     lag()
-                } finally {games.forEach {it.close()}}
+                } finally {joinGate.countDown();games.forEach {it.close()}}
             }
         } finally {server.shutdown();dir.deleteRecursively()}
     }

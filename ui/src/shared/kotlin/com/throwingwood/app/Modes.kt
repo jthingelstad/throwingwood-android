@@ -15,7 +15,7 @@ internal fun Game.again() {
     val mode=session.gameMode
     if(mode==KubbMode.KUBB)play(false) else startMode(mode)
 }
-private fun Phrases.title(mode:KubbMode)=when(mode) {
+internal fun Phrases.title(mode:KubbMode)=when(mode) {
     KubbMode.POWER -> "Power Kubb · "+this("Beta")
     KubbMode.SPEED -> this("King Race")
     else -> mode.title
