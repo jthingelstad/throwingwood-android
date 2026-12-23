@@ -185,7 +185,7 @@ fun android.content.Context.share(t:String) {
             val pitch=g.page==Page.BOARD && g.session.ready
             val plan=if(g.controls.row==0)"ARC" else if(g.session.need.optBoolean("drill"))"SPIN" else "TILT"
             val hint=when {
-                pitch -> "${keys.south} / ${keys.trigger}  ${g.session.stroke.phase}   ·   ${keys.north}  View   ·   ↔  $plan"
+                pitch -> "${keys.south} / ${keys.trigger}  ${g.session.stepLabel()}   ·   ${keys.north}  View   ·   ↔  $plan"
                 g.page==Page.BOARD && g.session.busy -> "${keys.south}  Skip"
                 else -> "${keys.south}  Select    ${keys.east}  Back"
             }

@@ -97,7 +97,10 @@ import kotlin.math.*
                 s.dismissVerdict()
             }
         }
-        LaunchedEffect(opened) {if(opened.isNotEmpty())s.dismissVerdict()}
+        LaunchedEffect(opened,phase) {
+            if(opened.isNotEmpty())s.dismissVerdict()
+            if(s.usesHand && phase!=TimedThrow.Phase.THROW)opened=""
+        }
         var headerHeight by remember { mutableIntStateOf(0) }
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())
         // who is watching, just under the header, while nothing covers the pitch
@@ -132,7 +135,7 @@ import kotlin.math.*
         var demoStep by remember {mutableStateOf("")}
         LaunchedEffect(throwNow,phase,revision,active,opened) {
             ghost=false
-            if(opened!="" || !throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
+            if(s.usesHand || opened!="" || !throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
             kotlinx.coroutines.delay(if(g.fumbles>=2)800L else if(g.throwsMade<3)8000L else 30000L)
             val dial=s.state.child("dial")
             val back=(dial.num("powerLo")+dial.num("powerHi"))/2
@@ -152,14 +155,20 @@ import kotlin.math.*
         if(throwNow && wide && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ FixedType {
                 TimedThrow.Phase.entries.forEachIndexed{i,x->
-                    Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${x.name}",15,if(x==phase)LocalSkin.current.onGold else Ink)}
+                    Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${s.stepLabel(x)}",15,if(x==phase)LocalSkin.current.onGold else Ink)}
                 }
             } }
         }
         if(throwNow || s.isCpu && !s.busy) {
             val watching=!throwNow
             val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
-            if(phase!=TimedThrow.Phase.THROW || watching || ghost) {
+            if(throwNow && s.usesHand) {
+                val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(rail)
+                    .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,330.dp))
+                else Modifier.align(Alignment.BottomCenter).padding(bottom=72.dp)
+                    .widthIn(max=365.dp).fillMaxWidth().height((maxHeight*.46f).coerceAtMost(390.dp))
+                if(opened.isEmpty())ThrowHand(s,panel) { arm }
+            } else if(phase!=TimedThrow.Phase.THROW || watching || ghost) {
                 val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .47f).dp.coerceIn(390.dp,450.dp),maxHeight-350.dp)
                 Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
                     .width(if(wide) rail else (maxWidth*.2f).coerceIn(64.dp,96.dp)).height(height.coerceAtLeast(100.dp)),
