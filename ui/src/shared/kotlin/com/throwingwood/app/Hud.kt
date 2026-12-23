@@ -124,7 +124,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
                             Box(Modifier.size(21.dp).background(if(step==phase)skin.onGold else Ink,CircleShape),Alignment.Center){Title((i+1).toString(),14,if(step==phase)Gold else Paper)}
-                            Title(step.name,15,if(step==phase)skin.onGold else Ink)
+                            Title(s.stepLabel(step),15,if(step==phase)skin.onGold else Ink)
                         }
                     }
                 }

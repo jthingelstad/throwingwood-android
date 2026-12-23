@@ -41,7 +41,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             val time=now()
             val dt=(time-previous).coerceIn(.001,.1)
             previous=time
-            if(s.stroke.expire(time-g.correction)) {
+            if(s.stroke.expire(time-g.correction,time)) {
                 s.notice=s.stroke.message
                 s.changed()
             }
@@ -71,11 +71,14 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
                 TimedThrow.Phase.entries.forEachIndexed { index,step ->
                     Box(Modifier.outline(if(step==phase)Gold else Paper.copy(.75f),20).padding(9.dp,6.dp)) {
-                        Title("${index+1} ${step.name}",16,if(step==phase) LocalSkin.current.onGold else Ink)
+                        Title("${index+1} ${s.stepLabel(step)}",16,if(step==phase) LocalSkin.current.onGold else Ink)
                     }
                 }
             }
-            if(running) {
+            if(s.usesHand) {
+                ThrowHand(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
+                    .width(rail).height((maxHeight-220.dp).coerceIn(0.dp,330.dp))) { arm }
+            } else if(running) {
                 val dist=s.state.child("aim").child("plan").num("dist").roundToInt().coerceAtLeast(1)
                 Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
                     .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,"$dist M"){ arm }
@@ -88,7 +91,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
                 }
                 if(!running && s.stroke.message.isNotBlank()) Plate(s.stroke.message)
                 Box(Modifier.fillMaxWidth().height(54.dp).plateShadow().outline(Gold)
-                    .pitchClick(g),Alignment.Center){Title(button+phase.name,24,LocalSkin.current.onGold)}
+                    .pitchClick(g),Alignment.Center){Title(button+s.stepLabel(phase),24,LocalSkin.current.onGold)}
                 Row(Modifier.fillMaxWidth(),gap) {
                     val side=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
                     listOf("arc",side).forEachIndexed { i,key ->

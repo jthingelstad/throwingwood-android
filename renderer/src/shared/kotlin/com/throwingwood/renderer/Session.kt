@@ -66,6 +66,9 @@ class Session(engine: Engine) {
     var mode = Mode.PRACTICE
         private set
     val stroke = TimedThrow()
+    val usesHand get()=state.optJSONObject("dial")?.optJSONObject("timing")!=null
+    var guided=false
+        private set
     var state = JSONObject()
         private set
     var picture = JSONObject()
@@ -198,7 +201,7 @@ class Session(engine: Engine) {
     private var previousTime = -1.0
     private var completed = false
 
-    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null) {
+    fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null,guided:Boolean=false) {
         viewer=when(mode) {
             Mode.BACKYARD -> "A"
             Mode.ONLINE -> viewerSide
@@ -209,6 +212,7 @@ class Session(engine: Engine) {
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
+        this.guided=guided && mode==Mode.PRACTICE
         reportTrail=null
         applied=0; banterAt=-1; opened++
         computer=args.str("computer").ifEmpty { null }
@@ -272,14 +276,9 @@ class Session(engine: Engine) {
         if (!ready || !gate()) return
         dismissVerdict()
         planning=false
-        val samples=stroke.tap(seconds,state.child("dial"),lag)
-        if (samples!=null) {
-            notice=stroke.message
-            begin("frame",obj("dt" to 0,"touch" to samples))
-        } else {
-            notice=stroke.message
-            changed()
-        }
+        val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
+        notice=stroke.message
+        if(frame!=null)begin("frame",frame) else changed()
     }
     fun act(action: JSONObject) {
         if (busy || !gate()) return

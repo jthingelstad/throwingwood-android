@@ -10,6 +10,27 @@ BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
 show retired controls. Where the iPhone and the web disagree on a word or a
 number, follow the web and say so in the pull request.
 
+## The 4.0 hand
+
+Android and desktop share the timed hand in `input`, the frame adapter in
+`renderer` and the drawing and prompts in `ui`. A dial with `timing` supplies
+the rates and both windows. The third press sends only the measured angles in
+`hand`. Older engines still receive `touch`. The lesson caller opts into the
+guided pauses with `Session.open(..., guided=true)` in Practice.
+
+The first tests use the v4.0.18 examples from
+[web #797](https://github.com/jthingelstad/throwingwood-web/pull/797)
+(`eca79e87`, `tests/fixtures/baseball-hand.json`) while the app pins stay on 3.x.
+`HandWindowTest` draws the real window with a supplied dial and inspects the
+frame before it would reach the installed engine. It writes review pictures
+under `desktop/build/review/hand`.
+
+Generate the shared Kotlin catalog from that web revision with
+`python3 scripts/messages.py ../throwingwood-web/contract/words.json`.
+Add `--check` to compare without writing. The pilot covers English, Swedish
+and German. Keep the real contract pin in `scripts/vendor.py` until the engine
+and exchange handoff.
+
 ## Held to the web
 
 The web's `contract/platforms.json` and every file it names, vendored by
