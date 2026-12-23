@@ -254,7 +254,9 @@ private val descriptions=mapOf(
         if(result.off.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             for(v in result.off)Strong(listOfNotNull(arrow[v],tx(v)).joinToString(" "),Modifier.background(Ink,Corners).padding(6.dp,3.dp),17,Paper)
         }
-        if(result.flag.isNotBlank())Title(tx.verdict(result.flag),if(wide)23 else 28)
+        val call=result.mode?.takeIf {it.str("id")=="baseball"}?.let {baseballCall(it,tx,messages())}
+        val flag=listOfNotNull(tx.verdict(result.flag).ifBlank {null},call).joinToString(" · ")
+        if(flag.isNotBlank())Title(flag,if(wide)23 else 28)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             for(v in result.on)Strong(tx(v),Modifier.outline(Paper,6,2).padding(7.dp,2.dp),14)
         }

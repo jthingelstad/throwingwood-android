@@ -66,9 +66,9 @@ import org.json.JSONObject
     Act(tx("Bat last"),id="bat-last",mod=Modifier){choose("last")}
 }
 
-/** What a Baseball throw did, in the web's words (src/modes/baseball/words.js `flash`), from the
- * [mode]'s events. The engine's short text is Kubb's: it ends the game on an early king and
- * cuts the lines only Baseball has. Null when Kubb's words are right, as for a field kubb. */
+/** What a throw meant in Baseball, in the web's words (src/modes/baseball/words.js `flash`),
+ * from the [mode]'s events: it goes beside what the throw knocked down. The engine's own short
+ * text is Kubb's, which ends the game on an early king. Null when there is nothing to add. */
 fun baseballCall(mode:JSONObject,tx:Phrases,m:Messages):String? {
     val events=mode.items("events")
     fun event(kind:String)=events.firstOrNull {it.str("kind")==kind}
@@ -78,9 +78,6 @@ fun baseballCall(mode:JSONObject,tx:Phrases,m:Messages):String? {
     event("run")?.let {
         val n=it.optInt("count",1)
         return if(n==1 && tx.language=="en")tx("Run!") else m("baseball.runs","count" to n)+"!"
-    }
-    events.firstOrNull {it.str("kind")=="throwoff" && it.has("result")}?.let {
-        return if(it.str("result")=="hit")tx("Hit!") else tx("Miss")
     }
     event("strike")?.let {return tx("Strike {0}",it.optInt("n"))}
     event("returned")?.let {return tx(if(it.str("why")=="order")"No run" else "Too soon")}

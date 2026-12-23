@@ -126,10 +126,6 @@ class Session(engine: Engine) {
     var held: (JSONObject) -> Unit = {}
     var feedback: (String, Double) -> Unit = { _,_ -> }
     var notice = ""
-        set(value) { field=value; ruled=null }
-    /** While [notice] is a throw's ruling: its words, and the mode's state the throw left. */
-    var ruled:Pair<String,JSONObject>?=null
-        private set
     var cursor: JSONObject? = null
     var track = JSONObject()
         private set
@@ -476,8 +472,7 @@ class Session(engine: Engine) {
                     pause=.8/speed
                     val after=engine.call("need")
                     notice=after.child("last").str("short")
-                    ruled=notice to after.child("variant")
-                    verdict=Verdict.from(recording.child("result"),notice,viewer)
+                    verdict=Verdict.from(recording.child("result"),notice,viewer)?.copy(mode=after.optJSONObject("variant"))
                     changed()
                 }
             }

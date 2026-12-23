@@ -164,7 +164,21 @@ class LocalGameTest {
                 assertEquals(save.str("hash"),s.track.str("hash"),g.error)
                 assertTrue(s.isCpu)
                 s.speed=8
-                repeat(3000) { if(s.isCpu || s.busy)s.tick(.05) }
+                // each result card carries what the throw meant in Baseball
+                var said=0
+                repeat(3000) {
+                    if(s.isCpu || s.busy)s.tick(.05)
+                    val v=s.verdict ?: return@repeat
+                    assertEquals("baseball",v.mode?.str("id"))
+                    if(baseballCall(v.mode!!,Phrases("en"),Messages("en"))==null || said++>0)return@repeat
+                    val scene=ImageComposeScene(1060,680,Density(1f)){ DesktopUI(g) }
+                    try {
+                        var time=System.nanoTime()
+                        repeat(8){scene.render(time.also {time+=100_000_000}).close()}
+                        scene.render(time).use { File("build/review/baseball/result.png").writeBytes(it.encodeToData()!!.bytes) }
+                    } finally {scene.close()}
+                }
+                assertTrue(said>0)
                 assertTrue(s.ready)
                 assertEquals("A",s.need.str("side"))
                 g.language.choose("sv",g::persist)

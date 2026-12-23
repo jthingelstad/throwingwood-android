@@ -23,9 +23,8 @@ class BaseballHandTest {
     @Test fun preview()=run(reference)
     @Test fun staged()=run(companion)
 
-    /** Every ruling of a real game, in the words the notice shows: never the engine's own,
-     * which are Kubb's and stay English. */
-    @Test fun theNoticeIsInBaseballsWords()=catalog("4.1.0").use { all ->
+    /** What the throws of a real game meant, as its result cards say it. */
+    @Test fun theResultIsInBaseballsWords()=catalog("4.1.0").use { all ->
         val e=all.engine()
         e.call("restore",obj("snap" to companion.str("start"),"strict" to true,"names" to "check"))
         val said=mutableListOf<String?>()
@@ -53,8 +52,7 @@ class BaseballHandTest {
         assertEquals("Strike 2",call("sv",event("returned"),event("strike","n" to 2,"why" to "miss")))
         assertEquals("No run",call("en",event("returned","why" to "order")))
         assertEquals("Demasiado pronto",call("es",event("returned")))
-        assertEquals("Hit!",call("en",event("throwoff","round" to 1,"result" to "hit"),event("throwoff","round" to 2)))
-        assertEquals("Fehlwurf",call("de",event("throwoff","round" to 1,"result" to "miss")))
+        assertNull(call("en",event("throwoff","round" to 1,"result" to "hit"),event("throwoff","round" to 2)))
         assertNull(call("en",event("field","count" to 2)))
         assertNull(call("en"))
     }
