@@ -33,7 +33,8 @@ abstract class GameCore(
 
     abstract var page:Page
     abstract val signed:Boolean
-    open val baseballAccess get()=false
+    open fun modeAccess(mode:KubbMode)=false
+    val baseballAccess get()=modeAccess(KubbMode.BASEBALL)
     /** The pitch this device is in, or null. */
     var pitch by mutableStateOf<Pitch?>(null)
         protected set
@@ -349,25 +350,25 @@ abstract class GameCore(
         useEngine(engine)
     }
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
-    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,baseball:BaseballPitch?=null) {
-        if(baseball!=null && (localGames==null || !signed || accountId!=baseball.account || !api.endpoints.local)) {
-            error=BaseballPitch.ACCESS
+    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null) {
+        if(invite!=null && (localGames==null || !signed || accountId!=invite.account)) {
+            error=ModePitch.ACCESS
             return
         }
         onlineRefusal()?.let { error=it; return }
         require(Transport.validCode(id))
         pitch?.leave()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
-        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,baseball)
-        r.modeAccess={baseballAccess && baseball?.account==accountId}
+        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,invite)
+        r.modeAccess={modeAccess(r.mode) && invite?.account==accountId}
         pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
         var remembered=false
         r.update={
-            if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==baseball?.account &&
-                (r.playingSide!=null || listOf("A","B").any {BaseballPitch.seats(r.doc,it)==r.you})) {
+            if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==invite?.account &&
+                (r.playingSide!=null || listOf("A","B").any {ModePitch.seats(r.doc,it)==r.you})) {
                 remembered=true
-                api.vault.put("baseball.$accountId.last",id)
+                api.vault.put("${r.mode.id}.$accountId.last",id)
             }
             // the account went to another device: the lobby says so, with USE HERE
             if((r.elsewhere || r.modePitch && r.stopped)
@@ -389,6 +390,8 @@ abstract class GameCore(
             }
             session.hurry={ pitch===r && r.behind }
             // only while the pitch can take an action: none is waiting for its answer
+            session.onlineClock=r::raceMillis
+            session.canResign={pitch===r && r.canWrite && r.playingSide!=null}
             session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.commit=r::act; session.held=r::remember
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
@@ -398,11 +401,13 @@ abstract class GameCore(
         }
         r.controlChanged={
             if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
-                session.stroke.cancel()
+                if(!r.race)session.stroke.cancel()
                 session.refresh()
             }
         }
-        r.onMove={ result,action -> session.stroke.cancel(); session.remote(result,action) }
+        r.onMove={ result,action ->
+            if(r.race)session.refresh() else {session.stroke.cancel();session.remote(result,action)}
+        }
         r.startAgain={ startAgain(r) }
         r.onEmote=::showEmote
         counts.add(when{ make->Counts.Event.CREATED; watch->Counts.Event.WATCHED; else->Counts.Event.JOINED })

@@ -13,6 +13,8 @@ internal fun nativePhrases()=buildMap<String,Translation> {
     this["The game starts when both players join."]=Translation("Spelet börjar när båda spelarna har anslutit.","Das Spiel beginnt, sobald beide Spieler beigetreten sind.")
     this["Copy link"]=Translation("Kopiera länk","Link kopieren")
     this["Check the four-digit PIN and join again."]=Translation("Kontrollera den fyrsiffriga PIN-koden och gå med igen.","Prüfe die vierstellige PIN und tritt erneut bei.")
+    this["Sign in with an account that has access to this mode."]=Translation("Logga in med ett konto som har tillgång till det här spelläget.","Melde dich mit einem Konto an, das Zugriff auf diesen Modus hat.")
+    this["This pitch needs a compatible version of the game."]=Translation("Den här planen kräver en kompatibel version av spelet.","Dieses Spielfeld erfordert eine kompatible Version des Spiels.")
     nativePart0()
     nativePart1()
     nativePart2()

@@ -60,8 +60,9 @@ private class MixedPitch:AutoCloseable {
         val watch=action=="watch"
         val hosting=action=="host"
         val innings=c.optInt("innings",9)
-        if(hosting)g.createBaseballPitch(innings)
-        else g.openInvitation(c.getString("code"),watch,requireBaseball=true)
+        val mode=requireNotNull(KubbMode.of(c.str("variant","baseball"),c.str("game")))
+        if(hosting)g.createPitch(mode,innings)
+        else g.openInvitation(c.getString("code"),watch,requireMode=mode)
         check(g.error.isBlank()){g.error}
         val p=r
         p.problem={problem=it.message ?: it.javaClass.simpleName}
@@ -74,13 +75,13 @@ private class MixedPitch:AutoCloseable {
             }catch(e:CancellationException){throw e}
             catch(e:Exception){problem=e.message ?: e.javaClass.simpleName}
         }
-        waitFor {p.live && (!hosting || BaseballPitch.seats(p.doc,"A")==p.you &&
-            p.doc.child("variantOptions").optInt("innings",6)==innings)}
+        waitFor {p.live && (!hosting || ModePitch.seats(p.doc,"A")==p.you &&
+            (mode!=KubbMode.BASEBALL || p.doc.child("variantOptions").optInt("innings",6)==innings))}
         return obj("code" to p.code)
     }
 
     private fun canAct()=g.page==Page.BOARD && r.live && !s.busy && s.local &&
-        !r.observer && r.playingSide!=null && r.permission()
+        !r.observer && r.playingSide!=null && r.permission() && (!r.race || s.ready)
 
     private fun state():JSONObject {
         problem?.let {error(it)}
@@ -93,26 +94,41 @@ private class MixedPitch:AutoCloseable {
         val need=s.need
         val v=need.child("variant")
         val lines=v.child("line")
+        val phase=v.str("phase",when(s.kind){"over"->"over";"togo"->"lag";else->"play"})
+        response.put("lanes",v.child("lanes"))
+        response.put("moves",org.json.JSONArray(v.items("moves").filter {it.optBoolean("ok")}.map {it.str("id")}))
         return response.put("seq",r.seq).put("hash",s.engine.call("hash").str("hash"))
-            .put("turn",need.str("side")).put("phase",v.str("phase")).put("kind",s.kind).put("mayAct",canAct())
+            .put("turn",need.str("side")).put("phase",phase).put("kind",s.kind).put("mayAct",canAct())
             .put("inning",v.optInt("inning")).put("innings",v.optInt("innings")).put("half",v.str("half"))
             .put("runsA",lines.child("A").optInt("R")).put("runsB",lines.child("B").optInt("R"))
-            .put("winner",need.child("winner").str("winner")).put("projectile",need.child("setup").str("projectile"))
+            .put("winner",s.winner).put("projectile",need.child("setup").str("projectile"))
     }
 
     suspend fun command(c:JSONObject):JSONObject {
         when(val op=c.getString("op")) {
             "host","join","watch" -> return join(c,op)
             "state" -> return state()
+            "ready" -> check(r.race)
+            "buy" -> {
+                check(canAct())
+                s.act(obj("type" to "variant","act" to "buy","move" to c.getString("move")))
+            }
             "throw" -> {
-                check(canAct() && s.ready && s.usesHand){"not ready for a hand throw"}
-                val t=s.state.child("dial").child("timing")
-                val back=t.getDouble("back")
-                val stop=if(c.optBoolean("miss"))(t.getDouble("stop")-t.getDouble("sweep")*.2).coerceAtLeast(2.0)
-                    else t.getDouble("stop")
+                check(canAct() && s.ready){"not ready for a throw"}
+                val dial=s.state.child("dial")
+                val t=dial.child("timing")
+                val back=t.num("back",(dial.num("powerHi")+dial.num("powerLo"))/2)
+                val aim=t.num("stop",(dial.num("releaseHi")+dial.num("releaseLo"))/2)
+                val sweep=t.num("sweep",if(s.stroke.level=="easy")240.0 else 400.0)
+                val down=t.num("descent",if(s.stroke.level=="easy")54.0 else 90.0)
+                val stop=if(c.optBoolean("miss"))(aim-sweep*.2).coerceAtLeast(2.0) else aim
                 time+=10.0
-                val power=time+back/t.getDouble("descent")
-                g.pressed(time);g.pressed(power);g.pressed(power+(back+stop)/t.getDouble("sweep"))
+                val power=time+back/down
+                g.pressed(time)
+                if(r.race)delay((back/down*1000).toLong())
+                g.pressed(power)
+                if(r.race)delay(((back+stop)/sweep*1000).toLong())
+                g.pressed(power+(back+stop)/sweep)
             }
             "choose" -> {
                 check(canAct() && s.kind=="variant" && s.need.child("variant").str("phase")=="choose")
