@@ -33,13 +33,17 @@ import kotlin.test.*
  */
 class ApiExchangesTest {
     private val file = JSONObject(javaClass.getResource("/api-exchanges.json")!!.readText())
-    private val exchanges = file.getJSONArray("exchanges").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-    private val routes = file.getJSONArray("routes").let { a -> (0 until a.length()).map { a.getString(it) } }.toSet()
+    // Until the next web contract sync, exercise the five recorded language exchanges separately.
+    private fun JSONArray.records()=List(length()) { getJSONObject(it) }
+    private val language = JSONArray(javaClass.getResource("/account-language.json")!!.readText()).records()
+    private val exchanges = file.getJSONArray("exchanges").records() + language
+    private val routes = file.getJSONArray("routes").let { a -> (0 until a.length()).map { a.getString(it) } }.toSet() + language.map { it.str("route") }
 
     /** A field the app reads: `path` dotted, `[]` for each element of an array; `?` may be null or absent. */
     private class Shape(vararg val fields: String)
 
-    private val ACCOUNT = arrayOf("account:O", "account.id:S", "account.tag:S", "account.email:S?", "account.newsletter:B?", "account.card:O?")
+    private val ACCOUNT = arrayOf("account:O", "account.id:S", "account.tag:S", "account.email:S?", "account.newsletter:B?", "account.card:O?",
+        "account.language:S?", "account.deviceLanguage:S?")
     private val EMOTES = arrayOf("owned:A", "fav:A", "prices:O", "balance:I", "used:O?")
     private val PITCH = arrayOf("pitch:O", "pitch.code:S", "pitch.tag:S?", "pitch.scene:S", "pitch.mode:S", "pitch.games:I",
         "pitch.pin:B", "pitch.mine:B", "pitch.quick:B?", "pitch.pinCode:S?", "pitch.followed:B?", "pitch.house:B?")
@@ -90,6 +94,7 @@ class ApiExchangesTest {
         "PUT /account/card" to Shape(*ACCOUNT),
         "PUT /account/device" to Shape(),
         "PUT /account/emotes/fav" to Shape(*EMOTES),
+        "PUT /account/language" to Shape(*ACCOUNT),
         "PUT /account/newsletter" to Shape(*ACCOUNT),
         "PUT /account/watch/{code}" to Shape(),
         "PUT /pitch/{code}/scene" to Shape(*PITCH),

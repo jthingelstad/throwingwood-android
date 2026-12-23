@@ -1,0 +1,110 @@
+[
+  {
+    "id": "account-language-set",
+    "route": "PUT /account/language",
+    "request": {
+      "method": "PUT",
+      "path": "/api/account/language",
+      "body": {
+        "account": "TAWReTBLC7J_w6H8",
+        "language": "sv",
+        "deviceLanguage": "de"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "account": {
+          "id": "TAWReTBLC7J_w6H8",
+          "tag": "#GP7A7ES4",
+          "language": "sv",
+          "deviceLanguage": "de"
+        }
+      }
+    }
+  },
+  {
+    "id": "account-language-device",
+    "route": "PUT /account/language",
+    "request": {
+      "method": "PUT",
+      "path": "/api/account/language",
+      "body": {
+        "account": "TAWReTBLC7J_w6H8",
+        "deviceLanguage": "en"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "account": {
+          "id": "TAWReTBLC7J_w6H8",
+          "tag": "#GP7A7ES4",
+          "language": "sv",
+          "deviceLanguage": "en"
+        }
+      }
+    }
+  },
+  {
+    "id": "account-language-automatic",
+    "route": "PUT /account/language",
+    "request": {
+      "method": "PUT",
+      "path": "/api/account/language",
+      "body": {
+        "account": "TAWReTBLC7J_w6H8",
+        "language": null,
+        "deviceLanguage": "de"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "account": {
+          "id": "TAWReTBLC7J_w6H8",
+          "tag": "#GP7A7ES4",
+          "deviceLanguage": "de"
+        }
+      }
+    }
+  },
+  {
+    "id": "account-language-unsupported",
+    "route": "PUT /account/language",
+    "request": {
+      "method": "PUT",
+      "path": "/api/account/language",
+      "body": {
+        "account": "TAWReTBLC7J_w6H8",
+        "language": "de-AT"
+      }
+    },
+    "response": {
+      "status": 400,
+      "body": {
+        "error": "bad-message",
+        "message": "Choose Automatic or a supported language."
+      }
+    }
+  },
+  {
+    "id": "account-language-changed",
+    "route": "PUT /account/language",
+    "request": {
+      "method": "PUT",
+      "path": "/api/account/language",
+      "body": {
+        "account": "JykrxF6KDlm36Usz",
+        "language": "en"
+      }
+    },
+    "response": {
+      "status": 409,
+      "body": {
+        "error": "account-changed",
+        "message": "The signed-in player changed."
+      }
+    }
+  }
+]

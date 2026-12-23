@@ -174,6 +174,8 @@ class Game(val context: Application,scope:CoroutineScope):
         session.save=::saveSolo
         scope.launch {
             val config=Preferences.of(runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj()))
+            language.deviceChanged(context.resources.configuration.locales.toLanguageTags().split(','))
+            language.restoreGuest(config.guestLanguage)
             throwsMade=config.throws
             guest=config.guest.ifEmpty { guest }
             sound=config.sound
@@ -213,8 +215,16 @@ class Game(val context: Application,scope:CoroutineScope):
             }
         }
     }
+    internal suspend fun saveGuestLanguage() {
+        val setting=language.guest
+        context.preferences.edit { data ->
+            val prefs=JSONObject(data[configKey] ?: "{}")
+            if(setting==null)prefs.remove("guestLanguage") else prefs.put("guestLanguage",setting)
+            data[configKey]=prefs.toString()
+        }
+    }
     fun persist() {
-        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left).json()
+        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest).json()
         session.reduced=reduced
         scope.launch { context.preferences.edit { it[configKey]=data.toString() } }
     }
@@ -343,7 +353,7 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     fun clearAccount() {
         forgetRewards()
-        account=obj(); games=obj(); pitches=obj()
+        account=obj(); language.load(null); games=obj(); pitches=obj()
         gifts=emptyList(); giftBalance=null
         api.vault.put("push",null)
     }
@@ -354,7 +364,11 @@ class Game(val context: Application,scope:CoroutineScope):
     fun refreshAccount() {
         refreshLists()
         if (!api.signedIn || !enabled("accounts")) return
-        runTask(false) { account=api.send("account").child("account"); retryResults(); loadRewards(); loadNews()
+        val read=language.beginRead()
+        runTask(false) {
+            account=api.send("account").child("account")
+            language.load(account,read)
+            retryResults(); loadRewards(); loadNews()
             api.vault.read("claim")?.let { saved->
                 val claim=JSONObject(saved)
                 val owner=account.str("id")

@@ -132,6 +132,23 @@ abstract class GameCore(
     abstract val api:Transport
     /** The signed-in account's id, or "" signed out. */
     abstract val accountId:String
+    val language=LanguagePreference(scope,{ body ->
+        check(body.str("account")==accountId && api.signedIn)
+        api.send("account/language","PUT",body).getJSONObject("account")
+    },::requestEnded)
+
+    /** Picking up a preference set elsewhere must not restart login or replace player data. */
+    internal suspend fun refreshLanguage() {
+        if(!signed || !api.signedIn || language.saving)return
+        val read=language.beginRead()
+        val id=accountId
+        try {
+            val account=api.send("account").getJSONObject("account")
+            if(id==accountId && account.str("id")==id)language.load(account,read)
+        } catch(e:CancellationException) { throw e }
+        catch(e:Exception) { if(id==accountId)requestEnded(e) }
+    }
+
     var chips by mutableStateOf(obj())
     var badges by mutableStateOf(obj())
     var prize by mutableStateOf(obj())
@@ -404,10 +421,11 @@ data class Preferences(
     val left:Boolean=false,
     /** Desktop: the display's measured lag, seconds, 0 to 0.25. */
     val lag:Double=0.0,
+    val guestLanguage:String?=null,
 ) {
     fun json():JSONObject {
         val b=backyard
-        return obj("throws" to throws,"guest" to guest,"sound" to sound,"haptics" to haptics,"left" to left,
+        return obj("throws" to throws,"guest" to guest,"guestLanguage" to guestLanguage,"sound" to sound,"haptics" to haptics,"left" to left,
             "reduced" to reduced,"lag" to lag,"scene" to b.scene,"level" to b.level,"opening" to b.opening,
             "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"stacking" to b.stacking,
             "a" to JSONArray(b.a),"b" to JSONArray(b.b))
@@ -420,7 +438,7 @@ data class Preferences(
                 stacking=config.optBoolean("stacking")),
             guest=config.str("guest"),sound=config.optBoolean("sound",true),reduced=config.optBoolean("reduced"),
             throws=config.optInt("throws"),haptics=config.optBoolean("haptics",true),left=config.optBoolean("left"),
-            lag=config.num("lag").coerceIn(0.0,.25))
+            lag=config.num("lag").coerceIn(0.0,.25),guestLanguage=LanguagePreference.supported(config.str("guestLanguage")))
     }
 }
 

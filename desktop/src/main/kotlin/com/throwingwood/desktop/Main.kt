@@ -112,7 +112,15 @@ private fun play(args:Array<String>) = application {
                 return@LaunchedEffect
             }
             pads.use {
+                fun readLanguages() {
+                    val ordered=pads.preferredLanguages()?.toList().orEmpty()
+                    game.language.deviceChanged(ordered.ifEmpty { LanguagePreference.desktopLanguages() })
+                }
+                pads.localeChanged=::readLanguages
+                var focused=false
                 while(true) {
+                    if(game.active && !focused)readLanguages()
+                    focused=game.active
                     it.poll(game::press)
                     delay(if(game.active)4 else 100)
                 }

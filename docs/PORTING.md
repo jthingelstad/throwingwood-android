@@ -25,11 +25,28 @@ The first tests use the v4.0.18 examples from
 frame before it would reach the installed engine. It writes review pictures
 under `desktop/build/review/hand`.
 
-Generate the shared Kotlin catalog from that web revision with
-`python3 scripts/messages.py ../throwingwood-web/contract/words.json`.
-Add `--check` to compare without writing. The pilot covers English, Swedish
-and German. Keep the real contract pin in `scripts/vendor.py` until the engine
-and exchange handoff.
+## Language
+
+Settings offers Automatic, English, Svenska and Deutsch. Automatic follows
+Android’s ordered locales or SDL’s list on desktop, with JVM defaults when
+SDL is unavailable. It falls back to English. Only the guest override is
+stored in local preferences. Signed-in choices come from the private account
+on login and refresh. Clearing a choice sends JSON null. An automatic device
+report sends only the account identifier and resolved device language.
+
+Generate the shared Kotlin catalog from the 4.x web contract
+([web #800](https://github.com/jthingelstad/throwingwood-web/pull/800)) with
+`python3 scripts/messages.py ../throwingwood-web/contract/words.json` in a
+checkout with that contract. Add `--check` to compare without writing.
+`LanguageTest` exercises persistence, session changes and loopback account
+writes, and renders the Settings examples under `desktop/build/review/language`.
+
+For the migration, `desktop/src/test/resources/account-language.json` carries
+the five `account-language-*` exchanges from
+[web #799](https://github.com/jthingelstad/throwingwood-web/pull/799).
+It keeps request bodies, paths, methods, statuses and the response fields the
+picker uses. Remove it and the extra fixture read in `ApiExchangesTest` when
+the vendored web contract includes those exchanges.
 
 ## Held to the web
 

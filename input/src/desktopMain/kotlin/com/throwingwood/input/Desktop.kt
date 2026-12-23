@@ -77,6 +77,8 @@ class Gamepads : AutoCloseable {
     private external fun ticks():Long
     private external fun next(event:LongArray):Boolean
     private external fun stop()
+    external fun preferredLanguages():Array<String>?
+    var localeChanged:()->Unit={}
     init {
         // Windows resolves a DLL's imports from the program's folder and PATH, not from
         // the folder of the DLL that imports them. Loading SDL3.dll from java.library.path
@@ -97,6 +99,7 @@ class Gamepads : AutoCloseable {
         while (next(event)) {
             val id=event[0]
             val source=when(event[1].toInt()) {
+                -2 -> { localeChanged(); continue }
                 -1 -> { axes.remove(id); repeats.remove(id); continue }
                 1 -> Source.PLAYSTATION
                 2 -> Source.SWITCH
