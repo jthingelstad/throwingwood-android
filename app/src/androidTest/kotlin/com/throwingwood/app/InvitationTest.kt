@@ -46,9 +46,12 @@ class InvitationTest {
         rule.activity.setContent { if(g.page==Page.PITCH)PitchPage(g,g.detail) }
     }
 
+    /** Shown once it is laid out: a slow emulator can be asked before. */
+    private fun shown(text:String)=rule.waitUntil(10000) { rule.onNodeWithText(text,ignoreCase=true).isDisplayed() }
+
     @Test fun itOffersToSignInAndIsThereAfterwards() = with { g->
         show(g,invite)
-        rule.onNodeWithText("Power Kubb · Beta").assertIsDisplayed()
+        shown("Power Kubb · Beta")
         rule.onAllNodesWithText("Join",ignoreCase=true).assertCountEquals(0)
         rule.onNodeWithText("Sign in",ignoreCase=true).performClick()
         rule.runOnIdle { assertEquals(Page.ACCOUNT,g.page) }
@@ -57,14 +60,14 @@ class InvitationTest {
             g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"),"modes" to JSONArray(listOf("power")))
             g.back()
         }
-        rule.onNodeWithText("Join",ignoreCase=true).assertIsDisplayed()
-        rule.onNodeWithText("Watch",ignoreCase=true).assertIsDisplayed()
+        shown("Join")
+        shown("Watch")
     }
 
     @Test fun foundByItsTagItSaysAnInvitationIsNeeded() = with { g->
         show(g,JSONObject(invite.toString()).put("code",JSONObject.NULL).put("tag","PLAY2345"))
-        rule.onNodeWithText("Power Kubb · Beta").assertIsDisplayed()
-        rule.onNodeWithText("An invitation is needed to join this pitch.").assertIsDisplayed()
+        shown("Power Kubb · Beta")
+        shown("An invitation is needed to join this pitch.")
         rule.onAllNodesWithText("Join",ignoreCase=true).assertCountEquals(0)
     }
 }
