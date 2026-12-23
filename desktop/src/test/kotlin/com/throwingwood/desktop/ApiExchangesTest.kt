@@ -99,6 +99,7 @@ class ApiExchangesTest {
     private val NOT_CALLED: Map<String, String> = mapOf(
         "GET /health" to "the build an api runs, for the web's deploy check",
         "GET /account/link" to "the web's sign-in link page (`?t=` from the mailed link); the apps sign in with the code",
+        "PUT /account/turn-notices" to "Your turn notices, a game mode's; this build has no game modes",
         "GET /account/pitches" to "the pitches an account made, plays on or follows; the app reads its own from the directory (pitches/list)",
         "GET /account/sheet" to "a game's score sheet as text; the app has no score-sheet download",
         "GET /account/device/web-key" to "the web's push key; the app pushes through Firebase",

@@ -16,7 +16,7 @@ class NumbersContractTest {
     private val held=mapOf<String,Number>(
         "pitch.pingMs" to Tunes.PING_MS, "pitch.firstRetryMs" to Tunes.FIRST_RETRY_MS,
         "pitch.retryMs" to Tunes.RETRY_MS, "pitch.retryMaxMs" to Tunes.RETRY_MAX_MS,
-        "pitch.retryJitter" to Tunes.RETRY_JITTER, "emotes.playMs" to Tunes.EMOTE_PLAY_MS,
+        "pitch.retryJitter" to Tunes.RETRY_JITTER, "pitch.hostLateMs" to Tunes.HOST_LATE_MS, "emotes.playMs" to Tunes.EMOTE_PLAY_MS,
         "emotes.quick" to Tunes.EMOTE_PAGE, "emotes.favMax" to Tunes.FAV_MAX,
     )
     private val notHere=mapOf(
