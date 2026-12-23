@@ -9,9 +9,10 @@ import kotlin.test.*
 
 class SteamAccountTest {
     private class Memory : Credentials {
-        var cookie: String? = null
-        override fun read(key: String) = cookie
-        override fun put(key: String, value: String?) { cookie = value }
+        private val values = mutableMapOf<String, String?>()
+        val cookie get() = values["account"]
+        override fun read(key: String) = values[key]
+        override fun put(key: String, value: String?) { values[key] = value }
     }
 
     @Test fun emailAndSteamUseOnePlayerAndCancelEachTicket() = runBlocking {

@@ -336,7 +336,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                 val response=api.send("pitches","POST",obj("quick" to true,"name" to JSONObject.NULL,"scene" to backyard.scene))
                 join(response.child("pitch").getString("code"),make=true)
             } catch(e:CancellationException) { throw e }
-            catch(e:Exception) { error="Could not open a Quick Pitch. Check the local server." }
+            catch(e:Exception) { error="The game could not be made. Try again in a moment." }
             finally { busy=false; refreshPlayer() }
         }
     }

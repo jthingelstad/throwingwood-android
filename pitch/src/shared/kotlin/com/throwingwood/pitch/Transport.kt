@@ -37,6 +37,15 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
     @Volatile private var closed = false
     @Volatile private var session = vault.read("account")
     val signedIn get() = session!=null
+    @Volatile private var kept = vault.read("owner").orEmpty()
+    /** The signed-in account's id, kept with its session so a launch with no signal still knows
+     *  whose games are on this device. It names an owner and grants nothing. "" signed out. */
+    val owner get() = if(session!=null) kept else ""
+    private fun keepOwner(id:String) {
+        if(id==kept)return
+        kept=id
+        vault.put("owner",id.ifEmpty { null })
+    }
     /** Retire an entire desktop user. Never let a late login repopulate their vault. */
     fun retire() {
         synchronized(monitor) { closed=true; session=null }
@@ -77,7 +86,9 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                         res.isSuccessful && (path=="account/signout" || path=="account" && method=="DELETE")) {
                         session=if (login) "$name=${new!!.value}" else null
                         vault.put("account",session)
-                    }
+                        keepOwner(if (login) result.child("account").str("id") else "")
+                    } else if (res.isSuccessful && path=="account" && method=="GET") result.child("account").str("id")
+                        .takeIf { it.isNotBlank() }?.let(::keepOwner)
                 }
                 if (!res.isSuccessful) throw Refusal(res.code,result)
                 result
