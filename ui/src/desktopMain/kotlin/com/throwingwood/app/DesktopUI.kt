@@ -264,9 +264,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
             else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
         })
-        if(g.prize.optInt("amount")>0 &&
+        if(g.session.variant.has("id"))ModePayment(g)
+        else if(g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
-        if(g.newBadges.isNotEmpty())Line {
+        if(!g.session.variant.has("id") && g.newBadges.isNotEmpty())Line {
             g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
         }
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}

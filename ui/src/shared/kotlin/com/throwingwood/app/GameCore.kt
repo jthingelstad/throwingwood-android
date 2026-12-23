@@ -253,7 +253,9 @@ abstract class GameCore(
     }
     /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
     @Volatile protected var keptGame:Pair<String,String>?=null
-    private val submitting=mutableSetOf<String>()
+    private val submitting=mutableStateMapOf<String,Boolean>()
+    internal fun sending(uuid:String)=uuid in submitting
+    internal fun queued(uuid:String)=results.contains(uuid)
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
         val staged=localGames?.takeIf {session.engine.minor==Supported.NEWEST}
@@ -274,7 +276,9 @@ abstract class GameCore(
         val g=SoloGame.message(t,t.str("engine").ifEmpty { engine.version },client)
         // the checkpoint goes only once the result is safely queued: a failed write (a full
         // disk) keeps the match to be queued again, so the finished match is never lost
-        try { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
+        val entry=obj("owner" to t.str("owner"),"g" to g)
+        staged?.target?.mode?.takeIf {it!=KubbMode.KUBB}?.let {entry.put("mode",it.name)}
+        try { results.add(t.str("uuid"),entry) }
         catch(e:Exception) { t.remove("submitted"); throw e }
         if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
         saveExists=checkpoints.exists
@@ -292,12 +296,27 @@ abstract class GameCore(
             val entry=results.read(uuid) ?: continue
             if(entry.str("owner").isEmpty()) runCatching { results.add(uuid,entry.put("owner",owner)) }
             if(entry.str("owner")!=owner) continue
-            submitting+=uuid
+            submitting[uuid]=true
             scope.launch {
                 try {
                     account {
                         if(accountId!=owner) return@account
-                        val r=api.send("game","POST",obj("forAccount" to owner,"g" to entry.child("g")))
+                        val mode=KubbMode.entries.find {it.name==entry.str("mode") && it!=KubbMode.KUBB}
+                        val r=try {
+                            api.send("game","POST",obj("forAccount" to owner,"g" to entry.child("g")))
+                        } catch(e:Refusal) {
+                            // Only terminal refusals for this variant. Network failures
+                            // and account changes keep the original owner's submission.
+                            if(mode!=null && e.payload.str("error") in listOf("variant","bad-message","bad-variant","too-big")) {
+                                localGames?.submitted(mode,owner,uuid,null)
+                                results.remove(uuid)
+                            }
+                            throw e
+                        }
+                        if(mode!=null) {
+                            if(!ModeLedger.gameId.matches(r.str("id")))return@account
+                            localGames?.submitted(mode,owner,uuid,r.str("id"))
+                        }
                         results.remove(uuid)
                         if(accountId==owner && session.mode==Session.Mode.BACKYARD && session.track.str("uuid")==uuid) {
                             prize=r.child("reward")
@@ -305,7 +324,7 @@ abstract class GameCore(
                         }
                         loadRewards()
                     }
-                } finally { submitting-=uuid }
+                } finally { submitting.remove(uuid) }
             }
         }
     }
@@ -505,6 +524,7 @@ class ResultQueue(private val dir:File,private val prefix:String="",private val 
         require(ID.matches(uuid))
         return Checkpoints(dir,prefix+uuid)
     }
+    fun contains(uuid:String)=ID.matches(uuid) && file(uuid).exists
     fun add(uuid:String,entry:JSONObject)=file(uuid).save(entry)
     fun read(uuid:String):JSONObject?=runCatching { file(uuid).read() }.getOrNull()
     fun remove(uuid:String)=file(uuid).clear()

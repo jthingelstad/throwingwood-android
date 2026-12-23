@@ -80,31 +80,50 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
     }
     if(!g.mayStart(mode))Copy(tx("This mode is currently unavailable."))
     ModeHistory(g,mode)
+    ModeBook(g,mode)
 }
 
 @Composable private fun ModeHistory(g:Game,mode:KubbMode) {
     val tx=LocalPhrases.current
     val owner=g.accountId
-    val recent=remember(mode,owner) {g.localGames?.recent(mode,owner).orEmpty()}
-    var loaded by remember(mode,owner){mutableStateOf<List<JSONObject>?>(null)}
-    var show by remember(mode,owner){mutableStateOf(false)}
-    if(recent.isEmpty() && !g.signed)return
+    val recent=remember(mode,owner,g.localGames?.revision) {g.localGames?.recent(mode,owner).orEmpty()}
+    val access=g.badgeAccess()
+    val online=g.signed && g.modeAccess(mode)
+    var loaded by remember(mode,owner,online){mutableStateOf<List<JSONObject>?>(null)}
+    var badges by remember(mode,owner,access){mutableStateOf(obj())}
+    var show by remember(mode,owner,online){mutableStateOf(false)}
+    if(recent.isEmpty() && !online)return
     Quiet(tx("Your games"),"mode-history",enabled=!g.busy) {
         show=!show
-        if(show && g.signed && loaded==null)g.runTask(false) {
-            val linked=g.api.send("account/games?variant=${mode.id}").items("games")
-            if(owner==g.accountId)loaded=linked.filter {it.str("variant")==mode.id &&
-                (!mode.race || it.str("game","kingrace")==mode.game)}
+        if(show && online)g.runTask(false) {
+            val linked=g.api.send("account/games?variant=${mode.id}").items("games").filter {ModeLedger.belongs(it,mode)}
+            if(owner!=g.accountId || !g.modeAccess(mode))return@runTask
+            loaded=linked
+            if(mode.id in access && linked.any {it.items("badges").isNotEmpty()}) {
+                val list=g.api.send("account/badges?variant=any")
+                if(owner==g.accountId && access==g.badgeAccess())badges=list
+            }
         }
     }
     if(!show)return
+    val ids=recent.map {it.str("modeGameId")}.filter {ModeLedger.gameId.matches(it)}.toSet()
     for(t in recent) {
-        val summary=if(t.str("winner")=="A")tx("You won!") else tx("Game over")
+        val id=t.str("modeGameId")
+        val mine=loaded?.find {it.str("id")==id && id in ids}
+        val won=mine?.optBoolean("won") ?: (t.str("winner")=="A")
+        val summary=if(won)tx("You won!") else tx("Game over")
         Act("$summary · "+tx("Replay")){g.runTask {g.replayLocal(t)}}
+        if(mode.id in access)when {
+            mine!=null -> ModePaymentLine(g,mine,badges)
+            t.optBoolean("refused") -> Copy(tx("This game could not be counted."),size=14)
+            g.sending(t.str("uuid")) -> Copy(tx("Counting your chips…"),size=14)
+            id.isBlank() && g.queued(t.str("uuid")) ->
+                Copy(tx("Not sent yet. It goes by itself the next time you are here online."),size=14)
+        }
     }
     loaded?.let { rows ->
         if(recent.isEmpty() && rows.isEmpty())Copy(tx("No games yet."))
-        rows.forEach {row->
+        rows.filterNot {it.str("id") in ids}.forEach {row->
             val code=row.child("pitch").str("code")
             val status=when {
                 !row.optBoolean("over")->tx("Resume")
@@ -112,8 +131,8 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
                 else->tx("Game over")
             }
             Line {
-                Copy(status+" · "+row.child("pitch").str("tag",code.uppercase()),Modifier.weight(1f))
-                if(!row.isNull("chips"))Label(tx.chips(row.optInt("chips")))
+                val tag=row.child("pitch").str("tag",code.uppercase()).ifBlank {tx("Play a bot")}
+                Copy("$status · $tag",Modifier.weight(1f))
                 if(Transport.validCode(code) && !row.optBoolean("over"))Quiet(tx("Join")) {
                     g.runTask {g.openInvitation(code,requireMode=mode)}
                 } else if(Transport.validCode(code) && row.optBoolean("over") && row.optInt("n")>0)
@@ -130,6 +149,7 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
                         }
                     }
             }
+            if(row.optBoolean("over") && mode.id in access)ModePaymentLine(g,row,badges)
         }
     }
 }
@@ -239,6 +259,13 @@ private fun timer(ms:Long,tx:Phrases):String {
     return "${t/60000}:${(t/1000%60).toString().padStart(2,'0')}"+(if(tx.language=="en")"." else ",")+(t/100%10)
 }
 
+/** Another player's clock is provisional even after a photo finish. The
+ * server alone can tell if a throw arrived late. No client-side records. */
+private fun Game.finishText(id:String,lane:JSONObject,tx:Phrases):String {
+    val own=if(session.mode==Session.Mode.BACKYARD)"A" else pitch?.playingSide
+    return if(id==own || lane.optBoolean("cpu"))timer(lane.optLong("time"),tx) else tx("Finished")
+}
+
 internal fun Game.racerName(side:String,tx:Phrases):String {
     val racer=session.variant.child("lanes").child(side)
     if(racer.optBoolean("cpu"))return tx.botName(racer.str("name"),session.computer ?: "beginner")
@@ -275,7 +302,7 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
                 left,cracks,me.optInt("incoming")),size=14)
         } else for(name in names) {
             val lane=lanes.child(name)
-            val suffix=if(lane.has("time"))timer(lane.optLong("time"),tx)
+            val suffix=if(!lane.isNull("time"))g.finishText(name,lane,tx)
                 else if(lane.optBoolean("kingOpen"))tx("King") else "${lane.optInt("left")}/${v.optInt("kubbs",5)}"
             val batons=lane.optInt("batons")
             val unit=tx(if(batons==1)"Baton" else "Batons").let {if(tx.language=="de")it else it.lowercase()}
@@ -290,12 +317,14 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
     val tx=LocalPhrases.current
     val lanes=v.child("lanes")
     Heading(tx("Final standings"),21)
+    if(g.pitch==null && !v.has("many") && s.mode==Session.Mode.BACKYARD)
+        Copy(tx("Your time is private. It won’t count toward records."),color=Muted,size=14)
     for(id in lanes.keys().asSequence().sortedBy {name->
         if(name==s.winner)0 else lanes.child(name).optInt("place",2)
     }) {
         val lane=lanes.child(id)
         val mark=if(v.has("many"))tx(if(lane.optInt("cracks")==1)"{0} crack" else "{0} cracks",lane.optInt("cracks"))
-            else if(lane.has("time"))timer(lane.optLong("time"),tx) else tx("{0} left",lane.optInt("left"))
+            else if(!lane.isNull("time"))g.finishText(id,lane,tx) else tx("{0} left",lane.optInt("left"))
         Line {
             Copy(g.racerName(id,tx),Modifier.weight(1f),size=15)
             Copy(mark,size=15)

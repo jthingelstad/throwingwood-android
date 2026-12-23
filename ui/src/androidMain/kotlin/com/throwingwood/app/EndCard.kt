@@ -78,6 +78,7 @@ fun EndCard(g:Game) {
                     }
                     Text(endSentence(need,tx,me,::name),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp)
                 }
+                if(s.variant.has("id"))ModePayment(g)
                 if (!s.variant.has("id") && g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview")))) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),
                     gap,Alignment.CenterVertically) {
