@@ -2,6 +2,7 @@ package com.throwingwood.app
 
 import androidx.compose.runtime.*
 import com.throwingwood.pitch.*
+import com.throwingwood.engine.*
 import java.io.File
 
 /** Snapshot from the host. Use the authenticated user, never the owner of a shared copy. */
@@ -20,7 +21,7 @@ class SteamPlayers(private val root: File, private val endpoints: Endpoints) : A
         val previous=game
         game=null
         previous?.close()
-        if(user!=null) game=Game(root,endpoints,true,user)
+        if(user!=null) game=Game(root,endpoints,true,user,developmentCatalog("desktop Steam",::engineResources))
     }
     override fun close()=select(null)
 }

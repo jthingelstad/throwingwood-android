@@ -291,11 +291,24 @@ class Session(engine: Engine) {
         engine.call(method,args)
         refresh()
     }
+    var startedHand:()->Unit={}
+    var releasedBaton:(Boolean)->Unit={}
+    var letDown:()->Unit={}
+    private val liveBaton get()=usesHand && !lesson && !racing && !isCpu &&
+        kind=="throw" && need.child("setup").str("projectile")=="baton"
+    fun expire(t:Double,now:Double=t):Boolean {
+        val missed=stroke.expire(t,now)
+        if(missed && usesHand && !lesson)letDown()
+        return missed
+    }
     fun tap(seconds: Double, lag: Double = 0.0) {
         if (!ready || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
         dismissVerdict()
         planning=false
+        val before=stroke.phase
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
+        if(liveBaton && before==TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.POWER)startedHand()
+        if(usesHand && !lesson && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
         notice=stroke.message
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
@@ -356,6 +369,8 @@ class Session(engine: Engine) {
         }
         verdict=null
         recording=f.child("recording")
+        if(!remote && liveBaton && mode!=Mode.REPLAY && a?.str("type")=="throw" && !a.optBoolean("scripted"))
+            releasedBaton(recording.child("result").optInt("down")>0)
         if(lesson && recording.has("result"))lessonResult=recording.child("result").optInt("down")>0
         playback.watch(recording.child("timeline"))
         bursts=recording.child("timeline").items("bursts")
@@ -366,6 +381,7 @@ class Session(engine: Engine) {
     // Race frames advance on the agreed GO, including while another lane throws.
     // An action carries only the lane's clock. A solo checkpoint stores the elapsed
     // time too, so a suspended game doesn't spend its time limit in the background.
+    private var hudClock=-1L
     private fun raceFrame(input:JSONObject) {
         if(mode==Mode.ONLINE && viewer!=null && !gate())return
         val at=raceTime
@@ -386,7 +402,7 @@ class Session(engine: Engine) {
         } else {
             val phase=variant.str("phase")
             for(k in listOf("aim","dial","camera","need"))if(f.has(k))state.put(k,f.get(k))
-            if(variant.str("phase")!=phase)changed()
+            if(variant.str("phase")!=phase || at/100!=hudClock) {hudClock=at/100;changed()}
         }
         val last=laneState.child("last").optLong("t",-1)
         picture=if(last>=0 && at>=last && at<laneState.optLong("known"))

@@ -46,7 +46,7 @@ val Game.pushConfigured get()=!local && context.messagingReady()
 /** Registers this device's FCM token with the api (`account/device`), once permission is given. */
 suspend fun Game.enablePush() {
     val t=token()
-    api.send("account/device","PUT",device(t))
+    api.send("account/device","PUT",device(t).put("modeTurns",true))
     api.vault.put("push",t)
 }
 suspend fun Game.disablePush() {
@@ -75,6 +75,18 @@ suspend fun Game.disablePush() {
         else Act(if(on)tx("Turn off") else tx("Turn on"),color=Gold,enabled=!g.busy){
             if(on)g.runTask{g.disablePush();on=false} else if(ctx.allowed())enable() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        if(g.signed && g.account.has("turnNotices")) {
+            val owner=g.accountId
+            val turns=g.account.optBoolean("turnNotices")
+            Title(tx("Your turn"))
+            Copy(tx(if(turns)"You get a note when it is your turn." else "Get a note when it is your turn."))
+            Act(tx(if(turns)"Turn off" else "Turn on"),id="turn-notices",enabled=!g.busy) {
+                g.runTask {
+                    val account=g.api.send("account/turn-notices","PUT",obj("on" to !turns)).child("account")
+                    if(owner==g.accountId && account.str("id")==owner)g.refreshAccount()
+                }
+            }
+        }
         Title(tx("Following"))
         watching.items("watching").forEach {p->
             Line {
@@ -93,7 +105,7 @@ class PitchNotifications:FirebaseMessagingService() {
         if(!api.signedIn || !allowed() || old==token)return
         runBlocking {
             runCatching {
-                api.send("account/device","PUT",device(token))
+                api.send("account/device","PUT",device(token).put("modeTurns",true))
                 if(vault.read("push")==old) vault.put("push",token)
                 api.send("account/device","DELETE",device(old))
             }

@@ -1,0 +1,288 @@
+package com.throwingwood.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.*
+import org.json.JSONObject
+
+internal val Session.gameMode get()=KubbMode.of(variant.str("id"),variant.str("game")) ?: KubbMode.KUBB
+internal val Session.power get()=gameMode==KubbMode.POWER
+internal fun Game.again() {
+    val mode=session.gameMode
+    if(mode==KubbMode.KUBB)play(false) else startLocal(LocalGames.Target.valueOf(mode.name))
+}
+private fun Phrases.title(mode:KubbMode)=when(mode) {
+    KubbMode.POWER -> "Power Kubb · "+this("Beta")
+    KubbMode.SPEED -> this("King Race")
+    else -> mode.title
+}
+
+@Composable internal fun OtherGames(g:Game) {
+    val games=g.localGames ?: return
+    val tx=LocalPhrases.current
+    if(KubbMode.entries.any {it!=KubbMode.KUBB && (games.saved(it) || g.lastMode(it)!=null ||
+            games.progress.returning && g.mayStart(it))}) {
+        Act(tx("Play something else"),"other-games") {g.push(Page.MODES)}
+    }
+}
+
+@Composable internal fun ModePicker(g:Game) {
+    val games=checkNotNull(g.localGames)
+    val tx=LocalPhrases.current
+    Line {
+        Heading(tx("Play something else"),28,Modifier.weight(1f))
+        Quiet(tx("Back")){g.back()}
+    }
+    Act("Kubb","kubb"){g.home()}
+    for(mode in KubbMode.entries.drop(1)) {
+        val saved=games.saved(mode)
+        if(!saved && g.lastMode(mode)==null && !(games.progress.returning && g.mayStart(mode)))continue
+        if(mode==KubbMode.SPEED)Label("Speed Kubb")
+        val title=tx.title(mode)
+        Act(if(saved)tx("Resume")+" · "+title else title,"mode-${mode.name.lowercase()}") {
+            games.selection=mode
+            g.push(Page.BASEBALL)
+        }
+        Copy(tx(when(mode) {
+            KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
+            KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
+            KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
+            else -> "Outlast seven bots. Three cracks and you’re out."
+        }),color=Muted,size=14)
+    }
+}
+
+@Composable internal fun GameSetup(g:Game) {
+    val games=checkNotNull(g.localGames)
+    val tx=LocalPhrases.current
+    val mode=games.selection
+    if(mode==KubbMode.BASEBALL)BaseballSetup(g) else {
+        Line {
+            Heading(tx.title(mode),28,Modifier.weight(1f))
+            Quiet(tx("Back")){g.back()}
+        }
+        ModeGuide(mode)
+        if(mode!=KubbMode.MANY && g.friends && (g.modeAccess(mode) || g.lastMode(mode)!=null))
+            Act(tx("Play a friend"),"mode-friend"){g.push(Page.BASEBALL_PITCH)}
+        if(!games.saved(mode)) {
+            if(!mode.race)ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
+            Label(tx("Play a bot"))
+            Segments(ranks,games.bot,Modifier.fillMaxWidth()){games.bot=it}
+        }
+    }
+    if(mode!=KubbMode.MANY && g.friends && !g.signed) {
+        Copy(tx("Sign in to play with a friend."))
+        if(g.accounts)Quiet(tx("Sign in")) {g.push(Page.ACCOUNT)}
+    }
+    if(!g.mayStart(mode))Copy(tx("This mode is currently unavailable."))
+    ModeHistory(g,mode)
+}
+
+@Composable private fun ModeHistory(g:Game,mode:KubbMode) {
+    val tx=LocalPhrases.current
+    val owner=g.accountId
+    val recent=remember(mode,owner) {g.localGames?.recent(mode,owner).orEmpty()}
+    var loaded by remember(mode,owner){mutableStateOf<List<JSONObject>?>(null)}
+    var show by remember(mode,owner){mutableStateOf(false)}
+    if(recent.isEmpty() && !g.signed)return
+    Quiet(tx("Your games"),"mode-history",enabled=!g.busy) {
+        show=!show
+        if(show && g.signed && loaded==null)g.runTask(false) {
+            val linked=g.api.send("account/games?variant=${mode.id}").items("games")
+            if(owner==g.accountId)loaded=linked.filter {it.str("variant")==mode.id &&
+                (!mode.race || it.str("game","kingrace")==mode.game)}
+        }
+    }
+    if(!show)return
+    for(t in recent) {
+        val summary=if(t.str("winner")=="A")tx("You won!") else tx("Game over")
+        Act("$summary · "+tx("Replay")){g.runTask {g.replayLocal(t)}}
+    }
+    loaded?.let { rows ->
+        if(recent.isEmpty() && rows.isEmpty())Copy(tx("No games yet."))
+        rows.forEach {row->
+            val code=row.child("pitch").str("code")
+            val status=when {
+                !row.optBoolean("over")->tx("Resume")
+                row.optBoolean("won")->tx("You won!")
+                else->tx("Game over")
+            }
+            Line {
+                Copy(status+" · "+row.str("tag",code.uppercase()),Modifier.weight(1f))
+                if(!row.isNull("chips"))Label(tx.chips(row.optInt("chips")))
+                if(Transport.validCode(code) && !row.optBoolean("over"))Quiet(tx("Join")) {
+                    g.runTask {g.openInvitation(code,requireMode=mode)}
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun StartGame(g:Game) {
+    val stage=checkNotNull(g.localGames)
+    val tx=LocalPhrases.current
+    val mode=stage.selection
+    val saved=stage.saved(mode)
+    Act(tx(if(saved)"Resume" else "Play"),"${mode.id}-play",color=Gold,enabled=saved || g.mayStart(mode)){
+        g.startLocal(LocalGames.Target.valueOf(mode.name),saved)
+    }
+}
+
+@Composable internal fun ModeGuide(mode:KubbMode) {
+    val tx=LocalPhrases.current
+    when(mode) {
+        KubbMode.SPEED -> Copy(tx("Race the other player down your own pitch: five kubbs, then the king."))
+        KubbMode.MANY -> {
+            Copy(tx("Outlast seven bots. Three cracks and you’re out."))
+            Copy(tx("Knock down kubbs to send them to a rival. Clear incoming kubbs before they crack your king."))
+        }
+        KubbMode.POWER -> {
+            Copy(tx("Moves and balance may change."),color=Muted)
+            Copy(tx("Every kubb you topple earns power. Spend it on a move for your next baton."))
+            Copy(tx("Every baton earns power. Kubbs earn more."))
+        }
+        KubbMode.BASEBALL -> BaseballGuide()
+        else -> Unit
+    }
+    if(mode.race)Copy(tx("Everyone races on Standard."),color=Muted)
+}
+
+/** The engine's move list owns eligibility, costs, targets and frame. The
+ * same controls can be reached by D-pad in the pause menu and by pointer. */
+@Composable internal fun PowerMoves(g:Game) {
+    g.revision
+    val s=g.session
+    val tx=LocalPhrases.current
+    val v=s.variant
+    val side=s.need.str("side")
+    val power=v.child("power").optInt(side)
+    var select by remember(s.matchKey(),s.need.optInt("throws"),s.need.optInt("turn")) {mutableStateOf("")}
+    val moves=v.items("moves")
+    val move=moves.firstOrNull {it.str("id")==select && it.optBoolean("ok")}
+    fun buy(id:String,args:JSONObject=obj()) {
+        if(!s.ready || !s.power || s.stroke.phase!=TimedThrow.Phase.THROW)return
+        g.back()
+        s.act(args.put("type","variant").put("act","buy").put("move",id).put("frame",v.opt("frame")))
+    }
+    Line {
+        Heading(tx("Power moves")+" · "+power,25,Modifier.weight(1f))
+        Quiet(tx("Back")){if(move==null)g.back() else select=""}
+    }
+    if(move!=null) {
+        Strong(tx(move.str("name")))
+        Copy(tx(move.str("words")))
+        if(move.str("aim")=="kubb") {
+            val choices=move.items("targets").sortedBy {it.num("x")}
+            choices.forEachIndexed {i,spot->
+                Act(tx("Kubb {0} from the left",i+1),"target-$i") {
+                    buy(select,obj("kubb" to spot.str("kubb")))
+                }
+            }
+        } else {
+            val area=move.child("targets")
+            Label(tx("Choose a spot on your half"))
+            for(row in 4 downTo 0) Line {
+                for(col in 0..4) {
+                    val x=area.num("x0")+(col+.5)*(area.num("x1")-area.num("x0"))/5
+                    val y=area.num("y0")+(row+.5)*(area.num("y1")-area.num("y0"))/5
+                    val free=area.items("keep").none {k->
+                        kotlin.math.hypot(k.num("x")-x,k.num("y")-y)<area.num("r")+k.num("r")
+                    }
+                    Act(if(free)"${'A'+col}${row+1}" else "×",mod=Modifier.weight(1f),enabled=free){
+                        buy(select,obj("x" to x,"y" to y))
+                    }
+                }
+            }
+        }
+    } else for(m in moves) {
+        val name=tx(m.str("name"))
+        val id=m.str("id")
+        Act("$name · ${m.optInt("cost")}","buy-$id",enabled=m.optBoolean("ok") && s.ready) {
+            if(m.str("aim").isBlank())buy(id) else select=id
+        }
+        Copy(tx(m.str("words")),size=14,color=Muted)
+    }
+}
+
+@Composable internal fun PowerBar(g:Game) {
+    val s=g.session
+    val tx=LocalPhrases.current
+    val v=s.variant
+    val a=v.child("power").optInt("A")
+    val b=v.child("power").optInt("B")
+    val label=tx("Power")+" · $a / $b"
+    if(s.ready && s.stroke.phase==TimedThrow.Phase.THROW)
+        Act(label+" · "+tx("Power moves"),"moves",Modifier,color=if(v.items("moves").any {it.optBoolean("ok")})Gold else Paper){g.push(Page.MOVES)}
+    else Title(label,16)
+    val active=v.items("effects").mapNotNull {e->v.items("moves").find {it.str("id")==e.str("move")}?.str("name")?.let {tx(it)} }
+    if(active.isNotEmpty())Copy(active.joinToString(" · "),size=14)
+}
+
+private fun timer(ms:Long,tx:Phrases):String {
+    val t=ms.coerceAtLeast(0)
+    return "${t/60000}:${(t/1000%60).toString().padStart(2,'0')}"+(if(tx.language=="en")"." else ",")+(t/100%10)
+}
+
+internal fun Game.racerName(side:String,tx:Phrases):String {
+    val racer=session.variant.child("lanes").child(side)
+    if(racer.optBoolean("cpu"))return tx.botName(racer.str("name"),session.computer ?: "beginner")
+    if(side==(pitch?.playingSide ?: "A".takeIf {pitch==null}))return tx("You")
+    return racer.str("name",side)
+}
+
+@NonSkippableComposable
+@Composable internal fun RaceScore(g:Game) {
+    val s=g.session
+    val v=s.variant
+    val tx=LocalPhrases.current
+    val me=s.laneState
+    val clock=s.raceTime
+    val many=v.has("many")
+    val lanes=v.child("lanes")
+    val names=lanes.keys().asSequence().sorted().toList()
+    val status=when {
+        s.kind=="over" -> tx("Game over")
+        s.mode==Session.Mode.REPLAY -> tx("Replay")
+        clock<0 -> ((-clock+999)/1000).toString()
+        v.str("phase")=="photo" -> tx("Finishing the race…")
+        else -> timer(clock,tx)
+    }
+    Column {
+        Line {
+            Title(if(many)"Kubb 99" else tx("King Race"),18)
+            Title(status,21)
+        }
+        if(many) {
+            val left=names.count {lanes.child(it).isNull("out")}
+            Copy(tx("{0} left · {1} cracks · {2} incoming",left,me.optInt("cracks"),me.optInt("incoming")),size=14)
+        } else for(name in names) {
+            val lane=lanes.child(name)
+            val suffix=if(lane.has("time"))timer(lane.optLong("time"),tx)
+                else if(lane.optBoolean("kingOpen"))tx("King") else "${lane.optInt("left")}/${v.optInt("kubbs",5)}"
+            Copy("${g.racerName(name,tx)} · $suffix · ${lane.optInt("batons")} ${tx("Batons")}",size=14)
+        }
+    }
+}
+
+@Composable internal fun RaceFinal(g:Game) {
+    val s=g.session
+    val v=s.variant
+    val tx=LocalPhrases.current
+    val lanes=v.child("lanes")
+    Heading(tx("Final standings"),21)
+    for(id in lanes.keys().asSequence().sortedBy {name->
+        if(name==s.winner)0 else lanes.child(name).optInt("place",2)
+    }) {
+        val lane=lanes.child(id)
+        val mark=if(v.has("many"))tx("{0} cracks",lane.optInt("cracks"))
+            else if(lane.has("time"))timer(lane.optLong("time"),tx) else tx("{0} left",lane.optInt("left"))
+        Line {
+            Copy(g.racerName(id,tx),Modifier.weight(1f),size=15)
+            Copy(mark,size=15)
+        }
+    }
+}

@@ -19,6 +19,7 @@
     "GET /account/sheet",
     "GET /account/watch",
     "GET /health",
+    "GET /modes",
     "GET /pitch/{code}",
     "GET /pitch/{code}/place",
     "GET /pitch/{code}/players",
@@ -67,12 +68,38 @@
     "PUT /account/card",
     "PUT /account/device",
     "PUT /account/emotes/fav",
+    "PUT /account/language",
     "PUT /account/newsletter",
+    "PUT /account/turn-notices",
     "PUT /account/watch/{code}",
     "PUT /pitch/{code}/place",
     "PUT /pitch/{code}/scene"
   ],
   "exchanges": [
+    {
+      "id": "modes",
+      "route": "GET /modes",
+      "about": "Public availability for guests, without private account flags.",
+      "request": {
+        "method": "GET",
+        "path": "/api/modes",
+        "headers": {
+          "origin": "https://play.throwingwood.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "engine": "4.1",
+          "public": [],
+          "disabled": [],
+          "beta": [
+            "power"
+          ]
+        }
+      }
+    },
     {
       "id": "health",
       "route": "GET /health",
@@ -144,9 +171,7 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
@@ -906,9 +931,7 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
@@ -1684,9 +1707,7 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
@@ -2529,9 +2550,7 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
@@ -3733,7 +3752,7 @@
         "status": 200,
         "headers": {},
         "body": {
-          "catalogRevision": "cbd4ef92f798",
+          "catalogRevision": "54fdbbca19fd",
           "owned": [
             "crying-baton",
             "laughing-kubb",
@@ -3777,7 +3796,7 @@
         "headers": {},
         "body": {
           "bought": true,
-          "catalogRevision": "cbd4ef92f798",
+          "catalogRevision": "54fdbbca19fd",
           "owned": [
             "crying-baton",
             "side-eye-king",
@@ -3874,7 +3893,7 @@
         "status": 200,
         "headers": {},
         "body": {
-          "catalogRevision": "cbd4ef92f798",
+          "catalogRevision": "54fdbbca19fd",
           "owned": [
             "crying-baton",
             "side-eye-king",
@@ -5151,9 +5170,7 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
@@ -5920,12 +5937,289 @@
       },
       "response": {
         "status": 401,
-        "headers": {
-          "set-cookie": "__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
-        },
+        "headers": {},
         "body": {
           "error": "signed-out",
           "message": "Sign in first."
+        }
+      }
+    },
+    {
+      "id": "account-turn-notices-none",
+      "route": "PUT /account/turn-notices",
+      "about": "Refused: her account has no game mode.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/turn-notices",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "on": false
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {},
+        "body": {
+          "error": "not-found",
+          "message": "There is nothing here."
+        }
+      }
+    },
+    {
+      "id": "account-turn-notices",
+      "route": "PUT /account/turn-notices",
+      "about": "Anna turns the \"your turn\" notices off.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/turn-notices",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "on": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "account": {
+            "id": "TAWReTBLC7J_w6H8",
+            "tag": "#GP7A7ES4",
+            "email": "anna@example.test",
+            "linked": [
+              "apple"
+            ],
+            "newsletter": true,
+            "card": {
+              "name": "Brave Birch",
+              "king": "day",
+              "city": {
+                "name": "Minneapolis",
+                "region": "Minnesota",
+                "country": "United States",
+                "lat": 45,
+                "lon": -93.3
+              }
+            },
+            "modes": [
+              "baseball"
+            ],
+            "turnNotices": false,
+            "created": 1797789600000
+          }
+        }
+      }
+    },
+    {
+      "id": "account-language-set",
+      "route": "PUT /account/language",
+      "about": "Anna chooses Swedish on a German device.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/language",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "account": "TAWReTBLC7J_w6H8",
+          "language": "sv",
+          "deviceLanguage": "de"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "account": {
+            "id": "TAWReTBLC7J_w6H8",
+            "tag": "#GP7A7ES4",
+            "email": "anna@example.test",
+            "linked": [
+              "apple"
+            ],
+            "newsletter": true,
+            "language": "sv",
+            "deviceLanguage": "de",
+            "card": {
+              "name": "Brave Birch",
+              "king": "day",
+              "city": {
+                "name": "Minneapolis",
+                "region": "Minnesota",
+                "country": "United States",
+                "lat": 45,
+                "lon": -93.3
+              }
+            },
+            "modes": [
+              "baseball"
+            ],
+            "turnNotices": false,
+            "created": 1797789600000
+          }
+        }
+      }
+    },
+    {
+      "id": "account-language-device",
+      "route": "PUT /account/language",
+      "about": "An English device reports its language without changing Swedish.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/language",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "account": "TAWReTBLC7J_w6H8",
+          "deviceLanguage": "en"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "account": {
+            "id": "TAWReTBLC7J_w6H8",
+            "tag": "#GP7A7ES4",
+            "email": "anna@example.test",
+            "linked": [
+              "apple"
+            ],
+            "newsletter": true,
+            "language": "sv",
+            "deviceLanguage": "en",
+            "card": {
+              "name": "Brave Birch",
+              "king": "day",
+              "city": {
+                "name": "Minneapolis",
+                "region": "Minnesota",
+                "country": "United States",
+                "lat": 45,
+                "lon": -93.3
+              }
+            },
+            "modes": [
+              "baseball"
+            ],
+            "turnNotices": false,
+            "created": 1797789600000
+          }
+        }
+      }
+    },
+    {
+      "id": "account-language-automatic",
+      "route": "PUT /account/language",
+      "about": "Anna returns to the language of each device.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/language",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "account": "TAWReTBLC7J_w6H8",
+          "language": null,
+          "deviceLanguage": "de"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "account": {
+            "id": "TAWReTBLC7J_w6H8",
+            "tag": "#GP7A7ES4",
+            "email": "anna@example.test",
+            "linked": [
+              "apple"
+            ],
+            "newsletter": true,
+            "deviceLanguage": "de",
+            "card": {
+              "name": "Brave Birch",
+              "king": "day",
+              "city": {
+                "name": "Minneapolis",
+                "region": "Minnesota",
+                "country": "United States",
+                "lat": 45,
+                "lon": -93.3
+              }
+            },
+            "modes": [
+              "baseball"
+            ],
+            "turnNotices": false,
+            "created": 1797789600000
+          }
+        }
+      }
+    },
+    {
+      "id": "account-language-unsupported",
+      "route": "PUT /account/language",
+      "about": "Refused: language choices are base codes.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/language",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "account": "TAWReTBLC7J_w6H8",
+          "language": "de-AT"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {},
+        "body": {
+          "error": "bad-message",
+          "message": "Choose Automatic or a supported language."
+        }
+      }
+    },
+    {
+      "id": "account-language-changed",
+      "route": "PUT /account/language",
+      "about": "Refused: this tab belongs to a different player.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/account/language",
+        "headers": {
+          "origin": "https://play.throwingwood.com",
+          "content-type": "application/json",
+          "cookie": "__Host-tw_session=TAWReTBLC7J_w6H8.cBY11LqLjdGFlQrLvrhHUipjg8i27GOTFcUGWwsjqtA"
+        },
+        "body": {
+          "account": "JykrxF6KDlm36Usz",
+          "language": "en"
+        }
+      },
+      "response": {
+        "status": 409,
+        "headers": {},
+        "body": {
+          "error": "account-changed",
+          "message": "The signed-in player changed."
         }
       }
     },

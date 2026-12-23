@@ -17,7 +17,7 @@ import com.throwingwood.renderer.Session
         Heading("Baseball Kubb",30,Modifier.weight(1f))
         Quiet(tx("Back"),id="baseball-back"){g.back()}
     }
-    if(g.friends && g.api.endpoints.local && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
+    if(g.friends && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
         Act(tx("Play a friend"),id="baseball-friend"){g.push(Page.BASEBALL_PITCH)}
     if(stage.hasBaseball) {
         Copy(tx("Your Baseball game is saved on this device."))
@@ -138,7 +138,7 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             if(lesson==LocalGames.Lesson.LIVE)
                 Act(m("timedHand.again"),"hand-again",Modifier){stage.field(g,LocalGames.Lesson.GUIDED)}
-            Act(m("timedHand.skip"),"hand-skip",Modifier){stage.finishLesson(g)}
+            Act(m("timedHand.skip"),"hand-skip",Modifier){stage.finishLesson(g,skip=true)}
         }
     }
 }

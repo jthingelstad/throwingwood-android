@@ -26,7 +26,12 @@ class PitchCanvas(engine: Engine) {
         park.put("sky",obj("top" to 0x86c3e6,"low" to 0xd8eef6))
         park.put("ground",obj("rough" to 0x5a9d3a,"pitch" to 0x66ad45,"stripe" to 0x70b84e,
             "noSpeck" to true,"line" to 0xffffff))
+        fun place(sky:Int,haze:Int,ground:Int,field:Int,stripe:Int)=JSONObject(park.toString())
+            .put("sky",obj("top" to sky,"low" to haze))
+            .put("ground",obj("rough" to ground,"pitch" to field,"stripe" to stripe,"noSpeck" to true,"line" to 0xffefcd))
         return scenes.put("ballpark",park)
+            .put("speedway",place(0x84c8e5,0xffdfab,0xbf664e,0x538559,0x64a16e))
+            .put("forge",place(0x452844,0xff9866,0x60404a,0x875749,0x815143))
     }
     private var sets = engine.call("wood.sets").child("sets")
     private var field = engine.call("wood.field")
@@ -253,7 +258,7 @@ class PitchCanvas(engine: Engine) {
             rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
         quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
         when(id) {
-            "ballpark","tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
+            "ballpark","tournament","speedway","forge"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
             "court"->{
                 quad(-2.5,4.0,5.0,4.0,0xff2d6383.toInt())
                 for(i in 1..4)quad(i-2.504,0.0,.008,8.0,0x470c2a33)

@@ -226,8 +226,25 @@ abstract class GameCore(
     var saveExists by mutableStateOf(false)
     internal var localGames:LocalGames?=null
         private set
+    private var publicRead=0
+    fun refreshModes() {
+        val modes=localGames?.public ?: return
+        val number=++publicRead
+        scope.launch {
+            try {
+                val data=api.send("modes")
+                if(number==publicRead)modes.update(data)
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { /* Offline guests retain only a validated public list. */ }
+        }
+    }
     protected fun loadCheckpoints(root:File) {
-        if(engines.newest==Supported.DEVELOPMENT)localGames=LocalGames(root)
+        if(engines.newest==Supported.DEVELOPMENT) {
+            localGames=LocalGames(root,counts::add)
+            session.startedHand={ localGames?.progress?.started() }
+            session.releasedBaton={hit-> localGames?.progress?.released(hit)}
+            session.letDown={counts.add(Counts.Event.LET_DOWN)}
+        }
         saveExists=checkpoints.exists || localGames?.kubb?.exists==true
     }
     /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
@@ -235,14 +252,15 @@ abstract class GameCore(
     private val submitting=mutableSetOf<String>()
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
-        val staged=localGames
-        if(staged!=null && session.engine.minor==Supported.DEVELOPMENT) {
-            staged.save(t,session.stroke.level)
-            saveExists=checkpoints.exists || staged.kubb.exists
-            return
-        }
+        val staged=localGames?.takeIf {session.engine.minor==Supported.DEVELOPMENT}
         if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
-        if (!t.optBoolean("done")) {
+        if(staged!=null) {
+            if(!t.optBoolean("done") || t.str("owner").isBlank()) {
+                staged.save(t,session.stroke.level)
+                saveExists=checkpoints.exists || staged.kubb.exists
+                return
+            }
+        } else if (!t.optBoolean("done")) {
             checkpoints.save(t); saveExists=true
             return
         }
@@ -254,7 +272,8 @@ abstract class GameCore(
         // disk) keeps the match to be queued again, so the finished match is never lost
         try { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
         catch(e:Exception) { t.remove("submitted"); throw e }
-        checkpoints.clear(); saveExists=false
+        if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
+        saveExists=checkpoints.exists || localGames?.kubb?.exists==true
         retryResults()
     }
     /**

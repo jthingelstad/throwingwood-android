@@ -88,14 +88,21 @@ fun invitationCode(input:String):String? {
     val id=if("/p/" in text) {
         val suffix=text.substringAfter("/p/")
         val query=suffix.substringAfter("?","").substringBefore("#")
-        if(query.split("&").any {it.startsWith("variant=") && it!="variant=baseball"})return null
+        if(query.split("&").any {it.startsWith("variant=") && it !in listOf("variant=baseball","variant=power","variant=speed") ||
+                it.startsWith("game=") && it!="game=kingrace"})return null
         suffix.substringBefore("?").substringBefore("#")
     } else text
     return id.lowercase().takeIf {Transport.validCode(it)}
 }
 
-internal fun Game.baseballLink(code:String)=api.endpoints.site+"/p/$code?variant=baseball"
+internal fun Game.baseballLink(code:String):String {
+    val mode=pitch?.mode ?: KubbMode.BASEBALL
+    val base=if(api.endpoints.local)api.endpoints.site else "https://play.throwingwood.com"
+    return "$base/p/$code?variant=${mode.id}"+if(mode.race)"&game=kingrace" else ""
+}
 internal fun Game.baseballInvite(code:String)=
-    Messages(language.effective)("sharePitch.modeMessage","name" to "Baseball Kubb")+"\n"+baseballLink(code)
+    Messages(language.effective)("sharePitch.modeMessage","name" to (pitch?.mode?.title ?: "Baseball Kubb"))+"\n"+baseballLink(code)
 
-internal fun Game.lastBaseballCode()=api.vault.read("baseball.$accountId.last")?.takeIf {Transport.validCode(it)}
+internal fun Game.lastMode(mode:KubbMode)=if(!signed || mode==KubbMode.MANY)null else
+    api.vault.read("${mode.id}.$accountId.last")?.takeIf {Transport.validCode(it)}
+internal fun Game.lastBaseballCode()=lastMode(KubbMode.BASEBALL)

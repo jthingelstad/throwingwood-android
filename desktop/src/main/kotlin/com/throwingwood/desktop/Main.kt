@@ -44,8 +44,7 @@ private fun play(args:Array<String>) = application {
     // A loopback-only ticket double for testing the app before the SDK is available.
     val simulated="--local-steam" in args
     val accounts="--local-accounts" in args
-    val staged="--development-4" in args
-    require(!staged || (!simulated && "--production" !in args))
+    require("--production" !in args || !simulated && !accounts && "--local-pitches" !in args)
     val game=if(simulated) {
         val players=remember {
             SteamPlayers(appData(), Endpoints.debug).apply {
@@ -61,12 +60,13 @@ private fun play(args:Array<String>) = application {
             accounts || "--local-pitches" in args -> Endpoints.debug
             else -> null
         },
-        localAccounts=accounts,carried=if(staged)developmentCatalog("desktop development",::engineResources) else null) }
+        localAccounts=accounts,carried=developmentCatalog("desktop 4",::engineResources)) }
     key(game) { GameWindow(game) }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable private fun ApplicationScope.GameWindow(game:Game) {
+    LaunchedEffect(game) { if(game.friends) game.refreshModes() }
     val keyboard=remember { Keyboard() }
     val state=rememberWindowState(width=1280.dp,height=800.dp)
     LaunchedEffect(game.fullscreen) {

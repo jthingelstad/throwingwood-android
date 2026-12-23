@@ -48,7 +48,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val setup=n.child("setup")
     val practice=s.mode==Session.Mode.PRACTICE
     val solo=s.mode==Session.Mode.BACKYARD
-    val opponent=g.backyard.b.first()
+    val opponent=s.computer ?: g.backyard.b.first()
     val names=n.child("teams")
     val map=s.state.child("minimap")
     val phase=s.stroke.phase
@@ -57,7 +57,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
     fun side(k:String,fallback:String)=shownSide(names.str(k,fallback),level,tx)
     val first=if(solo)tx("You") else side("A",tx("Team A"))
-    val other=side("B",tx("Team B"))
+    val other=if(solo && s.power)tx.bot(opponent) else side("B",tx("Team B"))
     val online=g.pitch?.match?.child("players")
     val a=online?.items("A")?.firstOrNull()
     val b=online?.items("B")?.firstOrNull()
@@ -93,7 +93,8 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                         Title(if(s.guided)messages()("timedHand.guided") else tx("Practice"),20)
                         Copy(messages()("timedHand.field"),size=14)
                     }
-                } else if(s.baseball) BaseballScore(g)
+                } else if(s.gameMode.race) RaceScore(g)
+                else if(s.baseball) BaseballScore(g)
                 else if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
@@ -112,7 +113,8 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         }
         if(s.kind=="over")return@Column
         if(s.lesson) LessonActions(g)
-        if(!practice && !(s.baseball && s.kind in listOf("variant","togo")))Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
+        if(s.power)PowerBar(g)
+        if(!s.gameMode.race && !practice && !(s.baseball && s.kind in listOf("variant","togo")))Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             Title(label,15,if(skin.dark)Paper else skin.plateText)
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {

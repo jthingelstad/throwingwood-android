@@ -27,13 +27,13 @@ import org.json.JSONObject
     when(g.page) {
         Page.GUIDE -> {
             Column(verticalArrangement=gap) {
-                if(s.baseball)BaseballGuide() else {
+                if(s.variant.has("id"))ModeGuide(s.gameMode) else {
                     Heading(tx("Knock down the king last"),23)
                     Copy(tx("Each team starts with five base kubbs. Throw your batons underhand, end over end. Clear the other team’s kubbs, then hit the king to win. Hit it too soon and you lose."))
                 }
                 Title(tx("Make a throw"))
                 Copy(tx("Tap a target. Drag to fine-tune your aim or slide with two fingers to move your feet. Tap THROW, tap POWER at the white stripes, then RELEASE at the gold mark."))
-                if(!s.baseball) {
+                if(!s.baseball && !s.gameMode.race) {
                     Title(tx("Throw for first"))
                     Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, the next team gets four, then each gets six."))
                     Title(tx("Field kubbs"))
@@ -48,9 +48,10 @@ import org.json.JSONObject
             val online=s.mode==Session.Mode.ONLINE
             val practice=s.mode==Session.Mode.PRACTICE
             Heading(tx("Menu"))
+            if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.push(Page.MOVES)}
             Act(tx("Back to the pitch"),id="back-to-the-pitch",color=Gold){g.back()}
             MenuRow(tx("Settings"),id="settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {if(!s.baseball)g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
+            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {if(!s.baseball && !s.gameMode.race)g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
             MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
             MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
             if(online)MenuRow(tx("Invite"),id="invite"){ctx.share(if(g.pitch?.modePitch==true)g.baseballInvite(g.code) else "https://play.throwingwood.com/p/${g.code}")}
@@ -74,13 +75,13 @@ import org.json.JSONObject
     val end=s.kind=="over"
     var resign by remember {mutableStateOf(false)}
     Line {
-        if(!end && (s.mode==Session.Mode.BACKYARD || online && s.local))Quiet(tx("Resign"),id="resign",enabled=!s.busy){resign=true}
+        if(!end && (s.mode==Session.Mode.BACKYARD || online && g.pitch?.playingSide!=null && g.pitch?.canWrite==true))Quiet(tx("Resign"),id="resign",enabled=!s.busy){resign=true}
         if(practice && !s.lesson)Quiet(tx("Reset"),id="reset"){g.practice(s.scene)}
         Spacer(Modifier.weight(1f))
         Quiet(if(online)tx("Leave pitch") else tx("Home")){g.home()}
     }
     if(resign) Confirm(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{resign=false}){
-        g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)s.need.str("side") else "A"))}
+        g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)g.pitch?.playingSide else "A"))}
     }
 }
 

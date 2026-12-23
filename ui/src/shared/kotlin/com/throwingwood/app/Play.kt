@@ -82,11 +82,11 @@ fun Game.sceneName(id:String)=phrases(scenes.find {it.str("id")==id}?.str("name"
             Column(Modifier.weight(1f),gap) {
                 if(g.friends)tile(0,Modifier.fillMaxWidth())
                 tile(1,Modifier.fillMaxWidth())
-                if(g.localGames!=null)Act("Baseball Kubb","baseball"){g.push(Page.BASEBALL)}
+                OtherGames(g)
             }
         } else {
             backyard()
-            if(g.localGames!=null)Act("Baseball Kubb","baseball"){g.push(Page.BASEBALL)}
+            OtherGames(g)
             Line {if(g.friends)tile(0,Modifier.weight(1f));tile(1,Modifier.weight(1f))}
         }
     }

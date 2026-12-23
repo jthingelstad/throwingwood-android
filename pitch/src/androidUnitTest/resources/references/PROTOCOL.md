@@ -43,6 +43,11 @@ player's `me.throw` stays at its seat's level (section 5 "me"). Nothing new is s
 nothing is refused: a change is dropped as a bad name is, and the `member` frame says what
 was kept, so every app from before reads it as it always did.
 
+**A game mode's pitch** (server 50, 2026-12-21; a preview for flagged accounts): a pitch
+whose record says `variant` takes only joins that name that mode with a card that may play
+it, keeps a match for a week and lets an account take its seat up from any device (section
+4e). Every other pitch answers exactly as before.
+
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
 engine: clients run it and cross-check hashes, as they do today. The one thing it reads
@@ -327,6 +332,9 @@ another player.
   move number when it was made (backend/api/API.md "The device in use"). A `d` or `u` of
   another shape is left off and the card stands. Neither is ever shown: the pitch reads
   them for `release` alone (section 5).
+- **The modes on the card.** A card token may carry `m`, the game modes the account may
+  play (`["baseball"]`; backend/api/API.md "Modes"): at most 16 ids of 1 to 16 lower case
+  letters. One of another shape is left off and the card stands. `m` is never shown.
 - **What a kept match tells the api for badges.** The `keep` push adds `host` (the
   starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
   a series) and `seats`: per side, each seat's commitment to its member key,
@@ -341,6 +349,17 @@ listing; the clients' own rules give it the computer and absent players' turns.
 
 - When the host's connection goes, the host is kept for `hostGraceMs` (15 s). If it is
   back by then, nothing changes.
+- **Gone quiet** (server 60). A phone that loses its signal closes nothing, so its member
+  looks connected for minutes. A connection whose join said `pings` is closed (code 4004,
+  `quiet`) once nothing has come from it for twice that and 5 s, 45 s at 20, while another
+  member is connected. It is then as any closed socket: the member is away, its seat and its
+  place kept, the host's grace begins, and a client that only slept joins again. A page in
+  the background, whose timers run once a minute, says so with
+  `{ "t": "ping", "every": 60 }`, and `"every": 20` when it is back; that is answered like
+  any JSON `ping`. Send the literal `ping` with it: the pitch goes by the runtime's own
+  record of those once it has slept. A client that pings only when it hears nothing must not send `pings`: the
+  iPhone, iPad, Mac and Apple TV app does that (20 s after the last frame), and the Android
+  and Steam app sends WebSocket ping frames, which the pitch does not see.
 - After that, the host passes to the earliest-joined connected player, and everyone
   gets `host`. With no player connected it waits, and passes to the next player who
   connects.
@@ -389,7 +408,7 @@ hour, 10 minutes"). Three rules make that work with the clients as they are:
   to anyone else on (an observer who is a member). Members, keys and the host it passed
   from are kept: whoever comes back is themselves and picks a side again. An observer's
   join never does this, nor any join while a player is on.
-- **A stuck match ends after 10 minutes.** A running match none of whose people (the
+- **A stuck match ends after 10 minutes** (a game mode's after 7 or 14 days, section 4e). A running match none of whose people (the
   match header's members; every player member when it names none) has been connected for
   10 minutes (`abandonMs`, from the latest of the match's start, its last action and
   each of them going away, a `leave` too: the `pitch` record's `matchLeft`) is ended by the pitch: it takes no more actions (`over`; an
@@ -673,6 +692,98 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   check (`fixed`, `not-host` for an option), so the client retries it on the new one,
   as before.
 
+## 4e. A game mode's pitch
+
+The api's record of a pitch may say `variant`, the mode it plays (`baseball`, `power`, `speed`;
+backend/api/API.md "Modes"). Kubb's pitches have no such key and nothing here touches them.
+The pitch never asks which mode it is: every one is held to the same rules, but for a race's
+start (`race` in `variants.mjs`).
+
+- **Who may join, to play or to watch.** A join must be revision 3, name the mode
+  (`variant: "<id>"`) and carry a card whose `m` has it (section 3b).
+  - A join that names no mode comes from an app that has none, whatever its card says. It
+    is refused `no-pitch`, "There is no such pitch.", as at a code nobody has used, which
+    every such app shows and stops at.
+  - One that names a mode is refused `variant`, with `variant` (the pitch's mode), a
+    `message` to show and `why`:
+
+| `why`                                       | What it means                      | What to do            |
+| ------------------------------------------- | ---------------------------------- | --------------------- |
+| `card`                                      | no card came                       | sign in               |
+| `expired`                                   | the card is out of date            | get a new one, rejoin |
+| `account`                                   | the account does not have the mode | say `message`; stop   |
+| `other`                                     | the pitch plays another mode       | open the pitch in it  |
+| `invalid`, `off` or another of section 3b's | the card could not be read         | a new one once; stop  |
+
+A client that has only a link asks the api which mode it is (`GET
+pitch/<code>?variant=any`). A member already on when its account loses the mode is not put
+off.
+
+- **A match begun is finished** (server 62). A player's join whose card is good but has not
+  the mode is taken while a match runs in which its account has a seat (the accounts as the
+  match started, below), and it is that seat's member. Once that match is over its next join
+  is refused `account` as anybody's, and a `start` that names a player whose card has not
+  the mode is answered `error variant` (`re: "start"`, its `id`, `why: "account"`,
+  `without`: their member ids) and starts nothing. To watch is no seat.
+
+- **The document says it.** The lobby document carries `variant` from its making, and a
+  `set` or `start` that drops or changes it is refused `fixed`. Where the record names one of
+  the mode's games, the document starts with that `game`; the host may pick another.
+- **A scene belongs to one mode** (server 51). The document's `settings.scene` is the
+  record's, one of the mode's own (its first when the record named none), and a write that
+  moves it is refused `fixed`. A mode's scene is refused `fixed` the same way on every pitch
+  of Kubb, lasting or not. The lists are `MODES` in `variants.mjs`.
+- **A match waits a week.** With none of its people on it ends after 7 days
+  (`variantAbandonMs`), not section 4a's 10 minutes; after 14 while it waits on one side
+  (server 61), so that the other has a week to come back and end it, below.
+- **A week without a throw** (server 61). Once the game has waited on one side for 7 days
+  (`claimAfterMs`), a player of the other side may end it. The week counts from when the
+  turn came to that side, or from the last action one of its people sent since; nobody's
+  visits move it. `joined` and `state` say when, to a player of the waiting side alone:
+  `match.claim`, ms on the pitch's clock. That player sends an `act` with `claim: true`
+  whose action is the absent side's resignation, `{ "type": "resign", "side", "at"? }`,
+  with `over: true` and the snapshot of a match resigned and won. The pitch stores and
+  relays it with the absent side's member as its `m`, so for every client, the kept replay
+  and the api it is that side's resignation. Any other `claim` (too soon, another side's,
+  another action, a match the resignation does not end at once) is refused `sender`. A
+  race waits on nobody and has none. A pitch from before says no `claim`, and a client
+  offers nothing without it.
+- **A seat is its account's.** While a match runs, a player's join whose card is the
+  account of one of its seats is that seat's member, on any device: `member` and `key` may
+  be the device's own, no PIN is asked, and `joined.you` and `joined.key` are the seat's,
+  which the client keeps for this pitch from then on. A connection already in the seat is
+  `replaced`, as when a member connects twice. The accounts are the cards' as the match
+  started. An observer's join takes no seat.
+- **Two may act at once.** In a race both players commit as they throw, so an `act` whose
+  `seq` was just taken is refused `seq` as anywhere, several a minute, and is sent again
+  unchanged on the `head` it was told. A refusal spends nothing of the pitch's budget
+  (section 9) and is not logged. A race of lanes (server 54, section 5b) has none of this.
+- **A race starts with everyone in it here** (server 58). All of its players play at once, so
+  a `start` of a race (Speed Kubb) whose match header names a person who is not connected is
+  answered `error away` (`re: "start"`, its `id`) and starts nothing. A client waits in the
+  lobby, says who for, and starts when they are back; one from before takes it as a start that
+  did not land. A mode that takes turns starts without the other player, whose turn waits.
+- **The host knows the game's options** (server 59). The host's engine starts the match, so a
+  `start` whose document has a `variantOptions` key the host's `me.features` does not name
+  (`variant:<mode>:<rev>:<option>`, the engine's docs/PITCH.md) is answered `error options`
+  (`re: "start"`, its `id`), with `options`, the keys, and starts nothing. A page older than
+  the option takes it as a start that did not land; loaded again it knows it.
+- **Emotes are Kubb's**, sent, kept and counted the same.
+- **Your turn** (server 52). The pitch reads whose turn it is from the snapshot a `start` or
+  an `act` carries, so no client says it, by the engine's rule (its docs/MODES.md, "Whose
+  turn it is, from a snapshot"): in the throw to go the one side a person plays whose baton is
+  not in; the defender's in `raise` and `punish`; else the side that owes the mode an action
+  (`save.game.variant.wait`), else the thrower's (`save.game.attacker`). It is nobody's when
+  the match is over, when both sides
+  still throw to go, and in a race (`race` in the snapshot). When every player and device of
+  that side's accounts has been off the pitch for a minute (`turnAwayMs`) since the turn came
+  to it, one `turn` push goes to the api, which tells them ("Your turn" in API.md). There is
+  one a turn, and none once somebody of the side has acted in it.
+- **Never listed, never followed.** Its record is Invite only, it is on no open list
+  whatever its document says, and it sends no `lobby` push.
+- **Its pushes say it.** The `body` of each has `variant`, so the api keeps its matches
+  apart from Kubb's (section 10 "Pushes").
+
 ## 5. Client to pitch
 
 `id`, where a message has one, is the client's own: a string of 1 to 64 of
@@ -703,8 +814,17 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   revision 2 join.
 - `pin`: revision 3, the pitch's PIN, four digits as a string (section 4c). Read only
   when the join would make a new member and the pitch has a PIN.
+- `variant`: revision 3, the game mode this client is opening the pitch in (section 4e).
+  Read only on a pitch that plays one; left out for Kubb.
 - `emotes`: revision 3, exactly `1` when this client shows emotes (server 36, section 5
   "emote"); only then is the connection sent `emote` frames. Every join sets it again.
+- `moves`: revision 3, exactly `1` when this client can follow the others to another pitch
+  (server 53, section 5 "move"); only then is it sent `move` frames. Every join sets it again.
+- `lanes`: revision 3, exactly `1` when this client knows a race of lanes (server 54,
+  section 5b). Read on a mode's pitch only. Every join sets it again.
+- `pings`: server 60, the most seconds between this client's literal `ping`s, 10 to 60, sent
+  on time whatever it hears (section 4 "Gone quiet"). Every join sets it again. Left out, a
+  silent connection is never closed: the released apps say nothing here.
 - `key`: the key the pitch gave this member on its first join (section 3a). Left out on
   that first join; a member is joined only with it.
 - `c`: server 39, the app this member plays from, a client tag as an action's (`web`,
@@ -815,7 +935,9 @@ and each player's) holds a name that fails the names check is refused `bad-name`
 (`names.check`, and `restore` with `names: "check"`), and do not show a match whose
 snapshot holds one that fails. A start past the pitch's budget of matches (section 9) is
 answered `error rate` (`re: "start"`, its `id`) and starts nothing: the web stays in the
-lobby, the iPhone app says "The pitch did not take that. Try again.". A start of a Kid
+lobby, the iPhone app says "The pitch did not take that. Try again.". While a match runs and
+the document still says `started`, a `start` is answered `error playing` the same way (server
+58): the host goes back to the lobby first, with a `set`, as every client does. A start of a Kid
 match is taken like any other ("Kid matches" below).
 
 #### Kid matches
@@ -853,6 +975,10 @@ such a pitch and plays it on 1.13 as ever, and offers no Kid itself (docs/MULTIP
   engine. The snapshot and message size limits apply to the bytes sent.
 - `over`: true on the action that ends the match. The pitch then takes no more actions
   for it and reports the kept replay.
+- A mode paused by the service (server 63) refuses a new `start` with `variant`,
+  `why: "account"` even if the card predates the pause. The current match may finish.
+- `claim`: true to end a mode's match for a side that has not thrown for a week (server 61,
+  section 4e); not read on Kubb's pitches.
 - `c`: optional client tag (`web`, `ios`, `android`; from the Apple app `ipados`, `mac`
   or `tvos` as on its join), kept in the record, and counted for a member whose join
   said no `c` (section 10 "Pushes", `apps`).
@@ -888,7 +1014,7 @@ engine's `applyFrom` takes a host's action for either side. A header that names 
 whose client writes none; the web and the iPhone app always write it) leaves every player
 able to act. Since a non-host
 cannot rewrite the lobby during the match, the list is the one START wrote (or the host
-since). The pitch does not know whose turn it is (that is the engine's, in the clients:
+since). The pitch does not check whose turn it is (that is the engine's, in the clients:
 its `applyFrom`, from engine 1.5, checks the relayed `m` against the turn), and does not
 look inside an action: a resignation or a throw is the same to it. Two players acting at once: the pitch handles one message at a time, so the
 first is stored and relayed, and the second is refused with the new head; the loser has
@@ -1243,11 +1369,163 @@ pitch) `error rate`. A revision 2 connection, and a pitch server before 32, answ
 `bad-message` (an unknown `t`), which a client may ignore: the change then comes when
 the pitch next opens with nobody on.
 
+### move: play something else (revision 3, server 53)
+
+`{ "t": "move", "id": "<yours>", "to": "<code>", "variant": "baseball" }`: a pitch keeps its
+mode for life (section 4e), so to play another one the host makes a pitch in it (`POST
+pitches`) and moves everyone there. `variant` is the new pitch's mode, null or left out for
+Kubb; it must differ from this pitch's. The new pitch checks each join itself, so nobody
+gets on it by this frame alone; make it without a PIN, or the others are asked for it.
+
+- The host alone, `not-host`; with no match running, `playing`; its own card must have the
+  mode, `variant` with `why: "account"`; not on a house pitch, `house`.
+- The others are sent a frame only when their join said `moves: 1`. Those who can play it,
+  players and observers, get `{ t: "move", m, to, variant }` and open that pitch in that mode.
+  One whose card does not have the mode gets `{ t: "move", m, to: null }`: say that the others
+  went to play something else, and stay. A client that never says `moves` (every app) is sent
+  nothing. It sees the others leave as they always do.
+- The host is answered `{ t: "ok", re: "move", id, moved, stayed }`: how many of the others on
+  the pitch were sent to the new one, and how many were not. Then it goes too. It sends
+  `leave` here first when it does not mean to come back, so the host passes at once.
+- Only who is connected is moved. This pitch and its games stay.
+
 ### leave
 
 `{ "t": "leave" }`: off the pitch for good (the member is forgotten; joining again later
 makes a new member, last in line). Answered `bye`; the others get `left`. Close the
 socket after it. Closing without `leave` keeps the member, marked away.
+
+## 5b. A race of lanes (server 54)
+
+In a race everyone acts at once, each in a lane of their own, and what one lane does never
+waits on another's. Under section 5's rule a throw is refused whenever someone else's
+reached the pitch first. In a race of lanes it never is: **the pitch gives a lane's action
+its place, `seq`, when it arrives, and checks only that lane's own count.** The sender
+learns the `seq` from the `ok`.
+
+On a mode's pitch only (section 4e), and only when the `start` asks for it. The pitch does
+not ask which mode or game it is. On a Kubb pitch every field below is one nobody reads,
+and `end` is an unknown message.
+
+### Turning it on
+
+1. A page says `lanes: 1` in its `join`. The answer's `limits` then has `lanes`, the most
+   lanes a race may have (16). No `limits.lanes`: this pitch does not know the rule.
+2. The host's `start` adds `lanes`: each lane's name (1 to 8 letters and digits) and the
+   member whose it is, or `null` for a computer's.
+   ```json
+   { "t": "start", "n": 3, "lanes": { "A": "<member id>", "B": null } }
+   ```
+   (with the rest of a `start` as in section 5). A malformed `lanes` is `error bad-message`.
+3. The pitch uses it when every member connected, watchers included, and every person seated in the
+   match said `lanes: 1`. Then the `ok`, the relayed `start` and the `match` of every later
+   `joined` and `state` carry `lanes`.
+   **No `lanes` in the `ok`: the race is played by section 5's rule.** So the host waits for
+   the `ok` before its first action; the countdown is longer than that.
+4. Until the race has ended, a join without `lanes: 1` is refused `update`, with `why: "lanes"` and a
+   `message` to show: that page must be reloaded.
+
+### act: a lane's action
+
+```json
+{
+  "t": "act",
+  "id": "<unique>",
+  "n": 3,
+  "lane": "A",
+  "k": 4,
+  "a": {},
+  "c": "web"
+}
+```
+
+- `lane`, `k`: the lane and its action's number, from 1, one more than the lane's last. A
+  resignation is its lane's action too (`a.side` is the lane).
+- No `seq`, `h`, `snap` or `over`; they are not read. Send at once; a few may be on their
+  way together, in order of `k`.
+
+Answered:
+
+- `ok` with `re: "act"`, `id`, `n`, `seq`, `lane`, `k`, `s`, `ts`. An `id` already stored
+  is answered with its place and `dup: true`, as in section 5.
+- The others get `act` with `m, s, ts, id, n, seq, lane, k, a`, and no `h`.
+- `refused` with `id, n, lane, k, why, head`. `head` is `{ n, seq, h, over, k }`, where `k`
+  is each lane's count, `{ "A": 3, "B": 5 }`. `why`, in this order:
+
+| `why`      | What it means                                                            | What to do                                           |
+| ---------- | ------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `no-match` | no match started                                                         | `resync`                                             |
+| `match`    | `n` is not the current match                                             | `resync`                                             |
+| `over`     | the race has ended                                                       | drop it                                              |
+| `seq`      | this match is not a race of lanes                                        | `resync`, and play by section 5                      |
+| `sender`   | the lane is another member's, or a computer's and the sender is not host | drop it                                              |
+| `lane`     | `k` is not the lane's next                                               | a computer's lane: drop it. Your own: see "A resend" |
+| `full`     | the match has 3000 actions, or the race's budget is spent (section 9)    | send again in a second, the same `id` and `k`        |
+
+A person's lane is theirs alone: the host never acts in it, away or not. A computer's is
+the host's of the moment. That is the engine's own rule for a race.
+
+### The end
+
+- **The host's close** (any action that is no lane's) is an `act` exactly as in section 5:
+  `seq` the head's plus one, `h`, `snap`, and `over: true`, which it must have. If a lane's
+  action came first it is refused `seq` (and `sender`, server 59, from a member who has not
+  been the match's host): take what came, and send it again if it is still
+  due. Nothing may follow it, so the pitch takes no lane's action after it.
+- **`end`**, when every lane is done and no close is needed. Any racer whose page holds
+  every action up to `seq` and sees the race over sends it:
+  ```json
+  {
+    "t": "end",
+    "id": "<unique>",
+    "n": 3,
+    "seq": 24,
+    "h": "<hash>",
+    "snap": "<snapshot>"
+  }
+  ```
+  `ok` with `re: "end"`, `id`, `n`, `seq`, `s`, `ts`. The others get
+  `{ "t": "end", "m", "n", "seq", "h", "s", "ts" }` and compare `h` with their own.
+  - A second racer's `end` with the same `seq` and `h` is answered `ok` with `dup: true`.
+    With another `h` it is refused `over`: that page made a different race, so `resync`.
+  - `refused` with `re: "end"`: `seq` when it is not the last action there is (take what came;
+    send again if the race is still over), else `no-match`, `match`, `over` or `sender`.
+
+### What a page holds
+
+- **Its own lane** is never taken back: apply your action at once, and the others' as they come.
+  Lanes commute, so every order gives the same race.
+- **Its own actions' places.** An action of yours has no `seq` until its `ok`, while others'
+  may come with later ones. Keep the last `seq` below which you hold every action, and
+  resume from that. An `s` that jumps is still a lost frame: `resync`.
+- **An action your engine will not take**: skip it, note it in the page's log and play on. Every page skips
+  the same ones. Do not `resync` for it: the pitch would send it again.
+- **A resend** after a dropped connection: join with `n` and `seq` as in section 7. What
+  you missed comes with the `id`, `lane` and `k` of each, your own included. Skip by `id` what
+  you hold. Send your
+  unanswered ones again, the same `id` and `k`, in order of `k`. If your own lane's is
+  refused `lane`, `resync` once: the log says what the pitch has of it.
+
+### joined, state and the log
+
+- `match` has `lanes` and `k` beside `seq`. `h` and `snap` are `null` from the first lane's action
+  until the race ends: the pitch put the actions in order and has no engine to make a
+  snapshot of it. So a page given the whole match (`full: true`) always makes it again from the log.
+- The log's `start` has `lanes`. Its `acts` have `lane` and `k`, and no `h` but the last, once
+  the race has ended.
+
+### What the api gets
+
+No push for a lane's action. At the end, one `act` push for the last action (its `h`, `over: true` and the
+final `snap`) and the `keep`, whose log has no `h` but the last. A race that does not finish
+leaves the api its `start` alone.
+
+### Left for later
+
+- **A lane's own hash**, sent with its action, from the engine. It would hold in any
+  order and catch a page gone wrong at once; today that shows at the end.
+- **Making one's own lane first** when a page is given the whole race, so a player who
+  reloads can throw before the other lanes are made.
 
 ## 6. Pitch to client
 
@@ -1261,6 +1539,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `doc`     | everyone but the writer                     | `v, by, doc, s, ts`                                                                                   |
 | `start`   | everyone but the host                       | `m, v, by, doc, n, h, snap, meta, s, ts`                                                              |
 | `act`     | everyone but the actor                      | `m, s, ts, id, n, seq, a, h, over?`                                                                   |
+| `end`     | everyone but the sender                     | `m, n, seq, h, s, ts` (a race of lanes: section 5b)                                                   |
 | `cast`    | other players; observers thinned            | `m, s, ts, d`                                                                                         |
 | `ok`      | the writer                                  | `re: "set"`: `id, v, s, ts`. `re: "start"`: `id, v, n, s, ts`. `re: "act"`: `id, n, seq, s, ts, dup?` |
 | `no`      | the writer                                  | `re, id, v, by, sid, doc`: the current document                                                       |
@@ -1271,6 +1550,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
 | `house`   | a revision 3 player's join, a busy house    | `go, why` (unstamped; nothing joined: section 4b "Nobody waits")                                      |
 | `pin`     | revision 3 connections, the PIN changed     | `pin, by, ts` (unstamped; section 4c)                                                                 |
+| `move`    | the others that said `moves: 1`             | `m, to, variant` or `m, to: null` (unstamped; section 5 "move")                                       |
 | `emote`   | the others that said `emotes: 1`            | `m, id` (unstamped; section 5 "emote")                                                                |
 
 `card` in `joined` is revision 3's, only when the join carried a card (section 3b).
@@ -1317,7 +1597,8 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); or a revision 2 join that would make a new member on a pitch with a PIN (section 4c); carries `rev`, the revision it needs |
 | `pin`            | a new member's join to a pitch with a PIN: `why` `needed`, `wrong` or `wait` (with `retry`, ms) (section 4c)                                                                                               |
 | `observer`       | an observer tried to act, write or cast                                                                                                                                                                    |
-| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs, or one that changes a game option (section 4d)                                                          |
+| `playing`        | a `move` while a match runs (section 5 "move"); a `start` over a match being played (section 5 "start")                                                                                                    |
+| `not-host`       | `start`, `open`, `kick` or `move` from someone not host; a `set` from someone not host while a match runs, or one that changes a game option (section 4d)                                                  |
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                                       |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                                       |
 | `faded`          | a revision 3 join to a pitch whose record has faded, with `pitch: { name, scene }` (section 4d)                                                                                                            |
@@ -1325,8 +1606,11 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `unknown-emote`  | an `emote` whose id is not in the pitch's catalog (section 5 "emote")                                                                                                                                      |
 | `no-card`        | an `emote` from a member with no card (section 5 "emote")                                                                                                                                                  |
 | `not-owned`      | an `emote` the card's `e` does not own, not one of the free eight (section 5 "emote")                                                                                                                      |
-| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                                           |
+| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` or `move` there (section 4b); only while `HOUSE_PITCHES` is on                                 |
 | `elsewhere`      | the account is in use on another device (server 42, section 5 "release"): a player is then closed (4003), and a player's join with a card from before the move is refused                                  |
+| `options`        | a `start` with a mode's option its host has not said it knows (section 4e), with `options`, their names                                                                                                    |
+| `away`           | a race's `start` while someone in it is not connected (section 4e), with `away`, their member ids                                                                                                          |
+| `variant`        | a join that names a mode, at a mode's pitch it may not join, with `why` and `variant` (section 4e)                                                                                                         |
 
 ## 6a. Names
 
@@ -1518,6 +1802,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | resume by actions                        | 64 behind at most                                                                                         |
 | actions a match                          | 3000                                                                                                      |
 | actions a pitch                          | 120 a minute, a burst of 240 (option)                                                                     |
+| lanes' actions a pitch (server 54)       | 360 a minute, a burst of 480, apart from the 120 above (section 5b)                                       |
 | matches a pitch                          | 30 an hour, a burst of 10 (option)                                                                        |
 | `record` asks a pitch                    | 30 an hour, a burst of 5 (server 32, section 5)                                                           |
 | pushes a pitch makes                     | 10 000 `start` and `act` pushes and 256 MiB of them a day (a match's end always goes; "Pushes")           |
@@ -1530,6 +1815,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new)          |
 | open listing seats                       | 1 to 12                                                                                                   |
 | host grace                               | 15 s                                                                                                      |
+| a connection that says `pings`           | closed after twice that and 5 s with nothing from it, while another member is connected (section 4)       |
 | open listing refresh                     | every 5 minutes while listed                                                                              |
 | a pitch nobody is on                     | wiped 30 days after its last change (section 4a); a house pitch never (section 4b)                        |
 | a Quick Pitch nobody is on               | wiped 24 hours after its last change (`quickIdleMs`, section 4d)                                          |
@@ -1569,7 +1855,8 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   build the pitch from storage (in the constructor, inside `blockConcurrencyWhile`).
   `stored` is the records below as persisted (`pitch`, `doc`, `members`, `match`,
   `head`, `acts`, `outbox`, `tally`, `emotes`; all absent for a new code); `conns` is
-  `ctx.getWebSockets()` as `{ conn, member, role, rev, emotes }` from each socket's attachment
+  `ctx.getWebSockets()` as `{ conn, member, role, rev, emotes, pings, heard }` from each socket's attachment
+  (`heard`: `getWebSocketAutoResponseTimestamp`, or when it was accepted)
   (a member's socket whose `rev` is not 2 is told `update` and closed, section 3a);
   `alarm` is `await ctx.storage.getAlarm()` (null for none). The saved `alarmAt` can be
   ahead of the real alarm when the object died between a persist and its alarm effect,
@@ -1609,19 +1896,19 @@ the one executor: `effectRunner(ports)` takes a function for every kind in
 `EFFECT_KINDS` (the table below) and refuses a set that misses one, and the Durable
 Object, `tools/pitch-dev.mjs` and the tests' harness each run their effects through it.
 
-| `kind`        | Fields                                                                    | The object does                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `send`        | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                  |
-| `close`       | `conn, code, reason`                                                      | close that socket                                                                                                                               |
-| `attach`      | `conn, member, role, rev?, emotes?`                                       | `serializeAttachment` of the five (`member: null` after a leave; `rev`, 2 or 3, and `emotes: true` after a join; all back in `conns` on waking) |
-| `persist`     | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below); also `emotes` and `tally` (server 36)                                                                                  |
-| `push`        | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
-| `listing`     | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
-| `lobby`       | `people, accounts?, who?`                                                 | a player came to the lobby: a signed `lobby` push to the api, at most one a `WATCH_GAP_MS` ("Watch a pitch"); only with `watchPush` on          |
-| `alarm`       | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
-| `read-record` | none                                                                      | a player asked for the pitch's record (a `record` frame): read it from the api now                                                              |
-| `wipe`        | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
-| `note`        | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`, `own-away`); nothing else changes                                                          |
+| `kind`        | Fields                                                                    | The object does                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `send`        | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                 |
+| `close`       | `conn, code, reason`                                                      | close that socket                                                                                                                              |
+| `attach`      | `conn, member, role, rev?, emotes?, pings?`                               | `serializeAttachment` of the six (`member: null` after a leave; `rev`, 2 or 3, and `emotes: true` after a join; all back in `conns` on waking) |
+| `persist`     | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below); also `emotes` and `tally` (server 36)                                                                                 |
+| `push`        | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                  |
+| `listing`     | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                        |
+| `lobby`       | `people, accounts?, who?`                                                 | a player came to the lobby: a signed `lobby` push to the api, at most one a `WATCH_GAP_MS` ("Watch a pitch"); only with `watchPush` on         |
+| `alarm`       | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                             |
+| `read-record` | none                                                                      | a player asked for the pitch's record (a `record` frame): read it from the api now                                                             |
+| `wipe`        | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                          |
+| `note`        | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`, `own-away`); nothing else changes                                                         |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing`, `lobby` and `alarm` always come last.
@@ -1639,9 +1926,9 @@ is `[id, key]` of members who left or gave up their place.
 | `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces, record, recordAt }`                            | every change                                         |
 | `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                                                                     | each lobby write, and the pitch's own (section 4a)   |
 | `members`   | `[{ id, joined, since, role, me, on, key, addr?, card? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name; `card`: `{ acct, name, king, country, exp }`, section 3b) | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts, accounts? }` (`snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b)                                                                 | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                                                                                                               | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                                                                            | each action                                          |
+| `match`     | `{ n, meta, h0, at, snap0, hosts, accounts? }` (`snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b; `lanes?`: a race of lanes, section 5b)                          | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over, turn? }` (`turn`: whose turn a mode's match waits on, `{ side, seq, at, told }`)                                                                                | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append; a lane's has `lane`, `k` and no `h`, and the race's last is written again at `end` (section 5b)                           | each action                                          |
 | `clearActs` | `true`: drop every stored action and kept emote before appending                                                                                                                          | each start                                           |
 | `emotes`    | a list of `{ n, i, s, d, by, seat?, id, acct }` to append (`i`: its place in the match's emotes, section 5 "emote")                                                                       | each emote kept with a match                         |
 | `tally`     | `{ at, last, counts }` or null (`at`: its first count's time, null when empty; `last`: the time in the last `tally:<time>` key)                                                           | each change to the tally                             |
@@ -1650,13 +1937,17 @@ is `[id, key]` of members who left or gave up their place.
 
 ### Pushes
 
-| `topic` | `body`                                                                                                                                                       | When                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts?, apps?, watching? }`                                                                                   | each start                           |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                                                      | each stored action                   |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally?, apps?, watching?, watchers? }` | the action with `over`               |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                                                      | the pitch is made                    |
-| `tally` | `{ pitch, tally }`                                                                                                                                           | the tally is due (section 5 "emote") |
+| `topic` | `body`                                                                                                                                                       | When                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts?, apps?, watching? }`                                                                                   | each start                                                           |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                                                      | each stored action                                                   |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally?, apps?, watching?, watchers? }` | the action with `over`                                               |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                                                      | the pitch is made                                                    |
+| `tally` | `{ pitch, tally }`                                                                                                                                           | the tally is due (section 5 "emote")                                 |
+| `turn`  | `{ pitch, n, seq, head, side, accounts }` (`seq`: the action the turn came with; `head`: the last there is)                                                  | a mode's match waits on a player who is away (server 52, section 4e) |
+
+Every `body` of a game mode's pitch also has `variant` (server 50, section 4e). It is
+absent for Kubb.
 
 A `keep`'s `emotes` and `tally` (server 36, section 5 "emote") are the emotes kept with
 the match, `[{ s, d, by, seat?, id, acct }]` in the order they came, and the tally of
