@@ -134,7 +134,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
-                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx(msg),17,skin.plateText)}
+                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
             if(!wide) MapView(map,false,s.scene)
         }

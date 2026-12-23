@@ -73,7 +73,7 @@ fun EndCard(g:Game) {
                         horizontalArrangement=Arrangement.spacedBy((-12).dp)) {
                         for (face in faces) Art(face,Modifier.size(48.dp).border(3.dp,Gold,CircleShape),name(winner))
                     }
-                    Text(endSentence(need,tx,::name),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp)
+                    Text(endSentence(need,tx,me,::name),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp)
                 }
                 if (g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview")))) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),

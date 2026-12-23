@@ -14,7 +14,7 @@ class PhrasesTest {
     private val sv=Phrases("sv")
 
     @Test fun everyLiteralLookupOnBothPlatformsHasTranslations() {
-        val literal=Regex("""\b(?:tx|invoke)\("([^"]+)"""")
+        val literal=Regex("""\b(?:tx|invoke)\("([^"]+)"(?=[,)])""")
         val source=File("../ui/src")
         val keys=source.walkTopDown().filter { it.extension=="kt" && it.name !in listOf("WebPhrases.kt","NativePhrases.kt") }
             .flatMap { literal.findAll(it.readText()).map { m->m.groupValues[1] } }.toSet()
@@ -37,6 +37,9 @@ class PhrasesTest {
         assertEquals("INSTÄLLNINGAR",sv("SETTINGS"))
         assertEquals("KRAFT PASST",de("POWER ON"))
         assertEquals("VIND 4 M/S",sv.wind("WIND 4 M/S"))
+        assertEquals("2 GEFALLEN",de.verdict("2 DOWN"))
+        assertEquals("3 UTE: KASTA IGEN",sv.verdict("3 OUT: THROW AGAIN"))
+        assertEquals("2 STRAFKUBBS",de.verdict("2 PUNISHMENT KUBBS"))
         assertEquals("17 MS ZU SPÄT",de.timing("17 MS LATE"))
         assertEquals("2,50",sv.decimal(2.5,2))
         assertEquals("1 Chip",de.balance(1))
@@ -62,8 +65,10 @@ class PhrasesTest {
             "standing" to obj("A" to 1),"how" to "Settings toppled the king")
         val name={ side:String -> if(side=="A") "Settings" else "{1}" }
         assertEquals("Settings toppled the king on turn 4. {1} had 1 kubb left.",endSentence(end,name=name))
-        assertEquals("Settings hat den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,name))
+        assertEquals("Settings hat den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,name=name))
+        assertEquals("Du hast den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,"A",name))
+        assertEquals("Settings hat den König in Zug 4 umgeworfen. Du hattest noch 1 Kubb.",endSentence(end,de,"B",name))
         end.put("how","B resigned")
-        assertEquals("{1} gav upp i omgång 4.",endSentence(end,sv,name))
+        assertEquals("{1} gav upp i omgång 4.",endSentence(end,sv,name=name))
     }
 }

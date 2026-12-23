@@ -248,7 +248,11 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val won=n.child("winner").str("winner")==(g.pitch?.playingSide ?: "A")
     CenterCard {
         Heading(if(won)tx("You won!") else tx("Game over"))
-        Copy(endSentence(n,tx){val pitch=g.pitch;if(pitch!=null)shownSide(n.child("teams").str(it,tx("Team {0}",it)),pitch.computerLevel,tx) else if(it=="A")tx("You") else tx.bot(g.backyard.b.first())})
+        val pitch=g.pitch
+        Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+            if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
+            else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
+        })
         if(g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
         if(g.newBadges.isNotEmpty())Line {
