@@ -18,7 +18,7 @@ import com.throwingwood.renderer.stamp
     val tx=LocalPhrases.current
     var code by remember { mutableStateOf("") }
     Heading(tx("Play a friend"))
-    Copy(tx("Local Quick Pitch · ")+(if(g.signed)tx("signed in") else tx("guest")))
+    Copy(tx(LobbyWords.QUICK)+" · "+(if(g.signed)tx("signed in") else tx("guest")))
     Act(if(g.busy)tx("Connecting…") else tx("Make a pitch"),color=Gold,enabled=!g.busy){g.make()}
     Label(tx("Join by code"))
     Strong(code.uppercase().ifEmpty { tx("Enter a pitch code") })

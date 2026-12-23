@@ -96,6 +96,24 @@ suspend fun Game.disablePush() {
         }
     }
 }
+/** The language chosen in the app, where a push that starts no game can read it. Null: the device's. */
+private fun Context.alertSettings()=getSharedPreferences("alerts",Context.MODE_PRIVATE)
+fun Context.alertWords()=Phrases(alertSettings().getString("language",null)
+    ?: LanguagePreference.resolve(resources.configuration.locales.toLanguageTags().split(',')))
+/** Made again under its own id, a channel only takes the new name: the player's settings for it stay. */
+fun Context.nameChannel() {
+    getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(CHANNEL,alertWords()("Pitches you follow"),NotificationManager.IMPORTANCE_DEFAULT))
+}
+/** Follows the app's language for as long as the game runs. Nothing changes while a signed-in
+ *  player's account, which holds their choice, is still to be read. */
+internal suspend fun Game.keepAlertLanguage() {
+    snapshotFlow { Triple(api.signedIn && !signed,language.choice,language.effective) }.collect { (waiting,choice,_) ->
+        if(waiting)return@collect
+        context.alertSettings().edit().putString("language",choice).apply()
+        if(context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)!=null)context.nameChannel()
+    }
+}
 class PitchNotifications:FirebaseMessagingService() {
     override fun onNewToken(token:String) {
         if(AndroidBuild.DEBUG || localDevice())return
@@ -114,9 +132,8 @@ class PitchNotifications:FirebaseMessagingService() {
     override fun onMessageReceived(message:RemoteMessage) {
         val id=message.data["pitch"] ?: return
         if(AndroidBuild.DEBUG || localDevice() || !Transport.validCode(id) || !allowed() || Vault(this).read("push")==null)return
-        val tx=Phrases(LanguagePreference.resolve(resources.configuration.locales.toLanguageTags().split(',')))
         val manager=getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,tx("Pitches you follow"),NotificationManager.IMPORTANCE_DEFAULT))
+        nameChannel()
         // the pitch's lobby, as a player (counted as push_opened when it opens)
         val intent=Intent().setClassName(this,"com.throwingwood.app.MainActivity").setData(Uri.parse(PitchSocial.pushLink(id)))
         val pending=PendingIntent.getActivity(this,id.hashCode(),intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

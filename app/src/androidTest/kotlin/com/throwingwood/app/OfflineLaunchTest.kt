@@ -34,6 +34,7 @@ class OfflineLaunchTest {
     @Test fun theAccountComesBackWithTheSignal() = runBlocking(Dispatchers.Main) {
         val vault=Vault(app)
         val before=vault.read("account")
+        val owner=vault.read("owner")
         val settings=File(File(app.noBackupFilesDir,"art").apply { mkdirs() },"versions.json".encodeToByteArray().sha())
         val kept=settings.takeIf { it.exists() }?.readBytes()
         val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
@@ -51,14 +52,93 @@ class OfflineLaunchTest {
             g.findAccount()
             withTimeout(20000) { while(!g.signed) delay(50) }
             assertEquals("Giddy Ginkgo",g.name)
+            assertEquals("kept for the next launch","test-account",vault.read("owner"))
         } finally {
             game?.close()
             scope.cancel()
             server?.close()
-            vault.put("account",before)
+            vault.put("account",before);vault.put("owner",owner)
             // the vault writes in the background, and the test's process ends right after this
             app.getSharedPreferences("vault",0).edit().commit()
             if(kept!=null) settings.writeBytes(kept) else settings.delete()
+        }
+    }
+
+    /** The next launch, with no signal at all: the games of the player who is signed in. */
+    @Test fun withNoSignalTheGamesAreStillTheirs() = runBlocking(Dispatchers.Main) {
+        val vault=Vault(app)
+        val before=listOf("account","owner").associateWith(vault::read)
+        val files=app.noBackupFilesDir
+        val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
+        val taught=com.throwingwood.pitch.Checkpoints(files,"hand-taught")
+        val old=files.listFiles().orEmpty().map { it.name }.toSet()
+        var game:Game?=null
+        suspend fun until(what:String,done:()->Boolean) {
+            withTimeoutOrNull(20000) { while(!done()) { game!!.session.tick(.05);delay(10) };true }
+                ?: fail("$what: ${game!!.page} ${game!!.session.kind} ${game!!.error}")
+        }
+        suspend fun launch()=Game(app,scope).also { game=it;withTimeout(20000) { while(!it.loaded) delay(50) } }
+        try {
+            vault.put("account","tw_session=test");vault.put("owner","offline-test")
+            taught.save(com.throwingwood.engine.obj("handTaught" to true))
+            val g=launch()
+            assertFalse(g.signed)
+            assertEquals("offline-test",g.accountId)
+            g.play(false)
+            until("a match opens") { !g.busy && g.page==Page.BOARD }
+            assertEquals("offline-test",g.session.track.getString("owner"))
+            assertTrue(g.saveExists)
+            g.close()
+            val again=launch()
+            assertTrue("Resume is offered",again.saveExists)
+            val at=g.session.track.getString("hash")
+            again.play()
+            until("the match resumes") { again.page==Page.BOARD }
+            assertEquals(at,again.session.track.getString("hash"))
+            // finished here, the result waits for this account and goes when it is heard
+            val over=org.json.JSONObject(again.session.track.toString()).put("done",true)
+            again.session.save!!(over)
+            assertEquals("offline-test",ResultQueue(files,"result-").read(over.getString("uuid"))!!.getString("owner"))
+            again.close()
+            vault.put("account",null)
+            val guest=launch()
+            assertEquals("signed out: not another player's games","",guest.accountId)
+        } finally {
+            game?.close()
+            scope.cancel()
+            before.forEach { (k,v)-> vault.put(k,v) }
+            app.getSharedPreferences("vault",0).edit().commit()
+            files.listFiles().orEmpty().filter { it.isFile && it.name !in old }.forEach { it.delete() }
+        }
+    }
+
+    @Test fun theAlertChannelIsNamedInTheAppsLanguage() = runBlocking(Dispatchers.Main) {
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        val vault=Vault(app)
+        val before=vault.read("account")
+        val kept=app.getSharedPreferences("alerts",0).getString("language",null)
+        val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
+        var game:Game?=null
+        fun name()=manager.getNotificationChannel("pitch")?.name?.toString()
+        try {
+            vault.put("account",null)
+            app.nameChannel()
+            val g=Game(app,scope).also { game=it }
+            withTimeout(20000) { while(!g.loaded) delay(50) }
+            val guest=g.language.guest
+            for(tag in listOf("sv","es","de","en")) {
+                g.language.choose(tag) {}
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                withTimeout(10000) { while(name()!=Phrases(tag)("Pitches you follow") || g.language.saving) delay(20) }
+                assertEquals("a push that starts no game says it too",tag,app.alertWords().language)
+            }
+            g.language.choose(guest) {}
+        } finally {
+            game?.close()
+            scope.cancel()
+            vault.put("account",before)
+            app.getSharedPreferences("alerts",0).edit().putString("language",kept).commit()
+            app.nameChannel()
         }
     }
 }

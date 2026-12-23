@@ -86,7 +86,7 @@ class SteamPairTest {
         assertEquals("2".repeat(32),finish.str("ticket"))
         assertEquals("3".repeat(32),post("steam").str("ticket"))
         assertEquals(3,closed)
-        assertEquals(mapOf<String,String?>("account" to "tw_session=ok"),store.values)
+        assertEquals(mapOf<String,String?>("account" to "tw_session=ok","owner" to "original"),store.values)
     }
 
     @Test fun wrongPlayerCannotInstallACookieOrRevealAProfile()=local { api,account ->

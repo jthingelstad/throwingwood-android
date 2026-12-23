@@ -115,7 +115,8 @@ class Game(val context: Application,scope:CoroutineScope):
     var giftBalance by mutableStateOf<Int?>(null)
     private var newsAsked=false
     override val signed get() = account.has("id")
-    override val accountId get() = account.str("id")
+    /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
+    override val accountId get() = account.str("id").ifEmpty { api.owner }
     override fun modeAccess(mode:KubbMode)=friends && localGames?.public?.disabled(mode)==false && mode.enabled(account)
     val card get() = account.child("card")
     override val name get() = card.str("name",guest)
@@ -192,6 +193,7 @@ class Game(val context: Application,scope:CoroutineScope):
             backyard=if(localGames!=null && !saved.has("level"))config.backyard.copy(level="easy") else config.backyard
             session.reduced=reduced
             loaded=true
+            launch { keepAlertLanguage() }
             persist()
             refreshLists()
             for (path in listOf("versions.json","look.json","names-words.json")) {

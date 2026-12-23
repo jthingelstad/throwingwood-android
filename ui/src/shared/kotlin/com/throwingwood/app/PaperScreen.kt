@@ -137,7 +137,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     // from the menu, where focus and confirm select a button.
                     if(s.lesson && !s.busy) Act(messages()("timedHand.skip"),"skip-lesson") {
                         g.back()
-                        g.runTask { g.localGames?.finishLesson(g) }
+                        g.runTask { g.localGames?.finishLesson(g,skip=true) }
                     }
                     MenuFoot(g)
                     if(!compact)Version(g)
