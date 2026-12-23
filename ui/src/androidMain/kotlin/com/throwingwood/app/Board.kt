@@ -160,7 +160,7 @@ import kotlin.math.*
                 }
             } }
         }
-        if(throwNow || s.isCpu && !s.busy && s.engine.minor!=Supported.DEVELOPMENT) {
+        if(throwNow || s.isCpu && !s.busy && s.engine.minor!=Supported.NEWEST) {
             val watching=!throwNow
             val distance=tx("{0} M",max(1,s.state.child("aim").child("plan").num("dist").roundToInt()))
             if(throwNow && s.usesHand) {

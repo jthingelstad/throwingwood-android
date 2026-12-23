@@ -130,7 +130,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             Row(Modifier.align(Alignment.BottomStart).padding(14.dp),gap) {
                 Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
                     mod=Modifier.width(175.dp)){s.skip()}
-                if(s.isCpu && s.engine.minor==Supported.DEVELOPMENT)Speed(g)
+                if(s.isCpu && s.engine.minor==Supported.NEWEST)Speed(g)
             }
         } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {

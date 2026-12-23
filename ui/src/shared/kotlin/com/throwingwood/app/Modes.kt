@@ -13,7 +13,7 @@ internal val Session.gameMode get()=KubbMode.of(variant.str("id"),variant.str("g
 internal val Session.power get()=gameMode==KubbMode.POWER
 internal fun Game.again() {
     val mode=session.gameMode
-    if(mode==KubbMode.KUBB)play(false) else startLocal(LocalGames.Target.valueOf(mode.name))
+    if(mode==KubbMode.KUBB)play(false) else startMode(mode)
 }
 private fun Phrases.title(mode:KubbMode)=when(mode) {
     KubbMode.POWER -> "Power Kubb · "+this("Beta")
@@ -128,7 +128,7 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
     val mode=stage.selection
     val saved=stage.saved(mode)
     Act(tx(if(saved)"Resume" else "Play"),"${mode.id}-play",color=Gold,enabled=saved || g.mayStart(mode)){
-        g.startLocal(LocalGames.Target.valueOf(mode.name),saved)
+        g.startMode(mode,saved)
     }
 }
 

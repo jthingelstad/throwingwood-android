@@ -38,8 +38,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     var modeAccess:()->Boolean={false}
     private var startedFor=-1
     private var retriedCard=false
-    private val offered get()=if(modePitch) listOf(Supported.DEVELOPMENT) else engines.carries
-    private val compatible get()=Supported.DEVELOPMENT in engines.carries
+    private val offered get()=if(modePitch) listOf(Supported.NEWEST) else engines.carries
+    private val compatible get()=Supported.NEWEST in engines.carries
     val live get()=connected && !rebuilding && !resyncing && sent==null
     /** A pitch for a build that carries one engine (the tests' stand-in). */
     constructor(api: Transport, engine: Lua, scope: CoroutineScope, code: String, observer: Boolean, name: String,
@@ -441,7 +441,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val mm=nextEngine ?: return say(EngineWords.NO_SHARED_ENGINE)
         if(modePitch) {
             if(!modeAccess())return say(ModePitch.ACCESS)
-            if(mm!=Supported.DEVELOPMENT || !mode.validDoc(doc))return say(ModePitch.UPDATE)
+            if(mm!=Supported.NEWEST || !mode.validDoc(doc))return say(ModePitch.UPDATE)
             if(listOf("A","B").any {ModePitch.seats(doc,it).isBlank()})return
         }
         val lua=engines.lua(mm)
@@ -605,7 +605,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun rebuild() {
         // the match's own engine; one this build does not carry is shown, never played
         val mm=EngineCatalog.majorMinor(match.str("engine").ifEmpty { start.child("meta").str("engine") })
-        if(modePitch && mm!=Supported.DEVELOPMENT)return stop(ModePitch.UPDATE)
+        if(modePitch && mm!=Supported.NEWEST)return stop(ModePitch.UPDATE)
         if (mm==null || mm !in engines.carries) {
             matchEngine=null; oldAt=n; rebuilding=false; held=false; sent=null
             status=EngineWords.OLD_MATCH

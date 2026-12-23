@@ -83,7 +83,7 @@ class BaseballPitchTest {
         server.enqueue(MockResponse().setResponseCode(403))
         try {
             runBlocking(Dispatchers.Main) {
-                Game(dir,endpoints,carried=developmentCatalog("test",::engineResources)).use {g->
+                Game(dir,endpoints,carried=EngineCatalog()).use {g->
                     val result=assertIs<SharedLink.Replay>(g.stagedLink(code,requiresBaseball=false))
                     assertEquals("solo",result.data.str("start"))
                     assertEquals("/api/pitch/$code?variant=any",server.takeRequest().path)
@@ -161,7 +161,7 @@ class BaseballPitchTest {
                 @Synchronized override fun read(key:String)=values[key]
                 @Synchronized override fun put(key:String,value:String?){values[key]=value}
             }
-            return Game(dir.resolve(id),endpoints,carried=developmentCatalog("test",::engineResources),
+            return Game(dir.resolve(id),endpoints,carried=EngineCatalog(),
                 localCredentials=credentials).apply {
                 setAccount(obj("id" to id,"modes" to JSONArray(listOf("baseball"))))
             }

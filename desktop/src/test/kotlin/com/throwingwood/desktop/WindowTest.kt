@@ -260,6 +260,7 @@ class WindowTest {
     private fun review(width:Int,height:Int) = SwingUtilities.invokeAndWait {
         val dir=Files.createTempDirectory("backyard-test").toFile()
         val out=File("build/review/${width}x$height").apply { mkdirs() }
+        com.throwingwood.pitch.Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
         try {
             Game(dir).use { g ->
                 val scene=ImageComposeScene(width,height,Density(1f)) { DesktopUI(g) }

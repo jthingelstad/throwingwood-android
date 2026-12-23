@@ -72,6 +72,7 @@ trust.people = people
 --   a person's throw, or who throws next: a person of the throwing side, or a host
 --   a raise or a punishment kubb: a person of the defending side, or a host
 --   a baton to go (open, committed or revealed): a person of that side, or a host
+--   a baton to go taken back or given up (4.0.15): a person of that side (never a stand-in)
 --   a resignation: a person of the side resigning (never a stand-in)
 --   the computer's throw: a host
 -- and a member who plays neither side and is no host (an observer, a stranger) sends
@@ -81,6 +82,8 @@ function trust.sender(s, a, from, ctx)
 	if type(from) ~= "string" or from == "" then return "no sender" end
 	if type(a) ~= "table" then return "not an action" end
 	if s.kind ~= "match" then return "not a match" end
+	-- (4.0.3) a race answers for its lanes (docs/notes/races.md)
+	if s.raceSender then return s:raceSender(a, from, ctx, hostSet(ctx)) end
 	local t = a.type
 	local hosts = hostSet(ctx)
 	local mine = {}
@@ -104,6 +107,16 @@ function trust.sender(s, a, from, ctx)
 		if mine[need.side] or hosts[from] then return nil end
 		return "a throw for the other side"
 	end
+	if t == "variant" then
+		-- (4.0.0) a game mode's own action: the side whose throw or choice it is
+		if need.kind ~= "throw" and need.kind ~= "variant" then return "no action of the mode's now" end
+		if need.cpu then
+			if hosts[from] then return nil end
+			return "the computer's action is the host's", "cpu"
+		end
+		if mine[need.side] or hosts[from] then return nil end
+		return "an action for the other side"
+	end
 	if t == "raise" or t == "punish" then
 		if need.kind ~= t then return "no " .. (t == "raise" and "raise" or "punishment kubb") .. " now" end
 		if mine[need.side] or hosts[from] then return nil end
@@ -115,6 +128,13 @@ function trust.sender(s, a, from, ctx)
 		if side ~= "A" and side ~= "B" or s:togoCpu(side) then return nil end -- the engine refuses these
 		if mine[side] or hosts[from] then return nil end
 		return "a baton to go for the other side"
+	end
+	if t == "togoRetract" or t == "togoForfeit" then
+		-- (4.0.15) a side's own throw taken back or given up: its people's alone, never a stand-in's
+		if need.kind ~= "togo" then return "no throw to go now" end
+		if a.side ~= "A" and a.side ~= "B" then return nil end -- the engine refuses it
+		if not mine[a.side] then return "a baton to go for the other side" end
+		return nil
 	end
 	return nil -- an action the engine does not know: it refuses it
 end
@@ -148,15 +168,19 @@ function trust.apply(s, a, o)
 		-- the computer's throw from a member who is not the host (the host changed while
 		-- it was on its way): taken when it is exactly the engine's own, which anyone may
 		-- relay
-		local r = check.throw(s, a)
+		local r = s.raceCheck and s:raceCheck(a) or (a.type == "variant" and check.variant(s, a) or check.throw(s, a))
 		if r.ok then why, checked = nil, true end
 	end
 	if why then return refuse(s, "sender", why) end
 	if o.check and not checked then
 		local t = a.type
 		local r
-		if t == "throw" then
+		if s.raceCheck then
+			r = s:raceCheck(a)
+		elseif t == "throw" then
 			r = check.throw(s, a)
+		elseif t == "variant" then
+			r = check.variant(s, a)
 		elseif t == "togo" and s.phase == "togo" then
 			r = check.togo(s, a)
 		elseif t == "togoReveal" and s.phase == "togo" then
@@ -228,7 +252,7 @@ function trust.rebuild(d)
 			end
 			out.applied = i
 			if e.h ~= nil and out.differsAt == nil and s:hash() ~= e.h then out.differsAt = i - 1 end
-			if s.kind == "match" and s.m.game.turn > trust.MAX_TURNS and i < #d.log then
+			if s.kind == "match" and s.m and s.m.game.turn > trust.MAX_TURNS and i < #d.log then
 				out.refusedAt, out.why = i, "past the longest match a rebuild plays"
 				break
 			end

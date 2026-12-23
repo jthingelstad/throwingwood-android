@@ -91,7 +91,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
             else -> modeOptions(game.engine,mode,game.name,game.backyard.level,bot,innings)
         }
         if(resume) {
-            require(EngineCatalog.majorMinor(options.str("engine"))==Supported.DEVELOPMENT)
+            require(EngineCatalog.majorMinor(options.str("engine"))==Supported.NEWEST)
             require(options.str("variant")==mode.variant.orEmpty() && options.str("game")==mode.game.orEmpty())
             require(options.optInt("variantRev",mode.revision)==mode.revision)
             require(mode!=KubbMode.MANY || options.optInt("rules")==3)
@@ -159,7 +159,8 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
             "B" to side(bot,obj("name" to bot,"level" to rank))))
 }
 
-fun Game.startBaseball(resume:Boolean=false)=startLocal(LocalGames.Target.BASEBALL,resume)
+fun Game.startMode(mode:KubbMode,resume:Boolean=false)=startLocal(LocalGames.Target.valueOf(mode.name),resume)
+fun Game.startBaseball(resume:Boolean=false)=startMode(KubbMode.BASEBALL,resume)
 
 internal val Session.baseball get()=need.child("variant").str("id")=="baseball"
 
@@ -167,9 +168,9 @@ internal fun Game.startLocal(which:LocalGames.Target,resume:Boolean=false,scene:
                             teach:Boolean=false) {
     val stage=checkNotNull(localGames)
     home()
-    runTask {
+    openLocal {
         stage.start(this,which,resume,scene,teach)
-        if(error.isNotBlank())return@runTask
+        if(error.isNotBlank())return@openLocal
         page=if(session.kind=="over")Page.END else Page.BOARD
     }
 }

@@ -49,6 +49,7 @@ class PlayTest {
 
     @Test fun threeTapsOnEverySceneAndBotTurn() {
         val dir=Files.createTempDirectory("backyard").toFile()
+        com.throwingwood.pitch.Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
         try {
             Game(dir).use { g ->
                 val s=g.session
@@ -57,14 +58,15 @@ class PlayTest {
                 fun swing(button:Control) {
                     assertTrue(s.ready,s.kind)
                     val dial=s.state.child("dial")
-                    val power=(dial.num("powerHi")+dial.num("powerLo"))/2
-                    val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
-                    val set=10+power/90+g.correction
+                    val timing=dial.getJSONObject("timing")
+                    val power=timing.num("back")
+                    val stop=timing.num("stop")
+                    val set=10+power/timing.num("descent")+g.correction
                     tap(button,10.0)
                     tap(button,set)
-                    tap(button,set+(power+stop)/400+g.correction)
-                    assertEquals(power,s.stroke.armed,1e-6)
-                    assertEquals(stop,s.stroke.stopAngle,1e-6)
+                    assertEquals(power,s.stroke.hand.back,1e-6)
+                    tap(button,set+(power+stop)/timing.num("sweep"))
+                    assertTrue(s.busy)
                     repeat(500) { if(s.busy)s.tick(.08) }
                     assertFalse(s.busy)
                     assertTrue(g.error.isEmpty(),g.error)

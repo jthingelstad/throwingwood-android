@@ -54,7 +54,7 @@ private class MixedPitch:AutoCloseable {
             @Synchronized override fun put(key:String,value:String?) {values[key]=value}
         }
         Checkpoints(folder,"preferences").save(Preferences(Backyard(level="easy"),c.getString("name")).json())
-        game=Game(folder,endpoints,carried=developmentCatalog("desktop test",::engineResources),localCredentials=vault)
+        game=Game(folder,endpoints,carried=EngineCatalog(),localCredentials=vault)
         g.language.deviceChanged(listOf(c.str("locale","en")))
         g.setAccount(g.api.send("account").getJSONObject("account"))
         val watch=action=="watch"
@@ -101,7 +101,7 @@ private class MixedPitch:AutoCloseable {
             .put("turn",need.str("side")).put("phase",phase).put("kind",s.kind).put("mayAct",canAct())
             .put("inning",v.optInt("inning")).put("innings",v.optInt("innings")).put("half",v.str("half"))
             .put("runsA",lines.child("A").optInt("R")).put("runsB",lines.child("B").optInt("R"))
-            .put("winner",s.winner).put("projectile",need.child("setup").str("projectile"))
+            .put("winner",s.winner).put("hand",s.usesHand).put("projectile",need.child("setup").str("projectile"))
     }
 
     suspend fun command(c:JSONObject):JSONObject {
@@ -116,7 +116,12 @@ private class MixedPitch:AutoCloseable {
             "throw" -> {
                 check(canAct() && s.ready){"not ready for a throw"}
                 val dial=s.state.child("dial")
-                val t=dial.child("timing")
+                // Negotiate before sampling: a 3.x peer plays against the carried
+                // 3.x dial and the exact same touch-sample fallback as the UI.
+                val t=if(s.engine.minor=="4.1")dial.getJSONObject("timing") else {
+                    check(!s.usesHand && s.engine.minor in Supported.older)
+                    obj()
+                }
                 val back=t.num("back",(dial.num("powerHi")+dial.num("powerLo"))/2)
                 val aim=t.num("stop",(dial.num("releaseHi")+dial.num("releaseLo"))/2)
                 val sweep=t.num("sweep",if(s.stroke.level=="easy")240.0 else 400.0)

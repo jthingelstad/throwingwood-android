@@ -24,6 +24,8 @@
 --   checkThrows = true  each person's throw is held to what the dial could give
 --                       (session/check); one that is not marks `outOfBounds`, with
 --                       `outOfBoundsAt` and `outOfBoundsWhy`
+--   oneDevice = true    (4.0.14) one device played every seat and kept the log, so a race's
+--                       throws are held to what that device knew (docs/notes/races.md)
 --   document = true     build the pitch document as it goes (r:document; or { ids, host });
 --                       also keeps the hash after each action (r.hashes)
 --   names = "check"     refuse a replay whose names session/namecheck does not allow
@@ -99,6 +101,7 @@ function replay.new(d, forwardOnly)
 	r.forwardOnly = forwardOnly == true
 	r.marks = {}
 	r.checkCpu, r.checkThrows = d.checkCpu == true, d.checkThrows == true
+	r.oneDevice = d.oneDevice == true
 	r.keepDoc = d.document == true or type(d.document) == "table"
 	r.forged, r.outOfBounds = false, false
 	r.cpuChecked, r.throwsChecked = 0, 0
@@ -123,6 +126,8 @@ function replay.new(d, forwardOnly)
 end
 
 function Replay:turn()
+	-- (4.0.3) a race has no turns: its marks are its throws (docs/notes/races.md)
+	if not self.s.m then return self.thrown end
 	return self.s.m.game.turn
 end
 
@@ -159,8 +164,22 @@ function Replay:checkAction(a, at)
 		end
 		return
 	end
-	if a.type ~= "throw" or s.kind ~= "match" or s.phase ~= "throw" or not s.setup then return end
-	if session.cpuThrow(s, s.setup) then
+	-- (4.0.3) a race checks its own lanes' actions (docs/notes/races.md)
+	if s.raceCheck then
+		if not (self.checkCpu or self.checkThrows) then return end
+		local r = s:raceCheck(a, true, self.oneDevice) -- (4.0.8) the end's check
+		if r.computer then self.cpuChecked = self.cpuChecked + 1 else self.throwsChecked = self.throwsChecked + 1 end
+		if not r.ok and r.computer and self.checkCpu and not self.forged then
+			self.forged, self.forgedAt, self.forgedWhy = true, at, r.why
+		elseif not r.ok and not r.computer and self.checkThrows and not self.outOfBounds then
+			self.outOfBounds, self.outOfBoundsAt, self.outOfBoundsWhy = true, at, r.why
+		end
+		return
+	end
+	-- (4.0.0) a game mode's own action: the computer's is held as its throw is
+	local own = a.type == "variant" and s.kind == "match" and session.cpuNext(s)
+	if not own and (a.type ~= "throw" or s.kind ~= "match" or s.phase ~= "throw" or not s.setup) then return end
+	if own or session.cpuThrow(s, s.setup) then
 		if not self.checkCpu then return end
 		self.cpuChecked = self.cpuChecked + 1
 		local ok, want = pcall(check.cpuAction, s, self.forwardOnly and self.canonical or nil)
@@ -284,7 +303,10 @@ function startDoc(r, o)
 	if #opts.cpu > 1 then return nil, "a match of the computer against itself has no room" end
 	local cpu = opts.cpu[1]
 	local ids, members, players = o.ids or {}, {}, { A = {}, B = {} }
-	local doc = nil
+	-- (4.0.0) a game mode's pitch, with the match's scene and its own options
+	local doc = opts.variant and lobby.setPitch(nil, { variant = opts.variant, scene = opts.scene }) or nil
+	if opts.game then doc = lobby.setOptions(doc, { game = opts.game }) or doc end
+	if opts.variantOptions then doc = lobby.setOptions(doc, { variantOptions = opts.variantOptions }) or doc end
 	for _, side in ipairs { "A", "B" } do
 		if side ~= cpu then
 			for i, p in ipairs(opts.teams[side].players) do
@@ -306,7 +328,8 @@ function startDoc(r, o)
 				else
 					local id = (ids[side] and ids[side][i]) or p.key or (side .. i)
 					if type(id) ~= "string" then return nil, "a member id is a string" end
-					members[#members + 1] = { id = id, me = { name = p.name, level = p.level, engine = tw.engine.version } }
+					members[#members + 1] = { id = id, me = { name = p.name, level = p.level, engine = tw.engine.version,
+						features = opts.variant and lobby.features() or nil } }
 					players[side][i] = { id = id, name = p.name }
 					doc = lobby.joinTeam(doc, id, side)
 					if not doc then return nil, "member " .. id .. " cannot join side " .. side end
