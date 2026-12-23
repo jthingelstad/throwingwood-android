@@ -33,11 +33,9 @@ import kotlin.test.*
  */
 class ApiExchangesTest {
     private val file = JSONObject(javaClass.getResource("/api-exchanges.json")!!.readText())
-    // Until the next web contract sync, exercise the five recorded language exchanges separately.
     private fun JSONArray.records()=List(length()) { getJSONObject(it) }
-    private val language = JSONArray(javaClass.getResource("/account-language.json")!!.readText()).records()
-    private val exchanges = file.getJSONArray("exchanges").records() + language
-    private val routes = file.getJSONArray("routes").let { a -> (0 until a.length()).map { a.getString(it) } }.toSet() + language.map { it.str("route") }
+    private val exchanges = file.getJSONArray("exchanges").records()
+    private val routes = file.getJSONArray("routes").let { a -> (0 until a.length()).map { a.getString(it) } }.toSet()
 
     /** A field the app reads: `path` dotted, `[]` for each element of an array; `?` may be null or absent. */
     private class Shape(vararg val fields: String)
@@ -54,6 +52,7 @@ class ApiExchangesTest {
         "DELETE /account/device" to Shape(),
         "DELETE /account/watch/{code}" to Shape(),
         "DELETE /pitch/{code}" to Shape(),
+        "GET /modes" to Shape("engine:S","public:A","disabled:A","beta:A"),
         "GET /account" to Shape(*ACCOUNT),
         "GET /account/badges" to Shape("badges:A", "badges[].id:S", "badges[].level:S?", "levels:I?"),
         "GET /account/chips" to Shape("balance:I", "streak:I?", "today:O?", "recent:A", "preview:B?"),
@@ -97,6 +96,7 @@ class ApiExchangesTest {
         "PUT /account/device" to Shape(),
         "PUT /account/emotes/fav" to Shape(*EMOTES),
         "PUT /account/language" to Shape(*ACCOUNT),
+        "PUT /account/turn-notices" to Shape(*ACCOUNT,"account.turnNotices:B"),
         "PUT /account/newsletter" to Shape(*ACCOUNT),
         "PUT /account/watch/{code}" to Shape(),
         "PUT /pitch/{code}/scene" to Shape(*PITCH),
@@ -191,7 +191,7 @@ class ApiExchangesTest {
                 val api = Transport(Endpoints(site, site.replace("http", "ws"), site, true), object : Credentials {
                     override fun read(key: String) = vault[key]
                     override fun put(key: String, value: String?) { vault[key] = value }
-                }, "3.3.0")
+                }, "4.0.0")
                 val path = request.str("path").removePrefix("/api/") + (request.optJSONObject("query")?.let { q ->
                     "?" + q.keys().asSequence().sorted().joinToString("&") { "$it=" + java.net.URLEncoder.encode(q.get(it).toString(), "UTF-8") }
                 } ?: "")

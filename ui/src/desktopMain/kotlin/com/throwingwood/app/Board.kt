@@ -42,7 +42,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             val time=now()
             val dt=(time-previous).coerceIn(.001,.1)
             previous=time
-            if(s.stroke.expire(time-g.correction,time)) {
+            if(s.expire(time-g.correction,time)) {
                 s.notice=s.stroke.message
                 s.changed()
             }
@@ -62,6 +62,12 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
+        if(s.mode==Session.Mode.REPLAY) {
+            Column(Modifier.align(Alignment.TopEnd).padding(18.dp).width(180.dp),gap) {
+                if(!s.replayDone)Act(tx(if(s.paused)"Play" else "Pause")){s.paused=!s.paused;g.revision++}
+                Act(tx("Home")){g.home()}
+            }
+        }
         if(g.showEmotes && s.stroke.phase==TimedThrow.Phase.THROW)
             Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
         val keys=c.source.glyphs

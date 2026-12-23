@@ -101,7 +101,10 @@ import kotlin.random.Random
             val action=directoryAction(p)
             fun enter(watch:Boolean) {
                 g.detail=p
-                if(!p.isNull("variant"))g.enterBaseball(p,watch) else g.join(code,watch)
+                if(!p.isNull("variant")) {
+                    val mode=KubbMode.of(p.str("variant"),p.str("game"))
+                    if(mode==null)g.error=ModePitch.UPDATE else g.enterBaseball(p,watch,mode=mode)
+                } else g.join(code,watch)
             }
             val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
             val label=if(action==PitchList.OPEN && tx.language!="en") tx("Open pitch card").uppercase() else tx(action)

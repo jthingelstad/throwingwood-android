@@ -186,7 +186,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val tx=LocalPhrases.current
     val s=g.session
     if(g.page==Page.GUIDE) {
-        if(s.baseball)BaseballGuide() else {
+        if(s.variant.has("id"))ModeGuide(s.gameMode) else {
             Heading(tx("Knock down the king last"),23)
             Copy(tx("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose."))
         }
@@ -195,7 +195,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         val keys=g.controls.source.glyphs
         Copy(if(keys==null) tx("Click the pitch, press Space or press Enter to throw. Use arrows to aim, WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback.")
             else tx("Throw with {0} or {1}. Aim with the left stick, step targets with {2} and stand with the right stick. D-pad up and down pick a row, left and right change it. {3} switches view.",keys.south,keys.trigger,keys.shoulders,keys.north))
-        if(!s.baseball) {
+        if(!s.baseball && !s.gameMode.race) {
             Title(tx("Throw for first"))
             Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, then four for the other team, then six each."))
             Title(tx("Field kubbs"))
@@ -203,6 +203,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         }
     } else {
         Heading(tx("Menu"))
+        if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.push(Page.MOVES)}
         Act(tx("Back to the pitch"),color=Gold){g.back()}
         if(g.showEmotes)MenuRow(tx("Emotes")){g.back();g.push(Page.PICK)}
         MenuRow(tx("Settings")){g.push(Page.SETTINGS)}
@@ -225,10 +226,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val s=g.session
     Line {
         if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
-        else if((g.pitch==null || g.pitch?.modePitch==true && s.local && g.pitch?.playingSide!=null) && !s.lesson) Quiet(tx("Resign"),enabled=!s.busy) {
+        else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
             g.confirmed=Confirmation(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{}) {
                 g.back()
-                if(g.pitch==null || s.local)s.act(obj("type" to "resign","side" to (g.pitch?.playingSide ?: "A")))
+                if(g.pitch==null || g.pitch?.canWrite==true)s.act(obj("type" to "resign","side" to (g.pitch?.playingSide ?: "A")))
             }
         }
         Spacer(Modifier.weight(1f))
@@ -249,16 +250,17 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun End(g:Game) {
     val tx=LocalPhrases.current
     val n=g.session.need
-    val winner=n.child("winner").str("winner")
+    val winner=g.session.winner
     val won=winner==(if(g.pitch==null)"A" else g.pitch?.playingSide)
     CenterCard {
         Heading(when {
             won -> tx("You won!")
-            g.session.baseball && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
+            g.session.gameMode.race && winner.isNotEmpty() -> tx("{0} wins",g.racerName(winner,tx))
+            (g.session.baseball || g.session.power) && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
             else -> tx("Game over")
         })
         val pitch=g.pitch
-        if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+        if(g.session.gameMode.race)RaceFinal(g) else if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
             if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
             else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
         })
@@ -268,8 +270,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
         }
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
-        if(g.pitch==null) Act(tx("Play again"),color=Gold){if(g.session.baseball)g.startBaseball() else g.play(false)}
+        if(g.pitch==null) Act(tx("Play again"),color=Gold){g.again()}
         if(pitch?.modePitch==true)BaseballRematch(g)
+        if(pitch==null)Act(tx("Replay")){g.runTask {g.replayLocal(g.session.track)}}
+        OtherGames(g)
         Act(tx("Score sheet")){g.push(Page.SHEET)}
         Act(tx("Home")){g.home()}
     }

@@ -19,44 +19,47 @@ import org.json.JSONObject
 @Composable internal fun BaseballInvitations(g:Game) {
     val tx=LocalPhrases.current
     val stage=checkNotNull(g.localGames)
+    val mode=stage.selection
     Line {
-        Heading("Baseball Kubb",30,Modifier.weight(1f))
+        Heading(tx(mode.title),30,Modifier.weight(1f))
         Quiet(tx("Back")){g.back()}
     }
-    if(!g.signed || !g.friends || !g.api.endpoints.local) {
+    if(!g.signed || !g.friends) {
         Copy(tx(ModePitch.ACCESS))
         return
     }
-    val last=remember(g.accountId) { g.lastBaseballCode() }
+    val last=remember(g.accountId,mode) { g.lastMode(mode) }
     if(last!=null) {
         Act(tx("Resume")+" · "+last.uppercase(),"resume-invite",enabled=!g.busy) {
-            g.runTask {g.openInvitation(last,requireBaseball=true)}
+            g.runTask {g.openInvitation(last,requireMode=mode)}
         }
     }
-    if(!g.baseballAccess) {
+    if(!g.modeAccess(mode)) {
         Copy(tx(ModePitch.ACCESS))
         return
     }
-    ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
-    Label(tx("Innings"))
-    Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
+    if(!mode.race)ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
+    if(mode==KubbMode.BASEBALL) {
+        Label(tx("Innings"))
+        Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
+    }
     Act(tx("Invite"),"baseball-create",color=Gold,enabled=!g.busy) {
-        g.runTask {g.createBaseballPitch(stage.innings)}
+        g.runTask {g.createPitch(mode,stage.innings)}
     }
     Copy(tx("The game starts when both players join."),color=Muted)
     var input by remember(g.accountId) {mutableStateOf("")}
     Field(tx("Pitch code or link"),input){input=it.take(200)}
     val code=invitationCode(input)
-    BaseballEntry(g,code!=null) {watch->
-        if(code!=null)g.runTask { g.openInvitation(code,watch,requireBaseball=true) }
+    BaseballEntry(g,mode,code!=null) {watch->
+        if(code!=null)g.runTask { g.openInvitation(code,watch,requireMode=mode) }
     }
     var history by remember(g.accountId){mutableStateOf<List<JSONObject>?>(null)}
     val owner=g.accountId
     Quiet(tx("Your pitches"),"baseball-history",enabled=!g.busy) {
         g.runTask {
-            val entries=g.api.send("account/pitches?variant=baseball").items("pitches")
+            val entries=g.api.send("account/pitches?variant=${mode.id}").items("pitches")
             if(g.accountId==owner) history=entries.filter {
-                KubbMode.BASEBALL.validRecord(it) && Transport.validCode(it.str("code"))
+                mode.validRecord(it) && Transport.validCode(it.str("code"))
             }
         }
     }
@@ -65,36 +68,38 @@ import org.json.JSONObject
         entries.forEach { p ->
             val code=p.str("code")
             Act(p.str("name").ifBlank {code.uppercase()},"baseball-resume",enabled=!g.busy) {
-                g.runTask {g.openInvitation(code,requireBaseball=true)}
+                g.runTask {g.openInvitation(code,requireMode=mode)}
             }
         }
     }
 }
 
-@Composable private fun BaseballEntry(g:Game,valid:Boolean,go:(watch:Boolean)->Unit) {
+@Composable private fun BaseballEntry(g:Game,mode:KubbMode,valid:Boolean,go:(watch:Boolean)->Unit) {
     val tx=LocalPhrases.current
     Line {
         Act(tx("Join"),"baseball-join",Modifier.weight(1f),Gold,enabled=valid && !g.busy){go(false)}
-        Act(tx("Watch"),"baseball-watch",Modifier.weight(1f),enabled=valid && !g.busy && g.baseballAccess){go(true)}
+        Act(tx("Watch"),"baseball-watch",Modifier.weight(1f),enabled=valid && !g.busy && g.modeAccess(mode)){go(true)}
     }
 }
 
 @Composable internal fun BaseballInvitation(g:Game,p:JSONObject) {
     val tx=LocalPhrases.current
-    Heading("Baseball Kubb",28)
-    if(!KubbMode.BASEBALL.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
-    if(!g.signed || g.localGames==null || !g.api.endpoints.local) {Copy(tx(ModePitch.ACCESS));return}
+    val mode=KubbMode.of(p.str("variant"),p.str("game"))
+    if(mode==null || !mode.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
+    if(!g.signed || g.localGames==null) {Copy(tx(ModePitch.ACCESS));return}
+    Heading(tx(mode.title),28)
     Strong(p.label(tx))
     var pin by remember(p,g.accountId){mutableStateOf(p.str("pinCode"))}
     if(p.optBoolean("pin"))PinField(pin){pin=it}
-    BaseballEntry(g,pin.isEmpty() || pin.length==4){watch->g.enterBaseball(p,watch,pin)}
+    BaseballEntry(g,mode,pin.isEmpty() || pin.length==4){watch->g.enterBaseball(p,watch,pin,mode=mode)}
 }
 
 @Suppress("DEPRECATION")
 @Composable internal fun BaseballLobby(g:Game,r:Pitch,share:((String)->Unit)?=null) {
     val tx=LocalPhrases.current
     val m=messages()
-    Heading("Baseball Kubb",30)
+    val mode=r.mode
+    Heading(tx(mode.title),30)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(tx(r.status))
     if(r.elsewhere) {
@@ -105,19 +110,19 @@ import org.json.JSONObject
             var pin by remember(r){mutableStateOf("")}
             PinField(pin){pin=it}
             Act(tx("Reconnect"),enabled=pin.length==4 && !g.busy) {
-                g.runTask {g.openInvitation(r.code,r.observer,pin,requireBaseball=true)}
+                g.runTask {g.openInvitation(r.code,r.observer,pin,requireMode=mode)}
             }
         } else if(r.stopped)Act(tx("Reconnect")){r.connect()}
     } else if(r.n==0) {
         val count=r.doc.child("variantOptions").optInt("innings",6)
         val waiting=listOf("A","B").any {ModePitch.seats(r.doc,it).isBlank()}
-        val canHost=r.mine && r.canWrite && g.baseballAccess
-        if(waiting && canHost) {
+        val canHost=r.mine && r.canWrite && g.modeAccess(mode)
+        if(mode==KubbMode.BASEBALL && waiting && canHost) {
             Label(tx("Innings"))
             Segments((6..9).map {it.toString()},count.toString(),Modifier.fillMaxWidth()) {
                 if(r.n==0 && r.mine && r.canWrite)r.edit("setOptions",ModePitch.options(it.toInt()))
             }
-        } else Copy(tx("Innings")+" · "+count)
+        } else if(mode==KubbMode.BASEBALL)Copy(tx("Innings")+" · "+count)
         for(side in listOf("A","B")) {
             val seat=ModePitch.seats(r.doc,side)
             val member=r.members.objects().find {it.str("id")==seat}
@@ -128,7 +133,7 @@ import org.json.JSONObject
             }
         }
         if(r.observer)Copy(tx("Watching"))
-        else if(waiting && g.baseballAccess) {
+        else if(waiting && g.modeAccess(mode)) {
             Copy(m("sharePitch.modeTitle"))
             val clipboard=LocalClipboardManager.current
             var copied by remember(r){mutableStateOf(false)}
@@ -149,9 +154,10 @@ import org.json.JSONObject
 @Composable internal fun BaseballRematch(g:Game) {
     g.revision
     val r=g.pitch ?: return
+    val mode=r.mode
     val tx=LocalPhrases.current
     if(r.status.isNotEmpty())Copy(tx(r.status))
     if(r.playingSide==null)Copy(tx("The players start the next game."))
-    else if(g.baseballAccess)Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
+    else if(g.modeAccess(mode))Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
     else Copy(tx(ModePitch.ACCESS))
 }

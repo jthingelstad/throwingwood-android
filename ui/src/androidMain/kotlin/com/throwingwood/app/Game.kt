@@ -28,9 +28,9 @@ class GameModel(context: Application): AndroidViewModel(context) {
 }
 
 class Game(val context: Application,scope:CoroutineScope):
-    GameCore(if(AndroidBuild.DEVELOPMENT) developmentCatalog("android "+AndroidBuild.VERSION_NAME) { root ->
+    GameCore(developmentCatalog("android "+AndroidBuild.VERSION_NAME) { root ->
         { path -> context.assets.open("$root/$path").use {it.readBytes()} }
-    } else EngineCatalog(context.assets,AndroidBuild.VERSION_NAME),scope) {
+    },scope) {
     val controls=Controls(com.throwingwood.input.Source.TOUCH)
     val local=AndroidBuild.DEBUG || localDevice()
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
@@ -116,7 +116,7 @@ class Game(val context: Application,scope:CoroutineScope):
     private var newsAsked=false
     override val signed get() = account.has("id")
     override val accountId get() = account.str("id")
-    override fun modeAccess(mode:KubbMode)=friends && localGames!=null && mode.enabled(account)
+    override fun modeAccess(mode:KubbMode)=friends && localGames?.public?.disabled(mode)==false && mode.enabled(account)
     val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
@@ -160,6 +160,8 @@ class Game(val context: Application,scope:CoroutineScope):
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
             if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
+                if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
+                    localGames?.progress?.finish(session.engine.minor==Supported.DEVELOPMENT)
                 page=Page.END
                 counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
                 if (session.mode==Session.Mode.ONLINE) {
@@ -180,6 +182,7 @@ class Game(val context: Application,scope:CoroutineScope):
             val config=Preferences.of(saved)
             language.deviceChanged(context.resources.configuration.locales.toLanguageTags().split(','))
             language.restoreGuest(config.guestLanguage)
+            localGames?.progress?.recognize(saveExists || config.throws>0 || api.signedIn)
             throwsMade=config.throws
             guest=config.guest.ifEmpty { guest }
             sound=config.sound
@@ -350,6 +353,7 @@ class Game(val context: Application,scope:CoroutineScope):
             tab(Page.END)
         } else home()
     }
+    fun replayLocal(t:JSONObject)=replay(t)
     fun replay(t:JSONObject=if(session.mode==Session.Mode.REPLAY)currentReplay else session.track) {
         if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
         // on the engine it was recorded with; one this build does not carry is a record only
@@ -479,12 +483,18 @@ class Game(val context: Application,scope:CoroutineScope):
             "p" -> if(Transport.validCode(path.last()) && uri.getQueryParameter("from")=="push") {
                 // a pitch you follow: its lobby, as a player
                 counts.add(Event.PUSH_OPENED)
-                runTask { openInvitation(path.last(),requireBaseball=uri.getQueryParameter("variant")!=null) }
+                runTask {
+                    val declared=uri.getQueryParameter("variant")
+                    val mode=declared?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
+                    if(declared!=null && (mode==null || mode==KubbMode.MANY))error=ModePitch.UPDATE
+                    else openInvitation(path.last(),requireMode=mode)
+                }
             } else if(Transport.validCode(path.last())) runTask {
                 val n=uri.fragment?.toIntOrNull()
                 val code=path.last()
                 val mode=uri.getQueryParameter("variant")
-                if(mode!=null && (mode!=KubbMode.BASEBALL.id || localGames==null)) {
+                val expected=mode?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
+                if(mode!=null && (expected==null || expected==KubbMode.MANY || localGames==null)) {
                     error=ModePitch.UPDATE
                     return@runTask
                 }
@@ -493,7 +503,8 @@ class Game(val context: Application,scope:CoroutineScope):
                         is SharedLink.Replay -> watch(target.data)
                         is SharedLink.Record -> {
                             val p=target.data
-                            if((mode!=null || !p.isNull("variant")) && !KubbMode.BASEBALL.validRecord(p))
+                            val actual=KubbMode.of(p.str("variant","kubb"),p.str("game"))
+                            if(actual==null || expected!=null && actual!=expected || actual!=KubbMode.KUBB && !actual.validRecord(p))
                                 error=ModePitch.UPDATE
                             else {detail=p;push(Page.PITCH)}
                         }

@@ -69,7 +69,9 @@ class DesktopKeysContractTest {
         "planHold" to "holding Shift or B to keep the plan open: the desktop's plan keys step it directly (R F Q E), with no hold",
         "first" to "Home in the web's plan sliders and scene tiles: the desktop has neither control",
         "last" to "End in the web's plan sliders and scene tiles: the desktop has neither control",
-        "pause" to "the web's replay player; the desktop has no replay player",
+        "pause" to "the desktop's replay uses its Play and Pause buttons",
+        "moves" to "the Power moves button is also reachable from Menu on keys and pad",
+        "pickMove" to "the desktop uses the D-pad or arrows and Select on its move list",
     ) + listOf("Left", "Right", "Up", "Down", "Ahead", "Back", "West", "East", "In", "Out", "Reset").associate {
         "camera$it" to "a watcher's free camera (the web's docs/OBSERVER.md): the desktop's watching has none"
     }

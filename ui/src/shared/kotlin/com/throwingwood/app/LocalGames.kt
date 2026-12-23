@@ -2,23 +2,36 @@ package com.throwingwood.app
 
 import androidx.compose.runtime.*
 import com.throwingwood.engine.*
-import com.throwingwood.pitch.Checkpoints
+import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
 
-/** Only local launches opt in. The release's Kubb checkpoint and the mode's own
- * checkpoint can coexist. No staged result enters the production payment queue. */
-internal class LocalGames(root:File) {
-    enum class Target { KUBB, BASEBALL, PRACTICE }
+/** One checkpoint per game, beside any pre-4.0 Backyard game. Metadata for
+ * the UI never enters a rules snapshot or the game's action log. */
+internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
+    enum class Target(val mode:KubbMode) {
+        KUBB(KubbMode.KUBB), PRACTICE(KubbMode.KUBB), BASEBALL(KubbMode.BASEBALL),
+        POWER(KubbMode.POWER), SPEED(KubbMode.SPEED), MANY(KubbMode.MANY)
+    }
     enum class Lesson { GUIDED, LIVE }
-
-    val kubb=Checkpoints(root,"backyard-4")
-    val baseball=Checkpoints(root,"baseball-4")
+    val public=PublicModes(root)
+    val progress=HandProgress(root,count)
+    var selection by mutableStateOf(KubbMode.BASEBALL)
+    private val files=KubbMode.entries.associateWith {
+        Checkpoints(root,when(it) {
+            KubbMode.KUBB -> "backyard-4"
+            KubbMode.MANY -> "many-4"
+            else -> "${it.id}-4"
+        })
+    }
+    val kubb get()=files.getValue(KubbMode.KUBB)
     private val taught=Checkpoints(root,"hand-taught")
-    var hasBaseball by mutableStateOf(baseball.exists)
+    private val slots=mutableStateMapOf<KubbMode,Boolean>().apply { files.forEach {(k,v)->put(k,v.exists)} }
+    val hasBaseball get()=saved(KubbMode.BASEBALL)
+    fun saved(mode:KubbMode)=slots[mode]==true
     var innings by mutableIntStateOf(6)
     var bot by mutableStateOf("beginner")
     var target by mutableStateOf(Target.KUBB)
@@ -26,14 +39,21 @@ internal class LocalGames(root:File) {
     var lesson by mutableStateOf<Lesson?>(null)
         private set
     private var scene="day"
-
-    fun abandon() {
-        lesson=null
+    private fun history(mode:KubbMode,owner:String)=Checkpoints(root,"history-${mode.name}-"+owner.encodeToByteArray().sha())
+    fun recent(mode:KubbMode,owner:String):List<JSONObject> {
+        val h=history(mode,owner)
+        return if(h.exists)runCatching {h.read().items("games")}.getOrDefault(emptyList()) else emptyList()
     }
+
+    fun abandon() { lesson=null }
 
     fun start(game:Game,which:Target,resume:Boolean,scene:String,teach:Boolean=false) {
         this.scene=scene
         target=which
+        if(!resume && !game.mayStart(which.mode)) {
+            game.error="This mode is currently unavailable."
+            return
+        }
         if(!resume && (teach || !taught.exists)) field(game,Lesson.GUIDED)
         else open(game,resume)
     }
@@ -44,47 +64,87 @@ internal class LocalGames(root:File) {
             guided=step==Lesson.GUIDED)
     }
 
-    fun finishLesson(game:Game) {
+    fun finishLesson(game:Game,skip:Boolean=false) {
         if(lesson==null || game.session.busy)return
+        if(!taught.exists) progress.decision(skip)
         taught.save(obj("handTaught" to true))
         lesson=null
+        if(!game.mayStart(target.mode)) {
+            game.home()
+            game.error="This mode is currently unavailable."
+            return
+        }
         open(game,false)
     }
 
     private fun open(game:Game,resume:Boolean) {
         val s=game.session
+        val mode=target.mode
         if(target==Target.PRACTICE) {
             s.open(Session.Mode.PRACTICE,obj("scene" to scene),game.backyard.level)
+            game.counts.add(Counts.Event.START_PRACTICE)
             return
         }
         val options=when {
-            resume -> (if(target==Target.BASEBALL) baseball else kubb).read()
-            target==Target.BASEBALL -> baseballOptions(game.name,game.backyard.level,bot,innings)
-            else -> game.backyard.options(game.name)
+            resume -> files.getValue(mode).read()
+            mode==KubbMode.KUBB -> game.backyard.options(game.name)
+            else -> modeOptions(game.engine,mode,game.name,game.backyard.level,bot,innings)
         }
         if(resume) {
             require(EngineCatalog.majorMinor(options.str("engine"))==Supported.DEVELOPMENT)
-            require(options.str("variant") == if(target==Target.BASEBALL)"baseball" else "")
+            require(options.str("variant")==mode.variant.orEmpty() && options.str("game")==mode.game.orEmpty())
+            require(options.optInt("variantRev",mode.revision)==mode.revision)
+            require(mode!=KubbMode.MANY || options.optInt("rules")==3)
             game.useEngine(game.engines.engineFor(options.str("engine")))
-        }
-        s.open(Session.Mode.BACKYARD,options,options.str("level",game.backyard.level))
-        check((s.need.child("variant").str("id")=="baseball")==(target==Target.BASEBALL))
-        if(target==Target.BASEBALL) {
-            innings=s.need.child("variant").optInt("innings",6)
             bot=options.str("computer",bot)
+        }
+        s.open(Session.Mode.BACKYARD,options,if(mode.race)"standard" else options.str("level",game.backyard.level))
+        check(s.variant.str("id")==mode.variant.orEmpty() && s.variant.str("game")==mode.game.orEmpty())
+        if(mode==KubbMode.BASEBALL) innings=s.variant.optInt("innings",6)
+        if(!resume) {
+            game.counts.add(Counts.Event.START_SOLO)
+            game.counts.scene(s.scene)
+            game.counts.opponent(if(mode==KubbMode.KUBB)game.backyard.b.first() else bot)
         }
     }
 
     fun save(track:JSONObject,level:String) {
-        val mode=target==Target.BASEBALL
-        val file=if(mode)baseball else kubb
-        if(track.optBoolean("done")) file.clear()
-        else {
-            if(mode) track.put("variant","baseball").put("computer",bot)
+        val mode=target.mode
+        val file=files.getValue(mode)
+        if(track.optBoolean("done")) {
+            val owner=track.str("owner")
+            val list=listOf(track)+recent(mode,owner).filterNot {it.str("uuid")==track.str("uuid")}
+            history(mode,owner).save(obj("games" to JSONArray(list.take(6))))
+            file.clear()
+        } else {
+            if(mode!=KubbMode.KUBB) track.put("variant",mode.id).put("variantRev",mode.revision).put("computer",bot)
+            mode.game?.let {track.put("game",it)}
+            if(mode==KubbMode.MANY)track.put("rules",3)
             file.save(track.put("level",level))
         }
-        if(mode)hasBaseball=file.exists
+        slots[mode]=file.exists
     }
+}
+
+fun modeOptions(engine:Engine,mode:KubbMode,name:String,level:String,rank:String,innings:Int=6):JSONObject {
+    require(mode!=KubbMode.KUBB)
+    val base=baseballOptions(name,if(mode.race)"standard" else level,rank,innings)
+    if(mode==KubbMode.BASEBALL)return base
+    base.remove("variantOptions")
+    base.put("variant",mode.id).put("scene",mode.scene).put("first","A")
+    mode.game?.let {game ->
+        val options=obj("game" to game)
+        if(mode==KubbMode.MANY) {
+            val people=JSONArray().put(obj("name" to name))
+            for(n in 1..7) {
+                val cpu=engine.call("names.botName",obj("level" to rank,"n" to n)).getString("name")
+                people.put(obj("name" to cpu,"level" to rank,"cpu" to true))
+            }
+            options.put("players",people)
+        }
+        base.put("game",game).put("variantOptions",options)
+    }
+    return base
 }
 
 /** All variant IDs, ranks and bot names are canonical. Translate at display time. */
@@ -109,6 +169,7 @@ internal fun Game.startLocal(which:LocalGames.Target,resume:Boolean=false,scene:
     home()
     runTask {
         stage.start(this,which,resume,scene,teach)
+        if(error.isNotBlank())return@runTask
         page=if(session.kind=="over")Page.END else Page.BOARD
     }
 }

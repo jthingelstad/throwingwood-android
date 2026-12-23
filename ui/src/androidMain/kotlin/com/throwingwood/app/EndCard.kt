@@ -20,7 +20,7 @@ fun EndCard(g:Game) {
     val pitch = g.pitch
     val s=g.session
     val need = s.need
-    val winner = need.child("winner").str("winner")
+    val winner = s.winner
     val players = pitch?.match?.child("players")
     val me = if (pitch==null) "A" else listOf("A","B").firstOrNull { side ->
         players?.items(side)?.any { it.str("id")==pitch.you } == true
@@ -29,7 +29,8 @@ fun EndCard(g:Game) {
     val bot = if (pitch==null) g.backyard.b.first() else pitch.computerLevel
     fun name(side:String):String {
         if (side==me) return tx("You")
-        if (s.baseball) return g.baseballName(side,tx)
+        if (s.gameMode.race)return g.racerName(side,tx)
+        if (s.baseball || s.power) return g.baseballName(side,tx)
         val team = teams.str(side,tx("Team {0}",side))
         if (team=="Computer") return shownSide(team,bot,tx)
         return players?.items(side)?.singleOrNull()?.str("name",team) ?: team
@@ -64,20 +65,20 @@ fun EndCard(g:Game) {
             Column(Modifier.width(width).appear().plateShadow(14,5).outline(Paper,14)
                 .verticalScroll(rememberScrollState()).padding(17.dp),Arrangement.spacedBy(12.dp)) {
                 Line {
-                    Copy(if(s.baseball)"Baseball Kubb" else if(pitch==null) tx("Backyard") else if(g.detail.optBoolean("quick"))
+                    Copy(if(s.variant.has("id"))tx(s.gameMode.title) else if(pitch==null) tx("Backyard") else if(g.detail.optBoolean("quick"))
                         "${tx(com.throwingwood.pitch.LobbyWords.QUICK)} · ${tx(com.throwingwood.pitch.LobbyWords.QUICK_LINE)}" else g.detail.label(tx),Modifier.weight(1f))
                     if(g.signed && g.enabled("emotes")) Art("emotes.png",
                         Modifier.size(48.dp).woodClick {g.push(Page.PICK)},tx("Emotes"))
                 }
                 PopTitle(title.uppercase(),if(wide)38 else 44,Modifier.fillMaxWidth(),TextAlign.Center)
-                if(s.baseball) BaseballFinal(g) else Line {
+                if(s.gameMode.race)RaceFinal(g) else if(s.baseball) BaseballFinal(g) else Line {
                     Row(Modifier.widthIn(max=136.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement=Arrangement.spacedBy((-12).dp)) {
                         for (face in faces) Art(face,Modifier.size(48.dp).border(3.dp,Gold,CircleShape),name(winner))
                     }
                     Text(endSentence(need,tx,me,::name),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp)
                 }
-                if (s.engine.minor!=Supported.DEVELOPMENT && g.prize.optInt("amount")>0 &&
+                if (!s.variant.has("id") && g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview")))) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),
                     gap,Alignment.CenterVertically) {
                     val amount = g.prize.optInt("amount")
@@ -87,7 +88,7 @@ fun EndCard(g:Game) {
                 }
                 val earned=g.badges.items("badges").filter {it.str("level").isNotEmpty() &&
                     it.str("id")+"-"+it.str("level") !in g.earnedBefore}
-                if(s.engine.minor!=Supported.DEVELOPMENT && earned.isNotEmpty()) Column(Modifier.fillMaxWidth().boxed(Color.White).padding(12.dp),gap) {
+                if(!s.variant.has("id") && earned.isNotEmpty()) Column(Modifier.fillMaxWidth().boxed(Color.White).padding(12.dp),gap) {
                     Copy(tx("New badge levels · {0}",earned.size))
                     Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
                         for (badge in earned) {
@@ -109,10 +110,10 @@ fun EndCard(g:Game) {
                         Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
                     }
                 if (pitch==null) {
-                    Act(tx("Play again"),id="play-again",color=Gold) {if(s.baseball)g.startBaseball() else g.play(false)}
+                    Act(tx("Play again"),id="play-again",color=Gold) {g.again()}
                     Line {
                         Act(tx("Replay"),id="replay",Modifier.weight(1f)) {g.runTask {g.replay()}}
-                        if(g.localGames==null && g.feature("share"))Act(tx("Share"),id="share",Modifier.weight(1f)) {g.shareGame(ctx)}
+                        if(!s.variant.has("id") && g.feature("share"))Act(tx("Share"),id="share",Modifier.weight(1f)) {g.shareGame(ctx)}
                     }
                 } else if(pitch.modePitch) {
                     BaseballRematch(g)
@@ -127,6 +128,7 @@ fun EndCard(g:Game) {
                     } else Copy(tx("The players start the next game."))
                     Act(tx("Share game"),id="share-game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
                 }
+                OtherGames(g)
                 Act(tx("Home"),id="home") {g.home()}
             }
         }

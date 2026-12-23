@@ -23,7 +23,12 @@ dependencies {
 }
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 // The web's contract files as scripts/vendor.py installs them (pitch-transition.json and the rest)
-sourceSets.test { resources.srcDir("../pitch/src/androidUnitTest/resources/references") }
+// The two original hand captures also live in desktop/src/test/resources.
+tasks.processTestResources {
+    from("../pitch/src/androidUnitTest/resources/references") {
+        exclude("baseball-hand.json", "baseball-hand-4.1.json")
+    }
+}
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
 // Windows finds a JNI library's own dependencies (SDL3.dll) on PATH, not

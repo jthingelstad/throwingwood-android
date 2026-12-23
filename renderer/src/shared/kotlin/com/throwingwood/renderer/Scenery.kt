@@ -194,6 +194,8 @@ internal class Scenery {
         }
         face(ground.optInt("rough"),listOf(V(-450.0,-440.0),V(450.0,-440.0),V(450.0,450.0),V(-450.0,450.0)),pattern=id=="bw")
         if(id=="ballpark") ballpark()
+        if(id=="speedway")speedway()
+        if(id=="forge")forge()
         if(id=="day" || id=="tournament") {
             val b=horizon+cam.h*.018f
             p.shader=LinearGradient(0f,horizon,0f,b,low or Color.BLACK,ground.optInt("rough") or Color.BLACK,TileMode.CLAMP)
@@ -202,6 +204,39 @@ internal class Scenery {
     }
     // The web ballpark's metres in the home frame. Scenery only: the usual
     // pitch, boundary lines, targets and camera are still drawn over this.
+    private fun speedway() {
+        for(sign in listOf(-1,1)) {
+            for(i in 1..4)flat(0xffe2ab,sign*(2.5+i*.85),-12.0,.04,32.0)
+            for(i in 0..11)flat(if(i%2==0)0xffe2ab else 0x3d3b40,sign*3.1-.24,8+i*.24,.48,.24)
+            for(i in 0..5)stand(sign*(4.0+3*i),14.0,3.0) {
+                box(0x3a4a58,-.04,0.0,.08,2.65)
+                poly(if(i%2==0)0xffcf59 else 0x427fa1,0.0,2.65,1.25,2.35,0.0,2.06)
+            }
+        }
+        for(i in -7..7)stand(i*3.0,24.0,4.0) {
+            box(0x3a4a58,-1.55,0.0,3.1,3.6,false)
+            for(row in 0..3)box(if((i+row)%2==0)0x9b6056 else 0xe3bc7e,-1.5,.5+row*.8,3.0,.36,false)
+        }
+    }
+
+    private fun forge() {
+        for(i in -10..10)stand(i*3.0,28.0,7.0) {
+            val h=1.7+woodHash(i+72)*4
+            box(0x392d3c,-1.55,0.0,3.1,h,false)
+            box(0x493140,-.5,h,1.0,1.5,false)
+            for(k in 0..2) box(0xed8d47,-1.05+k*.8,h-.9,.35,.55,false)
+        }
+        for(sign in listOf(-1,1)) {
+            for(n in 0..2)flat(0xf89540,sign*(3.0+.24*n),-9.0,.055,30.0)
+            for(i in 0..4)stand(sign*(4.0+3*i),12.5,3.0) {
+                box(0x543646,-.68,0.0,1.36,2.64)
+                box(0xf48232,-.45,.34,.9,1.2)
+                box(0xffda54,-.27,.32,.54,.68,false)
+                box(0x3d3040,-.78,2.1,1.56,.28)
+            }
+        }
+    }
+
     private fun ballpark() {
         fun at(x:Double,y:Double,z:Double=0.0)=if(turned)V(-x,8-y,z) else V(x,y,z)
         fun band(y:Double,z:Double,h:Double,color:Int)=face(color,listOf(

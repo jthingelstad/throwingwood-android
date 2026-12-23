@@ -50,13 +50,6 @@ writes and renders Settings, Play, Setup, Scenes, Guide and Practice under
 `desktop/build/review/language`. `PhrasesTest` checks the UI lookup keys,
 local formatting, user text and presentation of known errors and results.
 
-For the migration, `desktop/src/test/resources/account-language.json` carries
-the five `account-language-*` exchanges from
-[web #799](https://github.com/jthingelstad/throwingwood-web/pull/799).
-It keeps request bodies, paths, methods, statuses and the response fields the
-picker uses. Remove it and the extra fixture read in `ApiExchangesTest` when
-the vendored web contract includes those exchanges.
-
 ## Held to the web
 
 The web's `contract/platforms.json` and every file it names, vendored by

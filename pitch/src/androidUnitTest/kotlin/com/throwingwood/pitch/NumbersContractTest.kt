@@ -14,6 +14,7 @@ class NumbersContractTest {
     private val numbers=JSONObject(javaClass.getResource("/words.json")!!.readText()).getJSONObject("numbers")
 
     private val held=mapOf<String,Number>(
+        "pitch.hostLateMs" to Tunes.HOST_LATE_MS,
         "pitch.pingMs" to Tunes.PING_MS, "pitch.firstRetryMs" to Tunes.FIRST_RETRY_MS,
         "pitch.retryMs" to Tunes.RETRY_MS, "pitch.retryMaxMs" to Tunes.RETRY_MAX_MS,
         "pitch.retryJitter" to Tunes.RETRY_JITTER, "emotes.playMs" to Tunes.EMOTE_PLAY_MS,

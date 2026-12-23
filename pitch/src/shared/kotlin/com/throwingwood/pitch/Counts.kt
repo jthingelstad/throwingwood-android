@@ -24,6 +24,9 @@ class Counts(private val enabled:Boolean,private val version:String,private val 
         SHARED("share_card_made"), SENT("feedback_sent"), ACCOUNT("account_created"),
         DAY("scene_day"), BEACH("scene_beach"), NIGHT("scene_night"), TOURNAMENT("scene_tournament"),
         COURT("scene_court"), SNOW("scene_snow"), BW("scene_bw"), NEON("scene_neon"), MARS("scene_mars"),
+        HAND_STARTED("hand_started"), LESSON_DONE("hand_lesson_done"), LESSON_SKIP("hand_lesson_skip"),
+        HIT_1("hand_hit_1"), HIT_3("hand_hit_3"), HIT_6("hand_hit_6"), HIT_12("hand_hit_12"),
+        LET_DOWN("hand_let_down"), LEVEL_CHANGED("hand_level_changed"), HAND_GAME_FINISHED("hand_game_finished"),
         BEGINNER("opponent_beginner"), CLUB("opponent_club"), PRO("opponent_pro")
     }
     private val events=mutableMapOf<Event,Int>()

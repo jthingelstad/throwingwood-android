@@ -50,7 +50,8 @@ class BaseballPitchTest {
     @Test fun modeBoundariesAndLinkParsing() {
         assertEquals("abcdefgh", invitationCode("  ABCDEFGH "))
         assertEquals("abcdefgh", invitationCode("http://127.0.0.1:4322/p/abcdefgh?variant=baseball"))
-        assertNull(invitationCode("/p/abcdefgh?variant=speed"))
+        assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed"))
+        assertNull(invitationCode("/p/abcdefgh?variant=speed&game=many"))
         assertNull(invitationCode("../x?abcdefgh"))
         for(m in listOf(null, "baseball", JSONArray(listOf("power","speed"))))
             assertFalse(KubbMode.BASEBALL.enabled(obj("modes" to m)))
@@ -194,7 +195,7 @@ class BaseballPitchTest {
                     a.setAccount(obj("id" to "a","modes" to JSONArray(listOf("baseball"))))
                     a.push(Page.BASEBALL)
                     // At 1120x760, click Play a friend, nine innings and Invite.
-                    picture(a,"solo-and-friend",listOf(Offset(560f,142f)))
+                    picture(a,"solo-and-friend",listOf(Offset(560f,116f)))
                     assertEquals(Page.BASEBALL_PITCH,a.page)
                     picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
                     until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}

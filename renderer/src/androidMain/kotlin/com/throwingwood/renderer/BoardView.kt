@@ -40,7 +40,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             val dt=if(previous==0L) 1.0/60 else ((time-previous)*1e-9).coerceIn(.001,.1)
             previous=time
             val seconds=time*1e-9
-            if (session.stroke.expire(seconds)) {
+            if (session.expire(seconds)) {
                 session.notice=session.stroke.message
                 session.changed()
             }

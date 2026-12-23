@@ -15,7 +15,11 @@ import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
 class LocalGameTest {
-    private fun local(root:File)=Game(root,carried=developmentCatalog("test",::engineResources))
+    private fun local(root:File):Game {
+        PublicModes(root).update(obj("engine" to "4.1","beta" to org.json.JSONArray(listOf("power")),
+            "disabled" to org.json.JSONArray(),"public" to org.json.JSONArray(listOf("baseball"))))
+        return Game(root,carried=developmentCatalog("test",::engineResources))
+    }
 
     @Test fun separateSaves()=SwingUtilities.invokeAndWait {
         for(minor in listOf("3.2","3.3")) {

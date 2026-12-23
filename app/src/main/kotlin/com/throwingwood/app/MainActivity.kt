@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 class WoodApplication : android.app.Application() {
     override fun onCreate() {
         super.onCreate()
-        AndroidBuild.configure(BuildConfig.DEBUG, BuildConfig.BETA, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.DEVELOPMENT)
+        AndroidBuild.configure(BuildConfig.DEBUG, BuildConfig.BETA, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
     }
 }
 
@@ -101,7 +101,7 @@ class MainActivity:ComponentActivity() {
         }
         if(savedInstanceState==null) game.link(intent.data)
     }
-    override fun onResume(){super.onResume();game.findAccount()}
+    override fun onResume(){super.onResume();game.refreshModes();game.findAccount()}
     override fun onStop(){game.counts.flush();super.onStop()}
     override fun onWindowFocusChanged(hasFocus:Boolean) {
         super.onWindowFocusChanged(hasFocus)

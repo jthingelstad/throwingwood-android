@@ -41,7 +41,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         private set
     override val signed get()=player!=null
     override val accountId get()=player?.str("id").orEmpty()
-    override fun modeAccess(mode:KubbMode)=friends && localGames!=null && mode.enabled(player)
+    override fun modeAccess(mode:KubbMode)=friends && localGames?.public?.disabled(mode)==false && mode.enabled(player)
     val friends=site!=null
     val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
@@ -119,6 +119,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
             if(session.kind=="over" && !session.busy && page==Page.BOARD) {
+                if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
+                    localGames?.progress?.finish(session.engine.minor==Supported.DEVELOPMENT)
                 page=Page.END
                 if(session.mode!=Session.Mode.REPLAY)
                     counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
@@ -126,8 +128,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
         }
         language.restoreGuest(config.guestLanguage)
-        require(!production || engines.newest!=Supported.DEVELOPMENT)
         loadCheckpoints(dir)
+        localGames?.progress?.recognize(settings.exists || saveExists)
         backyard=if(localGames!=null && !settings.exists)config.backyard.copy(level="easy") else config.backyard
         session.save=::saveSolo
         persist()
@@ -175,7 +177,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
             check!=null -> check=null
             error.isNotEmpty() -> error=""
-            page==Page.BOARD -> push(Page.MENU)
+            page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             page==Page.END || page==Page.LOBBY || page==Page.MAKE -> home()
             else -> page=stack.removeLastOrNull() ?: Page.PLAY
         }
@@ -209,6 +211,12 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             if(!resume) { counts.add(Counts.Event.START_SOLO); counts.scene(session.scene); counts.opponent(backyard.b.first()) }
             page=if(session.kind=="over")Page.END else Page.BOARD
         }
+    }
+    fun replayLocal(t:JSONObject) {
+        home()
+        useEngine(engines.engineFor(t.str("engine")))
+        session.open(Session.Mode.REPLAY,t)
+        page=Page.BOARD
     }
     fun practice(scene:String=backyard.scene) {
         if(localGames!=null)return startLocal(LocalGames.Target.PRACTICE,scene=scene)

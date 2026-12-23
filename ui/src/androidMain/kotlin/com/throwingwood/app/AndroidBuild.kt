@@ -4,8 +4,6 @@ package com.throwingwood.app
 object AndroidBuild {
     var DEBUG = true
         private set
-    var DEVELOPMENT = false
-        private set
     var BETA = false
         private set
     lateinit var VERSION_NAME: String
@@ -13,8 +11,7 @@ object AndroidBuild {
     var VERSION_CODE = 0
         private set
 
-    fun configure(debug: Boolean, beta: Boolean, name: String, code: Int, development:Boolean=false) {
-        DEVELOPMENT = debug && development
+    fun configure(debug: Boolean, beta: Boolean, name: String, code: Int) {
         DEBUG = debug
         BETA = beta
         VERSION_NAME = name
