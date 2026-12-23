@@ -29,7 +29,7 @@ TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "5710e717037302ea6696638fd3a69de1b8e555d3"
+WEB = "ba90860cb05cd0a91d922b30273d11df41df5388"
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"

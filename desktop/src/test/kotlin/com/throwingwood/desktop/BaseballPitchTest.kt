@@ -91,6 +91,11 @@ class BaseballPitchTest {
                     assertEquals(404,assertFailsWith<Refusal> { g.stagedLink(code,requiresBaseball=true) }.status)
                     assertEquals(403,assertFailsWith<Refusal> { g.stagedLink(code,requiresBaseball=false) }.status)
                     assertEquals(4,server.requestCount)
+                    repeat(2){ server.takeRequest() }
+                    server.enqueue(MockResponse().setBody("""{"variant":"speed","replay":null}"""))
+                    assertEquals("speed",g.api.replay(code,7,"speed").str("variant"))
+                    assertEquals("/api/replay?pitch=$code&n=7&variant=speed",server.takeRequest().path)
+                    assertFailsWith<IllegalArgumentException> {g.api.replay(code,7,"speed&variant=any")}
                 }
             }
         } finally { server.shutdown();dir.deleteRecursively() }
@@ -229,21 +234,29 @@ class BaseballPitchTest {
                     var clock=10.0
                     suspend fun lag() {
                         assertEquals(0,a.pitch!!.seq)
-                        repeat(2) {
+                        // A legal throw-off may tie. Play the next round as
+                        // well, with deliberately distinct timings on the two sides.
+                        for(round in 0..3) {
+                          val before=games.first().pitch!!.seq
+                          repeat(2) {
                             until("lag") {games.any {it.session.ready}}
                             val player=games.first {it.session.ready}
                             val dial=player.session.state.child("dial").child("timing")
                             val back=dial.num("back")
-                            val stop=dial.num("stop")
+                            val stop=if(it==0)dial.num("stop") else 5.0+round*2.0
                             val power=clock+back/dial.num("descent")
                             player.pressed(clock)
                             player.pressed(power)
                             player.pressed(power+(back+stop)/dial.num("sweep"))
                             clock+=10.0
-                            until("commit") {games.all {g->g.pitch!!.seq>it && !g.session.busy}}
+                            until("commit") {games.all {g->g.pitch!!.seq>before+it && !g.session.busy}}
+                          }
+                          until("reveal") {games.all {it.pitch!!.seq>=before+4 && it.pitch!!.live && !it.session.busy}}
+                          agree()
+                          if(games.all {it.session.kind=="variant"})return
+                          assertTrue(games.all {it.session.kind=="togo"})
                         }
-                        until("reveal") {games.all {it.pitch!!.live && !it.session.busy && it.session.kind=="variant"}}
-                        agree()
+                        fail("opening remained tied")
                     }
                     lag()
                     picture(games.single {it.session.local},"order")

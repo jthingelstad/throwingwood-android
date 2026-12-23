@@ -39,7 +39,7 @@ class PublicModes(root:File) {
 }
 
 /** Anonymous installation milestones. No names, outcomes per player or input traces. */
-class HandProgress(root:File,private val count:(Counts.Event)->Unit) {
+class HandProgress(root:File,private val eligible:()->Boolean={true},private val count:(Counts.Event)->Unit) {
     private val file=Checkpoints(root,"hand-progress")
     private val state=if(file.exists)runCatching {file.read()}.getOrNull() ?: obj() else obj()
     var returning by mutableStateOf(state.optBoolean("returning"))
@@ -52,21 +52,22 @@ class HandProgress(root:File,private val count:(Counts.Event)->Unit) {
         file.save(state.put("returning",prior))
     }
     private fun first(key:String,event:Counts.Event) {
-        if(state.optBoolean(key))return
+        if(!eligible() || state.optBoolean(key))return
         file.save(state.put(key,true))
         count(event)
     }
     fun finish(hand:Boolean) {
+        if(!eligible())return
         if(!returning) {returning=true;file.save(state.put("returning",true))}
         if(hand)first("finished",Counts.Event.HAND_GAME_FINISHED)
     }
-    fun started()=first("started",Counts.Event.HAND_STARTED)
     fun decision(skip:Boolean)=first("taught",if(skip)Counts.Event.LESSON_SKIP else Counts.Event.LESSON_DONE)
     fun released(hit:Boolean) {
-        if(state.optBoolean("hit"))return
+        if(!eligible() || state.optBoolean("hit"))return
         val n=state.optInt("released")+1
         if(n>12)return
         state.put("released",n)
+        if(n==1)count(Counts.Event.HAND_STARTED)
         if(!hit)file.save(state) else first("hit",when(n) {
             1 -> Counts.Event.HIT_1
             in 2..3 -> Counts.Event.HIT_3

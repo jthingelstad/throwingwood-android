@@ -105,7 +105,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             }
             when(page) {
                 Page.BASEBALL -> StartGame(g)
-                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.kubb?.exists ?: g.saveExists)replace=true else g.play(false)}
+                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> {
                     if(!compact)Version(g)

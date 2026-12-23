@@ -112,11 +112,23 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
                 else->tx("Game over")
             }
             Line {
-                Copy(status+" · "+row.str("tag",code.uppercase()),Modifier.weight(1f))
+                Copy(status+" · "+row.child("pitch").str("tag",code.uppercase()),Modifier.weight(1f))
                 if(!row.isNull("chips"))Label(tx.chips(row.optInt("chips")))
                 if(Transport.validCode(code) && !row.optBoolean("over"))Quiet(tx("Join")) {
                     g.runTask {g.openInvitation(code,requireMode=mode)}
-                }
+                } else if(Transport.validCode(code) && row.optBoolean("over") && row.optInt("n")>0)
+                    Quiet(tx("Replay")) {
+                        g.runTask {
+                            val data=g.api.replay(code,row.getInt("n"),mode.id)
+                            if(owner!=g.accountId || g.page!=Page.BASEBALL)return@runTask
+                            val replay=data.child("replay")
+                            when {
+                                !replay.has("start") && !replay.has("setup") -> g.error="Replay unavailable."
+                                data.str("variant")!=mode.id -> g.error=ModePitch.UPDATE
+                                else -> g.replayLocal(replay.put("names","check"))
+                            }
+                        }
+                    }
             }
         }
     }
@@ -258,12 +270,16 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
         }
         if(many) {
             val left=names.count {lanes.child(it).isNull("out")}
-            Copy(tx("{0} left · {1} cracks · {2} incoming",left,me.optInt("cracks"),me.optInt("incoming")),size=14)
+            val cracks=me.optInt("cracks")
+            Copy(tx(if(cracks==1)"{0} left · {1} crack · {2} incoming" else "{0} left · {1} cracks · {2} incoming",
+                left,cracks,me.optInt("incoming")),size=14)
         } else for(name in names) {
             val lane=lanes.child(name)
             val suffix=if(lane.has("time"))timer(lane.optLong("time"),tx)
                 else if(lane.optBoolean("kingOpen"))tx("King") else "${lane.optInt("left")}/${v.optInt("kubbs",5)}"
-            Copy("${g.racerName(name,tx)} · $suffix · ${lane.optInt("batons")} ${tx("Batons")}",size=14)
+            val batons=lane.optInt("batons")
+            val unit=tx(if(batons==1)"Baton" else "Batons").let {if(tx.language=="de")it else it.lowercase()}
+            Copy("${g.racerName(name,tx)} · $suffix · $batons $unit",size=14)
         }
     }
 }
@@ -278,11 +294,48 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
         if(name==s.winner)0 else lanes.child(name).optInt("place",2)
     }) {
         val lane=lanes.child(id)
-        val mark=if(v.has("many"))tx("{0} cracks",lane.optInt("cracks"))
+        val mark=if(v.has("many"))tx(if(lane.optInt("cracks")==1)"{0} crack" else "{0} cracks",lane.optInt("cracks"))
             else if(lane.has("time"))timer(lane.optLong("time"),tx) else tx("{0} left",lane.optInt("left"))
         Line {
             Copy(g.racerName(id,tx),Modifier.weight(1f),size=15)
             Copy(mark,size=15)
+        }
+    }
+}
+
+/** The server only grants a deadline on join or resync. An open game asks
+ * again after a day if the other side still owes the same action. */
+@NonSkippableComposable
+@Composable internal fun WeekChoice(g:Game,room:Pitch) {
+    val n=room.n
+    val seq=room.seq
+    val offer=room.offeredClaim()
+    var due by remember(room,n,seq,offer){mutableStateOf(false)}
+    LaunchedEffect(room,n,seq,offer) {
+        val day=86_400_000L
+        if(offer==null) {
+            if(room.playingSide!=g.session.need.str("side")) {
+                kotlinx.coroutines.delay(day)
+                room.checkTurn(n,seq)
+            }
+        } else {
+            while(room.untilClaim(offer)>0)kotlinx.coroutines.delay(minOf(day,room.untilClaim(offer)))
+            due=room.claimStillDue(offer)
+        }
+    }
+    if(!due || offer==null)return
+    val tx=LocalPhrases.current
+    val opponent=room.match.child("players").items(offer.side).firstOrNull()?.str("name")
+        ?.ifBlank {null} ?: tx(if(offer.side=="A")"Team A" else "Team B")
+    Column(Modifier.outline(Paper).padding(12.dp),Arrangement.spacedBy(8.dp)) {
+        Title(tx("{0} has not thrown for a week",opponent),20)
+        Copy(tx("You can keep waiting, or end the game now. It counts as a win for you, as if {0} had resigned.",opponent))
+        Line {
+            Quiet(tx("WAIT")){ due=false;room.waitForTurn(offer) }
+            Act(tx("END THE GAME"),mod=Modifier.weight(1f),color=Gold) {
+                due=false
+                if(g.pitch===room && !g.session.busy)room.endForAbsence(offer)
+            }
         }
     }
 }

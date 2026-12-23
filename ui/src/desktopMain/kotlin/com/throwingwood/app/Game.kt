@@ -118,7 +118,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             revision++
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
-            if(session.kind=="over" && !session.busy && page==Page.BOARD) {
+            if(session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
                     localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
@@ -201,7 +201,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     internal fun openLocal(work:()->Unit)=attempt { begin(); work() }
     fun play(resume:Boolean=saveExists) {
-        if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)
+        if(localGames?.let { !resume || it.saved(KubbMode.KUBB) }==true)return startLocal(LocalGames.Target.KUBB,resume)
         attempt {
             home()
             begin()

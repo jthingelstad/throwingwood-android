@@ -103,6 +103,11 @@ class PitchCanvas(engine: Engine) {
     // top of the flight, are drawn smaller and fainter, so the dots coming down into the
     // spot read as the end of the path.
     private fun throwDots(arc: List<V>, spot: List<V>?, rim: Int, density: Float, climb: Int = 0) {
+        // In portrait the dots can be as wide as the far kubb. Leave a
+        // gap around each visible target so players can see the actual wood.
+        val margin=4.0*density
+        val clear=standing.filter { (it.kind=="kubb" || it.kind=="king") && seen(it) }
+            .map {it.bounds(cam)}.filter {it[2]-it[0]<cam.w}
         val gap = 9.0*density
         var left = 0.0
         for ((i, seg) in arc.zipWithNext().withIndex()) {
@@ -118,7 +123,8 @@ class PitchCanvas(engine: Engine) {
                 val f = if (len > 0) t/len else 0.0
                 val x = a.x+(b.x-a.x)*f
                 val y = a.y+(b.y-a.y)*f
-                if (spot == null || !inside(spot, x, y)) {
+                if ((spot == null || !inside(spot, x, y)) &&
+                    clear.none {b->x>=b[0]-margin && x<=b[2]+margin && y>=b[1]-margin && y<=b[3]+margin}) {
                     p.style = Style.FILL
                     p.color = edge
                     c.drawCircle(x.toFloat(),y.toFloat(),3.5f*density*size,p)

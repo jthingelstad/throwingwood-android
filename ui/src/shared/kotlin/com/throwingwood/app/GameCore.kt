@@ -223,7 +223,10 @@ abstract class GameCore(
     protected abstract val results:ResultQueue
     /** The `client` a finished solo match names (the api's `game`). */
     protected abstract val client:String
-    var saveExists by mutableStateOf(false)
+    private var legacySave by mutableStateOf(false)
+    var saveExists:Boolean
+        get()=legacySave || localGames?.saved(KubbMode.KUBB)==true
+        set(value) {legacySave=value}
     internal var localGames:LocalGames?=null
         private set
     private var publicRead=0
@@ -238,14 +241,15 @@ abstract class GameCore(
             catch(_:Exception) { /* Offline guests retain only a validated public list. */ }
         }
     }
+    // Legacy Kid pitches count nothing toward hand milestones or hit bins.
+    internal fun canTrackHand()=pitch?.computerLevel!="kid" && session.computer!="kid"
     protected fun loadCheckpoints(root:File) {
         if(engines.newest==Supported.NEWEST) {
-            localGames=LocalGames(root,counts::add)
-            session.startedHand={ localGames?.progress?.started() }
+            localGames=LocalGames(root,counts::add,::canTrackHand){accountId}
             session.releasedBaton={hit-> localGames?.progress?.released(hit)}
-            session.letDown={counts.add(Counts.Event.LET_DOWN)}
+            session.letDown={if(canTrackHand())counts.add(Counts.Event.LET_DOWN)}
         }
-        saveExists=checkpoints.exists || localGames?.kubb?.exists==true
+        saveExists=checkpoints.exists
     }
     /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
     @Volatile protected var keptGame:Pair<String,String>?=null
@@ -257,7 +261,7 @@ abstract class GameCore(
         if(staged!=null) {
             if(!t.optBoolean("done") || t.str("owner").isBlank()) {
                 staged.save(t,session.stroke.level)
-                saveExists=checkpoints.exists || staged.kubb.exists
+                saveExists=checkpoints.exists
                 return
             }
         } else if (!t.optBoolean("done")) {
@@ -273,7 +277,7 @@ abstract class GameCore(
         try { results.add(t.str("uuid"),obj("owner" to t.str("owner"),"g" to g)) }
         catch(e:Exception) { t.remove("submitted"); throw e }
         if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
-        saveExists=checkpoints.exists || localGames?.kubb?.exists==true
+        saveExists=checkpoints.exists
         retryResults()
     }
     /**

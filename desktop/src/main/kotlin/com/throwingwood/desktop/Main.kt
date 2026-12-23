@@ -80,7 +80,10 @@ private fun play(args:Array<String>) = application {
                     game.session.stroke.cancel()
                     game.revision++
                 }
-                override fun windowGainedFocus(event:WindowEvent) { game.active=true }
+                override fun windowGainedFocus(event:WindowEvent) {
+                    if(!game.active && game.friends)game.refreshModes()
+                    game.active=true
+                }
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()

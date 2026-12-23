@@ -343,7 +343,7 @@ fun Game.watch(r:JSONObject) {
     replay(r.put("names","check"))
 }
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
-    val data=api.replay(code,n)
+    val data=api.replay(code,n,"any")
     watch(data.child("replay"))
 }
 
