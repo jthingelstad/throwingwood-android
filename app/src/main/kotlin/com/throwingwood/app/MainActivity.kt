@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 class WoodApplication : android.app.Application() {
     override fun onCreate() {
         super.onCreate()
-        AndroidBuild.configure(BuildConfig.DEBUG, BuildConfig.BETA, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        AndroidBuild.configure(BuildConfig.DEBUG, BuildConfig.BETA, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.DEVELOPMENT)
     }
 }
 

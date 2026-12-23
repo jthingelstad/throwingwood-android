@@ -74,6 +74,9 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val me=if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(setup.str("side")=="B")other else first
     val label=when {
+        s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",if(s.isCpu)tx.bot(g.localGames?.bot ?: "beginner") else first,
+            tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),tx("Batons"))
+        s.baseball && s.kind=="throw" -> tx("{0} · {1} {2}/{3}",me,tx("Kubb"),setup.optInt("n"),setup.optInt("of"))
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx("{0} · Throw for first",me)
@@ -84,7 +87,13 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
             if(wide && s.kind!="over") MapView(map,true,s.scene)
             Row(Modifier.weight(1f).plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
-                if(practice) {
+                if(s.lesson) {
+                    Column(Modifier.weight(1f)) {
+                        Title(if(s.guided)messages()("timedHand.guided") else tx("Practice"),20)
+                        Copy(messages()("timedHand.field"),size=14)
+                    }
+                } else if(s.baseball) BaseballScore(g)
+                else if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
                 } else {
@@ -101,12 +110,13 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             }
         }
         if(s.kind=="over")return@Column
-        if(!practice)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
+        if(s.lesson) LessonActions(g)
+        if(!practice && !(s.baseball && s.kind in listOf("variant","togo")))Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             Title(label,15,if(skin.dark)Paper else skin.plateText)
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
-                if(practice && aiming) {
+                if(practice && aiming && !s.lesson) {
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         val drill=n.optBoolean("drill")
                         listOf(tx("Batons"),tx("Kubbs"),tx("Reset")).forEachIndexed {i,t->
@@ -129,7 +139,8 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                     }
                 }
                 if(aiming && verdict==null) {
-                    if(s.kind=="togo") Strong(tx("CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
+                    if(s.kind=="togo") Strong(tx(if(s.baseball)"The closest throw to the king gets to choose who bats first."
+                        else "CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
                     val wind=s.state.child("aim").child("wind").str("text")
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
@@ -217,4 +228,14 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             }
         })
     }
+}
+
+@NonSkippableComposable
+@Composable fun Speed(g:Game) {
+    val tx=LocalPhrases.current
+    val s=g.session
+    // "1x" as the iPhone writes it: the display face has no ×
+    val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+    Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription=tx("Speed {0} times",s.speed);role=Role.Button
+        onClick {faster();true}}){faster()}
 }

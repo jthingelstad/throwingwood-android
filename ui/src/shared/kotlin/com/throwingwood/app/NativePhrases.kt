@@ -2,6 +2,12 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
+    this["Your Baseball game is saved on this device."]=Translation("Ditt basebollspel är sparat på den här enheten.","Dein Baseballspiel ist auf diesem Gerät gespeichert.")
+    this["The closest throw to the king gets to choose who bats first."]=Translation("Den som kastar närmast kungen väljer vem som slår först.","Wer am nächsten an den König wirft, entscheidet, wer zuerst schlägt.")
+    this["Kubb"]=Translation("Kubb","Kubb")
+    this["Choose the batting order"]=Translation("Välj slagordning","Schlagreihenfolge wählen")
+    this["{0} · {1} {2}/{3}"]=Translation("{0} · {1} {2}/{3}","{0} · {1} {2}/{3}")
+    this["{0} · {1} · {2} {3}"]=Translation("{0} · {1} · {2} {3}","{0} · {1} · {2} {3}")
     nativePart0()
     nativePart1()
     nativePart2()

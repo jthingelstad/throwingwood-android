@@ -221,11 +221,23 @@ abstract class GameCore(
     /** The `client` a finished solo match names (the api's `game`). */
     protected abstract val client:String
     var saveExists by mutableStateOf(false)
+    internal var localGames:LocalGames?=null
+        private set
+    protected fun loadCheckpoints(root:File) {
+        if(engines.newest==Supported.DEVELOPMENT)localGames=LocalGames(root)
+        saveExists=checkpoints.exists || localGames?.kubb?.exists==true
+    }
     /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
     @Volatile protected var keptGame:Pair<String,String>?=null
     private val submitting=mutableSetOf<String>()
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
+        val staged=localGames
+        if(staged!=null && session.engine.minor==Supported.DEVELOPMENT) {
+            staged.save(t,session.stroke.level)
+            saveExists=checkpoints.exists || staged.kubb.exists
+            return
+        }
         if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
         if (!t.optBoolean("done")) {
             checkpoints.save(t); saveExists=true

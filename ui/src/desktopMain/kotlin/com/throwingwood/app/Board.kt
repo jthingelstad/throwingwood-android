@@ -109,6 +109,11 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             }
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
             when {
+                s.lesson -> Plate(when {
+                    keys!=null -> "${keys.south} / ${keys.trigger}"
+                    keyboard -> tx("Space   ").trim()
+                    else -> tx("Click the pitch to throw")
+                },position)
                 keys!=null -> Hints(position,"L" to tx("Aim"),keys.shoulders to tx("Target"),"R" to tx("Stand"),
                     "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
@@ -116,18 +121,22 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
                 else -> Plate(tx("Click the pitch to throw"),position)
             }
         } else if((s.busy || s.isCpu) && g.pitch==null) {
-            Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
-                mod=Modifier.align(Alignment.BottomStart).padding(14.dp).width(175.dp)){s.skip()}
+            Row(Modifier.align(Alignment.BottomStart).padding(14.dp),gap) {
+                Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
+                    mod=Modifier.width(175.dp)){s.skip()}
+                if(s.isCpu && s.engine.minor==Supported.DEVELOPMENT)Speed(g)
+            }
         } else if(!s.busy && s.local && !s.isCpu) {
             // As the web's panel: with a controller or the keys, its first button takes focus.
             val first=remember { FocusRequester() }
             val key="${s.kind}:${s.need.opt("kubb")}:${s.need.opt("n")}"
             val pointing=c.source==Source.MOUSE
             LaunchedEffect(key,pointing) {
-                if(!pointing && s.kind in listOf("raise","punish")) runCatching { first.requestFocus() }
+                if(!pointing && s.kind in listOf("raise","punish","variant")) runCatching { first.requestFocus() }
             }
             Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
                 when(s.kind) {
+                    "variant" -> if(s.baseball) BaseballChoice(s,Modifier.focusRequester(first))
                     "raise" -> {
                         Act(tx("Auto"),mod=Modifier.focusRequester(first),color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
                         for(k in s.need.items("lying")) for(choice in k.items("choices")) {

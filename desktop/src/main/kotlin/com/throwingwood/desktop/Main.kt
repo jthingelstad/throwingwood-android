@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import com.throwingwood.app.*
 import com.throwingwood.input.*
+import com.throwingwood.engine.developmentCatalog
+import com.throwingwood.engine.engineResources
 import com.throwingwood.pitch.Endpoints
 import com.throwingwood.pitch.SteamTickets
 import java.util.UUID
@@ -42,6 +44,8 @@ private fun play(args:Array<String>) = application {
     // A loopback-only ticket double for testing the app before the SDK is available.
     val simulated="--local-steam" in args
     val accounts="--local-accounts" in args
+    val staged="--development-4" in args
+    require(!staged || (!simulated && "--production" !in args))
     val game=if(simulated) {
         val players=remember {
             SteamPlayers(appData(), Endpoints.debug).apply {
@@ -57,7 +61,7 @@ private fun play(args:Array<String>) = application {
             accounts || "--local-pitches" in args -> Endpoints.debug
             else -> null
         },
-        localAccounts=accounts) }
+        localAccounts=accounts,carried=if(staged)developmentCatalog("desktop development",::engineResources) else null) }
     key(game) { GameWindow(game) }
 }
 

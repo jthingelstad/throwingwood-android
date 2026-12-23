@@ -124,8 +124,9 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
         }
         language.restoreGuest(config.guestLanguage)
-        backyard=config.backyard
-        saveExists=checkpoints.exists
+        require(!production || engines.newest!=Supported.DEVELOPMENT)
+        loadCheckpoints(dir)
+        backyard=if(localGames!=null && !settings.exists)config.backyard.copy(level="easy") else config.backyard
         session.save=::saveSolo
         persist()
         Crumbs.add("screen",Counts.Event.HOME.label)
@@ -178,6 +179,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
     }
     fun home() {
+        localGames?.abandon()
         making?.cancel()
         quietEmotes()
         prize=obj()
@@ -193,22 +195,28 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         sceneSelected=select
         push(Page.SCENES)
     }
-    fun play(resume:Boolean=saveExists) = attempt {
-        home()
-        begin()
-        val options=if(resume) checkpoints.read() else backyard.options(name)
-        // a kept match carries on on the engine it was made on; a new one is the newest's
-        if(resume) useEngine(engines.engineFor(options.str("engine")))
-        session.open(Session.Mode.BACKYARD,options,options.str("level",backyard.level))
-        if(!resume) { counts.add(Counts.Event.START_SOLO); counts.scene(session.scene); counts.opponent(backyard.b.first()) }
-        page=if(session.kind=="over")Page.END else Page.BOARD
+    fun play(resume:Boolean=saveExists) {
+        if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)
+        attempt {
+            home()
+            begin()
+            val options=if(resume) checkpoints.read() else backyard.options(name)
+            // a kept match carries on on the engine it was made on; a new one is the newest's
+            if(resume) useEngine(engines.engineFor(options.str("engine")))
+            session.open(Session.Mode.BACKYARD,options,options.str("level",backyard.level))
+            if(!resume) { counts.add(Counts.Event.START_SOLO); counts.scene(session.scene); counts.opponent(backyard.b.first()) }
+            page=if(session.kind=="over")Page.END else Page.BOARD
+        }
     }
-    fun practice(scene:String=backyard.scene) = attempt {
-        home()
-        begin()
-        session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level)
-        counts.add(Counts.Event.START_PRACTICE); counts.scene(scene)
-        page=Page.BOARD
+    fun practice(scene:String=backyard.scene) {
+        if(localGames!=null)return startLocal(LocalGames.Target.PRACTICE,scene=scene)
+        attempt {
+            home()
+            begin()
+            session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level)
+            counts.add(Counts.Event.START_PRACTICE); counts.scene(scene)
+            page=Page.BOARD
+        }
     }
     fun attempt(block:()->Unit) {
         try { block() }

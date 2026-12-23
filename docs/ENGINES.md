@@ -14,14 +14,43 @@ This page is how this app carries several: Android and the Steam builds alike.
   `engine/src/androidTest/assets/`.
 - `OLDER`, newest first: each in `engine/src/main/assets/Engines/<major.minor>/`, its
   golden driver and corpus in `engine/src/androidTest/assets/older/<major.minor>/`.
+- `DEVELOPMENT` stages v4.1.0 in `Engines/4.1/`, with a separate corpus in
+  `engine/src/androidTest/assets/development/`. The normal catalog still selects 3.3 and 3.2.
 - `engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt`, written by `sync`:
   OLDER's major.minors as compiled code. The app reads an older engine's assets only when
   this list names it.
 
 Each engine is vendored byte for byte from its tag. `python3 scripts/vendor.py check` (CI's
 first step) holds every carried engine to its own engine.json (every Lua file, nothing
-unlisted), its corpus to its version, no folder OLDER does not name, `Supported.kt` to
+unlisted), its corpus to its version, no unnamed engine folder, `Supported.kt` to
 OLDER, and every file to the lock, `scripts/vendor.json`.
+
+## Local 4.1 games
+
+Use `./gradlew :desktop:run --args="--development-4"` on desktop, or build the
+Android debug app with `./gradlew :app:assembleDebug -Pdevelopment4=true`. Android
+release variants ignore the property. Desktop rejects combining the switch with
+production services or Steam. These are local development paths, with no public
+mode availability change. New staged results stay out of the upload queue.
+
+From Play, choose Baseball Kubb, the innings (6 through 9), bot and throw level.
+The first guided throw stops at the marks, then a fresh field uses live timing.
+Skip goes directly to the requested game. Menu → How to throw repeats the lesson
+and leads to free practice. The opening winner chooses the batting order. The bot
+can play first. Home and Resume work at the last completed action, including in
+the middle of a bot turn. The local files are `baseball-4`, `backyard-4` and
+`hand-taught`. A legacy `backyard` remains independent. When both exist,
+the staged session takes precedence for this launch. Normal launches keep
+using the legacy save on its original major.minor.
+
+The two web recordings in `desktop/src/test/resources/` come from the pinned
+`FIXTURE_WEB` commit. `BaseballHandTest` verifies both using native Lua.
+The test-only v4.0.18 reference shares identical files with 4.1.0 and uses
+`reference-engine/` for its own manifest and any different files. Vendor check
+verifies every module hash against each release's manifest. `LocalGameTest`
+drives the desktop UI and writes pictures under `desktop/build/review/baseball/`.
+The Android instrumented `GameTest` exercises the hand, bot and restore on its
+own platform. Each release also runs its own golden corpus.
 
 ## Adding an engine
 

@@ -18,7 +18,16 @@ class PitchCanvas(engine: Engine) {
     var displayFont:Typeface=defaultBold
     private var from = engine
     private var geometry = shapes(engine)
-    private var palette = engine.call("wood.palette").child("scenes")
+    private var palette = palettes(engine)
+    // The ballpark is a mode-owned place. As on web, use day paint on the wood.
+    private fun palettes(engine:Engine):JSONObject {
+        val scenes=engine.call("wood.palette").child("scenes")
+        val park=JSONObject(scenes.child("day").toString())
+        park.put("sky",obj("top" to 0x86c3e6,"low" to 0xd8eef6))
+        park.put("ground",obj("rough" to 0x5a9d3a,"pitch" to 0x66ad45,"stripe" to 0x70b84e,
+            "noSpeck" to true,"line" to 0xffffff))
+        return scenes.put("ballpark",park)
+    }
     private var sets = engine.call("wood.sets").child("sets")
     private var field = engine.call("wood.field")
     /** Draw with [engine]'s pieces, palette and field from now on: the board's engine (Session.use). */
@@ -26,7 +35,7 @@ class PitchCanvas(engine: Engine) {
         if (engine===from) return
         from=engine
         geometry=shapes(engine)
-        palette=engine.call("wood.palette").child("scenes")
+        palette=palettes(engine)
         sets=engine.call("wood.sets").child("sets")
         field=engine.call("wood.field")
     }
@@ -244,7 +253,7 @@ class PitchCanvas(engine: Engine) {
             rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
         quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
         when(id) {
-            "tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
+            "ballpark","tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
             "court"->{
                 quad(-2.5,4.0,5.0,4.0,0xff2d6383.toInt())
                 for(i in 1..4)quad(i-2.504,0.0,.008,8.0,0x470c2a33)
@@ -475,10 +484,11 @@ class PitchCanvas(engine: Engine) {
     internal fun hit(x: Float,y: Float) = if (::cam.isInitialized) cam.ground(x,y) else null
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
-             playback:PlaybackArt?=null,reduced:Boolean=false) {
+             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null) {
         val camera = frame.optJSONObject("camera") ?: return
         val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming)
-        prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,frame.str("view")=="B")
+        val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
+        prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
         val pieces=frame.items("items")
         if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
         wood(pieces)

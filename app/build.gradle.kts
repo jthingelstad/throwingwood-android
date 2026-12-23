@@ -18,6 +18,7 @@ android {
         manifestPlaceholders["launcherName"] = "Throwing Wood"
         manifestPlaceholders["verifyLinks"] = "true"
         buildConfigField("boolean", "BETA", "false")
+        buildConfigField("boolean", "DEVELOPMENT", "false")
         versionName = "3.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,7 +38,10 @@ android {
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     androidResources { noCompress += "wav" }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "DEVELOPMENT", providers.gradleProperty("development4").orNull.toBoolean().toString())
+        }
         // A standalone APK for GitHub. Keep its package and signing history
         // independent of Play. Only the Play release can enable the beta bonus.
         create("preview") {
