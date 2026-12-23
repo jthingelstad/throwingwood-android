@@ -22,6 +22,7 @@ private fun Phrases.title(mode:KubbMode)=when(mode) {
 }
 
 @Composable internal fun OtherGames(g:Game) {
+    g.pitch?.let {TransferPicker(g,it);return}
     val games=g.localGames ?: return
     val tx=LocalPhrases.current
     if(KubbMode.entries.any {it!=KubbMode.KUBB && (games.saved(it) || g.lastMode(it)!=null ||

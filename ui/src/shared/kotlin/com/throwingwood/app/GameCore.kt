@@ -391,8 +391,10 @@ abstract class GameCore(
         session.abandon(); session.stroke.cancel()
         useEngine(engine)
     }
+    /** Only one lobby transfer can be outstanding for this room. */
+    internal var moving by mutableStateOf<Pitch?>(null)
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
-    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null) {
+    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null,moved:Boolean=false) {
         if(invite!=null && (localGames==null || !signed || accountId!=invite.account)) {
             error=ModePitch.ACCESS
             return
@@ -400,6 +402,7 @@ abstract class GameCore(
         onlineRefusal()?.let { error=it; return }
         require(Transport.validCode(id))
         pitch?.leave()
+        if(moved)quietEmotes()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
         val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,invite)
         r.modeAccess={modeAccess(r.mode) && invite?.account==accountId}
@@ -418,6 +421,16 @@ abstract class GameCore(
             pitchChanged(r)
             if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
             revision++
+        }
+        if(localGames!=null) {
+            val owner=accountId
+            if(moved && watch)r.waitForPlayers()
+            r.onTransfer={code,target->
+                if(pitch===r && accountId==owner) {
+                    if(target==null || !canFollow(r,target,code))toast=OTHERS_LEFT
+                    else scope.launch {followHost(r,owner,target,code)}
+                }
+            }
         }
         r.onHouse={ go -> if(!r.modePitch && Transport.validCode(go)) join(go) }
         r.problem=::report
