@@ -27,9 +27,10 @@ under `desktop/build/review/hand`.
 
 ## Language
 
-Settings offers Automatic, English, Svenska and Deutsch. Automatic follows
+Settings offers Automatic, English, Svenska, Deutsch and Español. Automatic follows
 Android’s ordered locales or SDL’s list on desktop, with JVM defaults when
-SDL is unavailable. It falls back to English. Only the guest override is
+SDL is unavailable. Regional variants such as es-MX and es-ES resolve to Español.
+If no language matches, the game falls back to English. Only the guest override is
 stored in local preferences. Signed-in choices come from the private account
 on login and refresh. Clearing a choice sends JSON null. An automatic device
 report sends only the account identifier and resolved device language.

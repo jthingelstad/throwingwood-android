@@ -17,6 +17,15 @@ import kotlin.test.*
 @OptIn(ExperimentalComposeUiApi::class)
 class HandWindowTest {
     @Test fun pilotLanguagesFallbackAndPlurals() {
+        val es=Messages("es-MX")
+        assertEquals("LANZAR",es("timedHand.throw"))
+        assertEquals("LANZAR",Messages("ES_419")("timedHand.throw"))
+        assertEquals("POTENCIA",es("timedHand.power"))
+        assertEquals("SOLTAR",es("timedHand.release"))
+        assertEquals("1 carrera",es("baseball.runs","count" to 1))
+        assertEquals("0 carreras",es("baseball.runs","count" to 0))
+        assertEquals("5 carreras",es("baseball.runs","count" to 5))
+        assertEquals("Compartir {name}",Messages("es-ES")("sharePitch.title","name" to "{name}"))
         val sv=Messages("sv-SE")
         assertEquals("Tryck på KASTA. Följ spetsen.",sv("timedHand.ready"))
         assertEquals("Slutresultat, 0 mot 5",sv("baseball.final","a" to 0,"b" to 5))

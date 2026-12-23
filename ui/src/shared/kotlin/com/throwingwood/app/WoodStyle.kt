@@ -103,9 +103,11 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         values.forEachIndexed {i,v->
             if(i>0)Spacer(Modifier.fillMaxHeight().width(2.dp).background(Ink))
             val isOn=selected==v
-            Box(Modifier.weight(if(v=="standard")1.62f else 1f).fillMaxHeight().background(if(isOn)Ink else skin.field)
+            val label=LocalPhrases.current(v.replaceFirstChar {it.uppercase()})
+            val wide=v=="standard" || values.size==3 && label.length>10
+            Box(Modifier.weight(if(wide)1.62f else 1f).fillMaxHeight().background(if(isOn)Ink else skin.field)
                 .semantics { this.selected=isOn }.woodClick {change(v)}.padding(3.dp),Alignment.Center) {
-                Text(LocalPhrases.current(v.replaceFirstChar {it.uppercase()}),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
+                Text(label,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
                     textAlign=TextAlign.Center,color=if(isOn)Paper else Ink)
             }
         }
@@ -115,9 +117,13 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     Text(t.uppercase(),modifier,fontFamily=Body,fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=.75.sp,color=Ink)
 }
 @Composable fun SwitchRow(t:String,active:Boolean,change:(Boolean)->Unit) {
-    Line {
-        Label(t,Modifier.weight(1f))
-        Segments(listOf("on","off"),if(active)"on" else "off",Modifier.width(112.dp)){change(it=="on")}
+    // Switch labels such as Desactivado need more room than Off. Allow
+    // the control to move below the label on narrow screens or large text.
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+        verticalArrangement=Arrangement.spacedBy(4.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+        Label(t,Modifier.padding(end=8.dp))
+        Segments(listOf("on","off"),if(active)"on" else "off",
+            Modifier.widthIn(min=112.dp).width(IntrinsicSize.Max)){change(it=="on")}
     }
 }
 /** The Throw row. [locked] while a match this device plays runs: shown, not changed. */

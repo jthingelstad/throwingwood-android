@@ -59,7 +59,7 @@ import androidx.compose.foundation.shape.CircleShape
             Title(words,if(words.length>9)15 else if(wide)19 else 18,if(running)skin.onGold else Ink)
         }
     }
-    fun label(id:String)=if(id=="arc" && s.control(id).drive)tx("Drive") else tx(id)
+    fun label(id:String)=if(id=="arc" && s.control(id).drive)tx("Drive") else tx(id.uppercase())
     fun value(id:String):String {
         if(id=="arc") return "${plan.num("loft").roundToInt()}°"
         val v=s.control(id).value
@@ -100,7 +100,8 @@ import androidx.compose.foundation.shape.CircleShape
                         drawPath(arrow,skin.plateText.copy(.6f))
                     }
                 },Arrangement.Center,Alignment.CenterHorizontally) {
-                Text(label(id).uppercase(),fontFamily=Body,fontSize=11.sp,letterSpacing=.66.sp,
+                val spoken=if(arc && s.control(id).drive)tx("DRIVE") else tx(id.title())
+                Text(label(id).uppercase(),Modifier.clearAndSetSemantics {contentDescription=spoken},fontFamily=Body,fontSize=11.sp,letterSpacing=.66.sp,
                     fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=skin.plateText)
                 Title(value(id),19,skin.plateText)
             }

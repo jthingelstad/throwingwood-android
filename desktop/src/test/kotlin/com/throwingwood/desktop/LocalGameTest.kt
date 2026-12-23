@@ -173,6 +173,13 @@ class LocalGameTest {
                     var time=System.nanoTime()
                     repeat(4){scene.render(time.also {time+=100_000_000}).close()}
                     scene.render(time).use { File("build/review/baseball/swedish-resumed.png").writeBytes(it.encodeToData()!!.bytes) }
+                    val hash=g.engine.call("hash").str("hash")
+                    val track=s.track.toString()
+                    g.language.choose("es",g::persist)
+                    repeat(4){scene.render(time.also {time+=100_000_000}).close()}
+                    scene.render(time).use { File("build/review/baseball/spanish-resumed.png").writeBytes(it.encodeToData()!!.bytes) }
+                    assertEquals(hash,g.engine.call("hash").str("hash"))
+                    assertEquals(track,s.track.toString())
                 } finally {scene.close()}
                 s.act(obj("type" to "resign","side" to "A"))
                 assertEquals(Page.END,g.page)

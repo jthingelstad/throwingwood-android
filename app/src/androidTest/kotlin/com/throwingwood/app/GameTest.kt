@@ -22,6 +22,18 @@ class GameTest {
         repeat(320) {if(busy) tick(.08)}
         assertFalse(busy)
     }
+    @Test fun spanishDeviceListAndCompactThrowControls() {
+        val locales=android.os.LocaleList.forLanguageTags("fr-FR,es-MX,de-DE")
+        val language=LanguagePreference.resolve(locales.toLanguageTags().split(','))
+        assertEquals("es",language)
+        val tx=Phrases(language)
+        assertEquals("Español",Messages(language)("language.es"))
+        assertEquals("SOLTAR",Messages(language)("timedHand.release"))
+        assertEquals("INCL.",tx("TILT"))
+        assertEquals("Raso",tx("Drive"))
+        assertEquals("4,25",tx.decimal(4.25,2))
+        assertEquals("1 DERRIBADO",tx.verdict("1 DOWN"))
+    }
     @Test fun stagedHandAndFirstBotAction() {
         fun catalog()=EngineCatalog(app.assets,"test")
         fun Session.settle() {

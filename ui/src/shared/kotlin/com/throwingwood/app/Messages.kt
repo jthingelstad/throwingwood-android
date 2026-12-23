@@ -11,11 +11,11 @@ class Messages(
     private val catalog:Map<String,Map<String,Map<String,String>>> = messageCatalog
 ) {
     private companion object { val placeholder=Regex("""\{([a-zA-Z]+)\}""") }
-    private val tags=listOf(tag,tag.substringBefore('-'),"en").distinct()
+    private val tags=listOf(tag,tag.replace('_','-').substringBefore('-').lowercase(),"en").distinct()
 
     operator fun invoke(key:String,vararg values:Pair<String,Any>):String {
         val translations=catalog.getValue(key)
-        // All three pilot languages have the same singular for integer totals.
+        // Each supported language uses a singular for an integer total of one.
         val form=if(values.any { it.first=="count" && it.second==1 }) "one" else "other"
         val template=tags.firstNotNullOf { translations[it]?.get(form) ?: translations[it]?.get("other") }
         if(values.isEmpty())return template

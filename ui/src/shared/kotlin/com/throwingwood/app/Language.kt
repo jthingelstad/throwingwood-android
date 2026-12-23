@@ -19,7 +19,7 @@ class LanguagePreference(
     private val requestFailed:(Exception)->Unit
 ) {
     companion object {
-        val choices=listOf("en","sv","de")
+        val choices=listOf("en","sv","de","es")
         fun supported(value:String?)=value?.takeIf { it in choices }
         fun desktopLanguages()=listOf(Locale.getDefault(Locale.Category.DISPLAY),Locale.getDefault())
             .map { it.toLanguageTag() }
@@ -156,7 +156,8 @@ class LanguagePreference(
         for(value in listOf(null)+LanguagePreference.choices) {
             val active=state.choice==value
             val label=say("language."+(value ?: "automatic"))
-            Act(label,mod=Modifier.weight(1f).semantics { selected=active },color=if(active)Gold else Paper,
+            val width=if(value==null)Modifier.fillMaxWidth() else Modifier.weight(1f)
+            Act(label,mod=width.semantics { selected=active },color=if(active)Gold else Paper,
                 enabled=!state.saving) { state.choose(value) { g.saveGuestLanguage() } }
         }
     }

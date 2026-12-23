@@ -12,6 +12,7 @@ import kotlin.test.*
 class PhrasesTest {
     private val de=Phrases("de")
     private val sv=Phrases("sv")
+    private val es=Phrases("es")
 
     @Test fun everyLiteralLookupOnBothPlatformsHasTranslations() {
         val literal=Regex("""\b(?:tx|invoke)\("([^"]+)"(?=[,)])""")
@@ -23,7 +24,7 @@ class PhrasesTest {
         val slot=Regex("""\{[0-9]+}""")
         for(key in keys+AccountWords.WORDS.values) {
             assertTrue(Phrases.has(key),key)
-            for(tx in listOf(sv,de)) {
+            for(tx in listOf(sv,de,es)) {
                 val translated=tx(key)
                 assertTrue(translated.isNotBlank(),key)
                 assertEquals(slot.findAll(key).map {it.value}.sorted().toList(),
@@ -33,6 +34,25 @@ class PhrasesTest {
     }
 
     @Test fun controlsUseTheSelectedLanguageAndKeepUnknownLabels() {
+        assertEquals("AJUSTES",es("SETTINGS"))
+        assertEquals("Raso",Phrases("es-MX")("Drive"))
+        assertEquals("LANZAMIENTO RASO",Phrases("es-ES")("DRIVE"))
+        assertEquals("INCL.",es("TILT"))
+        assertEquals("Inclinación",es("Tilt"))
+        assertEquals("VIENTO 4 M/S",es.wind("WIND 4 M/S"))
+        assertEquals("1 DERRIBADO",es.verdict("1 DOWN"))
+        assertEquals("2 DERRIBADOS",es.verdict("2 DOWN"))
+        assertEquals("1 KUBB DE PENALIZACIÓN",es.verdict("1 PUNISHMENT KUBBS"))
+        assertEquals("17 MS TARDE",es.timing("17 MS LATE"))
+        assertEquals("2,50",es.decimal(2.5,2))
+        assertEquals("1.ª",es.inning(1))
+        assertEquals("6",sv.inning(6))
+        assertEquals("1 ficha",es.balance(1))
+        assertEquals("+2 fichas",es.chips(2))
+        assertEquals("Bot de club 3",es.botName("Club Bot 3","beginner"))
+        assertEquals("Insignias de modos",es("Mode badges"))
+        assertEquals("DESMONTAR EL CAMPO",es("PULL UP STAKES"))
+        assertEquals("¿Desmontar el campo?",es("Pull up stakes?"))
         assertEquals("Einstellungen",de("Settings"))
         assertEquals("INSTÄLLNINGAR",sv("SETTINGS"))
         assertEquals("KRAFT PASST",de("POWER ON"))
@@ -65,6 +85,7 @@ class PhrasesTest {
             "standing" to obj("A" to 1),"how" to "Settings toppled the king")
         val name={ side:String -> if(side=="A") "Settings" else "{1}" }
         assertEquals("Settings toppled the king on turn 4. {1} had 1 kubb left.",endSentence(end,name=name))
+        assertEquals("Settings derribó al rey en el turno 4. A {1} le quedaba 1 kubb.",endSentence(end,es,name=name))
         assertEquals("Settings hat den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,name=name))
         assertEquals("Du hast den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,"A",name))
         assertEquals("Settings hat den König in Zug 4 umgeworfen. Du hattest noch 1 Kubb.",endSentence(end,de,"B",name))

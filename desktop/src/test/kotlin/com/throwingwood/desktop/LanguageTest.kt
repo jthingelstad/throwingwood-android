@@ -24,6 +24,11 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class,ExperimentalComposeUiApi::class)
 class LanguageTest {
     @Test fun orderedDeviceListAndFallbacks() {
+        assertEquals("es",LanguagePreference.resolve(listOf("fr","es-MX","de")))
+        assertEquals("es",LanguagePreference.resolve(listOf("es-ES")))
+        assertEquals("es",LanguagePreference.resolve(listOf("ES_419","en-GB")))
+        assertEquals("es",Preferences.of(obj("guestLanguage" to "es")).guestLanguage)
+        for(language in LanguagePreference.choices)assertEquals("Español",Messages(language)("language.es"))
         assertEquals("sv",LanguagePreference.resolve(listOf("fr-CA","sv-FI","de")))
         assertEquals("de",LanguagePreference.resolve(listOf("DE_at","sv-SE")))
         assertEquals("en",LanguagePreference.resolve(listOf("en-AU","de")))
@@ -46,18 +51,18 @@ class LanguageTest {
         val dir=Files.createTempDirectory("language").toFile()
         try {
             Game(dir).use { g ->
-                g.language.choose("sv",g::persist)
-                assertEquals("sv",g.language.effective)
+                g.language.choose("es",g::persist)
+                assertEquals("es",g.language.effective)
             }
             Game(dir).use { g ->
-                assertEquals("sv",g.language.choice)
+                assertEquals("es",g.language.choice)
                 g.push(Page.SETTINGS)
                 val scene=ImageComposeScene(860,580,Density(1f)) { DesktopUI(g) }
                 var time=System.nanoTime()
-                fun picture(name:String) {
+                fun picture(name:String,window:ImageComposeScene=scene) {
                     repeat(4) { i ->
                         time+=100_000_000
-                        scene.render(time).use { image ->
+                        window.render(time).use { image ->
                             if(i==3) File("build/review/language","$name.png").apply {
                                 parentFile.mkdirs()
                                 writeBytes(image.encodeToData()!!.bytes)
@@ -66,6 +71,17 @@ class LanguageTest {
                     }
                 }
                 try {
+                    picture("spanish")
+                    val narrow=ImageComposeScene(360,780,Density(1f)) { DesktopUI(g) }
+                    try {
+                        picture("spanish-narrow",narrow)
+                        g.home()
+                        g.push(Page.SETUP)
+                        picture("spanish-setup",narrow)
+                        g.home()
+                        g.push(Page.SETTINGS)
+                    } finally {narrow.close()}
+                    g.language.choose("sv",g::persist)
                     picture("swedish")
                     g.language.choose("de",g::persist)
                     picture("german")
@@ -84,6 +100,12 @@ class LanguageTest {
                     picture("german-practice")
                     g.language.choose("sv",g::persist)
                     picture("swedish-practice")
+                    g.language.choose("es",g::persist)
+                    picture("spanish-practice")
+                    g.home()
+                    picture("spanish-play")
+                    g.push(Page.GUIDE)
+                    picture("spanish-guide")
                     g.home()
                     g.language.choose(null,g::persist)
                 } finally { scene.close() }
@@ -124,7 +146,7 @@ class LanguageTest {
             val endpoints=Endpoints(site,site.replace("http","ws"),site,true)
             runBlocking(Dispatchers.Main) {
                 Game(dir,endpoints,true).use { g ->
-                    g.language.deviceChanged(listOf("en-GB"))
+                    g.language.deviceChanged(listOf("es-MX"))
                     g.language.choose("en") { g.persist() }
                     val login=assertNotNull(g.login)
                     g.setAccount(login.verify("player@example.test","123456"))
@@ -134,7 +156,14 @@ class LanguageTest {
                     assertFalse(g.language.failed)
                     assertEquals("first",writes.single().str("account"))
                     assertEquals("sv",writes.single().str("language"))
-                    assertEquals("en",writes.single().str("deviceLanguage"))
+                    assertEquals("es",writes.single().str("deviceLanguage"))
+                    g.language.choose("es") { fail() }
+                    withTimeout(5000) { while(g.language.saving)delay(10) }
+                    assertFalse(g.language.failed)
+                    assertEquals("es",writes.last().str("language"))
+                    assertEquals("es",g.language.choice)
+                    g.language.deviceChanged(listOf("en-GB"))
+                    assertEquals("es",g.language.effective)
                     g.persist()
                     login.signOut()
                     g.setAccount(null)
@@ -143,6 +172,28 @@ class LanguageTest {
                 Game(dir).use { assertEquals("en",it.language.choice) }
             }
         } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
+    @Test fun spanishAutomaticAndExplicitPreferencesStayWithTheirAccount()=runTest {
+        val writes=mutableListOf<JSONObject>()
+        val p=LanguagePreference(this,{ body ->
+            writes+=body
+            obj("id" to body.str("account"),"deviceLanguage" to body.str("deviceLanguage"))
+        },{ fail(it.message) })
+        p.restoreGuest("de")
+        p.deviceChanged(listOf("es-ES"))
+        p.load(obj("id" to "a","deviceLanguage" to "sv"))
+        advanceUntilIdle()
+        assertEquals("es",p.effective)
+        assertEquals("es",writes.single().str("deviceLanguage"))
+        assertFalse(writes.single().has("language"))
+        p.load(obj("id" to "b","language" to "es"))
+        p.deviceChanged(listOf("sv-SE"))
+        advanceUntilIdle()
+        assertEquals("es",p.effective)
+        assertEquals(1,writes.size)
+        p.load(null)
+        assertEquals("de",p.effective)
     }
 
     @Test fun accountFollowsDeviceOnlyInAutomaticAndNeverUsesTheGuestChoice()=runTest {

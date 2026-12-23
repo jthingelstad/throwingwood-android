@@ -6,18 +6,19 @@ import java.util.Locale
 
 internal val LocalPhrases=staticCompositionLocalOf { Phrases("en") }
 
-internal data class Translation(val sv:String,val de:String)
+internal data class Translation(val sv:String,val de:String,val es:String)
 
 /** Only look up authored labels. User input, player names and codes are arguments,
  * never lookup keys. A single replacement pass also keeps braces in names literal. */
-class Phrases(val language:String) {
+class Phrases(language:String) {
+    val language=LanguagePreference.resolve(listOf(language))
     companion object {
         private val slot=Regex("""\{([0-9]+)\}""")
         private val phrases by lazy { webPhrases()+nativePhrases() }
         private val folded by lazy { phrases.keys.associateBy { it.trim().lowercase() } }
         fun has(key:String)=key.trim().lowercase() in folded
     }
-    val locale:Locale=Locale.forLanguageTag(language)
+    val locale:Locale=Locale.forLanguageTag(this.language)
 
     operator fun invoke(source:String,vararg args:Any?):String {
         val text=if(language=="en")source else translated(source)
@@ -35,6 +36,7 @@ class Phrases(val language:String) {
         val value=when(language) {
             "sv" -> row.sv
             "de" -> row.de
+            "es" -> row.es
             else -> return source
         }
         val shown=if(key==key.uppercase() && key.any { it.isLetter() })value.uppercase(locale) else value
@@ -46,9 +48,9 @@ class Phrases(val language:String) {
     fun verdict(source:String):String {
         val count=source.substringBefore(" ").toIntOrNull() ?: return invoke(source)
         return when(source.substringAfter(" ")) {
-            "DOWN" -> invoke("{0} DOWN",count)
+            "DOWN" -> if(count==1)invoke("1 DOWN") else invoke("{0} DOWN",count)
             "OUT: THROW AGAIN" -> invoke("{0} OUT: THROW AGAIN",count)
-            "PUNISHMENT KUBBS" -> invoke("{0} PUNISHMENT KUBBS",count)
+            "PUNISHMENT KUBBS" -> if(count==1)invoke("1 PUNISHMENT KUBB") else invoke("{0} PUNISHMENT KUBBS",count)
             else -> invoke(source)
         }
     }
@@ -68,6 +70,7 @@ class Phrases(val language:String) {
         }
     }
 
+    fun inning(n:Int)=if(language=="es")"$n.ª" else n.toString()
     fun count(n:Int)=NumberFormat.getIntegerInstance(locale).format(n)
     fun balance(n:Int)=if(n==1)invoke("1 chip") else invoke("{0} chips",count(n))
     fun chips(n:Int)="+"+balance(n)
