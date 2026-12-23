@@ -27,16 +27,20 @@ import org.json.JSONObject
     when(g.page) {
         Page.GUIDE -> {
             Column(verticalArrangement=gap) {
-                Heading(tx("Knock down the king last"),23)
-                Copy(tx("Each team starts with five base kubbs. Throw your batons underhand, end over end. Clear the other team’s kubbs, then hit the king to win. Hit it too soon and you lose."))
+                if(s.baseball)BaseballGuide() else {
+                    Heading(tx("Knock down the king last"),23)
+                    Copy(tx("Each team starts with five base kubbs. Throw your batons underhand, end over end. Clear the other team’s kubbs, then hit the king to win. Hit it too soon and you lose."))
+                }
                 Title(tx("Make a throw"))
                 Copy(tx("Tap a target. Drag to fine-tune your aim or slide with two fingers to move your feet. Tap THROW, tap POWER at the white stripes, then RELEASE at the gold mark."))
-                Title(tx("Throw for first"))
-                Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, the next team gets four, then each gets six."))
-                Title(tx("Field kubbs"))
-                Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Clear field kubbs before base kubbs or those base hits come back. If you miss a field kubb, the other side can step up to it."))
-                Title(tx("Out twice"))
-                Copy(tx("You get one rethrow. Miss again and your opponent places the kubb, at least a baton away from the king and corner stakes."))
+                if(!s.baseball) {
+                    Title(tx("Throw for first"))
+                    Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, the next team gets four, then each gets six."))
+                    Title(tx("Field kubbs"))
+                    Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Clear field kubbs before base kubbs or those base hits come back. If you miss a field kubb, the other side can step up to it."))
+                    Title(tx("Out twice"))
+                    Copy(tx("You get one rethrow. Miss again and your opponent places the kubb, at least a baton away from the king and corner stakes."))
+                }
             }
             if(g.pitch==null) Act(tx("Go to practice"),id="go-to-practice",color=Gold){g.practice()}
         }
@@ -46,11 +50,11 @@ import org.json.JSONObject
             Heading(tx("Menu"))
             Act(tx("Back to the pitch"),id="back-to-the-pitch",color=Gold){g.back()}
             MenuRow(tx("Settings"),id="settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
+            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {if(!s.baseball)g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
             MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
             MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
             if(online)MenuRow(tx("Invite"),id="invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
-            if(practice) {
+            if(practice && !s.lesson) {
                 var level by remember {mutableStateOf(s.stroke.level)}
                 if(s.ready)ThrowRow(level) {
                         s.aim("setLevel",obj("level" to it))
@@ -71,7 +75,7 @@ import org.json.JSONObject
     var resign by remember {mutableStateOf(false)}
     Line {
         if(!end && (s.mode==Session.Mode.BACKYARD || online && s.local))Quiet(tx("Resign"),id="resign",enabled=!s.busy){resign=true}
-        if(practice)Quiet(tx("Reset"),id="reset"){g.practice(s.scene)}
+        if(practice && !s.lesson)Quiet(tx("Reset"),id="reset"){g.practice(s.scene)}
         Spacer(Modifier.weight(1f))
         Quiet(if(online)tx("Leave pitch") else tx("Home")){g.home()}
     }

@@ -67,6 +67,10 @@ class Session(engine: Engine) {
         private set
     val stroke = TimedThrow()
     val usesHand get()=state.optJSONObject("dial")?.optJSONObject("timing")!=null
+    var lesson=false
+        private set
+    var lessonResult:Boolean?=null
+        private set
     var guided=false
         private set
     var state = JSONObject()
@@ -76,6 +80,9 @@ class Session(engine: Engine) {
     val need get() = state.child("need")
     val kind get() = need.str("kind")
     val scene get() = state.str("scene","day")
+    val parkAway get()=if(scene!="ballpark")null else need.child("variant").let {
+        if(it.str("phase") in listOf("lag","choose"))null else it.str("away")
+    }
     val isCpu get() = need.optBoolean("cpu")
     /** This device acts now: the engine's control (every side the host may stand in for)
      *  and, online, the pitch's own say ([allowed]), as the web's mayAct decides. */
@@ -212,6 +219,8 @@ class Session(engine: Engine) {
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
+        lesson=mode==Mode.PRACTICE && args.str("lesson")=="field"
+        lessonResult=null
         this.guided=guided && mode==Mode.PRACTICE
         reportTrail=null
         applied=0; banterAt=-1; opened++
@@ -267,13 +276,13 @@ class Session(engine: Engine) {
         save(track)
     }
     fun aim(method: String, args: JSONObject = obj()) {
-        if (!ready || stroke.phase!=TimedThrow.Phase.THROW) return
+        if (lesson || !ready || stroke.phase!=TimedThrow.Phase.THROW) return
         dismissVerdict()
         engine.call(method,args)
         refresh()
     }
     fun tap(seconds: Double, lag: Double = 0.0) {
-        if (!ready || !gate()) return
+        if (!ready || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
         dismissVerdict()
         planning=false
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
@@ -334,6 +343,7 @@ class Session(engine: Engine) {
         }
         verdict=null
         recording=f.child("recording")
+        if(lesson && recording.has("result"))lessonResult=recording.child("result").optInt("down")>0
         playback.watch(recording.child("timeline"))
         bursts=recording.child("timeline").items("bursts")
         playing=recording.length()>0

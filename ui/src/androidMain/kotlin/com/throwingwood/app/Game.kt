@@ -28,7 +28,9 @@ class GameModel(context: Application): AndroidViewModel(context) {
 }
 
 class Game(val context: Application,scope:CoroutineScope):
-    GameCore(EngineCatalog(context.assets,AndroidBuild.VERSION_NAME),scope) {
+    GameCore(if(AndroidBuild.DEVELOPMENT) developmentCatalog("android "+AndroidBuild.VERSION_NAME) { root ->
+        { path -> context.assets.open("$root/$path").use {it.readBytes()} }
+    } else EngineCatalog(context.assets,AndroidBuild.VERSION_NAME),scope) {
     val controls=Controls(com.throwingwood.input.Source.TOUCH)
     val local=AndroidBuild.DEBUG || localDevice()
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
@@ -170,10 +172,11 @@ class Game(val context: Application,scope:CoroutineScope):
                 }
             }
         }
-        saveExists=checkpoints.exists
+        loadCheckpoints(files)
         session.save=::saveSolo
         scope.launch {
-            val config=Preferences.of(runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj()))
+            val saved=runCatching { JSONObject(context.preferences.data.first()[configKey] ?: "{}") }.getOrDefault(obj())
+            val config=Preferences.of(saved)
             language.deviceChanged(context.resources.configuration.locales.toLanguageTags().split(','))
             language.restoreGuest(config.guestLanguage)
             throwsMade=config.throws
@@ -182,7 +185,7 @@ class Game(val context: Application,scope:CoroutineScope):
             haptics=config.haptics
             reduced=config.reduced
             left=config.left
-            backyard=config.backyard
+            backyard=if(localGames!=null && !saved.has("level"))config.backyard.copy(level="easy") else config.backyard
             session.reduced=reduced
             loaded=true
             persist()
@@ -285,6 +288,7 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     fun home() {
+        localGames?.abandon()
         controls.reset()
         leavePitch(); display=false
         tab(Page.PLAY)
@@ -301,6 +305,7 @@ class Game(val context: Application,scope:CoroutineScope):
         push(Page.SCENES)
     }
     fun practice(scene:String=backyard.scene) {
+        if(localGames!=null)return startLocal(LocalGames.Target.PRACTICE,scene=scene)
         home()
         runTask {
             session.open(Session.Mode.PRACTICE,obj("scene" to scene),backyard.level)
@@ -309,6 +314,7 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     fun play(resume:Boolean=saveExists) {
+        if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)
         home(); prize=obj(); receipt="";earnedBefore=levelKeys()
         runTask {
             val options=if (resume) checkpoints.read() else backyard.options(name)

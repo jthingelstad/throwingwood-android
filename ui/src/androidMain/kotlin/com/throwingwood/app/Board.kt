@@ -160,7 +160,7 @@ import kotlin.math.*
                 }
             } }
         }
-        if(throwNow || s.isCpu && !s.busy) {
+        if(throwNow || s.isCpu && !s.busy && s.engine.minor!=Supported.DEVELOPMENT) {
             val watching=!throwNow
             val distance=tx("{0} M",max(1,s.state.child("aim").child("plan").num("dist").roundToInt()))
             if(throwNow && s.usesHand) {
@@ -199,6 +199,7 @@ import kotlin.math.*
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else tx("Waiting for the other side"),19)}
+                s.baseball && s.kind=="variant" -> Line { BaseballChoice(s) }
                 s.kind=="raise" -> {
                     val lying=n.items("lying")
                     // AUTO first, so it stays in reach however many ends follow it (the
@@ -231,16 +232,6 @@ import kotlin.math.*
         if (g.page==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
     }
 }
-@NonSkippableComposable
-@Composable fun Speed(g:Game) {
-    val tx=LocalPhrases.current
-    val s=g.session
-    // "1x" as the iPhone writes it: the display face has no ×
-    val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
-    Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription=tx("Speed {0} times",s.speed);role=Role.Button
-        onClick {faster();true}}){faster()}
-}
-
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
 private val shakeX=floatArrayOf(0f,6f,-5f,4f,-3f,2f,0f)
 private val shakeY=floatArrayOf(0f,-4f,3f,3f,-2f,1f,0f)

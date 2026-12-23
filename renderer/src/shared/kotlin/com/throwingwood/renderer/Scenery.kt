@@ -184,7 +184,7 @@ internal class Scenery {
         } else LinearGradient(0f,min(0f,horizon-cam.h),0f,max(1f,horizon),top or Color.BLACK,low or Color.BLACK,TileMode.CLAMP)
         c.drawPaint(p);p.shader=null
         when(id) {
-            "day","tournament","bw","beach"->clouds()
+            "day","tournament","bw","beach","ballpark"->clouds()
             "night"->{
                 stars()
                 flat(0x050b0c,-13.9,-14.4,27.8,32.4)
@@ -193,11 +193,63 @@ internal class Scenery {
             }
         }
         face(ground.optInt("rough"),listOf(V(-450.0,-440.0),V(450.0,-440.0),V(450.0,450.0),V(-450.0,450.0)),pattern=id=="bw")
+        if(id=="ballpark") ballpark()
         if(id=="day" || id=="tournament") {
             val b=horizon+cam.h*.018f
             p.shader=LinearGradient(0f,horizon,0f,b,low or Color.BLACK,ground.optInt("rough") or Color.BLACK,TileMode.CLAMP)
             c.drawRect(0f,horizon-1,cam.w,b,p);p.shader=null
         }
+    }
+    // The web ballpark's metres in the home frame. Scenery only: the usual
+    // pitch, boundary lines, targets and camera are still drawn over this.
+    private fun ballpark() {
+        fun at(x:Double,y:Double,z:Double=0.0)=if(turned)V(-x,8-y,z) else V(x,y,z)
+        fun band(y:Double,z:Double,h:Double,color:Int)=face(color,listOf(
+            at(-10.0,y,z),at(10.0,y,z),at(10.0,y,z+h),at(-10.0,y,z+h)))
+        fun arc(radius:Double,i:Int)=at(radius*cos(i*PI/40),3+radius*sin(i*PI/40))
+        for(i in 1..38)face(0xc79a58,listOf(arc(5.8,i),arc(7.3,i),arc(7.3,i+1),arc(5.8,i+1)))
+        val chalk=0xfbf6ea
+        for(side in listOf(1,-1)) {
+            face(chalk,listOf(at(0.0,-2.7),at(side*9.0,6.3),at(side*9.0,6.37),at(0.0,-2.63)))
+            val bag=at(side*6.45,3.75)
+            flat(chalk,bag.x-.18,bag.y-.18,.36,.36)
+        }
+        for(y in listOf(-2.7,9.65))face(chalk,listOf(at(-.23,y),at(0.0,y-.23),at(.23,y),at(0.0,y+.23)))
+        val end=if(turned)-6.0 else 12.0
+        val sign=if(turned)-1 else 1
+        for(side in listOf(1,-1)) {
+            for(i in 0..6) {
+                val x=side*(.9+3.0*i)
+                val tree=at(x,end+sign*(10+woodHash(i+10)*7))
+                stand(tree.x,tree.y,7.0){oak(4+woodHash(side*i)*3,i+31,true)}
+            }
+            val post=at(side*10.0,end+sign*2)
+            stand(post.x,post.y,8.5) {
+                box(0x4c4438,-.12,0.0,.24,7.6)
+                box(0x1d2b1a,-1.3,7.6,2.6,1.2)
+                for(i in 0..4)for(j in 0..1)dot(chalk,i*.5-1.0,7.95+.5*j,.18)
+            }
+        }
+        val shirts=intArrayOf(chalk,0xf2b705,0xe2483d,0x8e44ad,0x2f6fb0,0xecd09a)
+        val skin=intArrayOf(0xf0c9a0,0xd9a273,0xa9713f,0x6f4526)
+        for(row in 5 downTo 0) {
+            val y=end+sign*(.6+row*.55)
+            val z=.5+row*.3
+            band(y,z-.5,.55,0x7a5530)
+            band(y,z,.08,0xc79a58)
+            for(seat in 0..36) {
+                val seed=row*37+seat
+                if(woodHash(seed+13)>.78)continue
+                val pos=at((seat-18)*.52,y)
+                stand(pos.x,pos.y,2.5) {
+                    box(shirts[(woodHash(seed+71)*shirts.size).toInt()],-.17,z,.34,.36,false)
+                    dot(ink,0.0,z+.42,.145)
+                    dot(skin[(woodHash(seed+171)*skin.size).toInt()],0.0,z+.42,.118)
+                }
+            }
+        }
+        band(end,0.0,.62,0x2f6b2a)
+        band(end,.62,.075,0xf2b705)
     }
     fun surroundings() {
         when(scene) {

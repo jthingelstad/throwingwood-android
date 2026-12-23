@@ -186,17 +186,21 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val tx=LocalPhrases.current
     val s=g.session
     if(g.page==Page.GUIDE) {
-        Heading(tx("Knock down the king last"),23)
-        Copy(tx("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose."))
+        if(s.baseball)BaseballGuide() else {
+            Heading(tx("Knock down the king last"),23)
+            Copy(tx("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose."))
+        }
         Title(tx("Make a throw"))
         Copy(tx("Press THROW, set POWER at the white stripes and RELEASE at the gold mark. Use the same button for all three."))
         val keys=g.controls.source.glyphs
         Copy(if(keys==null) tx("Click the pitch, press Space or press Enter to throw. Use arrows to aim, WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback.")
             else tx("Throw with {0} or {1}. Aim with the left stick, step targets with {2} and stand with the right stick. D-pad up and down pick a row, left and right change it. {3} switches view.",keys.south,keys.trigger,keys.shoulders,keys.north))
-        Title(tx("Throw for first"))
-        Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, then four for the other team, then six each."))
-        Title(tx("Field kubbs"))
-        Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Miss twice and your opponent places the kubb."))
+        if(!s.baseball) {
+            Title(tx("Throw for first"))
+            Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, then four for the other team, then six each."))
+            Title(tx("Field kubbs"))
+            Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Miss twice and your opponent places the kubb."))
+        }
     } else {
         Heading(tx("Menu"))
         Act(tx("Back to the pitch"),color=Gold){g.back()}
@@ -204,7 +208,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         MenuRow(tx("Settings")){g.push(Page.SETTINGS)}
         if(s.mode==Session.Mode.BACKYARD)MenuRow(tx("Score sheet")){g.push(Page.SHEET)}
         MenuRow(tx("How to throw")){g.push(Page.GUIDE)}
-        if(s.mode==Session.Mode.PRACTICE) {
+        if(s.mode==Session.Mode.PRACTICE && !s.lesson) {
             if(s.ready)ThrowRow(s.stroke.level) {
                 s.aim("setLevel",obj("level" to it))
                 s.stroke.level=it
@@ -220,8 +224,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val tx=LocalPhrases.current
     val s=g.session
     Line {
-        if(s.mode==Session.Mode.PRACTICE) Quiet(tx("Reset")){g.practice(s.scene)}
-        else if(g.pitch==null) Quiet(tx("Resign"),enabled=!s.busy) {
+        if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
+        else if(g.pitch==null && !s.lesson) Quiet(tx("Resign"),enabled=!s.busy) {
             g.confirmed=Confirmation(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{}) {
                 g.back()
                 s.act(obj("type" to "resign","side" to "A"))
@@ -249,7 +253,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     CenterCard {
         Heading(if(won)tx("You won!") else tx("Game over"))
         val pitch=g.pitch
-        Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+        if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
             if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
             else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
         })
@@ -259,7 +263,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
         }
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
-        if(g.pitch==null) Act(tx("Play again"),color=Gold){g.play(false)}
+        if(g.pitch==null) Act(tx("Play again"),color=Gold){if(g.session.baseball)g.startBaseball() else g.play(false)}
         Act(tx("Score sheet")){g.push(Page.SHEET)}
         Act(tx("Home")){g.home()}
     }

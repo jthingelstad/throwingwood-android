@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.BASEBALL,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -46,14 +46,14 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
     if(g.overBoard) {
         Canvas(Modifier.fillMaxSize()) {
             drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
-                s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime) }
+                s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway) }
         }
     } else Park(Modifier.fillMaxSize())
     Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
         val portrait=maxHeight>maxWidth && maxHeight>540.dp
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.SETUP->460.dp;Page.MENU->400.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.SETUP,Page.BASEBALL->460.dp;Page.MENU->400.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
@@ -78,9 +78,10 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                             Collection(g)
                         }
                         Page.MENU -> GamePages(g)
-                        Page.SHEET -> ScoreSheet(g)
+                        Page.SHEET -> if(g.session.baseball) {BaseballFinal(g);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
                         Page.SETTINGS -> Account(g)
                         Page.SETUP -> Setup(g)
+                        Page.BASEBALL -> BaseballSetup(g)
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
@@ -100,13 +101,18 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
             }
             when(page) {
+                Page.BASEBALL -> BaseballAction(g)
                 Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> {
                     if(!compact)Version(g)
                     Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
                 }
-                Page.SHEET -> SheetActions(g)
+                Page.GUIDE -> if(g.localGames!=null && g.pitch==null)
+                    Act(messages()("timedHand.guided"),"teach-hand",color=Gold) {
+                        g.startLocal(LocalGames.Target.PRACTICE,scene="day",teach=true)
+                    }
+                Page.SHEET -> if(!g.session.baseball) SheetActions(g)
                 Page.MENU -> {
                     MenuFoot(g)
                     if(!compact)Version(g)

@@ -113,6 +113,10 @@ import androidx.compose.foundation.shape.CircleShape
     Box(mod.padding(bottom=12.dp)) {
       Column(Modifier.align(Alignment.BottomCenter),verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         if(wide) hint(Modifier.fillMaxWidth())
+        if(s.lesson) {
+            if(wide) Spacer(Modifier.height(48.dp)) else hint(Modifier.fillMaxWidth())
+            return@Column
+        }
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
             if(g.left) {social();if(!wide) hint(Modifier.weight(1f))}
             plates()

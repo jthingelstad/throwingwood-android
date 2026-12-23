@@ -155,3 +155,13 @@ class EngineCatalog(private val client: String, newest: EngineFiles,
         }
     }
 }
+
+/** Keep 3.x as the online default. Only explicit local development launches opt
+ * into the staged minor. Older saves and replays resolve by their own version. */
+fun developmentCatalog(client:String, files:(String)->EngineFiles):EngineCatalog {
+    val older=mapOf(Supported.NEWEST to files("Engine")) +
+        Supported.older.associateWith { files("Engines/$it") }
+    return EngineCatalog(client,files("Engines/${Supported.DEVELOPMENT}"),older).also {
+        check(it.carries==listOf(Supported.DEVELOPMENT,Supported.NEWEST)+Supported.older)
+    }
+}
