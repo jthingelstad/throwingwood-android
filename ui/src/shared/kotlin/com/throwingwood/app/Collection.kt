@@ -80,8 +80,7 @@ suspend fun Game.buy(id:String) {
                 g.chips.items("recent").forEach {entry->
                     Line {
                         Copy(listOf("kind","badge","level","emote","opponent").map{if(it=="opponent")entry.str(it) else tx(entry.str(it).title())}.filter{it.isNotEmpty()}.joinToString(" · "),Modifier.weight(1f))
-                        val n=entry.optInt("amount")
-                        Title(if(n>0)"+$n" else n.toString(),20)
+                        Gifts.amount(entry)?.let {Title(it,20)}
                     }
                 }
             }
