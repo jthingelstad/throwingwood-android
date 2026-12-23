@@ -84,6 +84,8 @@ class GiftTest {
         rule.waitUntil(20000) { g.loaded }
         return g
     }
+    /** Shown once it is laid out: a slow emulator can be asked before. */
+    private fun shown(text:String)=rule.waitUntil(10000) { rule.onNodeWithText(text).isDisplayed() }
     private fun show(g:Game,lists:Catalogs,gifts:List<JSONObject>,still:Boolean) {
         rule.runOnUiThread {
             g.lists=lists
@@ -95,20 +97,20 @@ class GiftTest {
         }
     }
 
-    @Test fun aGiftedEmotePlaysOnceUnderItsTitle():Unit = withEmote(700) { lists->
+    @Test fun aGiftedEmotePlaysOnceUnderItsTitle():Unit = withEmote(1500) { lists->
         val g=game()
         show(g,lists,listOf(wave),still=false)
-        rule.onNodeWithText("Thank you").assertIsDisplayed()
+        shown("Thank you")
         rule.onAllNodesWithText(Gifts.NEW_EMOTE).assertCountEquals(0)
         rule.waitUntil(10000) { rule.onAllNodesWithTag("gift-playing").fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(10000) { rule.onAllNodesWithTag("gift-playing").fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithText("Big Wave").assertIsDisplayed()
+        shown("Big Wave")
     }
 
     @Test fun withAnimationsOffItStaysStillAndWithoutATitleItSaysANewEmote():Unit = withEmote(5000) { lists->
         val g=game()
         show(g,lists,listOf(JSONObject(wave.toString()).put("title","")),still=true)
-        rule.onNodeWithText(Gifts.NEW_EMOTE).assertIsDisplayed()
+        shown(Gifts.NEW_EMOTE)
         Thread.sleep(1500)
         rule.onAllNodesWithTag("gift-playing").assertCountEquals(0)
     }
@@ -118,6 +120,7 @@ class GiftTest {
         val long="Thank you for playing this year and for every match you threw in the rain. ".repeat(6).trim()
         val word="W".repeat(180)
         show(g,lists,listOf(gift("a",1000,null,"Merry Christmas",long),gift("b",0,"wave-1","",word),chips),still=true)
+        rule.waitUntil(10000) { rule.onNodeWithText("Open the shop",ignoreCase=true).isDisplayed() }
         val rows=listOf("Merry Christmas. Thank you for playing this year",word,"Merry Christmas. Thank you for playing.").map {
             rule.onNodeWithText(it,substring=true,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         }
