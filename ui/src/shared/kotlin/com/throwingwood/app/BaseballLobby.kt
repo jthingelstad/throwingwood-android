@@ -21,7 +21,7 @@ import org.json.JSONObject
     val stage=checkNotNull(g.localGames)
     val mode=stage.selection
     Line {
-        Heading(tx(mode.title),30,Modifier.weight(1f))
+        Heading(tx.title(mode),30,Modifier.weight(1f))
         Quiet(tx("Back")){g.back()}
     }
     if(!g.signed || !g.friends) {
@@ -87,7 +87,7 @@ import org.json.JSONObject
     val mode=KubbMode.of(p.str("variant"),p.str("game"))
     if(mode==null || !mode.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
     if(!g.signed || g.localGames==null) {Copy(tx(ModePitch.ACCESS));return}
-    Heading(tx(mode.title),28)
+    Heading(tx.title(mode),28)
     Strong(p.label(tx))
     var pin by remember(p,g.accountId){mutableStateOf(p.str("pinCode"))}
     if(p.optBoolean("pin"))PinField(pin){pin=it}
@@ -96,10 +96,13 @@ import org.json.JSONObject
 
 @Suppress("DEPRECATION")
 @Composable internal fun BaseballLobby(g:Game,r:Pitch,share:((String)->Unit)?=null) {
+    // Pitch mutates in place. Read its revision inside the shared lobby
+    // itself, since the containing card can keep the same content lambda.
+    g.revision
     val tx=LocalPhrases.current
     val m=messages()
     val mode=r.mode
-    Heading(tx(mode.title),30)
+    Heading(tx.title(mode),30)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(tx(r.status))
     if(r.elsewhere) {
