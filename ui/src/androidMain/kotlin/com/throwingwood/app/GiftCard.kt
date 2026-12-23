@@ -87,9 +87,9 @@ private val BatonColor=Color(0xfffbf6ea)
     val e=g.known.find { it.str("id")==gift.emote } ?: return
     Box(Modifier.fillMaxWidth().background(BatonColor,RoundedCornerShape(8.dp)).border(3.dp,Ink,RoundedCornerShape(8.dp)).padding(8.dp),
         Alignment.Center) {
-        Box(Modifier.widthIn(max=246.dp).fillMaxWidth().aspectRatio(164/124f).clearAndSetSemantics {}) { Still(g,e.str("still"),null) }
+        Box(Modifier.widthIn(max=246.dp).fillMaxWidth().aspectRatio(164/124f)) { PlayedOnce(g,e) }
     }
-    Big(tx(Gifts.NEW_EMOTE),34,Modifier.semantics { heading() })
+    Big(gift.title.ifBlank { tx(Gifts.NEW_EMOTE) },34,Modifier.semantics { heading() })
     val tier=if(e.optBoolean("flag")) tx("Flag") else Gifts.TIERS[e.str("tier")]
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.Center) {
         Big(tx(e.str("name")),24,Modifier.align(Alignment.CenterVertically))

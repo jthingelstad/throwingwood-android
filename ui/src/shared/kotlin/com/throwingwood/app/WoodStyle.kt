@@ -41,7 +41,7 @@ internal data class Skin(
     }
 }
 internal val LocalSkin=staticCompositionLocalOf { Skin.day }
-internal val LocalStill=staticCompositionLocalOf { false }
+val LocalStill=staticCompositionLocalOf { false }
 val LocalGame=staticCompositionLocalOf<Game> { error("Outside the game") }
 val Ink:Color @Composable get()=LocalSkin.current.ink
 val Paper:Color @Composable get()=LocalSkin.current.paper

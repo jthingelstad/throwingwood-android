@@ -20,7 +20,11 @@ import org.json.JSONObject
 
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
+import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import androidx.vectordrawable.graphics.drawable.Animatable2Compat
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import com.github.penfeizhou.animation.apng.APNGDrawable
@@ -55,6 +59,30 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
         }.getOrNull()
     }
     bmp?.let {Image(it,desc,Modifier.fillMaxSize())}
+}
+/** An emote played once with no sound, its still before and after; only its still when
+ *  animations are off, here or on the device ([LocalStill]). */
+@Composable internal fun PlayedOnce(g:Game,e:JSONObject) {
+    val id=e.str("id")
+    val off=LocalStill.current
+    var played by rememberSaveable(id) {mutableStateOf(false)}
+    val file by produceState<File?>(null,id,off) {
+        value=if(off || played)null else
+            runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
+    }
+    val art=file
+    if(art==null || off || played)Still(g,e.str("still"),null)
+    else key(art) {
+        AndroidView({context->ImageView(context).apply {
+            val apng=APNGDrawable.fromFile(art.path)
+            apng.setLoopLimit(1)
+            apng.registerAnimationCallback(object:Animatable2Compat.AnimationCallback() {
+                override fun onAnimationEnd(drawable:Drawable) {played=true}
+            })
+            setImageDrawable(apng);apng.start()
+        }},Modifier.fillMaxSize().testTag("gift-playing"),
+            onRelease={(it.drawable as? APNGDrawable)?.run {clearAnimationCallbacks();stop()};it.setImageDrawable(null)})
+    }
 }
 @Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier,mirror:Boolean=false) {
     val tx=LocalPhrases.current
