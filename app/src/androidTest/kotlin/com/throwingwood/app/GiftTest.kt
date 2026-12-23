@@ -182,18 +182,25 @@ class GiftTest {
                 until { api.asked==1 }
                 delay(500)
                 assertNull(g.giftView())
+                g.push(Page.SETTINGS)
+                g.back()
+                until { api.asked==2 }
+                delay(500)
+                assertNull("Back to the home asks too, and this one failed",g.giftView())
                 api.down=false
                 g.cameBack()
                 until { g.giftView()!=null }
-                assertEquals("asked again at once after a failure",2,api.asked)
+                assertEquals("asked again at once after a failure",3,api.asked)
                 assertEquals("the emote waits for the catalog",listOf("test-chips"),g.giftView()!!.ids)
                 g.giftChosen(g.giftView()!!,null)
                 until { api.seen.size==1 }
                 assertEquals(listOf("\"test-chips\""),api.seen.toList())
                 assertNull(g.giftView())
                 g.cameBack()
+                g.push(Page.SETTINGS)
+                g.back()
                 delay(500)
-                assertEquals("answered: not asked again within five minutes",2,api.asked)
+                assertEquals("answered: not asked again within five minutes",3,api.asked)
                 g.lists=lists
                 assertEquals(listOf("test-emote"),g.giftView()!!.ids)
                 assertEquals(Gifts.Kind.EMOTE,g.giftView()!!.kind)
