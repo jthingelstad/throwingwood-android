@@ -4,8 +4,9 @@ import com.throwingwood.engine.*
 import org.json.JSONObject
 
 /** Recording.words puts the reason for a miss first. Display only what
- * the engine scored. In a throw for first each side sees its own grades. */
-data class Verdict(val flag:String,val off:List<String>,val on:List<String>) {
+ * the engine scored. In a throw for first each side sees its own grades. [mode] is the
+ * game mode's state the throw left, with what it caused there; null in Kubb. */
+data class Verdict(val flag:String,val off:List<String>,val on:List<String>,val mode:JSONObject?=null) {
     companion object {
         fun from(result:JSONObject,fallback:String,viewer:String?=null):Verdict? {
             val own=if(result.optBoolean("togo"))viewer?.let(result::child) else result
