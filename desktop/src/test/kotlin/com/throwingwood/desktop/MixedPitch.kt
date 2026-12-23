@@ -69,6 +69,7 @@ private class MixedPitch:AutoCloseable {
         tick=CoroutineScope(Dispatchers.Main).launch {
             try {
                 while(isActive) {
+                    g.pitch?.problem={problem=it.message ?: it.javaClass.simpleName}
                     if(g.page==Page.BOARD && s.wantsFrame)s.tick(1.0/20)
                     if(s.busy)yield() else delay(10)
                 }
@@ -88,6 +89,7 @@ private class MixedPitch:AutoCloseable {
         check(g.error.isEmpty()){g.error}
         val active=r.n>0 && s.mode==Session.Mode.ONLINE && !r.oldMatch && g.page in listOf(Page.END,Page.BOARD)
         val response=obj("mode" to if(active)"match" else "lobby","connected" to r.connected,
+            "code" to r.code,"variant" to r.mode.id,"observing" to r.observer,
             "locale" to g.language.effective,"status" to r.status,"n" to r.n,
             "engine" to s.engine.version,"mayAct" to false,"side" to (r.playingSide ?: JSONObject.NULL))
         if(!active || s.busy || !r.live)return response
@@ -109,6 +111,12 @@ private class MixedPitch:AutoCloseable {
         when(val op=c.getString("op")) {
             "host","join","watch" -> return join(c,op)
             "state" -> return state()
+            "move" -> {
+                val target=checkNotNull(KubbMode.of(c.getString("variant"),c.str("game")))
+                val code=checkNotNull(g.moveEveryone(target)){"Cannot move this room: "+g.toast}
+                waitFor {r.code==code && r.live}
+                return obj("code" to code)
+            }
             "ready" -> check(r.race)
             "claim" -> {
                 val claim=checkNotNull(r.offeredClaim()){"claim unavailable"}

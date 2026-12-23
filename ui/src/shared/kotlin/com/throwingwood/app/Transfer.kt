@@ -1,0 +1,114 @@
+package com.throwingwood.app
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.Session
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
+
+internal const val OTHERS_LEFT="The others went to play something else"
+private const val FAILED="That did not work. Try again in a moment."
+private const val SLOW="You have made a lot of games just now. Try again in a while."
+
+/** One pitch has one game mode for life. A transfer creates a different
+ * invitation, never edits the current pitch's document or match. */
+private fun GameCore.canChange(room:Pitch,mode:KubbMode)=localGames!=null && room===pitch &&
+    signed && accountId.isNotBlank() && api.signedIn && onlineRefusal()==null && room.connected &&
+    !room.elsewhere && !room.oldMatch && room.doc.isNull("house") &&
+    (room.n==0 || session.mode==Session.Mode.ONLINE && session.kind=="over") &&
+    room.mode!=mode && mode!=KubbMode.MANY && modeAccess(mode)
+
+internal fun GameCore.canFollow(room:Pitch,mode:KubbMode,code:String)=
+    !room.mine && moving!==room && Transport.validCode(code) && code!=room.code && canChange(room,mode)
+
+fun GameCore.transferChoices(room:Pitch):List<KubbMode> {
+    if(moving===room || !room.mayMove)return emptyList()
+    return KubbMode.entries.filter {canChange(room,it)}
+}
+
+private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
+    val code=data.str("code")
+    if(!Transport.validCode(code) || code==source || data.str("mode")!="invite" || data.optBoolean("pin") ||
+        data.optBoolean("quick") || data.optBoolean("faded") || data.optBoolean("house"))return false
+    return if(target==KubbMode.KUBB)data.isNull("variant") && data.str("scene")=="day"
+        else target.validRecord(data)
+}
+
+/** The host waits for the exact unsequenced move acknowledgement before
+ * leaving. A stale creation, refusal, network loss or new match stays here. */
+suspend fun GameCore.moveEveryone(target:KubbMode):String? {
+    val source=pitch ?: return null
+    if(target !in transferChoices(source))return null
+    val owner=accountId
+    val n=source.n
+    moving=source
+    fun current()=owner==accountId && source.n==n && canChange(source,target) && source.mayMove
+    try {
+        val body=obj("mode" to "invite")
+        if(target==KubbMode.KUBB)body.put("scene","day") else body.put("variant",target.id)
+        val record=api.send("pitches","POST",body).getJSONObject("pitch")
+        val code=record.str("code")
+        if(!current())return null
+        if(!destination(record,source.code,target) || !source.transfer(code,target) || !current()) {
+            if(owner==accountId && pitch===source)toast=FAILED
+            return null
+        }
+        join(code,make=true,invite=ModePitch(owner,target),moved=true)
+        return code.takeIf {pitch?.code==it}
+    } catch(e:CancellationException) {throw e}
+      catch(e:Exception) {
+        if(owner==accountId && pitch===source)toast=if(e is Refusal && e.status==429)SLOW else FAILED
+        return null
+    } finally { if(moving===source)moving=null }
+}
+
+/** A move frame is a hint. Verify the destination with the normal API
+ * before leaving. Rejoin with the same role and a fresh signed card. */
+internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode,code:String) {
+    if(owner!=accountId || !canFollow(room,target,code))return
+    val n=room.n
+    moving=room
+    try {
+        val record=api.send("pitch/$code?variant=any").getJSONObject("pitch")
+        if(room!==pitch || owner!=accountId || room.n!=n)return
+        if(!canChange(room,target) || code!=record.str("code") || !destination(record,room.code,target)) {
+            toast=OTHERS_LEFT
+            return
+        }
+        join(code,watch=room.observer,make=!room.observer,invite=ModePitch(owner,target),moved=true)
+    } catch(e:CancellationException) {throw e}
+      catch(_:Exception) { if(room===pitch && owner==accountId)toast=OTHERS_LEFT }
+      finally { if(moving===room)moving=null }
+}
+
+@NonSkippableComposable
+@Composable internal fun TransferPicker(g:Game,r:Pitch) {
+    g.revision
+    val tx=LocalPhrases.current
+    if(g.moving===r) {Copy(tx("Taking everyone there…"));return}
+    val choices=g.transferChoices(r)
+    if(choices.isEmpty())return
+    var pick by remember(r,r.n) {mutableStateOf(false)}
+    Act(tx("Play something else"),"take-everyone",enabled=!g.busy){pick=true}
+    if(pick)AlertDialog({pick=false},title={Title(tx("Play something else"))},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),gap) {
+            Copy(tx("Everyone here comes along."))
+            for(target in choices) {
+                val title=when(target) {
+                    KubbMode.POWER -> "Power Kubb · "+tx("Beta")
+                    KubbMode.SPEED -> "Speed Kubb · "+tx("King Race")
+                    else -> target.title
+                }
+                Act(title,"take-${target.id}") {
+                    pick=false
+                    if(g.pitch===r)g.runTask(false) {g.moveEveryone(target)}
+                }
+            }
+        }
+    },confirmButton={Quiet(tx("Back")){pick=false}})
+}

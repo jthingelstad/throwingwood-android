@@ -71,6 +71,7 @@ import com.throwingwood.renderer.stamp
         // a newer setting this game cannot play, and why (docs/ENGINES.md)
         NewerOff(r)
         NewerSettings(r)
+        TransferPicker(g,r)
         if(r.mine) Act(tx("Play"),color=Gold,enabled=r.canWrite){g.attempt {r.start(stamp())}}
         else Copy(tx(LobbyWords.HOST_STARTS))
     }

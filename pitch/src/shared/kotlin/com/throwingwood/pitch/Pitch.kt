@@ -65,6 +65,30 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  `opponent`) and the member who sent it. */
     var onEmote: (String, String, String) -> Unit = { _,_,_ -> }
     var onHouse: (String) -> Unit = {}
+    /** Protocol $5 move. Keep this unsequenced reply separate from lobby
+     * and gameplay writes. An unanswered move is never replayed. */
+    var onTransfer:((String,KubbMode?)->Unit)?=null
+    private val moves get()=compatible && onTransfer!=null
+    private var moveReply:Pair<String,CompletableDeferred<Boolean>>?=null
+    private var watchAttempts=0
+    fun waitForPlayers() {if(observer)watchAttempts=11}
+    private fun cancelMove() {moveReply?.second?.complete(false)}
+    val mayMove get()=moves && mine && !observer && canWrite && !oldMatch && !elsewhere &&
+        doc.isNull("house") && available() && (n==0 || matchEngine?.call("need")?.str("kind")=="over")
+    suspend fun transfer(code:String,target:KubbMode):Boolean {
+        if(!mayMove || target==KubbMode.MANY || target==mode || this.code==code || !Transport.validCode(code))return false
+        val id=UUID.randomUUID().toString()
+        val frame=obj("t" to "move","id" to id,"to" to code)
+        target.variant?.let {frame.put("variant",it)}
+        val reply=CompletableDeferred<Boolean>()
+        moveReply=id to reply
+        return try {
+            socket?.send(frame.toString())==true && withTimeoutOrNull(12000){reply.await()}==true
+        } finally {
+            moveReply=null
+            if(!left)update()
+        }
+    }
     var available: () -> Boolean = { true }
     /** An error that put the match out of step, for the app's error report. */
     var problem: (Throwable) -> Unit = {}
@@ -162,7 +186,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private val inbound=ArrayDeque<Pair<JSONObject,Long>>()
     /** The ids of this member's writes not yet answered: one at most. */
     internal val outbox get()=listOfNotNull(sent?.str("id"))
-    val canWrite get()=live && !observer
+    val canWrite get()=live && !observer && moveReply==null
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.first.str("t")=="act" }
     private var controlsSomething=false
@@ -272,6 +296,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun connect() {
         // in use on another device: only USE HERE connects again (a pending resync or send must not)
         if (left || elsewhere) return
+        cancelMove()
         if(modePitch && !compatible)return stop(ModePitch.UPDATE)
         if(modePitch && !api.signedIn)return stop(ModePitch.ACCESS)
         ended=null
@@ -307,6 +332,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     // resume: the document version and the last action held, an unanswered own one
                     // included, but not one the pitch cannot have (ahead of its head, it answers
                     // with the whole match)
+                    if(moves)it.put("moves",1)
                     if(modePitch)it.put("variant",mode.id)
                     if(race)it.put("lanes",1)
                     if (!observer) it.put("matchPay",1)
@@ -367,12 +393,14 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun dropped(epoch: Int) {
         scope.launch {
             if (epoch!=generation || left) return@launch
+            cancelMove()
             connected=false; status="Reconnecting…"; Crumbs.add("net","reconnecting"); update()
             delay(Tunes.retryWait(retry++))
             if (epoch==generation && !left) connect()
         }
     }
     private fun stop(message: String, why: String="") {
+        cancelMove()
         ended=obj("code" to message,"why" to why.ifEmpty { null })
         generation++; socket?.cancel(); socket=null; connected=false
         Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
@@ -381,6 +409,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         status=message; sent=null; inbound.clear(); update()
     }
     fun leave() {
+        cancelMove()
         inbound.clear()
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
         socket?.send("""{"t":"leave"}""")
@@ -718,9 +747,21 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
 
     private fun receive(f: JSONObject) {
         val type=f.str("t")
+        if(f.str("re")=="move" && type in listOf("ok","error")) {
+            moveReply?.takeIf {it.first==f.str("id")}?.second?.complete(type=="ok")
+            return
+        }
+        if(type=="move") {
+            if(moves && connected && f.str("m")==host && host.isNotEmpty() && !mine && doc.isNull("house") && f.has("to")) {
+                val moveTo=KubbMode.of(f.str("variant","kubb"))
+                onTransfer?.invoke(f.str("to"),moveTo)
+            }
+            return
+        }
         if(modePitch && f.has("ts"))offset=maxOf(offset,f.getLong("ts")-heardAt)
         if (type in listOf("joined","state")) {
             if (type=="joined") {
+                watchAttempts=0
                 paymentMade=f.optLong("made").takeIf { it>0 }
                 retriedCard=false
                 // A running mode game restores the account's original seat even on another device.
@@ -855,6 +896,18 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "house" -> onHouse(f.str("go"))
             "emote" -> onEmote(f.str("id"),if(members.objects().find {it.str("id")==f.str("m")}?.str("role")=="observer") "spectator" else "opponent",f.str("m"))
             "error" -> {
+                if(!connected && observer && watchAttempts>0 && f.str("code")=="no-pitch") {
+                    // A watcher can arrive before the first player. The server
+                    // refuses spectators on an empty pitch. Retry only this move.
+                    watchAttempts--
+                    val epoch=++generation
+                    socket?.cancel();socket=null
+                    inbound.clear()
+                    status="Waiting for the others"
+                    update()
+                    scope.launch {delay(3000);if(!left && generation==epoch)connect()}
+                    return
+                }
                 if(f.str("re")=="emote") {
                     if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
                     return // never clear an unrelated throw in flight

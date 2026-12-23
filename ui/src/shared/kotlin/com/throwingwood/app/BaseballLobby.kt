@@ -148,6 +148,7 @@ import org.json.JSONObject
             Copy(tx("The game starts when both players join."))
         } else if(canHost) Act(tx("Play"),color=Gold){g.runTask {r.start(stamp())}}
     }
+    TransferPicker(g,r)
     Quiet(tx("Leave pitch")){g.home()}
 }
 
