@@ -263,6 +263,7 @@ class Game(val context: Application,scope:CoroutineScope):
         report(e)
     }
     fun push(next:Page) {
+        if(page==Page.BOARD && session.usesHand)session.stroke.cancel()
         if(next in collectionPages)refreshLists()
         if(next==Page.MAKE) {
             draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
