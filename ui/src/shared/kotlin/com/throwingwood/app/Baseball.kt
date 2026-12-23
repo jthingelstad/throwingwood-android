@@ -86,7 +86,7 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
             Text(g.baseballName("B",tx),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink,
                 textAlign=androidx.compose.ui.text.style.TextAlign.End)
         }
-        val inning=mode.optInt("inning",1)
+        val inning=tx.inning(mode.optInt("inning",1))
         val half=if(mode.str("half")=="top")tx("Top") else tx("Bottom")
         val detail=when(mode.str("phase")) {
             "lag" -> tx("Throw for first")

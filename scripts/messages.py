@@ -1,10 +1,19 @@
 """Build the Android and desktop string catalog from the web's contract/words.json."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "ui/src/shared/kotlin/com/throwingwood/app/MessageCatalog.kt"
+LANGUAGES = ("sv", "de", "es")
+
+
+def checked(key, language, source, value):
+    slot = r"\{[a-zA-Z0-9]+\}"
+    if not value.strip() or sorted(re.findall(slot, source)) != sorted(re.findall(slot, value)):
+        raise ValueError(f"Invalid {language} translation for {key!r}")
+    return value
 
 
 def quote(text):
@@ -17,6 +26,9 @@ def generate(messages):
     for key, row in sorted(messages.items()):
         locales = row["locales"]
         assert "other" in locales["en"], key
+        for tag in LANGUAGES:
+            for form, source in locales["en"].items():
+                checked(key, tag, source, locales[tag][form])
         lines.append(f'    {quote(key)} to mapOf(')
         for tag, forms in sorted(locales.items()):
             entries = ", ".join(f"{quote(k)} to {quote(v)}" for k, v in sorted(forms.items()))
@@ -36,8 +48,8 @@ def generate_phrases(rows):
         lines.append(f"    {fn}()")
         chunks += ["", f"private fun MutableMap<String,Translation>.{fn}() {{"]
         for key in keys[i:i+80]:
-            sv, de = (rows[key][tag] for tag in ("sv", "de"))
-            chunks.append(f"    this[{quote(key)}]=Translation({quote(sv)},{quote(de)})")
+            values = (checked(key, tag, key, rows[key][tag]) for tag in LANGUAGES)
+            chunks.append(f"    this[{quote(key)}]=Translation({','.join(map(quote, values))})")
         chunks.append("}")
     return "\n".join(lines + ["}"] + chunks + [""])
 

@@ -67,7 +67,7 @@ class BaseballPitchTest {
         for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
             "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
             assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
-        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE))for(language in listOf("sv","de"))
+        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE))for(language in LanguagePreference.choices.filter {it!="en"})
             assertNotEquals(key,Phrases(language)(key))
     }
 

@@ -237,6 +237,8 @@ class ModesTest {
                 assertTrue(s.winner.isNotEmpty())
                 assertEquals(Page.END,g.page)
                 picture(g,"${mode.name}-final",mode)
+                g.language.choose("es",g::persist)
+                picture(g,"${mode.name}-spanish-final",mode)
                 val t=s.track
                 val hash=t.str("hash")
                 g.engine.call("restore",obj("snap" to t.str("start"),"strict" to true))
@@ -268,6 +270,8 @@ class ModesTest {
                 val move=s.variant.items("moves").first {it.optBoolean("ok")}
                 g.push(Page.MOVES)
                 picture(g,"power")
+                g.language.choose("es",g::persist)
+                picture(g,"power-spanish")
                 g.back()
                 s.act(obj("type" to "variant","act" to "buy","move" to move.str("id"),"frame" to s.variant.str("frame")))
                 assertTrue(s.variant.optBoolean("bought"),s.notice)
