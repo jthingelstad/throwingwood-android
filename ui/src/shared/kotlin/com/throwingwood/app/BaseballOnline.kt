@@ -21,7 +21,7 @@ sealed interface SharedLink {
 /** A sealed solo game has a replay and no pitch record. Only a bare code may
  * mean a replay, and only a missing record permits that second lookup. */
 suspend fun Game.stagedLink(code:String,requiresBaseball:Boolean):SharedLink {
-    check(localGames!=null && api.endpoints.local)
+    check(localGames!=null)
     return try {
         SharedLink.Record(pitchRecord(code))
     } catch(e:Refusal) {
@@ -32,49 +32,54 @@ suspend fun Game.stagedLink(code:String,requiresBaseball:Boolean):SharedLink {
     }
 }
 
-suspend fun Game.createBaseballPitch(innings:Int) {
+suspend fun Game.createBaseballPitch(innings:Int)=createPitch(KubbMode.BASEBALL,innings)
+
+suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
     onlineRefusal()?.let {error=it;return}
-    if(!baseballAccess || !signed || !api.endpoints.local) {error=BaseballPitch.ACCESS;return}
+    if(mode==KubbMode.MANY || !modeAccess(mode) || !signed) {error=ModePitch.ACCESS;return}
     val owner=accountId
     val from=page
     require(innings in 6..9)
-    val record=api.send("pitches","POST",obj("mode" to "invite","variant" to BaseballPitch.MODE)).getJSONObject("pitch")
+    val body=if(mode==KubbMode.KUBB)obj("mode" to "invite","scene" to "day","name" to JSONObject.NULL)
+        else obj("mode" to "invite","variant" to mode.id)
+    val record=api.send("pitches","POST",body).getJSONObject("pitch")
     if(owner!=accountId || from!=page)return
-    enterBaseball(record,make=true,innings=innings)
+    enterBaseball(record,make=true,innings=innings,mode=mode)
 }
 
-fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6) {
+fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6,mode:KubbMode=KubbMode.BASEBALL) {
     val code=record.str("code")
-    if(!Transport.validCode(code) || !BaseballPitch.validRecord(record)) {error=BaseballPitch.UPDATE;return}
+    if(!Transport.validCode(code) || if(mode==KubbMode.KUBB)!record.isNull("variant") else !mode.validRecord(record)) {error=ModePitch.UPDATE;return}
     // Only the pitch server knows the original seats, including another device's.
     // A seat may finish a game after access changes. New seats, starts and
     // observers always require the flag.
-    if(!signed || localGames==null || !api.endpoints.local ||
-        !baseballAccess && (watch || make || record.str("state")!="playing" && !record.optBoolean("played") &&
-            api.vault.read("baseball.$accountId.pitch.$code.player.key")==null)) {
-        error=BaseballPitch.ACCESS;return
+    if(!signed || localGames==null || !modeAccess(mode) && (watch || make || record.str("state")!="playing" && !record.optBoolean("played") &&
+            api.vault.read("${mode.id}.$accountId.pitch.$code.player.key")==null)) {
+        error=ModePitch.ACCESS;return
     }
-    join(code,watch,pin,make,BaseballPitch(accountId,innings))
+    join(code,watch,pin,make,ModePitch(accountId,mode,innings))
 }
 
-suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false) {
+suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false,requireMode:KubbMode?=if(requireBaseball)KubbMode.BASEBALL else null) {
     if(localGames==null) {
-        if(requireBaseball)error=BaseballPitch.UPDATE else join(code,watch,pin)
+        if(requireMode!=null)error=ModePitch.UPDATE else join(code,watch,pin)
         return
     }
     val owner=accountId
     val from=page
     val record=pitchRecord(code)
     if(accountId!=owner || from!=page)return
-    if(!record.isNull("variant") || requireBaseball)enterBaseball(record,watch,pin)
-    else join(code,watch,pin)
+    val mode=KubbMode.of(record.str("variant","kubb"),record.str("game"))
+    if(mode==null || requireMode!=null && mode!=requireMode)error=ModePitch.UPDATE
+    else if(mode==KubbMode.KUBB && requireMode==null)join(code,watch,pin)
+    else enterBaseball(record,watch,pin,mode=mode)
 }
 
 fun Game.baseballAgain() {
     val r=pitch ?: return
-    if(!r.modePitch || !r.canWrite || r.playingSide==null || session.mode!=Session.Mode.ONLINE ||
-        session.kind!="over" || !baseballAccess)return
-    r.edit("backToLobby",obj("n" to r.n,"win" to session.need.child("winner").str("winner"),"again" to true))
+    if(r.invite==null || !r.canWrite || r.playingSide==null || session.mode!=Session.Mode.ONLINE ||
+        session.kind!="over" || !modeAccess(r.mode))return
+    r.edit("backToLobby",obj("n" to r.n,"win" to session.winner,"again" to true))
 }
 
 /** Treat a pasted link as a code, never as an endpoint or an instruction to connect. */

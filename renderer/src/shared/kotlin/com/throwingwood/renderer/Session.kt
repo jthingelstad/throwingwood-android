@@ -87,14 +87,23 @@ class Session(engine: Engine) {
     /** This device acts now: the engine's control (every side the host may stand in for)
      *  and, online, the pitch's own say ([allowed]), as the web's mayAct decides. */
     val local get() = mode != Mode.REPLAY && !isCpu && need.optBoolean("local",true) && (mode != Mode.ONLINE || allowed())
-    val ready get() = local && !busy && (kind=="throw" || kind=="togo")
+    val variant get()=need.child("variant")
+    val winner get()=need.optJSONObject("winner")?.str("winner") ?: need.str("winner")
+    val racing get()=variant.str("id")=="speed" && mode!=Mode.REPLAY
+    var onlineClock:()->Long={-3000L}
+    private var localClock=-3000.0
+    val raceTime get()=if(mode==Mode.ONLINE)onlineClock() else localClock.toLong()
+    val lane get()=need.str("lane",viewer ?: "A")
+    val laneState get()=variant.child("lanes").child(lane)
+    val ready get() = local && !busy && (kind=="throw" || kind=="togo") &&
+        (!racing || raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
     val busy get() = pending || playing || pause > 0 || skipping
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
     var planning=false
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
-    val wantsFrame get() = movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+    val wantsFrame get() = racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !paused
     var paused = false
@@ -216,6 +225,7 @@ class Session(engine: Engine) {
         }
         playback.clear()
         openedAt=FrameClock.millis();sceneryTime=0.0
+        localClock=args.optDouble("raceMS",-3000.0)
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
@@ -265,7 +275,7 @@ class Session(engine: Engine) {
         cursor=need.optJSONObject("cursor")
         if (kind=="over" && !completed && mode==Mode.BACKYARD && !track.optBoolean("done")) {
             completed=true
-            track.put("winner",need.child("winner").str("winner")).put("done",true)
+            track.put("winner",winner).put("done",true)
             save(track)
         }
         changed()
@@ -287,10 +297,13 @@ class Session(engine: Engine) {
         planning=false
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
         notice=stroke.message
-        if(frame!=null)begin("frame",frame) else changed()
+        if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
+    var canResign:()->Boolean={false}
     fun act(action: JSONObject) {
-        if (busy || !gate()) return
+        val leaving=action.str("type")=="resign" && mode==Mode.ONLINE && action.str("side")==viewer && canResign()
+        if (busy || !gate() && !leaving) return
+        if(action.str("type")=="resign" && variant.has("id") && !racing)action.put("now",true)
         val result = engine.call("apply",action)
         if (!result.optBoolean("ok",true)) { notice=result.str("label",result.str("why")); changed(); return }
         accept(result,action)
@@ -350,6 +363,37 @@ class Session(engine: Engine) {
         hits=recording.child("timeline").items("contacts")
         if (!playing) refresh() else changed()
     }
+    // Race frames advance on the agreed GO, including while another lane throws.
+    // An action carries only the lane's clock. A solo checkpoint stores the elapsed
+    // time too, so a suspended game doesn't spend its time limit in the background.
+    private fun raceFrame(input:JSONObject) {
+        if(mode==Mode.ONLINE && viewer!=null && !gate())return
+        val at=raceTime
+        val f=engine.call("frame",input.put("now",at).put("plan",planning))
+        val actions=f.items("actions")
+        if(actions.isNotEmpty()) {
+            val snap=engine.call("snapshotWithHash")
+            for((i,action) in actions.withIndex()) {
+                if(mode==Mode.ONLINE)commit(action,snap) else {
+                    track.getJSONArray("log").put(obj("a" to action,"h" to f.getJSONArray("hashes").getString(i)))
+                }
+            }
+            if(mode==Mode.BACKYARD) {
+                track.put("raceMS",at)
+                checkpoint(null,snap)
+            }
+            refresh()
+        } else {
+            val phase=variant.str("phase")
+            for(k in listOf("aim","dial","camera","need"))if(f.has(k))state.put(k,f.get(k))
+            if(variant.str("phase")!=phase)changed()
+        }
+        val last=laneState.child("last").optLong("t",-1)
+        picture=if(last>=0 && at>=last && at<laneState.optLong("known"))
+            engine.call("showAt",obj("t" to (at-last)/1000.0,"lane" to lane)).takeIf {it.has("items")} ?: state
+        else state
+    }
+
     fun tick(seconds: Double) {
         if (skipping) {
             // a frame's slice, never the whole turn on the main thread: a long computer
@@ -359,6 +403,12 @@ class Session(engine: Engine) {
             return
         }
         if (paused) return
+        if(racing) {
+            if(kind=="over")return
+            localClock+=seconds*1000
+            raceFrame(obj("dt" to seconds))
+            return
+        }
         if (mode==Mode.ONLINE && !pending && (playing || pause>0) && hurry()) {
             // behind: the throw on screen goes to its end with no knocks, bursts or rest
             playing=false; pause=0.0

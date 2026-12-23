@@ -51,7 +51,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                 if (closed || (pair && session!=null)) throw CancellationException("Session changed")
                 session
             }
-            val req = request(endpoints.api+"/api/"+path)
+            val req = request(endpoints.api+"/api/"+path).header("x-throwing-wood-modes","4.1")
             // active: this app plays on one device at a time (API.md "The device in use")
             if (cookie!=null) req.header("Cookie",cookie).header("x-throwing-wood-tz",TimeZone.getDefault().id)
                 .header("x-throwing-wood-active","1")

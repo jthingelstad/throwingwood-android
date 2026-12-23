@@ -41,7 +41,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         private set
     override val signed get()=player!=null
     override val accountId get()=player?.str("id").orEmpty()
-    override val baseballAccess get()=friends && localGames!=null && BaseballPitch.enabled(player)
+    override fun modeAccess(mode:KubbMode)=friends && localGames!=null && mode.enabled(player)
     val friends=site!=null
     val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)

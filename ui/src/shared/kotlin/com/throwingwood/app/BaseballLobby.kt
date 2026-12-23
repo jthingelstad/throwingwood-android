@@ -24,7 +24,7 @@ import org.json.JSONObject
         Quiet(tx("Back")){g.back()}
     }
     if(!g.signed || !g.friends || !g.api.endpoints.local) {
-        Copy(tx(BaseballPitch.ACCESS))
+        Copy(tx(ModePitch.ACCESS))
         return
     }
     val last=remember(g.accountId) { g.lastBaseballCode() }
@@ -34,7 +34,7 @@ import org.json.JSONObject
         }
     }
     if(!g.baseballAccess) {
-        Copy(tx(BaseballPitch.ACCESS))
+        Copy(tx(ModePitch.ACCESS))
         return
     }
     ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
@@ -56,7 +56,7 @@ import org.json.JSONObject
         g.runTask {
             val entries=g.api.send("account/pitches?variant=baseball").items("pitches")
             if(g.accountId==owner) history=entries.filter {
-                BaseballPitch.validRecord(it) && Transport.validCode(it.str("code"))
+                KubbMode.BASEBALL.validRecord(it) && Transport.validCode(it.str("code"))
             }
         }
     }
@@ -82,8 +82,8 @@ import org.json.JSONObject
 @Composable internal fun BaseballInvitation(g:Game,p:JSONObject) {
     val tx=LocalPhrases.current
     Heading("Baseball Kubb",28)
-    if(!BaseballPitch.validRecord(p)) {Copy(tx(BaseballPitch.UPDATE));return}
-    if(!g.signed || g.localGames==null || !g.api.endpoints.local) {Copy(tx(BaseballPitch.ACCESS));return}
+    if(!KubbMode.BASEBALL.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
+    if(!g.signed || g.localGames==null || !g.api.endpoints.local) {Copy(tx(ModePitch.ACCESS));return}
     Strong(p.label(tx))
     var pin by remember(p,g.accountId){mutableStateOf(p.str("pinCode"))}
     if(p.optBoolean("pin"))PinField(pin){pin=it}
@@ -101,7 +101,7 @@ import org.json.JSONObject
         Copy(tx(ACTIVE_LINE))
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask {r.useHere()}}
     } else if(!r.connected) {
-        if(r.status==BaseballPitch.PIN) {
+        if(r.status==ModePitch.PIN) {
             var pin by remember(r){mutableStateOf("")}
             PinField(pin){pin=it}
             Act(tx("Reconnect"),enabled=pin.length==4 && !g.busy) {
@@ -110,16 +110,16 @@ import org.json.JSONObject
         } else if(r.stopped)Act(tx("Reconnect")){r.connect()}
     } else if(r.n==0) {
         val count=r.doc.child("variantOptions").optInt("innings",6)
-        val waiting=listOf("A","B").any {BaseballPitch.seats(r.doc,it).isBlank()}
+        val waiting=listOf("A","B").any {ModePitch.seats(r.doc,it).isBlank()}
         val canHost=r.mine && r.canWrite && g.baseballAccess
         if(waiting && canHost) {
             Label(tx("Innings"))
             Segments((6..9).map {it.toString()},count.toString(),Modifier.fillMaxWidth()) {
-                if(r.n==0 && r.mine && r.canWrite)r.edit("setOptions",BaseballPitch.options(it.toInt()))
+                if(r.n==0 && r.mine && r.canWrite)r.edit("setOptions",ModePitch.options(it.toInt()))
             }
         } else Copy(tx("Innings")+" · "+count)
         for(side in listOf("A","B")) {
-            val seat=BaseballPitch.seats(r.doc,side)
+            val seat=ModePitch.seats(r.doc,side)
             val member=r.members.objects().find {it.str("id")==seat}
             val name=if(seat==r.you)tx("You") else member?.child("me")?.str("name").orEmpty()
             Line {
@@ -133,7 +133,7 @@ import org.json.JSONObject
             val clipboard=LocalClipboardManager.current
             var copied by remember(r){mutableStateOf(false)}
             Act(if(share!=null)m("sharePitch.modeShare") else tx("Copy link"),"baseball-invite",color=Gold,
-                enabled=r.live && BaseballPitch.seats(r.doc,"A").isNotBlank()) {
+                enabled=r.live && ModePitch.seats(r.doc,"A").isNotBlank()) {
                 if(share!=null)share(g.baseballInvite(r.code)) else {
                     clipboard.setText(AnnotatedString(g.baseballLink(r.code)))
                     copied=true
@@ -153,5 +153,5 @@ import org.json.JSONObject
     if(r.status.isNotEmpty())Copy(tx(r.status))
     if(r.playingSide==null)Copy(tx("The players start the next game."))
     else if(g.baseballAccess)Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
-    else Copy(tx(BaseballPitch.ACCESS))
+    else Copy(tx(ModePitch.ACCESS))
 }

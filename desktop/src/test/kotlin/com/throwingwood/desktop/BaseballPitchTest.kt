@@ -53,18 +53,18 @@ class BaseballPitchTest {
         assertNull(invitationCode("/p/abcdefgh?variant=speed"))
         assertNull(invitationCode("../x?abcdefgh"))
         for(m in listOf(null, "baseball", JSONArray(listOf("power","speed"))))
-            assertFalse(BaseballPitch.enabled(obj("modes" to m)))
-        assertTrue(BaseballPitch.enabled(obj("modes" to JSONArray(listOf("baseball")))))
+            assertFalse(KubbMode.BASEBALL.enabled(obj("modes" to m)))
+        assertTrue(KubbMode.BASEBALL.enabled(obj("modes" to JSONArray(listOf("baseball")))))
         val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 3)
-        assertTrue(BaseballPitch.validSetup(setup)) // six is implicit
+        assertTrue(KubbMode.BASEBALL.validSetup(setup)) // six is implicit
         for(n in listOf(5,6,7,8,9,10,"8",6.7)) {
-            assertEquals(n is Int && n in 6..9,BaseballPitch.validSetup(setup.put("variantOptions",obj("innings" to n))))
+            assertEquals(n is Int && n in 6..9,KubbMode.BASEBALL.validSetup(setup.put("variantOptions",obj("innings" to n))))
         }
         setup.remove("variantOptions")
         for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
             "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
-            assertFalse(BaseballPitch.validSetup(JSONObject(setup.toString()).put(key,value)),key)
-        for(key in listOf(BaseballPitch.ACCESS,BaseballPitch.UPDATE))for(language in listOf("sv","de"))
+            assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
+        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE))for(language in listOf("sv","de"))
             assertNotEquals(key,Phrases(language)(key))
     }
 
@@ -188,7 +188,7 @@ class BaseballPitchTest {
                 try {
                     a.setAccount(obj("id" to "a"))
                     a.createBaseballPitch(9)
-                    assertEquals(BaseballPitch.ACCESS,a.error)
+                    assertEquals(ModePitch.ACCESS,a.error)
                     assertNull(a.pitch)
                     a.error=""
                     a.setAccount(obj("id" to "a","modes" to JSONArray(listOf("baseball"))))

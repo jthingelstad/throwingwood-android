@@ -116,7 +116,7 @@ class Game(val context: Application,scope:CoroutineScope):
     private var newsAsked=false
     override val signed get() = account.has("id")
     override val accountId get() = account.str("id")
-    override val baseballAccess get()=localGames!=null && BaseballPitch.enabled(account)
+    override fun modeAccess(mode:KubbMode)=friends && localGames!=null && mode.enabled(account)
     val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
@@ -484,8 +484,8 @@ class Game(val context: Application,scope:CoroutineScope):
                 val n=uri.fragment?.toIntOrNull()
                 val code=path.last()
                 val mode=uri.getQueryParameter("variant")
-                if(mode!=null && (mode!=BaseballPitch.MODE || localGames==null)) {
-                    error=BaseballPitch.UPDATE
+                if(mode!=null && (mode!=KubbMode.BASEBALL.id || localGames==null)) {
+                    error=ModePitch.UPDATE
                     return@runTask
                 }
                 if(localGames!=null && n==null) {
@@ -493,8 +493,8 @@ class Game(val context: Application,scope:CoroutineScope):
                         is SharedLink.Replay -> watch(target.data)
                         is SharedLink.Record -> {
                             val p=target.data
-                            if((mode!=null || !p.isNull("variant")) && !BaseballPitch.validRecord(p))
-                                error=BaseballPitch.UPDATE
+                            if((mode!=null || !p.isNull("variant")) && !KubbMode.BASEBALL.validRecord(p))
+                                error=ModePitch.UPDATE
                             else {detail=p;push(Page.PITCH)}
                         }
                     }
