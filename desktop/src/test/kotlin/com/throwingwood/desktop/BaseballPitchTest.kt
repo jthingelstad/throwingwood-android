@@ -78,6 +78,7 @@ class BaseballPitchTest {
         val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
         val code="abcdefgh"
         val record=obj("variant" to "baseball","code" to code,"mode" to "invite","scene" to "ballpark")
+        val posts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val joins=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val starts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val sockets=linkedMapOf<WebSocket,String>()
@@ -116,7 +117,11 @@ class BaseballPitchTest {
         }
         server.dispatcher=object:Dispatcher(){
             override fun dispatch(request:RecordedRequest):MockResponse=when(request.path) {
-                "/api/pitches","/api/pitch/$code?variant=any" -> MockResponse().setBody(obj("pitch" to record).toString())
+                "/api/pitches" -> {
+                    posts.add(JSONObject(request.body.readUtf8()))
+                    MockResponse().setBody(obj("pitch" to record).toString())
+                }
+                "/api/pitch/$code?variant=any" -> MockResponse().setBody(obj("pitch" to record).toString())
                 "/api/account/card-token" -> MockResponse().setBody(obj("card" to "local").toString())
                 "/ws?pitch=$code" -> MockResponse().withWebSocketUpgrade(handler)
                 else -> MockResponse().setBody("{}")
@@ -161,11 +166,14 @@ class BaseballPitchTest {
                     a.error=""
                     a.setAccount(obj("id" to "a","modes" to JSONArray(listOf("baseball"))))
                     a.push(Page.BASEBALL)
-                    // At 1120x760, click Play a friend, nine innings and Make pitch.
+                    // At 1120x760, click Play a friend, nine innings and Invite.
                     picture(a,"solo-and-friend",listOf(Offset(560f,142f)))
                     assertEquals(Page.BASEBALL_PITCH,a.page)
-                    picture(a,"invitation",listOf(Offset(722f,330f),Offset(560f,547f)))
+                    picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
                     until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
+                    assertEquals(setOf("mode","variant"),posts.single().keySet())
+                    assertEquals("baseball",posts.single().str("variant"))
+                    assertEquals("invite",posts.single().str("mode"))
                     picture(a,"waiting")
                     fan.language.deviceChanged(listOf("de"))
                     fan.openInvitation(code,watch=true)
