@@ -43,7 +43,7 @@ import com.throwingwood.pitch.Crumbs
     }
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {alpha=((2.95-time)/.30).coerceIn(0.0,1.0).toFloat()}
         .clickable(onClickLabel=tx("Skip opening"),onClick=dismiss).background(Sky),contentAlignment=Alignment.Center) {
-        Park(Modifier.matchParentSize()){time}
+        PitchPreview(Modifier.matchParentSize()){time}
         val wide=maxWidth>maxHeight*.9f
         val width=minOf(maxWidth*.94f,maxHeight*if(wide).86f else .83f)
         val offset=maxHeight*if(wide)-.002f else -.008f

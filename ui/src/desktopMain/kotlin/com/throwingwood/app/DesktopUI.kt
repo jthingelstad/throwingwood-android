@@ -136,7 +136,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun Home(g:Game) {
     val tx=LocalPhrases.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Park(Modifier.matchParentSize())
+        PitchPreview(Modifier.matchParentSize())
         Art("Opening.png",Modifier.align(Alignment.TopCenter).padding(top=16.dp).height(maxHeight*.28f)
             .aspectRatio(2f),"Throwing Wood")
         Column(Modifier.align(Alignment.Center).widthIn(max=824.dp)
@@ -157,7 +157,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 
 @Composable private fun CenterCard(content:@Composable ColumnScope.()->Unit) {
     Box(Modifier.fillMaxSize(),Alignment.Center) {
-        Park(Modifier.fillMaxSize())
+        CardBackdrop(LocalGame.current)
         CardBox(Modifier.width(440.dp),content)
     }
 }

@@ -33,6 +33,7 @@ class BaseballPitchTest {
                     if(i==4) java.io.File("build/review/baseball-pitch","$name.png").apply {
                         parentFile.mkdirs()
                         writeBytes(image.encodeToData()!!.bytes)
+                        if(game.page==Page.LOBBY || game.page==Page.END)assertModeGround(this,KubbMode.BASEBALL)
                     }
                 }
             }

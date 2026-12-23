@@ -34,8 +34,29 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
     }
 }
 
-/** Behind a card the last camera and poses stay put. No second session, audio
- * player or simulation tick runs here. Only the middle of the card scrolls. */
+/** Preview the destination while choosing or joining a game. A result and
+ * its menus keep the final camera and pieces without ticking the session. */
+@Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day") {
+    val s=g.session
+    val scene=when {
+        g.page==Page.LOBBY -> {
+            // Settings change in place, including after the card first appears.
+            g.revision
+            g.pitch?.sceneOf(lobbyFallback)
+        }
+        g.page==Page.BASEBALL || g.page==Page.BASEBALL_PITCH -> g.localGames?.selection?.scene
+        g.page==Page.END || g.overBoard -> {
+            Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
+                    s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway) }
+            }
+            return
+        }
+        else -> null
+    }
+    PitchPreview(Modifier.fillMaxSize(),scene ?: "day")
+}
+
 @Composable fun PaperScreen(g:Game) {
     val tx=LocalPhrases.current
     val s=g.session
@@ -43,12 +64,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
     val skin=LocalSkin.current
     var replace by remember { mutableStateOf(false) }
     var selection by remember {mutableStateOf(g.initialScene)}
-    if(g.overBoard) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
-                s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway) }
-        }
-    } else Park(Modifier.fillMaxSize())
+    CardBackdrop(g)
     Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
         val portrait=maxHeight>maxWidth && maxHeight>540.dp

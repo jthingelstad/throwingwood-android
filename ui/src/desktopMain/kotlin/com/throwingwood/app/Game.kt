@@ -104,7 +104,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var padSeen by mutableStateOf(false)
     override var page by mutableStateOf(Page.PLAY)
     private val stack=mutableListOf<Page>()
-    val overBoard get() = Page.BOARD in stack
+    val overBoard get() = Page.BOARD in stack || Page.END in stack
     var initialScene="day"
     var sceneSelected:(String)->Unit={}
     var check by mutableStateOf<LatencyCheck?>(null)

@@ -223,7 +223,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     val houseLevel=doc.child("house").str("level",info.str("level").takeIf {info.optBoolean("house")}.orEmpty())
     val opts=doc.child("settings")
     val people=r.members.objects()
-    val scene=opts.str("scene",info.str("scene","day"))
+    val scene=r.sceneOf(g.lobbyFallback)
     PopTitle(info.label(tx),39,Modifier.fillMaxWidth().padding(horizontal=4.dp))
     val facts=listOfNotNull(g.sceneName(scene),tx(info.str("mode").title()).ifBlank {null},
         "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})

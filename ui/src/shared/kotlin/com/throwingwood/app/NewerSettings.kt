@@ -7,8 +7,10 @@ import com.throwingwood.engine.*
 import com.throwingwood.pitch.LobbyWords
 import com.throwingwood.pitch.Pitch
 
-/** The pitch's scene as the lobby reads it (the document's `settings.scene`), the day when none. */
-internal fun Pitch.sceneOf()=doc.child("settings").str("scene","day")
+/** An invitation fixes the mode before the first lobby document arrives.
+ * Ordinary Kubb lets the host change the scene in the lobby. */
+internal fun Pitch.sceneOf(fallback:String="day")=
+    if(modePitch) mode.scene else doc.child("settings").str("scene",fallback)
 
 /**
  * The settings the newest engine has and the next game's engine lacks (the web's lobby
