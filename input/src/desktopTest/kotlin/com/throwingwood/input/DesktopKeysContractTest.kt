@@ -70,6 +70,8 @@ class DesktopKeysContractTest {
         "first" to "Home in the web's plan sliders and scene tiles: the desktop has neither control",
         "last" to "End in the web's plan sliders and scene tiles: the desktop has neither control",
         "pause" to "the web's replay player; the desktop has no replay player",
+        "moves" to "a game mode's move list; this build has no game modes",
+        "pickMove" to "a game mode's move list; this build has no game modes",
     ) + listOf("Left", "Right", "Up", "Down", "Ahead", "Back", "West", "East", "In", "Out", "Reset").associate {
         "camera$it" to "a watcher's free camera (the web's docs/OBSERVER.md): the desktop's watching has none"
     }
