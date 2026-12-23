@@ -58,8 +58,10 @@ Use the [loopback services](DESKTOP.md#local-account-experiment) and a separate
 local account enabled for Baseball Kubb on each client. Start the desktop client
 with `./gradlew :desktop:run --args="--development-4 --local-accounts"` and sign
 in from Home with the local API's email code. On Android use the development
-debug build above, the same reversed loopback ports as Quick Pitch and a local
-sign-in. The mode, account and pitch service must all be available. A regular
+debug build above and a local sign-in. Reverse the API and socket ports and
+the [preview port](PORTING.md) on 4322. The staged web preview serves
+`versions.json` with the social switches that let the Android app open pitches.
+The mode, account and pitch service must all be available. A regular
 launch keeps using the 3.x client.
 
 1. Choose **Baseball Kubb → Play a friend**. Choose a throw level and 6 to 9 innings.

@@ -489,12 +489,16 @@ class Game(val context: Application,scope:CoroutineScope):
                     return@runTask
                 }
                 if(localGames!=null && n==null) {
-                    val record=pitchRecord(code)
-                    if(mode!=null || !record.isNull("variant")) {
-                        if(BaseballPitch.validRecord(record)) {detail=record;push(Page.PITCH)}
-                        else error=BaseballPitch.UPDATE
-                        return@runTask
+                    when(val target=stagedLink(code,requiresBaseball=mode!=null)) {
+                        is SharedLink.Replay -> watch(target.data)
+                        is SharedLink.Record -> {
+                            val p=target.data
+                            if((mode!=null || !p.isNull("variant")) && !BaseballPitch.validRecord(p))
+                                error=BaseballPitch.UPDATE
+                            else {detail=p;push(Page.PITCH)}
+                        }
                     }
+                    return@runTask
                 }
                 val r=api.replay(code,n)
                 if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)

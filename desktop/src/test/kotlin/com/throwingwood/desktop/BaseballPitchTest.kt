@@ -68,6 +68,33 @@ class BaseballPitchTest {
             assertNotEquals(key,Phrases(language)(key))
     }
 
+    @Test fun sealedLinksStillResolveWithoutAPitchRecord() {
+        val dir=Files.createTempDirectory("sealed-link").toFile()
+        val server=MockWebServer()
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
+        val code="abcdefgh"
+        fun missing()=MockResponse().setResponseCode(404).setBody("""{"error":"no-pitch"}""")
+        server.enqueue(missing())
+        server.enqueue(MockResponse().setBody("""{"sealed":true,"replay":{"start":"solo"}}"""))
+        server.enqueue(missing())
+        server.enqueue(MockResponse().setResponseCode(403))
+        try {
+            runBlocking(Dispatchers.Main) {
+                Game(dir,endpoints,carried=developmentCatalog("test",::engineResources)).use {g->
+                    val result=assertIs<SharedLink.Replay>(g.stagedLink(code,requiresBaseball=false))
+                    assertEquals("solo",result.data.str("start"))
+                    assertEquals("/api/pitch/$code?variant=any",server.takeRequest().path)
+                    assertEquals("/api/replay?pitch=$code",server.takeRequest().path)
+                    assertEquals(404,assertFailsWith<Refusal> { g.stagedLink(code,requiresBaseball=true) }.status)
+                    assertEquals(403,assertFailsWith<Refusal> { g.stagedLink(code,requiresBaseball=false) }.status)
+                    assertEquals(4,server.requestCount)
+                }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
     /** No match logic in the relay. The host builds the start and three isolated
      * engines independently verify every action against the sender's hash. */
     @Test fun seatObserveThrowAndRematch() {
