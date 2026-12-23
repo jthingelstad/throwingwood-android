@@ -34,12 +34,21 @@ stored in local preferences. Signed-in choices come from the private account
 on login and refresh. Clearing a choice sends JSON null. An automatic device
 report sends only the account identifier and resolved device language.
 
-Generate the shared Kotlin catalog from the 4.x web contract
-([web #800](https://github.com/jthingelstad/throwingwood-web/pull/800)) with
-`python3 scripts/messages.py ../throwingwood-web/contract/words.json` in a
-checkout with that contract. Add `--check` to compare without writing.
+Generate both Kotlin catalogs from a web checkout with the 4.x contract using
+`python3 scripts/messages.py ../throwingwood-web/contract/words.json`.
+Add `--check` to compare without writing. `MessageCatalog.kt` carries the
+shared message IDs and plurals. `WebPhrases.kt` carries shared authored
+English phrases. Keep Android and Steam additions in `NativePhrases.kt`.
+
+Read `LocalPhrases.current` at presentation time. Pass only authored text
+and known option labels as keys. Use numbered arguments such as `{0}` for
+names and values. Keep player text, links, Planet Kubb Notation, asset IDs
+and the actions sent to the server or engine in their original form.
+
 `LanguageTest` exercises persistence, session changes and loopback account
-writes, and renders the Settings examples under `desktop/build/review/language`.
+writes and renders Settings, Play, Setup, Scenes, Guide and Practice under
+`desktop/build/review/language`. `PhrasesTest` checks the UI lookup keys,
+local formatting, user text and presentation of known errors and results.
 
 For the migration, `desktop/src/test/resources/account-language.json` carries
 the five `account-language-*` exchanges from

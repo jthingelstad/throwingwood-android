@@ -105,7 +105,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
             val isOn=selected==v
             Box(Modifier.weight(if(v=="standard")1.62f else 1f).fillMaxHeight().background(if(isOn)Ink else skin.field)
                 .semantics { this.selected=isOn }.woodClick {change(v)}.padding(3.dp),Alignment.Center) {
-                Text(v.replaceFirstChar {it.uppercase()},fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
+                Text(LocalPhrases.current(v.replaceFirstChar {it.uppercase()}),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
                     textAlign=TextAlign.Center,color=if(isOn)Paper else Ink)
             }
         }
@@ -122,21 +122,22 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
 }
 /** The Throw row. [locked] while a match this device plays runs: shown, not changed. */
 @Composable fun ThrowRow(level:String,locked:Boolean=false,change:(String)->Unit) {
+    val tx=LocalPhrases.current
     val values=listOf("easy","standard","hard")
     val pick:(String)->Unit=if(locked) { _->} else change
     Column(Modifier.fillMaxWidth().alpha(if(locked) .55f else 1f),verticalArrangement=gap) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if(maxWidth<280.dp || LocalDensity.current.fontScale>1.14f) {
             Column(verticalArrangement=gap) {
-                Label("Throw")
+                Label(tx("Throw"))
                 Segments(values,level,Modifier.fillMaxWidth(),pick)
             }
         } else Line {
-            Label("Throw",Modifier.weight(1f))
+            Label(tx("Throw"),Modifier.weight(1f))
             Segments(values,level,Modifier.width(211.dp),pick)
         }
     }
-    if(locked) Copy(com.throwingwood.pitch.PitchSocial.THROW_LOCKED,color=Muted,size=14)
+    if(locked) Copy(tx(com.throwingwood.pitch.PitchSocial.THROW_LOCKED),color=Muted,size=14)
     }
 }
 

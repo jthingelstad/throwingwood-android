@@ -28,6 +28,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
 }
 
 @Composable fun DesktopBoard(g:Game) {
+    val tx=LocalPhrases.current
     val s=g.session
     val c=g.controls
     var frame by remember { mutableLongStateOf(0L) }
@@ -62,7 +63,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
         }
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
         if(g.showEmotes && s.stroke.phase==TimedThrow.Phase.THROW)
-            Act("Emotes",mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
+            Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
         val keys=c.source.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
@@ -81,26 +82,26 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             } else if(running) {
                 val dist=s.state.child("aim").child("plan").num("dist").roundToInt().coerceAtLeast(1)
                 Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
-                    .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,"$dist M"){ arm }
+                    .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,tx("{0} M",dist)){ arm }
             }
             Column(Modifier.align(Alignment.BottomEnd).padding(14.dp).width(rail),gap) {
                 val button=when {
                     keys!=null -> "${keys.south} / ${keys.trigger}   "
-                    keyboard -> "Space   "
+                    keyboard -> tx("Space   ")
                     else -> ""
                 }
-                if(!running && s.stroke.message.isNotBlank()) Plate(s.stroke.message)
+                if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
                 Box(Modifier.fillMaxWidth().height(54.dp).plateShadow().outline(Gold)
                     .pitchClick(g),Alignment.Center){Title(button+s.stepLabel(phase),24,LocalSkin.current.onGold)}
                 Row(Modifier.fillMaxWidth(),gap) {
                     val side=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
                     listOf("arc",side).forEachIndexed { i,key ->
                         val v=s.control(key).value
-                        val value=if(key=="spin")"%.2f".format(v) else "${v.roundToInt()}°"
+                        val value=if(key=="spin")tx.decimal(v,2) else "${v.roundToInt()}°"
                         Column(Modifier.weight(1f).background(DarkPlate,Corners)
                             .border(2.dp,if(keys!=null && c.row==i)Gold else Paper,Corners).padding(5.dp),
                             horizontalAlignment=Alignment.CenterHorizontally) {
-                            Title(key,14,LocalSkin.current.plateText)
+                            Title(tx(key),14,LocalSkin.current.plateText)
                             Title(value,20,LocalSkin.current.plateText)
                         }
                     }
@@ -108,14 +109,14 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             }
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
             when {
-                keys!=null -> Hints(position,"L" to "Aim",keys.shoulders to "Target","R" to "Stand",
-                    "D-pad" to "Plan",keys.north to "View",keys.menu to "Menu")
-                keyboard -> Hints(position,"Arrows" to "Aim","WASD" to "Stand","R F" to "Arc",
-                    "Q E" to "Side","V" to "View","Esc" to "Menu")
-                else -> Plate("Click the pitch to throw",position)
+                keys!=null -> Hints(position,"L" to tx("Aim"),keys.shoulders to tx("Target"),"R" to tx("Stand"),
+                    "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
+                keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
+                    "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
+                else -> Plate(tx("Click the pitch to throw"),position)
             }
         } else if((s.busy || s.isCpu) && g.pitch==null) {
-            Act(when { keys!=null -> "${keys.south}  Skip";keyboard -> "Space  Skip";else -> "Skip" },
+            Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
                 mod=Modifier.align(Alignment.BottomStart).padding(14.dp).width(175.dp)){s.skip()}
         } else if(!s.busy && s.local && !s.isCpu) {
             // As the web's panel: with a controller or the keys, its first button takes focus.
@@ -128,14 +129,14 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
                 when(s.kind) {
                     "raise" -> {
-                        Act("Auto",mod=Modifier.focusRequester(first),color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
+                        Act(tx("Auto"),mod=Modifier.focusRequester(first),color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
                         for(k in s.need.items("lying")) for(choice in k.items("choices")) {
                             Act("${k.str("id")} · ${choice.str("which")}",mod=Modifier) {
                                 s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to choice.optInt("which"),"at" to stamp()))
                             }
                         }
                     }
-                    "punish" -> Act("Confirm placement",mod=Modifier.focusRequester(first),color=Gold) {
+                    "punish" -> Act(tx("Confirm placement"),mod=Modifier.focusRequester(first),color=Gold) {
                         s.cursor?.let { s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),
                             "frame" to s.need.opt("frame"),"at" to stamp())) }
                     }
@@ -148,6 +149,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
 fun Game.calibrate() { check=LatencyCheck(now()) }
 
 @Composable fun Latency(g:Game,check:LatencyCheck) {
+    val tx=LocalPhrases.current
     var time by remember(check) { mutableDoubleStateOf(now()) }
     LaunchedEffect(check) { while(!check.done(time)) { withFrameNanos { }; time=now() } }
     val done=check.done(time)
@@ -157,19 +159,19 @@ fun Game.calibrate() { check=LatencyCheck(now()) }
     }
     Box(Modifier.fillMaxSize().background(Ink).then(if(done)Modifier else Modifier.pitchClick(g)),Alignment.Center) {
         Column(Modifier.width(450.dp),Arrangement.spacedBy(16.dp),Alignment.CenterHorizontally) {
-            Heading("Latency check",36,color=Paper)
+            Heading(tx("Latency check"),36,color=Paper)
             if(done) {
                 val result=check.result()
                 if(result!=null) {
-                    Copy("Measured delay · ${(result.correction*1000).roundToInt()} ms",color=Paper)
-                    if(result.uneven) Copy("Uneven taps. Try game mode on your display.",color=Paper)
-                    Act("Use this delay",color=Gold){ g.correction=result.correction;g.persist();g.back() }
-                } else Copy("Tap at least six times near the mark.",color=Paper)
-                Act("Try again"){g.calibrate()}
-                Act("Back"){g.back()}
+                    Copy(tx("Measured delay · {0} ms",(result.correction*1000).roundToInt()),color=Paper)
+                    if(result.uneven) Copy(tx("Uneven taps. Try game mode on your display."),color=Paper)
+                    Act(tx("Use this delay"),color=Gold){ g.correction=result.correction;g.persist();g.back() }
+                } else Copy(tx("Tap at least six times near the mark."),color=Paper)
+                Act(tx("Try again")){g.calibrate()}
+                Act(tx("Back")){g.back()}
             } else {
-                val tap=g.controls.source.glyphs?.south ?: "Space or click"
-                Copy("$tap when the ring crosses the gold line.",color=Paper)
+                val tap=g.controls.source.glyphs?.south ?: tx("Space or click")
+                Copy(tx("{0} when the ring crosses the gold line.",tap),color=Paper)
                 val gold=Gold
                 Canvas(Modifier.size(120.dp,300.dp)) {
                     val mid=center
@@ -179,8 +181,8 @@ fun Game.calibrate() { check=LatencyCheck(now()) }
                         drawCircle(Color.White,15.dp.toPx(),Offset(mid.x,mid.y-(angle-60).toFloat()*size.height/240),style=Stroke(4.dp.toPx()))
                     }
                 }
-                Copy("${check.count} of 8 taps",color=Paper)
-                Act("Back"){g.back()}
+                Copy(tx("{0} of 8 taps",check.count),color=Paper)
+                Act(tx("Back")){g.back()}
             }
         }
     }

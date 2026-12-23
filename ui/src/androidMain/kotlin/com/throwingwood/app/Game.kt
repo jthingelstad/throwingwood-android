@@ -244,11 +244,11 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     fun problem(e:Throwable) {
         error=when(e) {
-            is Refusal -> AccountWords.of(e) ?: when(e.status) {
+            is Refusal -> AccountWords.of(e){phrases(it)} ?: when(e.status) {
                 401 -> "Sign in to continue."
                 404 -> "That link or code is no longer available."
                 429 -> "Slow down and try again."
-                else -> e.payload.str("error","Try again").title()+". "+e.payload.strings("suggestions").joinToString()
+                else -> phrases(e.payload.str("error","Try again").title())+". "+e.payload.strings("suggestions").joinToString()
             }
             is java.io.IOException -> "Can't connect. Check your connection and try again."
             is EngineException -> "The game couldn’t make that move."

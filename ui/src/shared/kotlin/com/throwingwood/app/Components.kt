@@ -56,7 +56,7 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Choice(name:String,active:String,values:List<String>,change:(String)->Unit) {
     if(name.isNotEmpty()) Title(name,20)
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        values.forEach { v-> Act(v,mod=Modifier,color=if(active==v) Gold else Paper){change(v)} }
+        values.forEach { v-> Act(LocalPhrases.current(v),mod=Modifier,color=if(active==v) Gold else Paper){change(v)} }
     }
 }
 @Composable fun Toggle(t:String,value:Boolean,onTap:(Boolean)->Unit) {

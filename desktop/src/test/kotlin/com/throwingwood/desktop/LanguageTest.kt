@@ -69,6 +69,22 @@ class LanguageTest {
                     picture("swedish")
                     g.language.choose("de",g::persist)
                     picture("german")
+                    g.home()
+                    picture("german-play")
+                    g.push(Page.SETUP)
+                    picture("german-setup")
+                    g.chooseScene {}
+                    picture("german-scenes")
+                    g.home()
+                    g.push(Page.GUIDE)
+                    picture("german-guide")
+                    g.home()
+                    g.practice()
+                    assertEquals(Page.BOARD,g.page)
+                    picture("german-practice")
+                    g.language.choose("sv",g::persist)
+                    picture("swedish-practice")
+                    g.home()
                     g.language.choose(null,g::persist)
                 } finally { scene.close() }
             }

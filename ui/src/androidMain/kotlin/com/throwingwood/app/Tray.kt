@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 @OptIn(ExperimentalComposeUiApi::class)
 @NonSkippableComposable
 @Composable fun Tray(g:Game,mod:Modifier,wide:Boolean,last:String,opened:String,open:(String)->Unit,press:(Double)->Unit) {
+    val tx=LocalPhrases.current
     val skin=LocalSkin.current
     val Ink=Ink;val Gold=Gold;val Paper=Paper
     val s=g.session;g.revision
@@ -50,7 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
         onDispose {s.planning=false}
     }
     val hint:@Composable (Modifier)->Unit={m->
-        val words=if(!running && last.isNotBlank())last else s.stepLabel(phase)
+        val words=if(!running && last.isNotBlank())tx.timing(last) else s.stepLabel(phase)
         Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
             .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
@@ -58,17 +59,17 @@ import androidx.compose.foundation.shape.CircleShape
             Title(words,if(words.length>9)15 else if(wide)19 else 18,if(running)skin.onGold else Ink)
         }
     }
-    fun label(id:String)=if(id=="arc" && s.control(id).drive)"Drive" else id
+    fun label(id:String)=if(id=="arc" && s.control(id).drive)tx("Drive") else tx(id)
     fun value(id:String):String {
         if(id=="arc") return "${plan.num("loft").roundToInt()}°"
         val v=s.control(id).value
         val a=abs(v)
         val shown=when {
             id=="tilt" -> a.roundToInt().toString()
-            a>0 && a<.01 -> "<0.01"
-            else -> ((a*100).roundToInt()/100.0).toString().removeSuffix(".0")
+            a>0 && a<.01 -> "<"+tx.decimal(0.01,2)
+            else -> tx.decimal((a*100).roundToInt()/100.0,2).trimEnd('0').trimEnd('.',',')
         }
-        return if(shown=="0")shown else shown+if(v<0)"L" else "R"
+        return if(shown=="0")shown else shown+tx(if(v<0)"Left" else "Right").take(1).uppercase()
     }
     val plates:@Composable ()->Unit={ FixedType {
         listOf("arc",k).forEach {id->
@@ -78,7 +79,7 @@ import androidx.compose.foundation.shape.CircleShape
                     role=Role.Button
                     onClick {open(id);true}
                     customActions=listOf(-1,1).map {sign->
-                        CustomAccessibilityAction(if(sign<0)"Decrease" else "Increase") {
+                        CustomAccessibilityAction(if(sign<0)tx("Decrease") else tx("Increase")) {
                             val control=s.control(id)
                             s.setPlan(id,(control.value+sign*control.step).coerceIn(control.min,control.max));true
                         }
@@ -106,7 +107,7 @@ import androidx.compose.foundation.shape.CircleShape
         }
     } }
     val social:@Composable ()->Unit={
-        if(g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.size(50.dp).woodClick {g.push(Page.PICK)},"Emotes")
+        if(g.signed && g.enabled("emotes")) Art("emotes.png",Modifier.size(50.dp).woodClick {g.push(Page.PICK)},tx("Emotes"))
         else if(!wide) Spacer(Modifier.width(56.dp))
     }
     Box(mod.padding(bottom=12.dp)) {

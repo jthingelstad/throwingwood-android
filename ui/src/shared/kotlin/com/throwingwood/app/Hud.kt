@@ -40,6 +40,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 
 @NonSkippableComposable
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean) {
+    val tx=LocalPhrases.current
     val skin=LocalSkin.current
     val Ink=Ink
     val s=g.session;g.revision
@@ -54,9 +55,9 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
     // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
-    fun side(k:String,fallback:String)=shownSide(names.str(k,fallback),level)
-    val first=if(solo)"You" else side("A","Team A")
-    val other=side("B","Team B")
+    fun side(k:String,fallback:String)=shownSide(names.str(k,fallback),level,tx)
+    val first=if(solo)tx("You") else side("A",tx("Team A"))
+    val other=side("B",tx("Team B"))
     val online=g.pitch?.match?.child("players")
     val a=online?.items("A")?.firstOrNull()
     val b=online?.items("B")?.firstOrNull()
@@ -70,15 +71,14 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     }
     // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
     val thrower=setup.optJSONObject("thrower")
-    val me=if(thrower?.optBoolean("cpu")==true) thrower.str("name").takeIf { Regex("^(Beginner|Club|Pro) Bot( [1-9][0-9]?)?$").matches(it) }
-            ?: (thrower.str("level","club").title()+" Bot")
+    val me=if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(setup.str("side")=="B")other else first
     val label=when {
-        s.mode==Session.Mode.REPLAY -> "Replay · Turn ${n.optInt("turn")}"
-        s.kind=="over" -> "Game over"
-        s.kind=="togo" -> "$me · Throw for first"
-        s.kind=="throw" -> "$me · Turn ${n.optInt("turn")} · ${setup.str("projectile","baton")} ${setup.optInt("n")} of ${setup.optInt("of")}"
-        else -> "$me · ${s.kind}"
+        s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
+        s.kind=="over" -> tx("Game over")
+        s.kind=="togo" -> tx("{0} · Throw for first",me)
+        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))
+        else -> "$me · ${tx(s.kind)}"
     }
     Column(mod,Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
@@ -86,17 +86,17 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             Row(Modifier.weight(1f).plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
-                    Column(Modifier.weight(1f)){Title("Practice",21);Title(g.sceneName(s.scene),15)}
+                    Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
                 } else {
                     Art(face(a,"A"),Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Team(first,n.child("standing").optInt("A",5),Gold,Modifier.weight(1f))
-                    Title("vs",13)
+                    Title(tx("vs"),13)
                     Team(other,n.child("standing").optInt("B",5),Lilac,Modifier.weight(1f),true)
                     Art(face(b,"B"),
                         Modifier.size(39.dp).border(2.dp,Lilac,CircleShape))
                 }
             }
-            Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription="Menu"},Alignment.Center){
+            Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
             }
         }
@@ -109,7 +109,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                 if(practice && aiming) {
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         val drill=n.optBoolean("drill")
-                        listOf("Batons","Kubbs","Reset").forEachIndexed {i,t->
+                        listOf(tx("Batons"),tx("Kubbs"),tx("Reset")).forEachIndexed {i,t->
                             val on=i==if(drill)1 else 0
                             Box(Modifier.height(44.dp).outline(if(on)Gold else Paper).woodClick{
                                 if(i==2)s.aim("reset") else s.aim("setDrill",obj("on" to (i==1)))
@@ -129,12 +129,12 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
                     }
                 }
                 if(aiming && verdict==null) {
-                    if(s.kind=="togo") Strong("CLOSEST TO THE KING THROWS FIRST",Modifier.outline(Paper,6,2).padding(6.dp),14)
+                    if(s.kind=="togo") Strong(tx("CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
                     val wind=s.state.child("aim").child("wind").str("text")
-                    if(wind.isNotBlank())Strong(wind,Modifier.outline(Paper,6,2).padding(6.dp),14)
+                    if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
-                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(msg,17,skin.plateText)}
+                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx(msg),17,skin.plateText)}
             }
             if(!wide) MapView(map,false,s.scene)
         }
@@ -174,6 +174,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 }
 @NonSkippableComposable
 @Composable fun Meter(s:Session,mod:Modifier,left:Boolean,watching:Boolean,distance:String,angle:()->Double) {
+    val tx=LocalPhrases.current
     val Ink=Ink
     val d=s.state.child("dial")
     val swing=if(watching)distance=="RELEASE" || d.str("phase")=="swinging" else s.stroke.phase!=TimedThrow.Phase.POWER
@@ -208,7 +209,7 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             drawCircle(Ink,14.dp.toPx(),knob,style=Stroke(1.5.dp.toPx()))
             if(!swing) drawCircle(Ink,10.dp.toPx(),knob,style=Stroke(1.dp.toPx()))
         }
-        HudWords(distance,Modifier.wrapContentWidth(unbounded=true).layout { measurable, constraints ->
+        HudWords(if(watching)tx(distance) else distance,Modifier.wrapContentWidth(unbounded=true).layout { measurable, constraints ->
             val label=measurable.measure(constraints)
             layout(label.width,label.height) {
                 val dx=if(left) 38.dp.roundToPx() else -38.dp.roundToPx()-label.width

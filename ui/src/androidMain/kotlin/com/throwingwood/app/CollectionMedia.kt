@@ -57,6 +57,7 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
     bmp?.let {Image(it,desc,Modifier.fillMaxSize())}
 }
 @Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier,mirror:Boolean=false) {
+    val tx=LocalPhrases.current
     val id=e.str("id")
     val shell=g.catalog.child("bubbleShellsByTier").child(e.str("tier","flags")).str(role,g.catalog.child("bubbleShells").str(role))
     val animate=play && !g.reduced
@@ -67,10 +68,10 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
         val file by produceState<File?>(null,id,animate){
             if(animate)value=runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
         }
-        if(file==null)Still(g,e.str("still"),e.str("name"))
+        if(file==null)Still(g,e.str("still"),tx(e.str("name")))
         else key(file) {
             AndroidView({context->ImageView(context).apply {
-                contentDescription=e.str("name")
+                contentDescription=tx(e.str("name"))
                 val apng=APNGDrawable.fromFile(file!!.path)
                 setImageDrawable(apng);apng.start()
             }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.stop();it.setImageDrawable(null)})

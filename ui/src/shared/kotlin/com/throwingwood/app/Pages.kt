@@ -8,7 +8,7 @@ enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, SCENES, B
     GUIDE, SHEET, FEEDBACK, NOTICES, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, EMOTE, PICK, ALERTS, DISPLAY }
 fun JSONArray.strings() = List(length()) { getString(it) }
 fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
-fun JSONObject.label() = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) com.throwingwood.pitch.LobbyWords.QUICK else str("code","Pitch") } }
+fun JSONObject.label(tx:Phrases=Phrases("en")) = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) tx(com.throwingwood.pitch.LobbyWords.QUICK) else str("code",tx("Pitch")) } }
 fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
 
 /**
@@ -16,14 +16,14 @@ fun String.title() = replace('-',' ').replaceFirstChar { it.uppercase() }
  * computer plays "Computer", and players read its level's bot, "Club Bot". Every other name, and a
  * side whose [level] is not known, is itself.
  */
-fun shownSide(name: String, level: String?) =
-    if (name=="Computer" && level in listOf("beginner","club","pro")) level!!.title()+" Bot" else name
+fun shownSide(name: String, level: String?, tx:Phrases=Phrases("en")) =
+    if (name=="Computer" && level in listOf("beginner","club","pro")) tx.bot(level!!) else name
 
 /** The level of the side the computer plays on this pitch: the lobby's choice, Club when it made none. */
 internal val com.throwingwood.pitch.Pitch.computerLevel get() = doc.child("settings").str("computer","club")
 
 /** EndWords on iPhone. The early king and resignation phrases belong to the losing side. */
-fun endSentence(need: JSONObject, name: (String) -> String): String {
+fun endSentence(need: JSONObject, tx:Phrases=Phrases("en"), name: (String) -> String): String {
     val result = need.child("winner")
     val winner = result.str("winner")
     val how = need.str("how")
@@ -35,8 +35,9 @@ fun endSentence(need: JSONObject, name: (String) -> String): String {
         " resigned"," toppled the king").firstOrNull { how.endsWith(it) }
         ?: return if (how.isEmpty()) "" else how+tail
     val win = phrase==" toppled the king"
-    val text = name(if (win) winner else loser)+phrase+tail
+    val sentence="{0}"+phrase+if(turn>0)" on turn {1}." else "."
+    val text=tx(sentence,name(if(win) winner else loser),turn)
     val left = need.child("standing").optInt(winner)
-    return if (win && left>0) text+" "+name(loser)+" had $left "+(if(left==1)"kubb" else "kubbs")+" left."
+    return if (win && left>0) text+" "+tx(if(left==1)"{0} had 1 kubb left." else "{0} had {1} kubbs left.",name(loser),left)
         else text
 }

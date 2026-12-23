@@ -52,11 +52,12 @@ val Body=FontFamily(Font(R.font.inter))
     else Image(painterResource(R.drawable.king),desc,mod)
 }
 @Composable fun Confirm(question:String,detail:String,label:String,no:()->Unit,yes:()->Unit) {
+    val tx=LocalPhrases.current
     AlertDialog(no,title={Title(question)},text={Copy(detail)},confirmButton={Act(label,"confirm",Modifier,Gold){no();yes()}},
-        dismissButton={Act("Cancel",id="cancel",Modifier,onTap=no)})
+        dismissButton={Act(tx("Cancel"),id="cancel",Modifier,onTap=no)})
 }
 fun android.content.Context.share(t:String) {
-    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, "Share"))
+    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, null))
 }
 @Composable fun Wood(g:Game) {
     val languages=androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
@@ -76,12 +77,13 @@ fun android.content.Context.share(t:String) {
         if(activity!=null) androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView)
             .isAppearanceLightStatusBars=!skin.dark
     }
-    CompositionLocalProvider(LocalControls provides g.controls,LocalSkin provides skin,LocalGame provides g,LocalStill provides still,
+    CompositionLocalProvider(LocalPhrases provides g.phrases,LocalControls provides g.controls,LocalSkin provides skin,LocalGame provides g,LocalStill provides still,
         LocalContentColor provides skin.ink) {
         if(opening) Opening {opening=false} else Screens(g)
     }
 }
 @Composable private fun Screens(g:Game) {
+    val tx=LocalPhrases.current
     LaunchedEffect(g.page){ g.screen()?.let(g.counts::add) }
     val tabs=buildList {
         if(g.enabled("pitches"))add(Page.PITCHES)
@@ -151,24 +153,24 @@ fun android.content.Context.share(t:String) {
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 if(!root) {
-                    Quiet("‹ Back",id="back",Modifier){g.back()}
-                    if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->"Player card";Page.MAKE->"New pitch";Page.ACCOUNT->"Sign in";else->g.page.name.lowercase().title()},27,Modifier.weight(1f))
+                    Quiet(tx("‹ Back"),id="back",Modifier){g.back()}
+                    if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->tx("Player card");Page.MAKE->tx("New pitch");Page.ACCOUNT->tx("Sign in");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
                 } else {
                     Art("Opening.png",Modifier.size(if(compactBar)80.dp else 104.dp,48.dp),"Throwing Wood")
                     if(compactBar) {
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),gap) {
-                            for(p in tabs)Act(p.name,"tab-"+p.name.lowercase(),Modifier,if(g.page==p)Gold else Paper){g.tab(p)}
+                            for(p in tabs)Act(tx(p.name),"tab-"+p.name.lowercase(),Modifier,if(g.page==p)Gold else Paper){g.tab(p)}
                         }
                     }
                     if(!compactBar)Spacer(Modifier.weight(1f))
-                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act("Sign in",id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
+                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act(tx("Sign in"),id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).woodClick{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
-                        Art("chip.png",Modifier.size(32.dp));Title(com.throwingwood.pitch.Gifts.count(g.chips.optInt("balance")),19)
+                        Art("chip.png",Modifier.size(32.dp));Title(tx.count(g.chips.optInt("balance")),19)
                     }
-                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
+                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription=tx("Settings")},Alignment.Center){Title("⚙",25)}
                 }
             }
-            if(root && g.page in listOf(Page.LOCKER,Page.BADGES,Page.YOU))PopTitle(g.page.name.lowercase().title(),42,Modifier.widthIn(max=740.dp).padding(horizontal=16.dp))
+            if(root && g.page in listOf(Page.LOCKER,Page.BADGES,Page.YOU))PopTitle(tx(g.page.name.lowercase().title()),42,Modifier.widthIn(max=740.dp).padding(horizontal=16.dp))
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             key(g.page) {
                 Column(Modifier.widthIn(max=if(g.page==Page.PLAY)960.dp else 740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
@@ -185,11 +187,11 @@ fun android.content.Context.share(t:String) {
         }
         g.controls.source.glyphs?.let { keys ->
             val pitch=g.page==Page.BOARD && g.session.ready
-            val plan=if(g.controls.row==0)"ARC" else if(g.session.need.optBoolean("drill"))"SPIN" else "TILT"
+            val plan=if(g.controls.row==0)tx("ARC") else if(g.session.need.optBoolean("drill"))tx("SPIN") else tx("TILT")
             val hint=when {
-                pitch -> "${keys.south} / ${keys.trigger}  ${g.session.stepLabel()}   ·   ${keys.north}  View   ·   ↔  $plan"
-                g.page==Page.BOARD && g.session.busy -> "${keys.south}  Skip"
-                else -> "${keys.south}  Select    ${keys.east}  Back"
+                pitch -> tx("{0} / {1}  {2}   ·   {3}  View   ·   ↔  {4}",keys.south,keys.trigger,g.session.stepLabel(),keys.north,plan)
+                g.page==Page.BOARD && g.session.busy -> tx("{0}  Skip",keys.south)
+                else -> tx("{0}  Select    {1}  Back",keys.south,keys.east)
             }
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=3.dp)
                 .background(Ink, Corners).padding(8.dp,2.dp)) { Copy(hint,color=Paper,size=12) }
@@ -197,21 +199,22 @@ fun android.content.Context.share(t:String) {
         // the gift card: over the home only, never a match, once nothing else is over it
         if(g.page==Page.PLAY && g.error.isBlank() && g.pendingPitch.isEmpty() && g.signed)
             g.giftView()?.let { GiftCard(g,it) }
-        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(g.error)},confirmButton={Act("OK",id="ok",Modifier,Gold){g.error=""}})
+        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(tx(g.error))},confirmButton={Act(tx("OK"),id="ok",Modifier,Gold){g.error=""}})
         if(g.pendingPitch.isNotEmpty()) {
             val pending=g.pendingPitch
-            Confirm("Open link?","Leave the current pitch and open this Throwing Wood link?","Leave",{g.pendingPitch=""}) {
+            Confirm(tx("Open link?"),tx("Leave the current pitch and open this Throwing Wood link?"),tx("Leave"),{g.pendingPitch=""}) {
                 g.home();g.link(Uri.parse(pending))
             }
         }
         if(g.toast.isNotBlank()) {
             LaunchedEffect(g.toast) { delay(2600);g.toast="" }
-            Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=82.dp).boxed(Ink).padding(14.dp)) {Copy(g.toast,color=Paper)}
+            Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=82.dp).boxed(Ink).padding(14.dp)) {Copy(tx(g.toast),color=Paper)}
         }
     }
 }
 
 @Composable private fun HomeBar(g:Game,tabs:List<Page>) {
+    val tx=LocalPhrases.current
     val Ink=Ink;val Paper=Paper;val Gold=Gold
     Row(Modifier.widthIn(max=960.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
                 .padding(vertical=6.dp),Arrangement.SpaceAround,Alignment.CenterVertically) {
@@ -229,9 +232,9 @@ fun android.content.Context.share(t:String) {
                             drawLine(Paper,androidx.compose.ui.geometry.Offset(0f,size.height/2),androidx.compose.ui.geometry.Offset(size.width,size.height/2),2.dp.toPx())
                             for(i in 1..5) for(y in listOf(.16f,.84f)) drawCircle(Ink,1.5.dp.toPx(),androidx.compose.ui.geometry.Offset(i*size.width/6,size.height*y))
                             drawCircle(Gold,2.dp.toPx(),center)
-                        } else if(p==Page.BADGES) BadgeImage(g,"winner","club",Modifier.size(dim),p.name)
-                        else Art(path,Modifier.size(dim),p.name)
-                        if(p!=Page.PLAY) Text(p.name.lowercase().title(),fontFamily=Head,fontSize=15.sp,color=if(selected)Ink else Paper)
+                        } else if(p==Page.BADGES) BadgeImage(g,"winner","club",Modifier.size(dim),tx(p.name))
+                        else Art(path,Modifier.size(dim),tx(p.name))
+                        if(p!=Page.PLAY) Text(tx(p.name.lowercase().title()),fontFamily=Head,fontSize=15.sp,color=if(selected)Ink else Paper)
                     }
                 }
             }
