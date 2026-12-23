@@ -85,7 +85,14 @@ class GiftTest {
         return g
     }
     /** Shown once it is laid out: a slow emulator can be asked before. */
-    private fun shown(text:String)=rule.waitUntil(10000) { rule.onNodeWithText(text).isDisplayed() }
+    private fun shown(text:String) {
+        try { rule.waitUntil(10000) { rule.onNodeWithText(text).isDisplayed() } }
+        catch(e:ComposeTimeoutException) {
+            val roots=rule.onAllNodes(isRoot())
+            throw AssertionError("\"$text\" is not shown on ${rule.activity.resources.configuration}:\n"+
+                roots.fetchSemanticsNodes().indices.joinToString("\n") { roots[it].printToString() },e)
+        }
+    }
     private fun show(g:Game,lists:Catalogs,gifts:List<JSONObject>,still:Boolean) {
         rule.runOnUiThread {
             g.lists=lists
