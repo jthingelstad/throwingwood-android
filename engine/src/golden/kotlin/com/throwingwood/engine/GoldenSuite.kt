@@ -31,9 +31,8 @@ abstract class GoldenSuite {
 
     private fun eachEngine(test: (Engine, String) -> Unit) = catalog().use { catalog ->
         val release=listOf(Supported.NEWEST) + Supported.older
-        assertEquals(if(catalog.newest==Supported.DEVELOPMENT)listOf(Supported.DEVELOPMENT)+release else release,catalog.carries)
+        assertEquals(release,catalog.carries)
         for (mm in minors(catalog)) test(catalog.engine(mm), when(mm) {
-            Supported.DEVELOPMENT -> "development/"
             Supported.NEWEST -> ""
             else -> "older/$mm/"
         })

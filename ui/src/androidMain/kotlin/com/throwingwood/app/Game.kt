@@ -28,9 +28,7 @@ class GameModel(context: Application): AndroidViewModel(context) {
 }
 
 class Game(val context: Application,scope:CoroutineScope):
-    GameCore(developmentCatalog("android "+AndroidBuild.VERSION_NAME) { root ->
-        { path -> context.assets.open("$root/$path").use {it.readBytes()} }
-    },scope) {
+    GameCore(EngineCatalog(context.assets,AndroidBuild.VERSION_NAME),scope) {
     val controls=Controls(com.throwingwood.input.Source.TOUCH)
     val local=AndroidBuild.DEBUG || localDevice()
     /** A release build on a device, never a test run: the counts and error reports send only from one. */
@@ -161,7 +159,7 @@ class Game(val context: Application,scope:CoroutineScope):
             session.banter()?.let(::botEmote)
             if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
-                    localGames?.progress?.finish(session.engine.minor==Supported.DEVELOPMENT)
+                    localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
                 counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
                 if (session.mode==Session.Mode.ONLINE) {
@@ -317,6 +315,10 @@ class Game(val context: Application,scope:CoroutineScope):
             counts.add(Event.START_PRACTICE);counts.scene(scene)
             tab(Page.BOARD)
         }
+    }
+    internal fun openLocal(work:()->Unit) {
+        prize=obj(); receipt="";earnedBefore=levelKeys()
+        runTask { work() }
     }
     fun play(resume:Boolean=saveExists) {
         if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)

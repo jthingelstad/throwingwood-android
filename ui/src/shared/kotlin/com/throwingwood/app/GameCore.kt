@@ -239,7 +239,7 @@ abstract class GameCore(
         }
     }
     protected fun loadCheckpoints(root:File) {
-        if(engines.newest==Supported.DEVELOPMENT) {
+        if(engines.newest==Supported.NEWEST) {
             localGames=LocalGames(root,counts::add)
             session.startedHand={ localGames?.progress?.started() }
             session.releasedBaton={hit-> localGames?.progress?.released(hit)}
@@ -252,7 +252,7 @@ abstract class GameCore(
     private val submitting=mutableSetOf<String>()
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
-        val staged=localGames?.takeIf {session.engine.minor==Supported.DEVELOPMENT}
+        val staged=localGames?.takeIf {session.engine.minor==Supported.NEWEST}
         if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
         if(staged!=null) {
             if(!t.optBoolean("done") || t.str("owner").isBlank()) {

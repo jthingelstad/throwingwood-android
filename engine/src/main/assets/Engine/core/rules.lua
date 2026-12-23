@@ -48,7 +48,9 @@ end
 
 function rules.new(opts)
 	opts = opts or {}
-	local g = setmetatable({}, Game)
+	-- (4.0.0) a game mode's definition (core/modes): its own Game, which inherits this one
+	local def = opts.def
+	local g = setmetatable({}, def and def.Game or Game)
 	g.teams = {}
 	for _, side in ipairs { "A", "B" } do
 		local t = (opts.teams or {})[side] or {}
@@ -87,6 +89,10 @@ function rules.new(opts)
 	g.sheet = notation.sheet()
 	g.turn = 0
 	g.winner, g.how = nil, nil
+	if def then
+		g.variant = { id = def.id, rev = def.rev, game = def.game }
+		if def.begin then def.begin(g, opts.variantOptions or {}) end
+	end
 	g:_startTurn()
 	return g
 end
@@ -1025,6 +1031,18 @@ function Game:resign(side, player)
 		if added > 0 or #self.rethrowQueue > 0 then self.sheet:note("resigned during the inkast") end
 	end
 	self.sheet:baton(pid, "G")
+	self:_finish(other(side), "resigned")
+end
+
+-- (4.0.15) A side gives up whoever's turn it is, in any phase: a game mode's only, since the
+-- notation writes a resign on the team's own turn alone and a mode has no game file. The
+-- turn's batons not thrown are nobody's: the sheet gets no X for them.
+function Game:concede(side)
+	if not self.variant then fail("a team resigns on its own turn") end
+	if self.phase == "over" then fail("the game is over") end
+	if side ~= "A" and side ~= "B" then fail("no such side") end
+	self.variant.events = {}
+	self.batonsLeft = 0
 	self:_finish(other(side), "resigned")
 end
 

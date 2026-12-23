@@ -13,9 +13,9 @@ class BaseballHandTest {
     private val original=bytes("baseball-hand.json")
     private val reference=JSONObject(original.decodeToString())
     private val companion=JSONObject(bytes("baseball-hand-4.1.json").decodeToString())
-    private val release=engineResources("Engines/${Supported.DEVELOPMENT}")
+    private val release=engineResources("Engine")
     private fun preview(path:String)=javaClass.getResource("/reference-engine/$path")?.readBytes() ?: release(path)
-    private fun catalog(version:String)=if(version=="4.1.0")developmentCatalog("test",::engineResources)
+    private fun catalog(version:String)=if(version=="4.1.0")EngineCatalog()
         else EngineCatalog("test",::preview)
 
     @Test fun preview()=run(reference)

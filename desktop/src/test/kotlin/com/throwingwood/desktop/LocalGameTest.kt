@@ -18,7 +18,7 @@ class LocalGameTest {
     private fun local(root:File):Game {
         PublicModes(root).update(obj("engine" to "4.1","beta" to org.json.JSONArray(listOf("power")),
             "disabled" to org.json.JSONArray(),"public" to org.json.JSONArray(listOf("baseball"))))
-        return Game(root,carried=developmentCatalog("test",::engineResources))
+        return Game(root,carried=EngineCatalog())
     }
 
     @Test fun separateSaves()=SwingUtilities.invokeAndWait {
@@ -27,7 +27,7 @@ class LocalGameTest {
             try {
                 val legacy=Checkpoints(dir)
                 EngineCatalog().use { release ->
-                    assertEquals("3.3",release.newest)
+                    assertEquals("4.1",release.newest)
                     val old=Session(release.engine(minor))
                     old.save=legacy::save
                     old.open(Session.Mode.BACKYARD,Backyard().options("Player",12))
@@ -54,7 +54,7 @@ class LocalGameTest {
                     assertEquals(baseball,s.track.str("hash"))
                     assertEquals(before,legacy.read().str("hash"))
                 }
-                Game(dir).use { g ->
+                Game(dir,carried=EngineCatalog().alone(minor)).use { g ->
                     g.play()
                     assertEquals(minor,g.session.engine.minor)
                     assertEquals(before,g.session.track.str("hash"))
@@ -64,7 +64,7 @@ class LocalGameTest {
     }
 
     @Test fun everyLengthAndRank() {
-        developmentCatalog("test",::engineResources).use { engines ->
+        EngineCatalog().use { engines ->
             val s=Session(engines.engine())
             for(innings in 6..9)for(rank in ranks) {
                 val setup=baseballOptions("{1}","hard",rank,innings)

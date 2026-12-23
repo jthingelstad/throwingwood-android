@@ -120,6 +120,9 @@ function R.features()
 	return object { applyFrom = true, rebuild = true, togoBlind = true, reasons = true, snapshotEngine = true,
 		decideVerify = true, series = true, pitchFixed = true, engine = lobby.ENGINE }
 end
+-- (4.0.0) what this engine's client announces in `me.features`: the engine's own and one for
+-- each game mode it carries (pitch.announce sends them for a client of several engines).
+function R.memberFeatures() return lobby.features() end
 function R.rider(a) return sync.rider(a.n, a.seq, a.action, a.bytes, a.client, a.engine) end
 function R.asciiSize(a) return js.asciiSize(a.value) end
 

@@ -23,9 +23,7 @@ class GameTest {
         assertFalse(busy)
     }
     @Test fun stagedHandAndFirstBotAction() {
-        fun catalog()=developmentCatalog("test") {root->
-            { path -> app.assets.open("$root/$path").use {it.readBytes()} }
-        }
+        fun catalog()=EngineCatalog(app.assets,"test")
         fun Session.settle() {
             repeat(600) {if(!busy)return;tick(.05)}
             fail("throw did not settle")

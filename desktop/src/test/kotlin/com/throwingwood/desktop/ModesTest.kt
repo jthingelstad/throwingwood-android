@@ -69,7 +69,7 @@ class ModesTest {
     }
     @Test fun raceResumeThroughFinal()=SwingUtilities.invokeAndWait {
         for(mode in listOf(KubbMode.SPEED,KubbMode.MANY))temp {root->
-            val engines=developmentCatalog("test",::engineResources)
+            val engines=EngineCatalog()
             Game(root,carried=engines).use {g->
                 val s=g.session
                 g.language.choose("de",g::persist)
@@ -113,7 +113,7 @@ class ModesTest {
     }
     @Test fun earnedMoveAndReplay()=SwingUtilities.invokeAndWait {
         temp {root->
-            Game(root,carried=developmentCatalog("test",::engineResources)).use {g->
+            Game(root,carried=EngineCatalog()).use {g->
                 val s=g.session
                 g.language.choose("sv",g::persist)
                 s.save={}

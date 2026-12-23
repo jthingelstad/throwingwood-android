@@ -120,7 +120,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             session.banter()?.let(::botEmote)
             if(session.kind=="over" && !session.busy && page==Page.BOARD) {
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
-                    localGames?.progress?.finish(session.engine.minor==Supported.DEVELOPMENT)
+                    localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
                 if(session.mode!=Session.Mode.REPLAY)
                     counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
@@ -199,6 +199,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         sceneSelected=select
         push(Page.SCENES)
     }
+    internal fun openLocal(work:()->Unit)=attempt { begin(); work() }
     fun play(resume:Boolean=saveExists) {
         if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)
         attempt {

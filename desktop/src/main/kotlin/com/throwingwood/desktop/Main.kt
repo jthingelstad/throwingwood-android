@@ -10,8 +10,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import com.throwingwood.app.*
 import com.throwingwood.input.*
-import com.throwingwood.engine.developmentCatalog
-import com.throwingwood.engine.engineResources
 import com.throwingwood.pitch.Endpoints
 import com.throwingwood.pitch.SteamTickets
 import java.util.UUID
@@ -60,7 +58,7 @@ private fun play(args:Array<String>) = application {
             accounts || "--local-pitches" in args -> Endpoints.debug
             else -> null
         },
-        localAccounts=accounts,carried=developmentCatalog("desktop 4",::engineResources)) }
+        localAccounts=accounts) }
     key(game) { GameWindow(game) }
 }
 
