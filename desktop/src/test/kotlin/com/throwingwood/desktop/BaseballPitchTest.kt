@@ -103,6 +103,39 @@ class BaseballPitchTest {
         } finally { server.shutdown();dir.deleteRecursively() }
     }
 
+    @Test fun aModesPitchIsFoundByItsTag() {
+        val dir=Files.createTempDirectory("mode-tag").toFile()
+        val server=MockWebServer()
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        server.enqueue(MockResponse().setBody("""{"kind":"pitch","tag":"PLAY2345","pitch":{"variant":"power","scene":"forge","mode":"invite"}}"""))
+        try {
+            runBlocking(Dispatchers.Main) {
+                Game(dir,Endpoints(http,http.replace("http","ws"),http,true),carried=EngineCatalog()).use {g->
+                    assertEquals("power",g.tagRecord("PLAY2345").child("pitch").str("variant"))
+                    val asked=server.takeRequest()
+                    assertEquals("/api/tag/PLAY2345?variant=any",asked.path)
+                    assertEquals("4.1",asked.getHeader("x-throwing-wood-modes"))
+                }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
+    @Test fun invitesNameTheModeAsTheMenuDoes() {
+        val dir=Files.createTempDirectory("mode-invite").toFile()
+        try {
+            runBlocking(Dispatchers.Main) {
+                Game(dir,Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true),carried=EngineCatalog()).use {g->
+                    g.setAccount(obj("id" to "a","modes" to JSONArray(listOf("power","speed"))))
+                    g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
+                    assertTrue("Power Kubb · Beta" in g.baseballInvite("abcdefgh"),g.baseballInvite("abcdefgh"))
+                    g.join("abcdefgh",invite=ModePitch("a",KubbMode.SPEED))
+                    assertTrue("King Race" in g.baseballInvite("abcdefgh"))
+                }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     /** No match logic in the relay. The host builds the start and three isolated
      * engines independently verify every action against the sender's hash. */
     @Test fun seatObserveThrowAndRematch() {

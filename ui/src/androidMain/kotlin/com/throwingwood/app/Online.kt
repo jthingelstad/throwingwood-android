@@ -166,7 +166,18 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     val ctx=LocalContext.current
     val code=p.str("code")
     if(!p.isNull("variant")) {
-        CardBox { BaseballInvitation(g,p) }
+        CardBox {
+            BaseballInvitation(g,p) {
+                if(g.api.signedIn) {
+                    // signed in, and the account is still to be read
+                    Copy(tx("Connecting…"))
+                    Act(tx("Try again"),id="invite-again"){g.findAccount()}
+                } else {
+                    Copy(tx("Sign in to play with a friend."))
+                    if(g.accounts)Act(tx("Sign in"),id="invite-sign-in",color=Gold){g.push(Page.ACCOUNT)}
+                }
+            }
+        }
         return
     }
     val owner=p.optBoolean("mine")

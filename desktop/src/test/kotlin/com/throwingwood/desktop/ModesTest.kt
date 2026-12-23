@@ -101,6 +101,37 @@ class ModesTest {
         assertTrue(PublicModes(root).allows(KubbMode.MANY))
         assertFalse(PublicModes(root).allows(KubbMode.POWER,true))
     }
+    /** A shipped app reads the policies of years to come. */
+    @Test fun aLaterPolicyStillReads()=temp {root->
+        val gates=PublicModes(root)
+        fun list(vararg ids:String)=JSONArray(ids.toList())
+        val later=config().put("public",list("baseball","croquet","power","power")).put("disabled",list("croquet","speed"))
+            .put("beta",list("croquet","baseball")).put("season",obj("name" to "winter"))
+        assertTrue(gates.update(later))
+        for(read in listOf(gates,PublicModes(root))) {
+            assertTrue(read.allows(KubbMode.BASEBALL));assertTrue(read.allows(KubbMode.POWER))
+            assertFalse(read.allows(KubbMode.SPEED,true));assertTrue(read.disabled(KubbMode.SPEED))
+            assertTrue(read.beta(KubbMode.BASEBALL));assertFalse(read.beta(KubbMode.POWER))
+        }
+        // labels never decide who plays
+        for(beta in listOf(null,list(),JSONArray().put(7),"power")) {
+            assertTrue(gates.update(config().put("beta",beta)),"$beta")
+            assertTrue(gates.allows(KubbMode.SPEED));assertFalse(gates.beta(KubbMode.POWER))
+        }
+        // a policy this app cannot read leaves the last one in place
+        for(broken in listOf(config().put("disabled",null as Any?),config().put("public","all"),obj()))
+            assertFalse(gates.update(broken))
+        assertTrue(PublicModes(root).allows(KubbMode.SPEED))
+    }
+    @Test fun betaFollowsThePolicyAndPowerKeepsIts()=temp {root->
+        fun title(mode:KubbMode)=Game(root).use {it.title(mode)}
+        assertEquals("Power Kubb · Beta",title(KubbMode.POWER))
+        assertEquals("Baseball Kubb",title(KubbMode.BASEBALL))
+        PublicModes(root).update(config().put("beta",JSONArray(listOf("baseball"))))
+        assertEquals("Power Kubb · Beta",title(KubbMode.POWER))
+        assertEquals("Baseball Kubb · Beta",title(KubbMode.BASEBALL))
+        assertEquals("King Race",title(KubbMode.SPEED))
+    }
     @Test fun aWeekWithoutAThrow() {
         val header=obj("n" to 3,"seq" to 7,"claim" to 1000)
         fun offer(side:String?,observer:Boolean=false,seq:Int=7,mode:KubbMode=KubbMode.POWER)=

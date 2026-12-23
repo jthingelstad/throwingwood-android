@@ -12,22 +12,24 @@ import java.io.File
 class PublicModes(root:File) {
     private val file=Checkpoints(root,"public-modes-4")
     private var config by mutableStateOf(if(file.exists)runCatching {parse(file.read())}.getOrNull() else null)
-    private data class Config(val public:Set<String>,val disabled:Set<String>)
+    private data class Config(val public:Set<String>,val disabled:Set<String>,val beta:Set<String>)
+    /** The policy outlives this build: a mode it names that this app does not know is
+     * left out, and a changed label or a new field changes nothing else. Only an answer
+     * for another engine, or without readable lists, is refused. The last good one stays. */
     private fun parse(data:JSONObject):Config? {
-        val known=setOf("baseball","speed","power")
+        val known=KubbMode.entries.mapNotNull {it.variant}.toSet()
         fun list(key:String):Set<String>? {
             val a=data.optJSONArray(key) ?: return null
-            val all=(0 until a.length()).map {a.opt(it) as? String ?: return null}
-            return all.toSet().takeIf {it.size==all.size && known.containsAll(it)}
+            return (0 until a.length()).map {a.opt(it) as? String ?: return null}.filter {it in known}.toSet()
         }
-        if(data.opt("engine")!="4.1" || list("beta")!=setOf("power"))return null
-        return Config(list("public") ?: return null,list("disabled") ?: return null)
+        if(data.opt("engine")!="4.1")return null
+        return Config(list("public") ?: return null,list("disabled") ?: return null,list("beta").orEmpty())
     }
     fun update(data:JSONObject):Boolean {
         val next=parse(data) ?: return false
         config=next
         file.save(obj("engine" to "4.1","public" to JSONArray(next.public.toList()),
-            "disabled" to JSONArray(next.disabled.toList()),"beta" to JSONArray(listOf("power"))))
+            "disabled" to JSONArray(next.disabled.toList()),"beta" to JSONArray(next.beta.toList())))
         return true
     }
     fun allows(mode:KubbMode,privateAccess:Boolean=false):Boolean {
@@ -36,6 +38,7 @@ class PublicModes(root:File) {
         return mode.id !in current.disabled && (privateAccess || mode.id in current.public)
     }
     fun disabled(mode:KubbMode)=config?.disabled?.contains(mode.id)==true
+    fun beta(mode:KubbMode)=config?.beta?.contains(mode.id)==true
 }
 
 /** Anonymous installation milestones. No names, outcomes per player or input traces. */

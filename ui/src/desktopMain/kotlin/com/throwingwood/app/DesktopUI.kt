@@ -260,6 +260,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             else -> tx("Game over")
         })
         val pitch=g.pitch
+        if(g.session.variant.has("id") && !g.session.baseball)Copy(g.title(g.session.gameMode))
         if(g.session.gameMode.race)RaceFinal(g) else if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
             if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
             else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())

@@ -21,7 +21,7 @@ import org.json.JSONObject
     val stage=checkNotNull(g.localGames)
     val mode=stage.selection
     Line {
-        Heading(tx.title(mode),30,Modifier.weight(1f))
+        Heading(g.title(mode),30,Modifier.weight(1f))
         Quiet(tx("Back")){g.back()}
     }
     if(!g.signed || !g.friends) {
@@ -83,13 +83,16 @@ import org.json.JSONObject
     }
 }
 
-@Composable internal fun BaseballInvitation(g:Game,p:JSONObject) {
+/** [signIn] is what a player who is not signed in is offered: the invitation stays under it. */
+@Composable internal fun BaseballInvitation(g:Game,p:JSONObject,signIn:@Composable ()->Unit) {
     val tx=LocalPhrases.current
     val mode=KubbMode.of(p.str("variant"),p.str("game"))
-    if(mode==null || !mode.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
-    if(!g.signed || g.localGames==null) {Copy(tx(ModePitch.ACCESS));return}
-    Heading(tx.title(mode),28)
+    if(mode==null || g.localGames==null || !mode.validRecord(p)) {Copy(tx(ModePitch.UPDATE));return}
+    Heading(g.title(mode),28)
     Strong(p.label(tx))
+    // found by its tag: the answer never says the code
+    if(p.str("code").isBlank()) {Copy(tx("An invitation is needed to join this pitch."));return}
+    if(!g.signed) {signIn();return}
     var pin by remember(p,g.accountId){mutableStateOf(p.str("pinCode"))}
     if(p.optBoolean("pin"))PinField(pin){pin=it}
     BaseballEntry(g,mode,pin.isEmpty() || pin.length==4){watch->g.enterBaseball(p,watch,pin,mode=mode)}
@@ -103,7 +106,7 @@ import org.json.JSONObject
     val tx=LocalPhrases.current
     val m=messages()
     val mode=r.mode
-    Heading(tx.title(mode),30)
+    Heading(g.title(mode),30)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(tx(r.status))
     if(r.elsewhere) {

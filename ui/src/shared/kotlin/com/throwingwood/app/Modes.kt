@@ -15,11 +15,10 @@ internal fun Game.again() {
     val mode=session.gameMode
     if(mode==KubbMode.KUBB)play(false) else startMode(mode)
 }
-internal fun Phrases.title(mode:KubbMode)=when(mode) {
-    KubbMode.POWER -> "Power Kubb · "+this("Beta")
-    KubbMode.SPEED -> this("King Race")
-    else -> mode.title
-}
+/** Power is a beta whatever the policy says, as on the web; another mode when it is listed. */
+internal fun Phrases.title(mode:KubbMode,beta:Boolean=false)=
+    (if(mode==KubbMode.SPEED)this("King Race") else mode.title)+if(beta || mode==KubbMode.POWER)" · "+this("Beta") else ""
+fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mode)==true)
 
 @Composable internal fun OtherGames(g:Game) {
     g.pitch?.let {TransferPicker(g,it);return}
@@ -43,7 +42,7 @@ internal fun Phrases.title(mode:KubbMode)=when(mode) {
         val saved=games.saved(mode)
         if(!saved && g.lastMode(mode)==null && !(games.progress.returning && g.mayStart(mode)))continue
         if(mode==KubbMode.SPEED)Label("Speed Kubb")
-        val title=tx.title(mode)
+        val title=g.title(mode)
         Act(if(saved)tx("Resume")+" · "+title else title,"mode-${mode.name.lowercase()}") {
             games.selection=mode
             g.push(Page.BASEBALL)
@@ -63,7 +62,7 @@ internal fun Phrases.title(mode:KubbMode)=when(mode) {
     val mode=games.selection
     if(mode==KubbMode.BASEBALL)BaseballSetup(g) else {
         Line {
-            Heading(tx.title(mode),28,Modifier.weight(1f))
+            Heading(g.title(mode),28,Modifier.weight(1f))
             Quiet(tx("Back")){g.back()}
         }
         ModeGuide(mode)

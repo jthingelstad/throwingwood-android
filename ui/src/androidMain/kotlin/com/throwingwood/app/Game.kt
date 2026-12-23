@@ -475,7 +475,7 @@ class Game(val context: Application,scope:CoroutineScope):
     fun byTag(tag:String) {
         val id=tag.trim().removePrefix("#").uppercase()
         if(!id.matches(Regex("[A-Z0-9]{8}"))) { error="Check the tag.";return }
-        runTask { lookup=api.send("tag/$id"); push(Page.LOOKUP) }
+        runTask { lookup=tagRecord(id); push(Page.LOOKUP) }
     }
     fun link(uri:Uri?) {
         if (uri?.scheme!="https" || uri.host !in listOf("play.throwingwood.com","throwingwood.com")) return
@@ -491,6 +491,8 @@ class Game(val context: Application,scope:CoroutineScope):
                     val declared=uri.getQueryParameter("variant")
                     val mode=declared?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
                     if(declared!=null && (mode==null || mode==KubbMode.MANY))error=ModePitch.UPDATE
+                    // signed out since: its card, which offers to sign in
+                    else if(mode!=null && !signed)openCode(path.last(),true)
                     else openInvitation(path.last(),requireMode=mode)
                 }
             } else if(Transport.validCode(path.last())) runTask {

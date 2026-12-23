@@ -8,13 +8,15 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.KubbMode
 import com.throwingwood.renderer.Session
+import org.json.JSONObject
 
 @Composable internal fun BaseballSetup(g:Game) {
     val stage=checkNotNull(g.localGames)
     val tx=LocalPhrases.current
     Line {
-        Heading("Baseball Kubb",30,Modifier.weight(1f))
+        Heading(g.title(KubbMode.BASEBALL),30,Modifier.weight(1f))
         Quiet(tx("Back"),id="baseball-back"){g.back()}
     }
     if(g.friends && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
@@ -64,6 +66,27 @@ import com.throwingwood.renderer.Session
     Act(tx("Bat last"),id="bat-last",mod=Modifier){choose("last")}
 }
 
+/** What a Baseball throw did, in the web's words (src/modes/baseball/words.js `flash`), from the
+ * [mode]'s events. The engine's short text is Kubb's: it ends the game on an early king and
+ * cuts the lines only Baseball has. Null when Kubb's words are right, as for a field kubb. */
+fun baseballCall(mode:JSONObject,tx:Phrases,m:Messages):String? {
+    val events=mode.items("events")
+    fun event(kind:String)=events.firstOrNull {it.str("kind")==kind}
+    if(event("half")?.str("why")=="walkoff")return tx("Walk-off!")
+    if(event("early")!=null)return tx("Early king")
+    if(event("king")!=null)return tx("King!")
+    event("run")?.let {
+        val n=it.optInt("count",1)
+        return if(n==1 && tx.language=="en")tx("Run!") else m("baseball.runs","count" to n)+"!"
+    }
+    events.firstOrNull {it.str("kind")=="throwoff" && it.has("result")}?.let {
+        return if(it.str("result")=="hit")tx("Hit!") else tx("Miss")
+    }
+    event("strike")?.let {return tx("Strike {0}",it.optInt("n"))}
+    event("returned")?.let {return tx(if(it.str("why")=="order")"No run" else "Too soon")}
+    return null
+}
+
 /** Names supplied by other players must pass through verbatim. */
 internal fun Game.baseballName(side:String,tx:Phrases):String {
     val room=pitch ?: return if(side=="A")tx("You") else tx.bot(localGames?.bot ?: session.computer ?: "beginner")
@@ -104,7 +127,7 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
     val line=v.child("line")
     val tx=LocalPhrases.current
     val m=messages()
-    Title("Baseball Kubb",22)
+    Title(g.title(KubbMode.BASEBALL),22)
     if(g.session.kind=="over")Heading(m("baseball.final","a" to line.child("A").optInt("R"),"b" to line.child("B").optInt("R")),27)
     for(side in listOf("A","B")) {
         val team=line.child(side)
