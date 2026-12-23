@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -97,6 +98,8 @@ class GiftTest {
         rule.runOnUiThread {
             g.lists=lists
             rule.activity.setContent {
+                // the app's own request for the catalog can end after this, with nothing in it
+                LaunchedEffect(g.lists) { g.lists=lists }
                 CompositionLocalProvider(LocalStill provides still) {
                     GiftCard(g,Gifts.view(gifts,true,{ it=="wave-1" },shop=true,locker=true)!!)
                 }
