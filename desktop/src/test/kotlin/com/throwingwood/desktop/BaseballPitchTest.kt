@@ -134,6 +134,10 @@ class BaseballPitchTest {
                             "host" to sockets.values.first(),"doc" to doc,"s" to clock,"v" to clock,
                             "members" to members).toString())
                     }
+                    "emote" -> {
+                        for(ws in sockets.keys)if(ws!==webSocket)
+                            ws.send(frame.put("m",sockets.getValue(webSocket)).toString())
+                    }
                     "start","set","act" -> {
                         if(type=="start")starts.add(frame)
                         if(frame.has("doc"))doc=frame.getJSONObject("doc")
@@ -150,6 +154,14 @@ class BaseballPitchTest {
         }
         server.dispatcher=object:Dispatcher(){
             override fun dispatch(request:RecordedRequest):MockResponse=when(request.path) {
+                "/versions.json" -> MockResponse().setBody("""{"schema":1,"social":{"badges":true,"emotes":true}}""")
+                "/api/account/emotes" -> MockResponse().setBody("""{"owned":["wave-1","wave-2"],"fav":["wave-2"]}""")
+                "/art/emotes/catalog.json" -> MockResponse().setBody(obj("schemaVersion" to 1,
+                    "catalogRevision" to "sample","emotes" to JSONArray((1..2).map {
+                        obj("id" to "wave-$it","n" to it,"tier" to "club","defaultAvailable" to false,
+                            "name" to "Wave $it","asset" to "$it.png","still" to "still-$it.png",
+                            "byteLength" to 100,"sha256" to "a".repeat(64),"revision" to "a")
+                    })).toString())
                 "/api/pitches" -> {
                     posts.add(JSONObject(request.body.readUtf8()))
                     MockResponse().setBody(obj("pitch" to record).toString())
@@ -222,6 +234,8 @@ class BaseballPitchTest {
                     for(hello in joins) {
                         assertEquals("local",hello.str("card"))
                         assertEquals(3,hello.optInt("rev"))
+                        assertEquals(1,hello.optInt("moves"))
+                        assertEquals(1,hello.optInt("emotes"))
                         assertEquals("baseball",hello.str("variant"))
                         assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
                         assertEquals("4.1.0+engines",hello.child("me").str("engine"))
@@ -230,7 +244,21 @@ class BaseballPitchTest {
                     agree()
                     picture(a,"opening")
                     picture(b,"second")
-                    picture(fan,"watch")
+                    assertNull(a.moveEveryone(KubbMode.KUBB)) // neither lobby nor final
+                    assertEquals(1,posts.size)
+                    until("picker contents") {games.all {it.showEmotes && it.known.size==2 && "wave-1" in it.owned}}
+                    for(player in listOf(a,fan)) {
+                        picture(player,if(player===fan)"watch" else "player",listOf(Offset(66f,380f)))
+                        assertEquals(Page.PICK,player.page)
+                        val pages=PitchSocial.pickerPages(player.known.map {it.str("id")},player.favorites,player.owned)
+                        assertEquals(listOf(listOf("wave-2"),listOf("wave-1")),pages)
+                        player.back()
+                    }
+                    a.sendEmote("wave-2")
+                    until("player reaction") {fan.bubble?.id=="wave-2" && b.bubble?.role=="opponent"}
+                    fan.sendEmote("wave-1")
+                    until("watcher reaction") {games.all {it.bubble?.role=="spectator" && it.bubble?.id=="wave-1"}}
+                    agree()
                     var clock=10.0
                     suspend fun lag() {
                         assertEquals(0,a.pitch!!.seq)
@@ -270,6 +298,9 @@ class BaseballPitchTest {
                     until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
                     agree()
                     picture(fan,"final")
+                    assertEquals(listOf(KubbMode.KUBB),a.transferChoices(a.pitch!!))
+                    assertTrue(b.transferChoices(b.pitch!!).isEmpty())
+                    assertTrue(fan.transferChoices(fan.pitch!!).isEmpty())
                     fan.baseballAgain()
                     b.baseballAgain()
                     until("again") {games.all {it.page==Page.BOARD && it.pitch!!.n==2}}
