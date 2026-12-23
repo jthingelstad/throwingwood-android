@@ -13,6 +13,25 @@ suspend fun Game.pitchRecord(code:String):JSONObject {
     return record.getJSONObject("pitch").also {require(it.str("code")==code)}
 }
 
+sealed interface SharedLink {
+    data class Record(val data:JSONObject):SharedLink
+    data class Replay(val data:JSONObject):SharedLink
+}
+
+/** A sealed solo game has a replay and no pitch record. Only a bare code may
+ * mean a replay, and only a missing record permits that second lookup. */
+suspend fun Game.stagedLink(code:String,requiresBaseball:Boolean):SharedLink {
+    check(localGames!=null && api.endpoints.local)
+    return try {
+        SharedLink.Record(pitchRecord(code))
+    } catch(e:Refusal) {
+        if(e.status!=404 || requiresBaseball)throw e
+        val response=api.replay(code)
+        if(!response.optBoolean("sealed"))throw e
+        SharedLink.Replay(response.child("replay"))
+    }
+}
+
 suspend fun Game.createBaseballPitch(innings:Int) {
     onlineRefusal()?.let {error=it;return}
     if(!baseballAccess || !signed || !api.endpoints.local) {error=BaseballPitch.ACCESS;return}
