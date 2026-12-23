@@ -151,9 +151,9 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         drawIntoCanvas {game.drawing.preview(drawingCanvas(it,size),size.width,size.height,id,tile=true)}
     }
 }
-@Composable fun Park(modifier:Modifier,elapsed:()->Double={2.94}) {
+@Composable fun PitchPreview(modifier:Modifier,scene:String="day",elapsed:()->Double={2.94}) {
     val game=LocalGame.current
     Canvas(modifier) {
-        drawIntoCanvas {game.drawing.preview(drawingCanvas(it,size),size.width,size.height,seconds=elapsed())}
+        drawIntoCanvas {game.drawing.preview(drawingCanvas(it,size),size.width,size.height,scene,seconds=elapsed())}
     }
 }

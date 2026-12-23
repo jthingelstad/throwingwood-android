@@ -64,6 +64,10 @@ fun android.content.Context.share(t:String) {
     LaunchedEffect(g,languages) { g.language.deviceChanged(languages.split(',')) }
     val scene=if(g.page==Page.BOARD || g.page==Page.END || g.overBoard) g.session.scene else "day"
     val skin=Skin.of(scene)
+    val darkSky=if(g.page==Page.LOBBY) {
+        g.revision
+        g.pitch?.sceneOf(g.lobbyFallback) in setOf("forge","night","neon")
+    } else skin.dark
     val ctx=LocalContext.current
     val activity=androidx.activity.compose.LocalActivity.current
     val reader=ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
@@ -75,7 +79,7 @@ fun android.content.Context.share(t:String) {
         g.session.reduced=still
         if(still || g.page!=Page.PLAY || g.pendingPitch.isNotBlank()) opening=false
         if(activity!=null) androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView)
-            .isAppearanceLightStatusBars=!skin.dark
+            .isAppearanceLightStatusBars=!darkSky
     }
     CompositionLocalProvider(LocalPhrases provides g.phrases,LocalControls provides g.controls,LocalSkin provides skin,LocalGame provides g,LocalStill provides still,
         LocalContentColor provides skin.ink) {
@@ -136,15 +140,10 @@ fun android.content.Context.share(t:String) {
     Box(Modifier.fillMaxSize().background(Sky)) {
         if(g.page==Page.PLAY) {
             Box(Modifier.fillMaxSize().background(Color(0xff5fa43c))) {
-                Park(Modifier.fillMaxSize().offset { IntOffset(0,if(landscape)0 else -(size.height*.36f).toInt()) })
+                PitchPreview(Modifier.fillMaxSize().offset { IntOffset(0,if(landscape)0 else -(size.height*.36f).toInt()) })
             }
         }
-        if(g.page==Page.LOBBY) {
-            val scene=g.pitch?.doc?.child("settings")?.str("scene",g.detail.str("scene","day"))?:"day"
-            Canvas(Modifier.fillMaxSize()) {
-                g.drawing.preview(drawContext.canvas.nativeCanvas,this.size.width,this.size.height,scene)
-            }
-        }
+        if(g.page==Page.LOBBY) CardBackdrop(g,g.lobbyFallback)
         if(g.page==Page.BOARD || g.page==Page.END) {
             Board(g)
             if(g.page==Page.END) EndCard(g)
@@ -153,7 +152,8 @@ fun android.content.Context.share(t:String) {
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 if(!root) {
-                    Quiet(tx("‹ Back"),id="back",Modifier){g.back()}
+                    val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier
+                    Quiet(tx("‹ Back"),id="back",back){g.back()}
                     if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->tx("Player card");Page.MAKE->tx("New pitch");Page.ACCOUNT->tx("Sign in");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
                 } else {
                     Art("Opening.png",Modifier.size(if(compactBar)80.dp else 104.dp,48.dp),"Throwing Wood")

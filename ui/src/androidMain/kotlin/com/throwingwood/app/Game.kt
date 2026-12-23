@@ -93,6 +93,8 @@ class Game(val context: Application,scope:CoroutineScope):
     var pitches by mutableStateOf(obj())
     var games by mutableStateOf(obj())
     var detail by mutableStateOf(obj())
+    // A group transfer can enter another lobby before its pitch record arrives.
+    val lobbyFallback get()=if(detail.str("code")==pitch?.code)detail.str("scene","day") else "day"
     var lookup by mutableStateOf(obj())
     override val store=CatalogStore(api,art)
     override val badgeArt=BadgeArt(api,art,"${AndroidBuild.VERSION_NAME}+${AndroidBuild.VERSION_CODE}") { picture(it)!=null }

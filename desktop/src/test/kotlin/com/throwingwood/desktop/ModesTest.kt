@@ -14,6 +14,25 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 
+/** Sample the exposed ground on either side of the card. A correct mode
+ * title alone used to pass even with the Park behind every lobby and result.
+ * Check the two field paints from PitchCanvas without pinning camera or text. */
+internal fun assertModeGround(file:File,mode:KubbMode) {
+    val colors=when(mode) {
+        KubbMode.BASEBALL -> setOf(0x66ad45,0x70b84e)
+        KubbMode.POWER -> setOf(0x875749,0x815143)
+        KubbMode.SPEED,KubbMode.MANY -> setOf(0x538559,0x64a16e)
+        else -> error("Expected a mode field")
+    }
+    val image=javax.imageio.ImageIO.read(file)
+    var field=0
+    for(y in 0 until image.height step 12)for(x in 0 until image.width step 12) {
+        if(x in image.width/4..3*image.width/4)continue
+        if((image.getRGB(x,y) and 0xffffff) in colors)field++
+    }
+    assertTrue(field>20,"${file.name} did not show ${mode.scene} behind the card")
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 class ModesTest {
     private fun config()=obj("engine" to "4.1","public" to JSONArray(listOf("baseball","speed","power")),
@@ -148,7 +167,7 @@ class ModesTest {
         val power=t+timing.num("back")/timing.num("descent")
         s.tap(t);s.tap(power);s.tap(power+(timing.num("back")+timing.num("stop"))/timing.num("sweep"))
     }
-    private fun picture(g:Game,name:String) {
+    private fun picture(g:Game,name:String,field:KubbMode?=null) {
         val scene=ImageComposeScene(1060,680,Density(1f)){ DesktopUI(g) }
         try {
             var time=System.nanoTime()
@@ -156,6 +175,7 @@ class ModesTest {
             scene.render(time).use { File("build/review/modes","$name.png").apply {
                 parentFile.mkdirs()
                 writeBytes(it.encodeToData()!!.bytes)
+                if(field!=null)assertModeGround(this,field)
             }}
         } finally {scene.close()}
     }
@@ -190,7 +210,7 @@ class ModesTest {
                 assertEquals("over",s.kind)
                 assertTrue(s.winner.isNotEmpty())
                 assertEquals(Page.END,g.page)
-                picture(g,"${mode.name}-final")
+                picture(g,"${mode.name}-final",mode)
                 val t=s.track
                 val hash=t.str("hash")
                 g.engine.call("restore",obj("snap" to t.str("start"),"strict" to true))
@@ -228,6 +248,7 @@ class ModesTest {
                 picture(g,"power-move")
                 s.act(obj("type" to "resign","side" to "A"))
                 assertEquals(Page.END,g.page)
+                picture(g,"power-final",KubbMode.POWER)
                 val t=s.track
                 s.open(Session.Mode.REPLAY,t)
                 repeat(600) {if(!s.replayDone || s.busy)s.tick(.05)}
