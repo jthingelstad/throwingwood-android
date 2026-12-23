@@ -102,7 +102,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             }
             when(page) {
                 Page.BASEBALL -> BaseballAction(g)
-                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
+                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.kubb?.exists ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> {
                     if(!compact)Version(g)
@@ -114,6 +114,12 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     }
                 Page.SHEET -> if(!g.session.baseball) SheetActions(g)
                 Page.MENU -> {
+                    // A controller's confirm press is THROW on the field. Offer Skip
+                    // from the menu, where focus and confirm select a button.
+                    if(s.lesson && !s.busy) Act(messages()("timedHand.skip"),"skip-lesson") {
+                        g.back()
+                        g.runTask { g.localGames?.finishLesson(g) }
+                    }
                     MenuFoot(g)
                     if(!compact)Version(g)
                 }
