@@ -101,7 +101,7 @@ class MainActivity:ComponentActivity() {
         }
         if(savedInstanceState==null) game.link(intent.data)
     }
-    override fun onResume(){super.onResume();game.findAccount()}
+    override fun onResume(){super.onResume();game.cameBack()}
     override fun onStop(){game.counts.flush();super.onStop()}
     override fun onWindowFocusChanged(hasFocus:Boolean) {
         super.onWindowFocusChanged(hasFocus)
