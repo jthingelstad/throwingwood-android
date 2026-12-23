@@ -126,6 +126,11 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
                     mod=Modifier.width(175.dp)){s.skip()}
                 if(s.isCpu && s.engine.minor==Supported.DEVELOPMENT)Speed(g)
             }
+        } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+                Strong(if(g.pitch?.observer==true)tx("Watching") else tx("Waiting for the other side"),
+                    Modifier.outline(Paper,6).padding(10.dp))
+            }
         } else if(!s.busy && s.local && !s.isCpu) {
             // As the web's panel: with a controller or the keys, its first button takes focus.
             val first=remember { FocusRequester() }

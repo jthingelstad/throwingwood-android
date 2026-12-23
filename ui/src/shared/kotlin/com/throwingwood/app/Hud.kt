@@ -71,10 +71,11 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     }
     // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
     val thrower=setup.optJSONObject("thrower")
-    val me=if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
+    val me=if(s.baseball)g.baseballName(n.str("side",setup.str("side")),tx)
+        else if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(setup.str("side")=="B")other else first
     val label=when {
-        s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",if(s.isCpu)tx.bot(g.localGames?.bot ?: "beginner") else first,
+        s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,
             tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),tx("Batons"))
         s.baseball && s.kind=="throw" -> tx("{0} · {1} {2}/{3}",me,tx("Kubb"),setup.optInt("n"),setup.optInt("of"))
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))

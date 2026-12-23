@@ -19,7 +19,7 @@ import kotlin.random.Random
  * versions.json's `steam` floor.
  */
 class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:SteamUser?=null,
-           carried:EngineCatalog?=null) : GameCore(carried ?: EngineCatalog(),CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)),
+           carried:EngineCatalog?=null,localCredentials:Credentials?=null) : GameCore(carried ?: EngineCatalog(),CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)),
     AutoCloseable {
     private val partition=steam?.scope(requireNotNull(site))
     /** Pointed at throwingwood.com: counts, error reports and the online floor are on. */
@@ -41,6 +41,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         private set
     override val signed get()=player!=null
     override val accountId get()=player?.str("id").orEmpty()
+    override val baseballAccess get()=friends && localGames!=null && BaseballPitch.enabled(player)
     val friends=site!=null
     val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
@@ -80,7 +81,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                 }
             }
         }
-        Transport(local,credentials,desktopVersion,client="desktop")
+        check(localCredentials==null || local.local && steam==null)
+        Transport(local,localCredentials ?: credentials,desktopVersion,client="desktop")
     }
     override val api by transport
     override val counts=Counts(production,desktopVersion,steamPlatform())
@@ -272,6 +274,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
 
     fun setAccount(account:JSONObject?) {
         if(retired)return
+        if(pitch?.modePitch==true && account?.str("id")!=accountId)home()
         generation++
         forgetRewards()
         player=account

@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.BASEBALL,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -53,7 +53,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
         val portrait=maxHeight>maxWidth && maxHeight>540.dp
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.SETUP,Page.BASEBALL->460.dp;Page.MENU->400.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.SETUP,Page.BASEBALL,Page.BASEBALL_PITCH->460.dp;Page.MENU->400.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
@@ -82,6 +82,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SETTINGS -> Account(g)
                         Page.SETUP -> Setup(g)
                         Page.BASEBALL -> BaseballSetup(g)
+                        Page.BASEBALL_PITCH -> BaseballInvitations(g)
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {

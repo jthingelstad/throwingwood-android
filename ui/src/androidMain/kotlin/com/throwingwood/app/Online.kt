@@ -101,7 +101,7 @@ import kotlin.random.Random
             val action=directoryAction(p)
             fun enter(watch:Boolean) {
                 g.detail=p
-                g.join(code,watch)
+                if(!p.isNull("variant"))g.enterBaseball(p,watch) else g.join(code,watch)
             }
             val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
             val label=if(action==PitchList.OPEN && tx.language!="en") tx("Open pitch card").uppercase() else tx(action)
@@ -161,6 +161,10 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     val tx=LocalPhrases.current
     val ctx=LocalContext.current
     val code=p.str("code")
+    if(!p.isNull("variant")) {
+        CardBox { BaseballInvitation(g,p) }
+        return
+    }
     val owner=p.optBoolean("mine")
     val scene=p.str("scene","day")
     var pin by remember(code){mutableStateOf(p.str("pinCode"))}
@@ -204,6 +208,10 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     val r=g.pitch ?: return
     g.revision
     val ctx=LocalContext.current
+    if(r.modePitch) {
+        CardBox { BaseballLobby(g,r) {ctx.share(it)} }
+        return
+    }
     val doc=r.doc
     val info=g.detail
     val teams=doc.child("teams")

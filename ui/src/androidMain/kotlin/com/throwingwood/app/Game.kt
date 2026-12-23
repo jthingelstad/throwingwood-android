@@ -116,6 +116,7 @@ class Game(val context: Application,scope:CoroutineScope):
     private var newsAsked=false
     override val signed get() = account.has("id")
     override val accountId get() = account.str("id")
+    override val baseballAccess get()=localGames!=null && BaseballPitch.enabled(account)
     val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
@@ -359,6 +360,7 @@ class Game(val context: Application,scope:CoroutineScope):
         tab(Page.BOARD)
     }
     fun clearAccount() {
+        if(pitch?.modePitch==true)home()
         forgetRewards()
         account=obj(); language.load(null); games=obj(); pitches=obj()
         gifts=emptyList(); giftBalance=null
@@ -448,7 +450,7 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     private suspend fun openCode(id:String,reportMissing:Boolean) {
         try {
-            detail=api.send("pitch/$id").getJSONObject("pitch")
+            detail=pitchRecord(id)
             push(Page.PITCH)
         } catch(e:Refusal) {
             if(e.status!=404)throw e
@@ -477,10 +479,23 @@ class Game(val context: Application,scope:CoroutineScope):
             "p" -> if(Transport.validCode(path.last()) && uri.getQueryParameter("from")=="push") {
                 // a pitch you follow: its lobby, as a player
                 counts.add(Event.PUSH_OPENED)
-                join(path.last())
+                runTask { openInvitation(path.last(),requireBaseball=uri.getQueryParameter("variant")!=null) }
             } else if(Transport.validCode(path.last())) runTask {
                 val n=uri.fragment?.toIntOrNull()
                 val code=path.last()
+                val mode=uri.getQueryParameter("variant")
+                if(mode!=null && (mode!=BaseballPitch.MODE || localGames==null)) {
+                    error=BaseballPitch.UPDATE
+                    return@runTask
+                }
+                if(localGames!=null && n==null) {
+                    val record=pitchRecord(code)
+                    if(mode!=null || !record.isNull("variant")) {
+                        if(BaseballPitch.validRecord(record)) {detail=record;push(Page.PITCH)}
+                        else error=BaseballPitch.UPDATE
+                        return@runTask
+                    }
+                }
                 val r=api.replay(code,n)
                 if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)
             }

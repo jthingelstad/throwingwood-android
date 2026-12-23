@@ -64,6 +64,8 @@ class ApiExchangesTest {
         "GET /account/watch" to Shape("watching:A", "watching[].code:S", "watching[].auto:B?"),
         "GET /pitch/{code}" to Shape(*PITCH),
         "GET /pitch/{code}/players" to Shape("players:A", "players[].tag:S?", "players[].games:I", "total:I"),
+        "GET /account/pitches" to Shape("pitches:A","pitches[].code:S","pitches[].scene:S",
+            "pitches[].mode:S","pitches[].variant:S?","pitches[].name:S?"),
         "GET /pitches/list" to Shape("pitches:A", "pitches[].code:S?", "pitches[].scene:S", "pitches[].mode:S",
             "pitches[].house:B?", "pitches[].state:S?", "pitches[].free:I?", "next:S?"),
         "GET /places" to Shape("places:A"),
@@ -104,7 +106,6 @@ class ApiExchangesTest {
     private val NOT_CALLED: Map<String, String> = mapOf(
         "GET /health" to "the build an api runs, for the web's deploy check",
         "GET /account/link" to "the web's sign-in link page (`?t=` from the mailed link); the apps sign in with the code",
-        "GET /account/pitches" to "the pitches an account made, plays on or follows; the app reads its own from the directory (pitches/list)",
         "GET /account/sheet" to "a game's score sheet as text; the app has no score-sheet download",
         "GET /account/device/web-key" to "the web's push key; the app pushes through Firebase",
         "GET /pitch/{code}/place" to "a pitch's place, the web's map card; not in the app",

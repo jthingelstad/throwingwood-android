@@ -33,6 +33,7 @@ abstract class GameCore(
 
     abstract var page:Page
     abstract val signed:Boolean
+    open val baseballAccess get()=false
     /** The pitch this device is in, or null. */
     var pitch by mutableStateOf<Pitch?>(null)
         protected set
@@ -194,7 +195,8 @@ abstract class GameCore(
      * the card, then load the badges, which the same verification counted. Signed in, a seat.
      */
     protected fun pitchPayment(r:Pitch) {
-        if(!signed || !enabled("badges") || r.observer || r.playingSide==null) return
+        // Modes have a separate ledger. Never look up a Baseball result as a Kubb reward.
+        if(r.modePitch || !signed || !enabled("badges") || r.observer || r.playingSide==null) return
         val n=r.n
         val owner=accountId
         val made=r.paymentMade
@@ -347,22 +349,34 @@ abstract class GameCore(
         useEngine(engine)
     }
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
-    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false) {
+    fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,baseball:BaseballPitch?=null) {
+        if(baseball!=null && (localGames==null || !signed || accountId!=baseball.account || !api.endpoints.local)) {
+            error=BaseballPitch.ACCESS
+            return
+        }
         onlineRefusal()?.let { error=it; return }
         require(Transport.validCode(id))
         pitch?.leave()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
-        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make)
+        val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,baseball)
+        r.modeAccess={baseballAccess && baseball?.account==accountId}
         pitch=r
         r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
+        var remembered=false
         r.update={
+            if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==baseball?.account &&
+                (r.playingSide!=null || listOf("A","B").any {BaseballPitch.seats(r.doc,it)==r.you})) {
+                remembered=true
+                api.vault.put("baseball.$accountId.last",id)
+            }
             // the account went to another device: the lobby says so, with USE HERE
-            if(r.elsewhere && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
+            if((r.elsewhere || r.modePitch && r.stopped)
+                && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
             pitchChanged(r)
             if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
             revision++
         }
-        r.onHouse={ go -> if(Transport.validCode(go)) join(go) }
+        r.onHouse={ go -> if(!r.modePitch && Transport.validCode(go)) join(go) }
         r.problem=::report
         var lastMatch=0
         r.installed={

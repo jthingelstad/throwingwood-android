@@ -225,10 +225,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val s=g.session
     Line {
         if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
-        else if(g.pitch==null && !s.lesson) Quiet(tx("Resign"),enabled=!s.busy) {
+        else if((g.pitch==null || g.pitch?.modePitch==true && s.local && g.pitch?.playingSide!=null) && !s.lesson) Quiet(tx("Resign"),enabled=!s.busy) {
             g.confirmed=Confirmation(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{}) {
                 g.back()
-                s.act(obj("type" to "resign","side" to "A"))
+                if(g.pitch==null || s.local)s.act(obj("type" to "resign","side" to (g.pitch?.playingSide ?: "A")))
             }
         }
         Spacer(Modifier.weight(1f))
@@ -249,9 +249,14 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun End(g:Game) {
     val tx=LocalPhrases.current
     val n=g.session.need
-    val won=n.child("winner").str("winner")==(g.pitch?.playingSide ?: "A")
+    val winner=n.child("winner").str("winner")
+    val won=winner==(if(g.pitch==null)"A" else g.pitch?.playingSide)
     CenterCard {
-        Heading(if(won)tx("You won!") else tx("Game over"))
+        Heading(when {
+            won -> tx("You won!")
+            g.session.baseball && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
+            else -> tx("Game over")
+        })
         val pitch=g.pitch
         if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
             if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
@@ -264,6 +269,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         }
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
         if(g.pitch==null) Act(tx("Play again"),color=Gold){if(g.session.baseball)g.startBaseball() else g.play(false)}
+        if(pitch?.modePitch==true)BaseballRematch(g)
         Act(tx("Score sheet")){g.push(Page.SHEET)}
         Act(tx("Home")){g.home()}
     }

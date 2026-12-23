@@ -1,0 +1,235 @@
+package com.throwingwood.desktop
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.*
+import java.awt.Canvas
+import java.awt.event.MouseEvent
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import kotlinx.coroutines.*
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.InetAddress
+import java.nio.file.Files
+import kotlin.test.*
+
+@OptIn(ExperimentalComposeUiApi::class)
+class BaseballPitchTest {
+    private fun picture(game:Game,name:String,clicks:List<Offset> = emptyList()) {
+        val scene=ImageComposeScene(1120,760,Density(1f)) { DesktopUI(game) }
+        var time=System.nanoTime()
+        try {
+            repeat(5) { i ->
+                time+=100_000_000
+                scene.render(time).use { image ->
+                    if(i==4) java.io.File("build/review/baseball-pitch","$name.png").apply {
+                        parentFile.mkdirs()
+                        writeBytes(image.encodeToData()!!.bytes)
+                    }
+                }
+            }
+            for(point in clicks) {
+                val event=MouseEvent(Canvas(),MouseEvent.MOUSE_PRESSED,System.currentTimeMillis(),
+                    MouseEvent.BUTTON1_DOWN_MASK,point.x.toInt(),point.y.toInt(),1,false,MouseEvent.BUTTON1)
+                scene.sendPointerEvent(PointerEventType.Press,point,type=PointerType.Mouse,
+                    button=PointerButton.Primary,nativeEvent=event)
+                scene.sendPointerEvent(PointerEventType.Release,point,type=PointerType.Mouse,button=PointerButton.Primary)
+                time+=100_000_000
+                scene.render(time).close()
+            }
+        } finally {scene.close()}
+    }
+
+    @Test fun modeBoundariesAndLinkParsing() {
+        assertEquals("abcdefgh", invitationCode("  ABCDEFGH "))
+        assertEquals("abcdefgh", invitationCode("http://127.0.0.1:4322/p/abcdefgh?variant=baseball"))
+        assertNull(invitationCode("/p/abcdefgh?variant=speed"))
+        assertNull(invitationCode("../x?abcdefgh"))
+        for(m in listOf(null, "baseball", JSONArray(listOf("power","speed"))))
+            assertFalse(BaseballPitch.enabled(obj("modes" to m)))
+        assertTrue(BaseballPitch.enabled(obj("modes" to JSONArray(listOf("baseball")))))
+        val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 3)
+        assertTrue(BaseballPitch.validSetup(setup)) // six is implicit
+        for(n in listOf(5,6,7,8,9,10,"8",6.7)) {
+            assertEquals(n is Int && n in 6..9,BaseballPitch.validSetup(setup.put("variantOptions",obj("innings" to n))))
+        }
+        setup.remove("variantOptions")
+        for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
+            "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
+            assertFalse(BaseballPitch.validSetup(JSONObject(setup.toString()).put(key,value)),key)
+        for(key in listOf(BaseballPitch.ACCESS,BaseballPitch.UPDATE))for(language in listOf("sv","de"))
+            assertNotEquals(key,Phrases(language)(key))
+    }
+
+    /** No match logic in the relay. The host builds the start and three isolated
+     * engines independently verify every action against the sender's hash. */
+    @Test fun seatObserveThrowAndRematch() {
+        val dir=Files.createTempDirectory("baseball-pitch").toFile()
+        val server=MockWebServer()
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
+        val code="abcdefgh"
+        val record=obj("variant" to "baseball","code" to code,"mode" to "invite","scene" to "ballpark")
+        val joins=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
+        val starts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
+        val sockets=linkedMapOf<WebSocket,String>()
+        val members=JSONArray()
+        var clock=0
+        var doc=obj("variant" to "baseball","settings" to obj("scene" to "ballpark"))
+        val handler=object:WebSocketListener() {
+            @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
+                val frame=JSONObject(text)
+                when(val type=frame.str("t")) {
+                    "join" -> {
+                        joins.add(frame)
+                        val member=frame.str("member")
+                        val entry=obj("id" to member,"role" to frame.str("role"),"me" to frame.child("me"),"connected" to true)
+                        members.put(entry)
+                        val update=obj("t" to "member","member" to entry,"s" to ++clock)
+                        sockets.keys.forEach {it.send(update.toString())}
+                        sockets[webSocket]=member
+                        webSocket.send(obj("t" to "joined","you" to member,"key" to "local",
+                            "host" to sockets.values.first(),"doc" to doc,"s" to clock,"v" to clock,
+                            "members" to members).toString())
+                    }
+                    "start","set","act" -> {
+                        if(type=="start")starts.add(frame)
+                        if(frame.has("doc"))doc=frame.getJSONObject("doc")
+                        clock++
+                        for(ws in sockets.keys) {
+                            val out=if(ws===webSocket)obj("t" to "ok","id" to frame.str("id"))
+                                else JSONObject(text).put("t",if(type=="set")"doc" else type).put("m",sockets.getValue(webSocket))
+                            ws.send(out.put("s",clock).put("v",clock).toString())
+                        }
+                    }
+                }
+            }
+            override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+        }
+        server.dispatcher=object:Dispatcher(){
+            override fun dispatch(request:RecordedRequest):MockResponse=when(request.path) {
+                "/api/pitches","/api/pitch/$code?variant=any" -> MockResponse().setBody(obj("pitch" to record).toString())
+                "/api/account/card-token" -> MockResponse().setBody(obj("card" to "local").toString())
+                "/ws?pitch=$code" -> MockResponse().withWebSocketUpgrade(handler)
+                else -> MockResponse().setBody("{}")
+            }
+        }
+        fun game(id:String):Game {
+            val credentials=object:Credentials {
+                private val values=mutableMapOf<String,String?>("account" to "tw_session=$id")
+                @Synchronized override fun read(key:String)=values[key]
+                @Synchronized override fun put(key:String,value:String?){values[key]=value}
+            }
+            return Game(dir.resolve(id),endpoints,carried=developmentCatalog("test",::engineResources),
+                localCredentials=credentials).apply {
+                setAccount(obj("id" to id,"modes" to JSONArray(listOf("baseball"))))
+            }
+        }
+        try {
+            runBlocking(Dispatchers.Main) {
+                val a=game("a")
+                val b=game("b")
+                val fan=game("fan")
+                val games=listOf(a,b,fan)
+                suspend fun until(label:String,done:()->Boolean) {
+                    repeat(900) {
+                        games.forEach { if(it.session.busy)it.session.tick(0.1) }
+                        if(done())return
+                        delay(7)
+                    }
+                    error(label+" "+games.joinToString{"${it.page}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}"})
+                }
+                fun agree() {
+                    assertEquals(1,games.map {it.session.engine.call("hash").str("hash")}.toSet().size)
+                    assertEquals(1,games.map {it.pitch!!.seq}.toSet().size)
+                    assertFalse(fan.pitch!!.canWrite)
+                    assertFalse(fan.session.local)
+                }
+                try {
+                    a.setAccount(obj("id" to "a"))
+                    a.createBaseballPitch(9)
+                    assertEquals(BaseballPitch.ACCESS,a.error)
+                    assertNull(a.pitch)
+                    a.error=""
+                    a.setAccount(obj("id" to "a","modes" to JSONArray(listOf("baseball"))))
+                    a.push(Page.BASEBALL)
+                    // At 1120x760, click Play a friend, nine innings and Make pitch.
+                    picture(a,"solo-and-friend",listOf(Offset(560f,142f)))
+                    assertEquals(Page.BASEBALL_PITCH,a.page)
+                    picture(a,"invitation",listOf(Offset(722f,330f),Offset(560f,547f)))
+                    until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
+                    picture(a,"waiting")
+                    fan.language.deviceChanged(listOf("de"))
+                    fan.openInvitation(code,watch=true)
+                    until("watch") {fan.pitch?.live==true}
+                    assertTrue(starts.isEmpty())
+                    b.language.deviceChanged(listOf("sv"))
+                    b.openInvitation(code)
+                    until("start") {games.all {it.page==Page.BOARD && it.pitch?.live==true}}
+                    assertEquals("A",a.pitch!!.playingSide)
+                    assertEquals("B",b.pitch!!.playingSide)
+                    assertNull(fan.pitch!!.playingSide)
+                    assertEquals(3,joins.size)
+                    for(hello in joins) {
+                        assertEquals("local",hello.str("card"))
+                        assertEquals(3,hello.optInt("rev"))
+                        assertEquals("baseball",hello.str("variant"))
+                        assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
+                        assertEquals("4.1.0+engines",hello.child("me").str("engine"))
+                    }
+                    assertEquals("4.1.0",starts.single().child("meta").str("version"))
+                    agree()
+                    picture(a,"opening")
+                    picture(b,"second")
+                    picture(fan,"watch")
+                    var clock=10.0
+                    suspend fun lag() {
+                        assertEquals(0,a.pitch!!.seq)
+                        repeat(2) {
+                            until("lag") {games.any {it.session.ready}}
+                            val player=games.first {it.session.ready}
+                            val dial=player.session.state.child("dial").child("timing")
+                            val back=dial.num("back")
+                            val stop=dial.num("stop")
+                            val power=clock+back/dial.num("descent")
+                            player.pressed(clock)
+                            player.pressed(power)
+                            player.pressed(power+(back+stop)/dial.num("sweep"))
+                            clock+=10.0
+                            until("commit") {games.all {g->g.pitch!!.seq>it && !g.session.busy}}
+                        }
+                        until("reveal") {games.all {it.pitch!!.live && !it.session.busy && it.session.kind=="variant"}}
+                        agree()
+                    }
+                    lag()
+                    picture(games.single {it.session.local},"order")
+                    games.single {it.session.local}.session.act(obj("type" to "variant","act" to "choose","bat" to "last"))
+                    until("order") {games.all {it.pitch!!.live && !it.session.busy && it.session.kind=="throw"}}
+                    agree()
+                    val actor=games.single {it.session.local}
+                    picture(actor,"batting")
+                    assertTrue(actor.session.usesHand)
+                    actor.session.act(obj("type" to "resign","side" to actor.pitch!!.playingSide))
+                    until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
+                    agree()
+                    picture(fan,"final")
+                    fan.baseballAgain()
+                    b.baseballAgain()
+                    until("again") {games.all {it.page==Page.BOARD && it.pitch!!.n==2}}
+                    assertEquals(2,starts.size)
+                    assertEquals(9,b.session.need.child("variant").optInt("innings"))
+                    agree()
+                    lag()
+                } finally {games.forEach {it.close()}}
+            }
+        } finally {server.shutdown();dir.deleteRecursively()}
+    }
+}

@@ -52,6 +52,39 @@ drives the desktop UI and writes pictures under `desktop/build/review/baseball/`
 The Android instrumented `GameTest` exercises the hand, bot and restore on its
 own platform. Each release also runs its own golden corpus.
 
+### Local Baseball pitches
+
+Use the [loopback services](DESKTOP.md#local-account-experiment) and a separate
+local account enabled for Baseball Kubb on each client. Start the desktop client
+with `./gradlew :desktop:run --args="--development-4 --local-accounts"` and sign
+in from Home with the local API's email code. On Android use the development
+debug build above, the same reversed loopback ports as Quick Pitch and a local
+sign-in. The mode, account and pitch service must all be available. A regular
+launch keeps using the 3.x client.
+
+1. Choose **Baseball Kubb → Play a friend → New pitch**. Choose a throw level
+   and 6 to 9 innings. A pitch name and a four-digit PIN are optional.
+2. Choose **Make pitch** and share the invitation or copy its link. The host
+   can change the innings while waiting. Give the PIN separately.
+3. From **Play a friend → Join by code**, enter the code or paste the link.
+   Choose **Watch** to observe without a seat or **Join** to play. Once both
+   players have a seat, the host starts the game. Only the two players count.
+4. Each side throws for first without seeing the other's throw. The winner picks
+   who bats first. A player's turn waits for that player on disconnect.
+   **Resume** reopens the last seated pitch for this account. **Your pitches**
+   includes Baseball pitches on other devices. A code also works.
+   After the final score, either player can choose **Play again**.
+
+`BaseballPitchTest` runs two seated games and a watcher against a loopback relay.
+The desktop UI captures go to `desktop/build/review/baseball-pitch/`. For the
+cross-client suite, build `./gradlew :desktop:mixedClasspath` and launch
+`scripts/mixed-pitch` with `TW_SHARED_URL=http://127.0.0.1:PORT/kotlin`.
+The local controller supplies one test account per process and the endpoints
+for the local API and pitch server. The driver polls for commands, takes actions
+through the desktop game, and reports the sequence and native engine hash while
+settled. It is test code only. Never send production accounts to the controller.
+
+
 ## Adding an engine
 
 When kubb-engine tags the next minor (3.3.0 beside 3.2.0):

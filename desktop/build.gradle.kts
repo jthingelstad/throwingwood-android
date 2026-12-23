@@ -195,3 +195,14 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
             .forEach { (from, to) -> File(root, from).copyTo(File(licenses, to)) }
     }
 }
+
+// Local cross-client checks use a separate test process per player. Only the test
+// classpath holds this driver, with the same Lua library as desktop gameplay.
+tasks.register("mixedClasspath") {
+    val runtime = sourceSets.test.get().runtimeClasspath
+    val out = layout.buildDirectory.file("mixed-classpath")
+    dependsOn(tasks.testClasses, runtime, ":engine:buildDesktopLibrary", ":input:buildGamepads")
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    doLast { out.get().asFile.writeText(runtime.asPath) }
+}
