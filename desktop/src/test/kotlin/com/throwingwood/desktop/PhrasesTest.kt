@@ -1,0 +1,69 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.AccountWords
+import com.throwingwood.pitch.GameLog
+import com.throwingwood.pitch.Refusal
+import org.json.JSONArray
+import java.io.File
+import kotlin.test.*
+
+class PhrasesTest {
+    private val de=Phrases("de")
+    private val sv=Phrases("sv")
+
+    @Test fun everyLiteralLookupOnBothPlatformsHasTranslations() {
+        val literal=Regex("""\b(?:tx|invoke)\("([^"]+)"""")
+        val source=File("../ui/src")
+        val keys=source.walkTopDown().filter { it.extension=="kt" && it.name !in listOf("WebPhrases.kt","NativePhrases.kt") }
+            .flatMap { literal.findAll(it.readText()).map { m->m.groupValues[1] } }.toSet()
+        assertTrue(keys.size>300,"Expected the shared, Android and desktop UI sources")
+        assertEquals(emptySet(),keys.filterNot(Phrases::has).toSet())
+        val slot=Regex("""\{[0-9]+}""")
+        for(key in keys+AccountWords.WORDS.values) {
+            assertTrue(Phrases.has(key),key)
+            for(tx in listOf(sv,de)) {
+                val translated=tx(key)
+                assertTrue(translated.isNotBlank(),key)
+                assertEquals(slot.findAll(key).map {it.value}.sorted().toList(),
+                    slot.findAll(translated).map {it.value}.sorted().toList(),key)
+            }
+        }
+    }
+
+    @Test fun controlsUseTheSelectedLanguageAndKeepUnknownLabels() {
+        assertEquals("Einstellungen",de("Settings"))
+        assertEquals("INSTÄLLNINGAR",sv("SETTINGS"))
+        assertEquals("KRAFT PASST",de("POWER ON"))
+        assertEquals("VIND 4 M/S",sv.wind("WIND 4 M/S"))
+        assertEquals("17 MS ZU SPÄT",de.timing("17 MS LATE"))
+        assertEquals("2,50",sv.decimal(2.5,2))
+        assertEquals("1 Chip",de.balance(1))
+        assertEquals("+1.500 Chips",de.chips(1500))
+        assertEquals("Vereinsbot 3",de.botName("Club Bot 3","beginner"))
+        assertEquals("Club Bot",shownSide("Computer","club"))
+        assertEquals("Klubbot",shownSide("Computer","club",sv))
+        assertEquals("Club Bot",shownSide("Club Bot","club",sv))
+        assertEquals("Offline vNext",de("Offline vNext"))
+        assertEquals("Name {0} / Settings",de("{0} / {1}","Name {0}","Settings"))
+    }
+
+    @Test fun namesAndSuggestionsStayLiteralEvenIfTheyAreDictionaryWords() {
+        val log=obj("kind" to "pitch","pitch" to obj("name" to "Settings"),
+            "won" to true,"vs" to JSONArray(listOf("You","{0}")))
+        assertEquals("Settings",GameLog.pitchTitle(log){de(it)})
+        assertEquals("Gewonnen gegen You, {0}",GameLog.rowWords(log){de(it)})
+        val refusal=Refusal(400,obj("error" to "bad-name","suggestions" to JSONArray(listOf("Settings","Play"))))
+        val answer=assertNotNull(AccountWords.of(refusal){sv(it)})
+        assertTrue(answer.endsWith("Settings, Play"))
+        assertFalse(answer.startsWith(AccountWords.WORDS.getValue("bad-name")))
+        val end=obj("winner" to obj("winner" to "A","turns" to 4),
+            "standing" to obj("A" to 1),"how" to "Settings toppled the king")
+        val name={ side:String -> if(side=="A") "Settings" else "{1}" }
+        assertEquals("Settings toppled the king on turn 4. {1} had 1 kubb left.",endSentence(end,name=name))
+        assertEquals("Settings hat den König in Zug 4 umgeworfen. {1} hatte noch 1 Kubb.",endSentence(end,de,name))
+        end.put("how","B resigned")
+        assertEquals("{1} gav upp i omgång 4.",endSentence(end,sv,name))
+    }
+}

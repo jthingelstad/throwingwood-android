@@ -234,7 +234,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         return newerValue
     }
     /** Why a [newerRows] setting is not on this pitch: [LobbyWords.newerNote] with the newest major.minor. */
-    fun newerNote()=LobbyWords.newerNote(engines.carries.first())
+    val newestVersion get()=engines.carries.first()
+    fun newerNote()=LobbyWords.newerNote(newestVersion)
     /** The line under the seats while a [newerRows] setting is on ([LobbyWords.newerOff]), or null. */
     fun newerOff(scene: String)=newerRows(scene).filter { it.on }.map { it.label }.takeIf { it.isNotEmpty() }?.let(LobbyWords::newerOff)
     /** [newerNote] when the setting [key] is one the next match's engine lacks, else null (it is available). */

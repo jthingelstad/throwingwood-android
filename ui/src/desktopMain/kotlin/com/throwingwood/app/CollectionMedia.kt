@@ -81,6 +81,6 @@ private suspend fun playSound(g:Game,sound:JSONObject,crowd:Boolean)=withContext
     Box(mod.aspectRatio(164/124f)) {
         remote(g,"art/emotes/$shell")?.let { Image(it,null,Modifier.fillMaxSize().graphicsLayer { if(mirror)scaleX=-1f }) }
         val image=frame ?: remote(g,"art/emotes/"+e.str("still"))
-        if(image!=null)Image(image,e.str("name"),Modifier.fillMaxSize().graphicsLayer { if(mirror)translationX=size.width*52/164 })
+        if(image!=null)Image(image,LocalPhrases.current(e.str("name")),Modifier.fillMaxSize().graphicsLayer { if(mirror)translationX=size.width*52/164 })
     }
 }

@@ -36,6 +36,7 @@ import kotlin.math.*
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable fun Board(g:Game) {
+    val tx=LocalPhrases.current
     val s=g.session
     val revision=g.revision
     var arm by remember {mutableDoubleStateOf(0.0)}
@@ -116,12 +117,12 @@ import kotlin.math.*
                 val kubb=s.state.child("aim").str("projectile")=="kubb" || n.optBoolean("drill")
                 val tip=when (opened) {
                     "arc" -> when {
-                        kubb -> "Higher drops steeper. Lower skids in."
-                        s.control("arc").drive -> "Low and hard, no flip."
-                        else -> "Higher drops steeper. Lower drives harder."
+                        kubb -> tx("Higher drops steeper. Lower skids in.")
+                        s.control("arc").drive -> tx("Low and hard, no flip.")
+                        else -> tx("Higher drops steeper. Lower drives harder.")
                     }
-                    "spin" -> "Spin keeps a drilled kubb steady in the air."
-                    else -> "Tilt leans the baton to steer it through a group."
+                    "spin" -> tx("Spin keeps a drilled kubb steady in the air.")
+                    else -> tx("Tilt leans the baton to steer it through a group.")
                 }
                 Box(Modifier.padding(top=110.dp,end=84.dp).fillMaxWidth(),Alignment.TopCenter) {
                     Text(tip.uppercase(),Modifier.widthIn(max=194.dp).boxed(Paper).padding(6.dp),
@@ -161,7 +162,7 @@ import kotlin.math.*
         }
         if(throwNow || s.isCpu && !s.busy) {
             val watching=!throwNow
-            val distance=max(1,s.state.child("aim").child("plan").num("dist").roundToInt()).toString()+" M"
+            val distance=tx("{0} M",max(1,s.state.child("aim").child("plan").num("dist").roundToInt()))
             if(throwNow && s.usesHand) {
                 val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(rail)
                     .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,330.dp))
@@ -181,48 +182,48 @@ import kotlin.math.*
         if(g.page==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
             Row(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
                 .padding(bottom=if(wide)6.dp else 74.dp),gap) {
-                Act("Skip",id="skip",Modifier.width(108.dp)){g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
+                Act(tx("Skip"),id="skip",Modifier.width(108.dp)){g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
                 if(s.isCpu)Speed(g)
             }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
             when {
                 s.mode==Session.Mode.REPLAY -> Line {
-                    Act(if(s.replayDone && !s.busy)"Again" else if(s.paused)"Play" else "Pause","replay-play",Modifier.weight(1f),Gold) {
+                    Act(if(s.replayDone && !s.busy)tx("Again") else if(s.paused)tx("Play") else tx("Pause"),"replay-play",Modifier.weight(1f),Gold) {
                         if(s.replayDone && !s.busy) g.replay() else {s.paused=!s.paused;g.revision++}
                     }
                     Speed(g)
-                    Act("Back",id="back",Modifier,enabled=!s.busy){s.replayBack()}
-                    Act("Next",id="next",Modifier){s.replayNext()}
-                    Act("Done",id="done",Modifier){g.runTask{g.finishReplay()}}
+                    Act(tx("Back"),id="back",Modifier,enabled=!s.busy){s.replayBack()}
+                    Act(tx("Next"),id="next",Modifier){s.replayNext()}
+                    Act(tx("Done"),id="done",Modifier){g.runTask{g.finishReplay()}}
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
-                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)"Watching" else "Waiting for the other side",19)}
+                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else tx("Waiting for the other side"),19)}
                 s.kind=="raise" -> {
                     val lying=n.items("lying")
                     // AUTO first, so it stays in reach however many ends follow it (the
                     // web's and the iPhone's AUTO: this kubb on the end the game chooses)
                     Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
-                        Act("Auto",id="auto",Modifier.semantics {contentDescription="Auto. Stand this kubb on the end the game chooses"},Gold){
+                        Act(tx("Auto"),id="auto",Modifier.semantics {contentDescription=tx("Auto. Stand this kubb on the end the game chooses")},Gold){
                             s.act(obj("type" to "raise","at" to stamp()))
                         }
                         lying.forEach {k-> k.items("choices").forEach { c->
                             val stand={s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to c.optInt("which"),"at" to stamp()))}
                             // TalkBack hears the whole choice and can still press it
                             Act("${k.str("id")} · ${c.str("which")}",mod=Modifier.clearAndSetSemantics {
-                                contentDescription="Stand ${k.str("id")} on end ${c.str("which")}";role=Role.Button
+                                contentDescription=tx("Stand {0} on end {1}",k.str("id"),c.str("which"));role=Role.Button
                                 onClick {stand();true}}){stand()}
                         }}
                     }
                 }
-                s.kind=="punish" -> Act("Tap field to place · Confirm",id="tap-field-to-place-confirm",color=Gold){
+                s.kind=="punish" -> Act(tx("Tap field to place · Confirm"),id="tap-field-to-place-confirm",color=Gold){
                     s.cursor?.let {s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),"frame" to n.opt("frame"),"at" to stamp()))}
                 }
             }
         }
         val showKing by remember {derivedStateOf {kingTime<1f}}
         if(showKing)KingWord(still){kingTime}
-        if(g.page==Page.BOARD && !throwNow && g.showEmotes) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},"Emotes")
+        if(g.page==Page.BOARD && !throwNow && g.showEmotes) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},tx("Emotes"))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
@@ -232,10 +233,11 @@ import kotlin.math.*
 }
 @NonSkippableComposable
 @Composable fun Speed(g:Game) {
+    val tx=LocalPhrases.current
     val s=g.session
     // "1x" as the iPhone writes it: the display face has no ×
     val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
-    Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription="Speed ${s.speed} times";role=Role.Button
+    Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription=tx("Speed {0} times",s.speed);role=Role.Button
         onClick {faster();true}}){faster()}
 }
 
@@ -256,9 +258,10 @@ private fun Modifier.kingShake(clock:()->Float)=graphicsLayer {
     }
 }
 @Composable private fun BoxWithConstraintsScope.KingWord(still:Boolean,clock:()->Float) {
+    val tx=LocalPhrases.current
     val boardHeight=constraints.maxHeight
     val spring=remember {androidx.compose.animation.core.CubicBezierEasing(.3f,1.6f,.5f,1f)}
-    PopTitle("KING!",66,Modifier.align(Alignment.Center).fillMaxWidth().graphicsLayer {
+    PopTitle(tx("KING!"),66,Modifier.align(Alignment.Center).fillMaxWidth().graphicsLayer {
         val f=clock()
         val a=spring.transform((f/.14f).coerceIn(0f,1f))
         val fade=((f-.8f)/.2f).coerceIn(0f,1f)

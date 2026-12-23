@@ -51,6 +51,7 @@ suspend fun Game.buy(id:String) {
 }
 
 @Composable fun Collection(g:Game) {
+    val tx=LocalPhrases.current
     when(g.page) {
         Page.BADGES -> Badges(g)
         Page.LOCKER -> {
@@ -58,27 +59,27 @@ suspend fun Game.buy(id:String) {
                 Line {
                     ChipIcon()
                     Column {
-                        Title(Gifts.balance(g.chips.optInt("balance")),32)
+                        Title(tx.balance(g.chips.optInt("balance")),32)
                         val t=g.chips.child("today")
-                        Copy("${t.optInt("paid")} of ${t.optInt("of")} games paid today")
-                        Copy("Win streak · ${g.chips.optInt("streak")}")
+                        Copy(tx("{0} of {1} games paid today",t.optInt("paid"),t.optInt("of")))
+                        Copy(tx("Win streak · {0}",g.chips.optInt("streak")))
                     }
                 }
-                if(g.enabled("emotes"))Act("Emote shop",id="emote-shop",color=Gold){g.push(Page.SHOP)}
+                if(g.enabled("emotes"))Act(tx("Emote shop"),id="emote-shop",color=Gold){g.push(Page.SHOP)}
             }
             CardBox {
-                Title("Quick eight")
-                Copy("Choose an emote to preview it or change your favorites.")
+                Title(tx("Quick eight"))
+                Copy(tx("Choose an emote to preview it or change your favorites."))
                 Grid(g,g.favorites.mapNotNull { id->g.known.find{it.str("id")==id} })
-                Title("My emotes · ${g.owned.size}")
+                Title(tx("My emotes · {0}",g.owned.size))
                 Grid(g,g.known.filter { it.str("id") in g.owned })
             }
             CardBox {
-                Title("Recent chips")
-                if(g.chips.items("recent").isEmpty())Copy("Play a game or earn a badge to collect chips.")
+                Title(tx("Recent chips"))
+                if(g.chips.items("recent").isEmpty())Copy(tx("Play a game or earn a badge to collect chips."))
                 g.chips.items("recent").forEach {entry->
                     Line {
-                        Copy(listOf("kind","badge","level","emote","opponent").map{entry.str(it).title()}.filter{it.isNotEmpty()}.joinToString(" · "),Modifier.weight(1f))
+                        Copy(listOf("kind","badge","level","emote","opponent").map{if(it=="opponent")entry.str(it) else tx(entry.str(it).title())}.filter{it.isNotEmpty()}.joinToString(" · "),Modifier.weight(1f))
                         val n=entry.optInt("amount")
                         Title(if(n>0)"+$n" else n.toString(),20)
                     }
@@ -94,27 +95,27 @@ suspend fun Game.buy(id:String) {
             val fav=g.favorites
             val price=g.price(item)
             CardBox {
-                Title(item.str("name"))
-                Copy(item.str("motion"))
+                Title(tx(item.str("name")))
+                Copy(tx(item.str("motion")))
                 key(attempt){Emote(g,item,"collection",true,Modifier.fillMaxWidth())}
-                Act("Preview again",id="preview-again"){attempt++}
+                Act(tx("Preview again"),id="preview-again"){attempt++}
                 if(owned) {
                     val selected=id in fav
-                    if(!selected && fav.size>=com.throwingwood.pitch.Tunes.FAV_MAX) Copy("Remove a favorite to make room in your quick eight.")
-                    Act(if(selected)"Remove favorite" else "Add favorite",color=Gold,enabled=!g.busy && if(selected)fav.size>1 else fav.size<com.throwingwood.pitch.Tunes.FAV_MAX) {
+                    if(!selected && fav.size>=com.throwingwood.pitch.Tunes.FAV_MAX) Copy(tx("Remove a favorite to make room in your quick eight."))
+                    Act(if(selected)tx("Remove favorite") else tx("Add favorite"),color=Gold,enabled=!g.busy && if(selected)fav.size>1 else fav.size<com.throwingwood.pitch.Tunes.FAV_MAX) {
                         val next=if(selected) fav-id else fav+id
                         g.runTask{g.saveFavorites(next)}
                     }
-                    if(selected && fav.first()!=id) Act("Move to front",id="move-to-front"){
+                    if(selected && fav.first()!=id) Act(tx("Move to front"),id="move-to-front"){
                         g.runTask {g.saveFavorites(listOf(id)+(fav-id))}
                     }
-                    Copy("Used ${g.emotes.child("used").optInt(id)} times")
+                    Copy(tx("Used {0} times",g.emotes.child("used").optInt(id)))
                 } else {
-                    Copy("Your balance · ${Gifts.balance(g.chips.optInt("balance"))}")
-                    Act("Buy · ${Gifts.balance(price)}",color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
+                    Copy(tx("Your balance · {0}",tx.balance(g.chips.optInt("balance"))))
+                    Act(tx("Buy · {0}",tx.balance(price)),color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
                 }
             }
-            if(buy)Confirm("Buy ${item.str("name")}?","Spend ${Gifts.balance(price)} from your Locker.","Buy",{buy=false}){
+            if(buy)Confirm(tx("Buy {0}?",tx(item.str("name"))),tx("Spend {0} from your Locker.",tx.balance(price)),tx("Buy"),{buy=false}){
                 g.runTask {
                     try { g.buy(id) }
                     catch(e:com.throwingwood.pitch.Refusal) {
@@ -129,7 +130,7 @@ suspend fun Game.buy(id:String) {
         else -> {
             var tier by remember {mutableStateOf("all")}
             CardBox {
-                Title("Emote shop")
+                Title(tx("Emote shop"))
                 Choice("",tier,listOf("all","beginner","club","pro","flags")){tier=it}
                 Grid(g,g.known.filter { tier=="all" || it.str("tier","flags")==tier })
             }
@@ -141,9 +142,13 @@ suspend fun Game.buy(id:String) {
  * screen the site is asked for a newer one (BadgeArt), which takes its place in the same box.
  */
 @Composable fun BadgeImage(g:GameCore,id:String,level:String,mod:Modifier=Modifier.size(62.dp),desc:String?=id) {
+    val description=if(desc==id) {
+        val name=g.definitions.items("badges").find {it.str("id")==id}?.str("name") ?: id.title()
+        LocalPhrases.current(name)
+    } else desc
     val art=g.badgeArt
     val path=Catalogs.badge(id,level)
-    if(art==null || path==null) { CarriedBadge(id,level,mod,desc);return }
+    if(art==null || path==null) { CarriedBadge(id,level,mod,description);return }
     key(art,path) {
         val turn by art.changes(path).collectAsState()
         val kept=remember(turn) { art.kept(path)?.let(::picture) }
@@ -152,19 +157,20 @@ suspend fun Game.buy(id:String) {
         val served=Catalogs.icon(g.definitions,id,level)
         if(seen && served!=null)LaunchedEffect(served) { art.ask(served) }
         val box=mod.onGloballyPositioned { if(!seen && !it.boundsInWindow().isEmpty)seen=true }
-        if(kept!=null)Image(kept,desc,box) else CarriedBadge(id,level,box,desc)
+        if(kept!=null)Image(kept,description,box) else CarriedBadge(id,level,box,description)
     }
 }
 @Composable fun Badges(g:Game){
+    val tx=LocalPhrases.current
     val all=g.definitions.items("badges")
     val earned=g.badges.items("badges").associateBy {it.str("id")}
     var filter by remember {mutableStateOf("all")}
     var picked by remember {mutableStateOf<JSONObject?>(null)}
     val levels=g.badges.optInt("levels")
-    Title("Badges · $levels "+if(levels==1)"level" else "levels",33)
+    Title(tx(if(levels==1)"Badges · 1 level" else "Badges · {0} levels",levels),33)
     CardBox {
         Choice("",filter,listOf("all","earned","next")){filter=it}
-        if(all.isEmpty())Copy("Connect to load badges.")
+        if(all.isEmpty())Copy(tx("Connect to load badges."))
         all.filter {b->
             val have=earned[b.str("id")]?.str("level").orEmpty()
             filter=="all" || (filter=="earned" && have!="") || (filter=="next" && have !in listOf("one","pro"))
@@ -176,8 +182,8 @@ suspend fun Game.buy(id:String) {
                     val level=earned[id]?.str("level").orEmpty()
                     Column(Modifier.weight(1f).woodClick{picked=b},horizontalAlignment=Alignment.CenterHorizontally) {
                         BadgeImage(g,id,level.ifBlank{if(b.child("levels").has("one"))"one" else "beginner"},Modifier.fillMaxWidth().aspectRatio(1f))
-                        Text(b.str("name"),fontFamily=Head,fontSize=17.sp)
-                        Copy(level.ifEmpty{"Locked"}.title(),size=12)
+                        Text(tx(b.str("name")),fontFamily=Head,fontSize=17.sp)
+                        Copy(tx(level.ifEmpty{"Locked"}.title()),size=12)
                     }
                 }
             }}
@@ -186,20 +192,21 @@ suspend fun Game.buy(id:String) {
     picked?.let {b->
         val id=b.str("id")
         val row=earned[id] ?: obj()
-        AlertDialog({picked=null},title={Title(b.str("name"))},text={
+        AlertDialog({picked=null},title={Title(tx(b.str("name")))},text={
             Column(verticalArrangement=gap) {
-                Copy(b.str("words"))
+                Copy(tx(b.str("words")))
                 for(level in listOf("one")+ranks) if(b.child("levels").has(level)) {
                     Line {
                         BadgeImage(g,id,level)
-                        Copy(level.title()+" · "+if(row.child("earned").has(level))"Earned" else "${row.optInt("count")} / ${b.child("levels").optInt(level)}")
+                        Copy(tx(level.title())+" · "+if(row.child("earned").has(level))tx("Earned") else "${row.optInt("count")} / ${b.child("levels").optInt(level)}")
                     }
                 }
             }
-        }, confirmButton={Act("Done",id="done",Modifier,Gold){picked=null}})
+        }, confirmButton={Act(tx("Done"),id="done",Modifier,Gold){picked=null}})
     }
 }
 @Composable private fun Grid(g:Game,list:List<JSONObject>){
+    val tx=LocalPhrases.current
     list.chunked(3).forEach {row-> Line {
         repeat(3){i->
             val e=row.getOrNull(i)
@@ -210,8 +217,8 @@ suspend fun Game.buy(id:String) {
                     else {g.selected=e;g.push(Page.EMOTE)}
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
-                    Text(e.str("name"),fontFamily=Head,fontSize=15.sp)
-                    if(g.page==Page.SHOP)Copy(if(id in g.owned)"Owned" else Gifts.balance(g.price(e)),size=12)
+                    Text(tx(e.str("name")),fontFamily=Head,fontSize=15.sp)
+                    if(g.page==Page.SHOP)Copy(if(id in g.owned)tx("Owned") else tx.balance(g.price(e)),size=12)
                 }
             }
         }
@@ -223,6 +230,7 @@ suspend fun Game.buy(id:String) {
  * ‹ and › under the grid, Page Up and Page Down, or a controller's LB and RB turn the page.
  */
 @Composable fun Picker(g:Game) {
+    val tx=LocalPhrases.current
     val pages=PitchSocial.pickerPages(g.known.map { it.str("id") },g.favorites,g.owned)
     var page by remember { mutableIntStateOf(0) }
     val at=page.coerceIn(0,pages.lastIndex)
@@ -244,11 +252,11 @@ suspend fun Game.buy(id:String) {
             if(kotlin.math.abs(dx)>=swipe) turn(dx<0)
         }) { change,drag-> dx+=drag;change.consume() }
     }) {
-        Title(if(at==0) "Quick eight" else "My emotes")
+        Title(if(at==0) tx("Quick eight") else tx("My emotes"))
         Grid(g,pages[at].mapNotNull { id-> g.known.find { it.str("id")==id } })
         if(pages.size>1) Line {
             Act("‹",id="picker-back",Modifier,enabled=at>0) { turn(false) }
-            Row(Modifier.weight(1f).semantics(mergeDescendants=true) { contentDescription="Page ${at+1} of ${pages.size}" },
+            Row(Modifier.weight(1f).semantics(mergeDescendants=true) { contentDescription=tx("Page {0} of {1}",at+1,pages.size) },
                 Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
                 pages.indices.forEach { i-> Box(Modifier.size(8.dp).background(if(i==at) Ink else Ink.copy(.25f),CircleShape)) }
             }
@@ -262,6 +270,7 @@ suspend fun Game.buy(id:String) {
  * with a dashed `CROWD · NAME` tag; the others in the middle, as before.
  */
 @Composable fun BoxScope.ShowBubble(g:Game,b:Bubble,width:Dp) {
+    val tx=LocalPhrases.current
     val e=g.known.find { it.str("id")==b.id } ?: return
     if(b.role!="spectator") { Emote(g,e,b.role,true,Modifier.align(Alignment.Center).width(width)); return }
     val left=PitchSocial.crowdSide(b.member)=="left"
@@ -273,7 +282,7 @@ suspend fun Game.buy(id:String) {
         Emote(g,e,"spectator",true,Modifier.fillMaxWidth(),mirror=left)
         val ink=Ink
         val dash=with(LocalDensity.current) { androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx())) }
-        Text("CROWD · "+b.name.ifBlank { "Guest" }.uppercase(),Modifier.background(Paper,RoundedCornerShape(5.dp))
+        Text(tx("CROWD · ")+b.name.ifBlank { tx("Guest") }.uppercase(),Modifier.background(Paper,RoundedCornerShape(5.dp))
             .drawBehind { drawRoundRect(ink,cornerRadius=androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
                 style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(),pathEffect=dash)) }
             .padding(8.dp,2.dp),fontFamily=Head,fontSize=14.sp,color=Ink,maxLines=1)

@@ -18,22 +18,27 @@ internal fun Pitch.sceneOf()=doc.child("settings").str("scene","day")
  * everyone, host or not; nothing when the next game plays the newest.
  */
 @Composable fun NewerSettings(r:Pitch) {
+    val tx=LocalPhrases.current
     val scene=r.sceneOf()
     val rows=r.newerRows(scene)
     if(rows.isEmpty()) return
     CardBox {
         for(row in rows) {
             Line {
-                Copy(row.label,Modifier.weight(1f))
-                Strong(LobbyWords.NEWER_VALUE,color=Muted)
+                Copy(tx(row.label),Modifier.weight(1f))
+                Strong(tx(LobbyWords.NEWER_VALUE),color=Muted)
             }
-            Copy(r.newerNote(),color=Muted,size=13)
+            Copy(tx("Needs every player on version {0}.",r.newestVersion),color=Muted,size=13)
         }
     }
 }
 
 /** The line under the seats while a newer setting is on and this game cannot play it. */
 @Composable fun NewerOff(r:Pitch) {
-    val line=r.newerOff(r.sceneOf()) ?: return
-    Copy(line,color=Muted)
+    val tx=LocalPhrases.current
+    val labels=r.newerRows(r.sceneOf()).filter { it.on }.map {tx(it.label)}
+    if(labels.isEmpty())return
+    val names=if(labels.size==1)labels.first() else tx("{0} and {1}",labels.dropLast(1).joinToString(", "),labels.last())
+    Copy(tx(if(labels.size==1)"{0} is off for this game: not every player has the newest Throwing Wood."
+        else "{0} are off for this game: not every player has the newest Throwing Wood.",names),color=Muted)
 }

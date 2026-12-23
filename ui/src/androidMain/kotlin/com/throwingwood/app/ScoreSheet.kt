@@ -18,11 +18,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable internal fun ScoreSheet(g:Game) {
+    val tx=LocalPhrases.current
     val ctx=LocalContext.current
     val full=g.sheet.str("text")
     val short=g.sheet.strings("shown").joinToString("\n").ifBlank {full}
     var positions by remember {mutableStateOf(false)}
-    Heading("Score sheet")
+    Heading(tx("Score sheet"))
     Label("Planet Kubb Notation")
     SelectionContainer {
         Text(if(positions)full else short,Modifier.fillMaxWidth().heightIn(max=380.dp)
@@ -30,11 +31,12 @@ import kotlinx.coroutines.withContext
             .verticalScroll(rememberScrollState()).padding(9.dp),fontFamily=FontFamily.Monospace,
             fontSize=14.sp,lineHeight=16.sp,color=Ink)
     }
-    SwitchRow("Show positions",positions){positions=it}
-    Act("Share score sheet",id="share-score-sheet",Modifier){ctx.share(full)}
+    SwitchRow(tx("Show positions"),positions){positions=it}
+    Act(tx("Share score sheet"),id="share-score-sheet",Modifier){ctx.share(full)}
 }
 
 @Composable internal fun SheetActions(g:Game) {
+    val tx=LocalPhrases.current
     val ctx=LocalContext.current
     val full=g.sheet.str("text")
     var copied by remember {mutableStateOf(false)}
@@ -44,15 +46,15 @@ import kotlinx.coroutines.withContext
                 val stream=checkNotNull(ctx.contentResolver.openOutputStream(uri))
                 stream.bufferedWriter().use {it.write(full)}
             }
-            g.toast="Score sheet saved"
+            g.toast=tx("Score sheet saved")
         }
     }
     Line {
-        Act(if(copied)"Copied" else "Copy","copy",Modifier.weight(1.2f)){
-            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Score sheet",full))
+        Act(if(copied)tx("Copied") else tx("Copy"),"copy",Modifier.weight(1.2f)){
+            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(tx("Score sheet"),full))
             copied=true
         }
-        Act("Save",id="save",Modifier.weight(1f)){save.launch(g.sheet.str("name","game.txt"))}
-        Act("Back",id="back",Modifier.weight(1f),Gold){g.back()}
+        Act(tx("Save"),id="save",Modifier.weight(1f)){save.launch(g.sheet.str("name","game.txt"))}
+        Act(tx("Back"),id="back",Modifier.weight(1f),Gold){g.back()}
     }
 }

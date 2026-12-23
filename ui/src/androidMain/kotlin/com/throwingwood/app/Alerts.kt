@@ -57,6 +57,7 @@ suspend fun Game.disablePush() {
     context.getSystemService(NotificationManager::class.java).cancelAll()
 }
 @Composable fun Alerts(g:Game) {
+    val tx=LocalPhrases.current
     var on by remember {mutableStateOf(g.api.vault.read("push")!=null)}
     var watching by remember {mutableStateOf(obj())}
     val ctx=LocalContext.current
@@ -66,19 +67,19 @@ suspend fun Game.disablePush() {
     fun enable() {
         g.runTask { g.enablePush();on=true }
     }
-    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)enable() else g.toast="Alerts are off."}
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)enable() else g.toast=tx("Alerts are off.")}
     CardBox {
-        Title("Pitch alerts")
-        Copy("Get a notification when people gather at a pitch you follow.")
-        if(!configured) Copy("Notifications are unavailable in this build. You can still follow pitches.")
-        else Act(if(on)"Turn off" else "Turn on",color=Gold,enabled=!g.busy){
+        Title(tx("Pitch alerts"))
+        Copy(tx("Get a notification when people gather at a pitch you follow."))
+        if(!configured) Copy(tx("Notifications are unavailable in this build. You can still follow pitches."))
+        else Act(if(on)tx("Turn off") else tx("Turn on"),color=Gold,enabled=!g.busy){
             if(on)g.runTask{g.disablePush();on=false} else if(ctx.allowed())enable() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        Title("Following")
+        Title(tx("Following"))
         watching.items("watching").forEach {p->
             Line {
-                Copy(p.label(),Modifier.weight(1f))
-                Act("Unfollow",id="unfollow",Modifier){g.runTask{g.api.send("account/watch/${p.str("code")}","DELETE");reload()}}
+                Copy(p.label(tx),Modifier.weight(1f))
+                Act(tx("Unfollow"),id="unfollow",Modifier){g.runTask{g.api.send("account/watch/${p.str("code")}","DELETE");reload()}}
             }
         }
     }
@@ -101,8 +102,9 @@ class PitchNotifications:FirebaseMessagingService() {
     override fun onMessageReceived(message:RemoteMessage) {
         val id=message.data["pitch"] ?: return
         if(AndroidBuild.DEBUG || localDevice() || !Transport.validCode(id) || !allowed() || Vault(this).read("push")==null)return
+        val tx=Phrases(LanguagePreference.resolve(resources.configuration.locales.toLanguageTags().split(',')))
         val manager=getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,"Pitches you follow",NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL,tx("Pitches you follow"),NotificationManager.IMPORTANCE_DEFAULT))
         // the pitch's lobby, as a player (counted as push_opened when it opens)
         val intent=Intent().setClassName(this,"com.throwingwood.app.MainActivity").setData(Uri.parse(PitchSocial.pushLink(id)))
         val pending=PendingIntent.getActivity(this,id.hashCode(),intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -118,6 +120,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
  * for notifications (Android 13 on) and registers the device; it follows whatever the answer.
  */
 @Composable fun FollowButton(g:Game,code:String) {
+    val tx=LocalPhrases.current
     var following by remember(code) { mutableStateOf<Boolean?>(null) }
     val ctx=LocalContext.current
     LaunchedEffect(code,g.signed) {
@@ -135,7 +138,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
         g.toast=if(e is Refusal && e.status==400 && e.payload.str("error")=="too-many") PitchSocial.FOLLOW_TOO_MANY else PitchSocial.FOLLOW_FAILED
     }
     val on=following==true
-    Act(if(on) PitchSocial.FOLLOWING else PitchSocial.FOLLOW,id="follow",Modifier,if(on) Gold else Paper,following!=null) {
+    Act(tx(if(on) PitchSocial.FOLLOWING else PitchSocial.FOLLOW),id="follow",Modifier,if(on) Gold else Paper,following!=null) {
         g.runTask(false) {
             try {
                 if(on) {

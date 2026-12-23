@@ -37,6 +37,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
 /** Behind a card the last camera and poses stay put. No second session, audio
  * player or simulation tick runs here. Only the middle of the card scrolls. */
 @Composable fun PaperScreen(g:Game) {
+    val tx=LocalPhrases.current
     val s=g.session
     val page=g.page
     val skin=LocalSkin.current
@@ -73,7 +74,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
                     when(page) {
                         in collectionPages -> {
-                            Quiet("Back",id="back"){g.back()}
+                            Quiet(tx("Back"),id="back"){g.back()}
                             Collection(g)
                         }
                         Page.MENU -> GamePages(g)
@@ -83,8 +84,8 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
-                                Heading(when(page){Page.FEEDBACK->"Feedback";Page.NOTICES->NOTICES;else->"How to throw"},30,Modifier.weight(1f))
-                                Quiet("Back",id="back"){g.back()}
+                                Heading(when(page){Page.FEEDBACK->tx("Feedback");Page.NOTICES->tx(NOTICES);else->tx("How to throw")},30,Modifier.weight(1f))
+                                Quiet(tx("Back"),id="back"){g.back()}
                             }
                             when(page) {
                                 Page.FEEDBACK -> Account(g)
@@ -99,11 +100,11 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
             }
             when(page) {
-                Page.SETUP -> Act("Play",id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
-                Page.SCENES -> Act("Done",id="done",color=Gold){g.back();g.sceneSelected(selection)}
+                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.saveExists)replace=true else g.play(false)}
+                Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> {
                     if(!compact)Version(g)
-                    Act("Done",id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
+                    Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
                 }
                 Page.SHEET -> SheetActions(g)
                 Page.MENU -> {
@@ -114,7 +115,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             }
         }
     }
-    if(replace) Confirm("Start a new game?","This replaces your saved Backyard game.","Start",{replace=false}){g.play(false)}
+    if(replace) Confirm(tx("Start a new game?"),tx("This replaces your saved Backyard game."),tx("Start"),{replace=false}){g.play(false)}
 }
 
 private val descriptions=mapOf(
@@ -129,20 +130,22 @@ private val descriptions=mapOf(
     "mars" to ("the hardest" to "The strangest place to throw, and the last one to master.")
 )
 @Composable fun ScenePlate(g:Game,id:String,onChange:()->Unit) {
+    val tx=LocalPhrases.current
     val group=g.scenes.firstOrNull{it.str("id")==id}?.str("group")?.title()
     Line {
         SceneArt(id,Modifier.size(94.dp,56.dp))
         Column(Modifier.weight(1f)) {
             Strong(g.sceneName(id),size=18)
-            Copy(listOfNotNull(group,descriptions[id]?.first).joinToString(" · "),color=Muted,size=14)
+            Copy(listOfNotNull(group,descriptions[id]?.first).joinToString(" · "){tx(it)},color=Muted,size=14)
         }
-        Quiet("Change",id="change",action=onChange)
+        Quiet(tx("Change"),id="change",action=onChange)
     }
 }
 @Composable fun Scenes(g:Game,picked:String,select:(String)->Unit) {
-    Line {Heading("Pick a scene",30,Modifier.weight(1f));Quiet("Cancel",id="cancel"){g.back()}}
+    val tx=LocalPhrases.current
+    Line {Heading(tx("Pick a scene"),30,Modifier.weight(1f));Quiet(tx("Cancel"),id="cancel"){g.back()}}
     for((group,choices) in g.scenes.groupBy {it.str("group")}) {
-        Label(group)
+        Label(tx(group))
         Line {
             for(scene in choices) {
                 val id=scene.str("id")
@@ -150,12 +153,12 @@ private val descriptions=mapOf(
                 Column(Modifier.weight(1f).semantics {selected=active}.press {select(id)}
                     .outline(if(active)Gold else Paper,6,if(active)3 else 2),horizontalAlignment=Alignment.CenterHorizontally) {
                     SceneArt(id,Modifier.fillMaxWidth().aspectRatio(1.72f))
-                    Heading(scene.str("name"),16,Modifier.padding(vertical=4.dp),if(active)LocalSkin.current.onGold else Ink)
+                    Heading(tx(scene.str("name")),16,Modifier.padding(vertical=4.dp),if(active)LocalSkin.current.onGold else Ink)
                 }
             }
         }
     }
-    Copy(descriptions[picked]?.second.orEmpty(),size=15)
+    Copy(tx(descriptions[picked]?.second.orEmpty()),size=15)
 }
 
 @Composable private fun RowScope.SmallAction(t:String,id:String?=null,action:()->Unit) {
@@ -164,6 +167,7 @@ private val descriptions=mapOf(
     }
 }
 @Composable fun TeamCard(g:Game,ours:Boolean,throwOptions:()->Unit,save:(Backyard)->Unit) {
+    val tx=LocalPhrases.current
     val yard=g.backyard
     val bots=if(ours)yard.a else yard.b
     val skin=LocalSkin.current
@@ -171,7 +175,7 @@ private val descriptions=mapOf(
     fun put(next:List<String>)=save(if(ours)yard.copy(a=next) else yard.copy(b=next))
     Column(Modifier.fillMaxWidth().outline(skin.field,6)) {
         Box(Modifier.fillMaxWidth().background(color).padding(12.dp,8.dp)) {
-            Heading(if(ours)"Team A" else "Team B",20,color=if(ours)skin.onGold else Color.White)
+            Heading(if(ours)tx("Team A") else tx("Team B"),20,color=if(ours)skin.onGold else Color.White)
         }
         HorizontalDivider(thickness=3.dp,color=Ink)
         Column(Modifier.padding(horizontal=12.dp)) {
@@ -179,8 +183,8 @@ private val descriptions=mapOf(
                 Line {
                     Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
                     Strong(g.name,Modifier.weight(1f))
-                    Copy("You",color=Muted)
-                    SmallAction(yard.level.title(),"throw-level",throwOptions)
+                    Copy(tx("You"),color=Muted)
+                    SmallAction(tx(yard.level.title()),"throw-level",throwOptions)
                 }
             }
             for((i,rank) in bots.withIndex()) {
@@ -188,9 +192,9 @@ private val descriptions=mapOf(
                 var choosing by remember {mutableStateOf(false)}
                 Line {
                     Art("Art/bots/bot-$rank-256.png",Modifier.size(32.dp))
-                    Strong(rank.title()+" Bot",Modifier.weight(1f))
+                    Strong(tx.bot(rank),Modifier.weight(1f))
                     Box {
-                        Row {SmallAction("Level",id="level"){choosing=true}}
+                        Row {SmallAction(tx("Level"),id="level"){choosing=true}}
                         BotMenu(choosing, {choosing=false}, ours || bots.size>1) { next ->
                             choosing=false
                             if(next==null)put(bots.filterIndexed{j,_->j!=i})
@@ -203,24 +207,25 @@ private val descriptions=mapOf(
                 HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp).press{put(bots+"club")},gap,Alignment.CenterVertically) {
                     Box(Modifier.size(32.dp).border(2.dp,Ink,CircleShape),Alignment.Center){Heading("+",19)}
-                    Text("Add a bot",fontFamily=Body,fontWeight=FontWeight.Bold,textDecoration=TextDecoration.Underline,fontSize=16.sp,color=Ink)
+                    Text(tx("Add a bot"),fontFamily=Body,fontWeight=FontWeight.Bold,textDecoration=TextDecoration.Underline,fontSize=16.sp,color=Ink)
                 }
             }
         }
     }
 }
 @Composable fun ThrowResult(result:Verdict,s:Session,wide:Boolean) {
+    val tx=LocalPhrases.current
     val arrow=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH" to "↑",
         "PULLED LEFT" to "←","PULLED RIGHT" to "→","SHAKY" to "≈","SLOW" to "◷","EARLY" to "◷","LATE" to "◷")
     Column(Modifier.padding(horizontal=5.dp).widthIn(max=if(wide)390.dp else 276.dp).appear()
         .plateShadow(6).outline(Paper,6).woodClick {s.dismissVerdict()}
         .semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}.padding(9.dp),Arrangement.spacedBy(6.dp)) {
         if(result.off.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            for(v in result.off)Strong(listOfNotNull(arrow[v],v).joinToString(" "),Modifier.background(Ink,Corners).padding(6.dp,3.dp),17,Paper)
+            for(v in result.off)Strong(listOfNotNull(arrow[v],tx(v)).joinToString(" "),Modifier.background(Ink,Corners).padding(6.dp,3.dp),17,Paper)
         }
-        if(result.flag.isNotBlank())Title(result.flag,if(wide)23 else 28)
+        if(result.flag.isNotBlank())Title(tx(result.flag),if(wide)23 else 28)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            for(v in result.on)Strong(v,Modifier.outline(Paper,6,2).padding(7.dp,2.dp),14)
+            for(v in result.on)Strong(tx(v),Modifier.outline(Paper,6,2).padding(7.dp,2.dp),14)
         }
     }
 }

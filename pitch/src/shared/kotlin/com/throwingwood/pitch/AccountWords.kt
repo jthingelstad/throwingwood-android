@@ -19,7 +19,7 @@ object AccountWords {
         "accounts-off" to "Accounts are not open yet.",
     )
     /** What [refusal] says to the player, with any names the api suggests; null for any other refusal. */
-    fun of(refusal: Refusal): String? = WORDS[refusal.payload.str("error")]?.let { words ->
-        listOf(words,refusal.payload.optJSONArray("suggestions")?.join(", ")?.replace("\"","").orEmpty()).filter(String::isNotEmpty).joinToString(" ")
+    fun of(refusal: Refusal, label:(String)->String={it}): String? = WORDS[refusal.payload.str("error")]?.let { words ->
+        listOf(label(words),refusal.payload.optJSONArray("suggestions")?.join(", ")?.replace("\"","").orEmpty()).filter(String::isNotEmpty).joinToString(" ")
     }
 }

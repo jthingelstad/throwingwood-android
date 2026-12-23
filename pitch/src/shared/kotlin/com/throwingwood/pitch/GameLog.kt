@@ -28,28 +28,28 @@ object GameLog {
     private fun names(a:JSONArray?)=(0 until (a?.length() ?: 0)).map { personName(a!!.opt(it)) }
 
     /** "Won with Kai · vs Jo, Noor", "Lost vs Sam", "Played vs Sam", "Watched · Ana vs Lukas". */
-    fun rowWords(g:JSONObject):String {
+    fun rowWords(g:JSONObject,label:(String)->String={it}):String {
         if (g.optString("kind")=="watched") {
             val vs=names(g.optJSONArray("vs"))
             // the api's `split` is where side A ends; an answer without it, half
             val split=g.opt("split")
             val half=if (split is Int && split>=0 && split<=vs.size) split else (vs.size+1)/2
-            val sides=if (vs.isEmpty()) "" else vs.take(half).joinToString(", ")+" vs "+vs.drop(half).joinToString(", ")
-            return if (sides.isEmpty()) WATCHED else "$WATCHED · $sides"
+            val sides=if (vs.isEmpty()) "" else vs.take(half).joinToString(", ")+" "+label("vs")+" "+vs.drop(half).joinToString(", ")
+            return if (sides.isEmpty()) label(WATCHED) else label(WATCHED)+" · "+sides
         }
         val won=g.opt("won")
-        val result=when (won) { true -> WON; false -> LOST; else -> PLAYED }
+        val result=label(when (won) { true -> WON; false -> LOST; else -> PLAYED })
         val mates=names(g.optJSONArray("with"))
         val them=names(g.optJSONArray("vs")).joinToString(", ")
-        val head=if (mates.isNotEmpty()) "$result with ${mates.joinToString(", ")}" else result
+        val head=if (mates.isNotEmpty()) "$result ${label("with")} ${mates.joinToString(", ")}" else result
         if (them.isEmpty()) return head
-        return if (mates.isNotEmpty()) "$head · vs $them" else "$head vs $them"
+        return if (mates.isNotEmpty()) "$head · ${label("vs")} $them" else "$head ${label("vs")} $them"
     }
 
     /** The pitch a row is: its name, a Quick Pitch's tag, "Backyard" for a game on a device. */
-    fun pitchTitle(g:JSONObject):String {
+    fun pitchTitle(g:JSONObject,label:(String)->String={it}):String {
         val p=g.optJSONObject("pitch")
         return p?.let { text(it,"name").ifBlank { text(it,"tag") } }?.ifBlank { null }
-            ?: if (p!=null || g.optString("kind")=="pitch") A_PITCH else BACKYARD
+            ?: if (p!=null || g.optString("kind")=="pitch") label(A_PITCH) else label(BACKYARD)
     }
 }

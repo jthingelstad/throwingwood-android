@@ -29,6 +29,7 @@ import com.throwingwood.pitch.*
 import kotlin.random.Random
 
 @Composable fun Online(g:Game) {
+    val tx=LocalPhrases.current
     when(g.page) {
         Page.PITCHES->Directory(g)
         Page.MAKE->Make(g)
@@ -37,15 +38,15 @@ import kotlin.random.Random
         Page.LOOKUP->Lookup(g)
         Page.GAMES->{
             CardBox {
-                Title(GameLog.TITLE)
-                if(g.games.items("games").isEmpty()) Copy(GameLog.EMPTY)
+                Title(tx(GameLog.TITLE))
+                if(g.games.items("games").isEmpty()) Copy(tx(GameLog.EMPTY))
                 g.games.items("games").forEach {game->
                     val tag=game.str("tag",game.str("gtag"))
                     // "Won with Kai · vs Jo, Noor", "Watched · Ana vs Lukas" (no win or loss), then where
-                    Act(GameLog.rowWords(game)+" · "+GameLog.pitchTitle(game),enabled=tag.isNotEmpty()){g.byTag(tag)}
+                    Act(GameLog.rowWords(game){tx(it)}+" · "+GameLog.pitchTitle(game){tx(it)},enabled=tag.isNotEmpty()){g.byTag(tag)}
                 }
                 val next=g.games.str("next")
-                if(next.isNotEmpty()) Act("More games",id="more-games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
+                if(next.isNotEmpty()) Act(tx("More games"),id="more-games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
             }
         }
         else->Unit
@@ -53,28 +54,30 @@ import kotlin.random.Random
 }
 @SuppressLint("MissingPermission")
 @Composable fun Nearby(g:Game,got:(JSONObject)->Unit) {
+    val tx=LocalPhrases.current
     val location=g.context.getSystemService(LocationManager::class.java)
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){allowed->
         if(allowed) {
             val fix=location.getProviders(true).mapNotNull {runCatching {location.getLastKnownLocation(it)}.getOrNull()}.maxByOrNull{it.time}
-            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else g.error="No location yet. Try setting your city on your player card."
-        } else g.error="Allow approximate location or set a city on your player card."
+            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else g.error=tx("No location yet. Try setting your city on your player card.")
+        } else g.error=tx("Allow approximate location or set a city on your player card.")
     }
-    Act("Use approximate location",id="use-approximate-location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
+    Act(tx("Use approximate location"),id="use-approximate-location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
 }
 @Composable fun Directory(g:Game) {
+    val tx=LocalPhrases.current
     var query by remember {mutableStateOf("")}
     var filter by remember {mutableStateOf("all")}
     var coords by remember {mutableStateOf("")}
     val filters=listOf("all","playing","need")+(if(g.signed)listOf("yours","following","played") else emptyList())+listOf("near","new","house")
     fun load(cursor:String=""){g.listPitches(filter,query.trim(),cursor,if(filter=="near")coords else "")}
-    Line { PopTitle("Pitches",43,Modifier.weight(1f));Act("New pitch",id="new-pitch",Modifier){g.push(Page.MAKE)} }
+    Line { PopTitle(tx("Pitches"),43,Modifier.weight(1f));Act(tx("New pitch"),id="new-pitch",Modifier){g.push(Page.MAKE)} }
     CardBox {
-        Field("Name, code or #tag",query){query=it.take(40)}
+        Field(tx("Name, code or #tag"),query){query=it.take(40)}
         Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
             filters.forEach { key->
                 val active=key==filter
-                val name=when(key){"need"->"Need players";"near"->"Near me";"playing"->"Playing now";else->key.title()}
+                val name=when(key){"need"->tx("Need players");"near"->tx("Near me");"playing"->tx("Playing now");else->tx(key.title())}
                 Box(Modifier.heightIn(min=42.dp).outline(if(active)Ink else Paper,24).woodClick {
                     filter=key
                     if(key!="near" || coords.isNotBlank() || g.card.has("city") && !g.card.isNull("city"))load()
@@ -82,17 +85,17 @@ import kotlin.random.Random
             }
         }
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
-        if(query.isNotBlank()) Act("Find",id="find",color=Gold) {
+        if(query.isNotBlank()) Act(tx("Find"),id="find",color=Gold) {
             g.findPitch(query,filter,if(filter=="near")coords else "")
         }
         HorizontalDivider(thickness=3.dp,color=Ink)
-        if(filter=="all" && query.isEmpty()) PitchRow(g.backyard.scene,"Backyard",g.sceneName(g.backyard.scene)+" · you vs "+g.backyard.b.first().title()+" Bot","PLAY"){g.play()}
+        if(filter=="all" && query.isEmpty()) PitchRow(g.backyard.scene,tx("Backyard"),g.sceneName(g.backyard.scene)+tx(" · you vs ")+tx.bot(g.backyard.b.first()),tx("PLAY")){g.play()}
         val rows=g.pitches.items("pitches")
-        if(rows.isEmpty() && !g.busy) Copy("No pitches found.")
+        if(rows.isEmpty() && !g.busy) Copy(tx("No pitches found."))
         rows.forEach {p->
             val scene=p.str("scene","day")
-            val line=listOfNotNull(g.sceneName(scene),"PIN".takeIf{p.optBoolean("pin")},"House".takeIf{p.optBoolean("house")},
-                p.str("level").title().ifEmpty{null},if(p.optInt("players")>0)"${p.optInt("players")} playing" else p.str("state")).joinToString(" · ")
+            val line=listOfNotNull(g.sceneName(scene),"PIN".takeIf{p.optBoolean("pin")},tx("House").takeIf{p.optBoolean("house")},
+                tx(p.str("level").title()).ifEmpty{null},if(p.optInt("players")>0)tx("{0} playing",p.optInt("players")) else tx(p.str("state"))).joinToString(" · ")
             val code=p.str("code")
             if (!Transport.validCode(code)) return@forEach
             val action=directoryAction(p)
@@ -101,12 +104,13 @@ import kotlin.random.Random
                 g.join(code,watch)
             }
             val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
-            PitchRow(scene,p.label(),line,action,open) {
+            val label=if(action==PitchList.OPEN && tx.language!="en") tx("Open pitch card").uppercase() else tx(action)
+            PitchRow(scene,p.label(tx),line,label,open) {
                 if(action==PitchList.OPEN) open() else enter(action=="WATCH")
             }
         }
-        if(g.pitches.str("next")!="") Act("More",id="more"){load(g.pitches.str("next"))}
-        Act("Refresh",id="refresh"){load()}
+        if(g.pitches.str("next")!="") Act(tx("More"),id="more"){load(g.pitches.str("next"))}
+        Act(tx("Refresh"),id="refresh"){load()}
     }
 }
 // The iPhone directory separates the row (pitch card) from its live action.
@@ -121,24 +125,25 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     HorizontalDivider(color=Gold)
 }
 @Composable fun Make(g:Game){
+    val tx=LocalPhrases.current
     var title by g::draftName
     val scene=g.draftScene
     var mode by g::draftMode
     var pin by g::draftPin
     var point by remember {mutableStateOf(g.card.child("city"))}
     Banner(scene,g.sceneName(scene))
-    Act(LobbyWords.CHANGE_SCENE,id="change-scene"){g.chooseScene {g.draftScene=it}}
+    Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene"){g.chooseScene {g.draftScene=it}}
     CardBox {
-        Field("Pitch name (optional)",title){title=it.take(40)}
-        if(g.signed) Choice("Who can join?",mode,listOf("open","invite","nearby","quick")){mode=it}
+        Field(tx("Pitch name (optional)"),title){title=it.take(40)}
+        if(g.signed) Choice(tx("Who can join?"),mode,listOf("open","invite","nearby","quick")){mode=it}
         if(mode=="nearby") {
-            Copy("This pitch appears on the map. Pick a city or use your approximate location.")
-            if(point.has("lat")) Copy(point.str("name","Location selected"))
+            Copy(tx("This pitch appears on the map. Pick a city or use your approximate location."))
+            if(point.has("lat")) Copy(point.str("name",tx("Location selected")))
             Nearby(g){point=it}
         }
-        if(mode=="quick") Copy("${LobbyWords.QUICK} · ${LobbyWords.QUICK_LINE}. Send friends the link to play.")
-        else Field("Four-digit PIN (optional)",pin){pin=it.filter(Char::isDigit).take(4)}
-        Act("Make pitch",id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
+        if(mode=="quick") Copy(tx("{0} · {1}. Send friends the link to play.",tx(LobbyWords.QUICK),tx(LobbyWords.QUICK_LINE)))
+        else Field(tx("Four-digit PIN (optional)"),pin){pin=it.filter(Char::isDigit).take(4)}
+        Act(tx("Make pitch"),id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
             g.runTask {
                 // a build below the floor or offline makes no pitch it could not enter
                 g.onlineRefusal()?.let { g.error=it; return@runTask }
@@ -153,6 +158,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     }
 }
 @Composable fun PitchPage(g:Game,p:JSONObject){
+    val tx=LocalPhrases.current
     val ctx=LocalContext.current
     val code=p.str("code")
     val owner=p.optBoolean("mine")
@@ -166,34 +172,35 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     }
     var remove by remember {mutableStateOf(false)}
     var players by remember {mutableStateOf(obj())}
-    Banner(scene,p.label())
+    Banner(scene,p.label(tx))
     CardBox {
-        Copy("${g.sceneName(scene)} · ${p.str("mode").title()} · ${p.optInt("games").let{if(it==1)"1 game" else "$it games"}}  ${p.str("tag")}")
-        if(code.isBlank()) { Copy("An invitation is needed to join this pitch.");return@CardBox }
-        if(p.optBoolean("pin")) Field("Pitch PIN",pin){pin=it.take(4)}
+        Copy("${g.sceneName(scene)} · ${tx(p.str("mode").title())} · ${tx.games(p.optInt("games"))}  ${p.str("tag")}")
+        if(code.isBlank()) { Copy(tx("An invitation is needed to join this pitch."));return@CardBox }
+        if(p.optBoolean("pin")) Field(tx("Pitch PIN"),pin){pin=it.take(4)}
         if(p.isNull("faded") || p.opt("faded")==false || p.optBoolean("house")) Line {
-            Act("Join",id="join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
-            Act("Watch",id="watch",Modifier.weight(1f)){g.join(code,true,pin)}
+            Act(tx("Join"),id="join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
+            Act(tx("Watch"),id="watch",Modifier.weight(1f)){g.join(code,true,pin)}
         }
-        Act("Invite",id="invite"){ctx.share("https://play.throwingwood.com/p/$code")}
-        if(g.signed) Act(if(follow)"Unfollow" else "Follow"){g.runTask{
+        Act(tx("Invite"),id="invite"){ctx.share("https://play.throwingwood.com/p/$code")}
+        if(g.signed) Act(if(follow)tx("Unfollow") else tx("Follow")){g.runTask{
             g.api.send("account/watch/$code",if(follow)"DELETE" else "PUT");follow=!follow
         }}
-        Act("Who played here",id="who-played-here"){g.runTask {players=g.api.send("pitch/$code/players?sort=games")}}
-        if(players.has("total")) Copy("${players.optInt("total")} players")
-        players.items("players").forEach {u->Act(u.label()+" · "+u.optInt("games"),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
-        if(p.optInt("games")>0) Act("Watch last game",id="watch-last-game"){g.fetchReplay(code)}
+        Act(tx("Who played here"),id="who-played-here"){g.runTask {players=g.api.send("pitch/$code/players?sort=games")}}
+        if(players.has("total")) Copy(tx(if(players.optInt("total")==1)"1 player" else "{0} players",players.optInt("total")))
+        players.items("players").forEach {u->Act(u.label(tx)+" · "+u.optInt("games"),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
+        if(p.optInt("games")>0) Act(tx("Watch last game"),id="watch-last-game"){g.fetchReplay(code)}
         if(owner) {
-            if(!p.isNull("faded"))Act("Open again",id="open-again"){g.runTask{g.detail=g.api.send("pitch/$code/open-again","POST").child("pitch")}}
-            Act(LobbyWords.CHANGE_SCENE,id="change-scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
-            Act("Pull up stakes",id="pull-up-stakes",color=Red){remove=true}
+            if(!p.isNull("faded"))Act(tx("Open again"),id="open-again"){g.runTask{g.detail=g.api.send("pitch/$code/open-again","POST").child("pitch")}}
+            Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene"){g.chooseScene {id->g.runTask{g.detail=g.api.send("pitch/$code/scene","PUT",obj("scene" to id)).child("pitch")}}}
+            Act(tx("Pull up stakes"),id="pull-up-stakes",color=Red){remove=true}
         }
     }
-    if(remove)Confirm("Pull up stakes?","This removes the pitch from the directory.","Remove",{remove=false}){
+    if(remove)Confirm(tx("Pull up stakes?"),tx("This removes the pitch from the directory."),tx("Remove"),{remove=false}){
         g.runTask {g.api.send("pitch/$code","DELETE");g.tab(Page.PITCHES)}
     }
 }
 @Composable fun Lobby(g:Game) {
+    val tx=LocalPhrases.current
     val r=g.pitch ?: return
     g.revision
     val ctx=LocalContext.current
@@ -205,8 +212,8 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     val opts=doc.child("settings")
     val people=r.members.objects()
     val scene=opts.str("scene",info.str("scene","day"))
-    PopTitle(info.label(),39,Modifier.fillMaxWidth().padding(horizontal=4.dp))
-    val facts=listOfNotNull(g.sceneName(scene),info.str("mode").title().ifBlank {null},
+    PopTitle(info.label(tx),39,Modifier.fillMaxWidth().padding(horizontal=4.dp))
+    val facts=listOfNotNull(g.sceneName(scene),tx(info.str("mode").title()).ifBlank {null},
         "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})
     Strong(facts.joinToString(" · "),Modifier.outline(Paper,20).padding(13.dp,7.dp))
     // the pitch's record, for FOLLOW, when the lobby was reached without its card
@@ -219,50 +226,50 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     if(r.elsewhere) {
         // one device in use (API.md "The device in use"): this one may take it back
         CardBox {
-            Title(ACTIVE_TITLE)
-            Copy(if(r.status==ACTIVE_FAILED) ACTIVE_FAILED else ACTIVE_LINE)
-            Act(ACTIVE_USE_HERE,id="use-here",color=Gold,enabled=!g.busy) { g.runTask { r.useHere() } }
-            Act(ACTIVE_HOME,id="home") { g.home() }
+            Title(tx(ACTIVE_TITLE))
+            Copy(tx(if(r.status==ACTIVE_FAILED) ACTIVE_FAILED else ACTIVE_LINE))
+            Act(tx(ACTIVE_USE_HERE),id="use-here",color=Gold,enabled=!g.busy) { g.runTask { r.useHere() } }
+            Act(tx(ACTIVE_HOME),id="home") { g.home() }
         }
         return
     }
     if(PitchSocial.followShown(g.signed,info,r.code)) FollowButton(g,r.code)
-    if(r.status.isNotBlank()) Copy(r.status)
-    if(!r.connected) { Act("Reconnect",id="reconnect"){r.connect()};return }
+    if(r.status.isNotBlank()) Copy(tx(r.status))
+    if(!r.connected) { Act(tx("Reconnect"),id="reconnect"){r.connect()};return }
 
     val play=r.canWrite
     CardBox {
         Line {
-            Copy("${g.sceneName(scene)} · ${people.size} here",Modifier.weight(1f))
-            Act("Invite",id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
+            Copy(tx("{0} · {1} here",g.sceneName(scene),people.size),Modifier.weight(1f))
+            Act(tx("Invite"),id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
         }
-        if(!r.observer) LobbyWords.tapSeat(r.you,teams.strings("A")+teams.strings("B"))?.let { Copy(it) }
+        if(!r.observer) LobbyWords.tapSeat(r.you,teams.strings("A")+teams.strings("B"))?.let { Copy(tx(it)) }
         for(side in listOf("A","B")){
             HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
             val mine=if(r.you in teams.strings("B"))"B" else "A"
-            Heading(if(side==mine)LobbyWords.US else LobbyWords.THEM,24)
+            Heading(tx(if(side==mine)LobbyWords.US else LobbyWords.THEM),24)
             teams.strings(side).forEach {id->
                 val bot=seats.child(id)
                 val who=people.find{it.str("id")==id}?.child("me")
                 val level=bot.str("level","club")
-                val name=who?.str("name") ?: bot.str("name",level.title()+" Bot")
+                val name=who?.str("name") ?: tx.botName(bot.str("name"),level)
                 Line {
                     val face=who?.child("card")?.str("king","day-king")?:"day-king"
                     Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)) {
-                        Strong(name+if(id==r.you)" · you" else if(id==r.host)" · host" else "")
+                        Strong(name+if(id==r.you)" · "+tx("you") else if(id==r.host)" · "+tx("host") else "")
                         // each person's throw on a line of its own, live with each `member`
-                        if(who!=null) Copy(PitchSocial.throwLine(who.str("throw")),color=Muted,size=13)
+                        if(who!=null) Copy(tx(PitchSocial.throwLine(who.str("throw"))),color=Muted,size=13)
                     }
                     if(bot.length()>0 && r.mine) {
-                        if(houseLevel.isEmpty()) Act(level,"computer-level",Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
+                        if(houseLevel.isEmpty()) Act(tx(level),"computer-level",Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
                         Act("−","remove-computer",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
                     }
                 }
             }
             if(!r.observer) Line {
-                if(r.you !in teams.strings(side))Act(LobbyWords.SIT,id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
-                if(r.mine && g.enabled("bots"))Act("+ Bot",id="bot",Modifier.weight(1f),Paper,play){
+                if(r.you !in teams.strings(side))Act(tx(LobbyWords.SIT),id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
+                if(r.mine && g.enabled("bots"))Act(tx("+ Bot"),id="bot",Modifier.weight(1f),Paper,play){
                     r.edit("addComputer",obj("side" to side,"level" to houseLevel.ifEmpty{"club"},"seed" to Random.nextInt(Int.MAX_VALUE)))
                 }
             }
@@ -273,7 +280,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     NewerOff(r)
     NewerSettings(r)
     if(r.mine) {
-        Act("Play",id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
+        Act(tx("Play"),id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
         CardBox {
             val choices=mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
@@ -284,17 +291,18 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
                 val values=choices.getValue(key)
                 // no Games row: every start is one game, as on the web and the iPhone
                 // (their HIDDEN_ROWS, since 2.1.2)
-                Label(LobbyWords.ROWS[key] ?: key)
+                Label(tx(LobbyWords.ROWS[key] ?: key))
                 Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
                     r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
                 }
-                LobbyWords.NOTES[key]?.get(options.str(key))?.let { Copy(it,color=Muted,size=13) }
+                LobbyWords.NOTES[key]?.get(options.str(key))?.let { Copy(tx(it),color=Muted,size=13) }
             }
         }
-    } else Strong(LobbyWords.HOST_STARTS,Modifier.outline(Paper,20).padding(12.dp))
-    Act("Leave pitch",id="leave-pitch"){g.home()}
+    } else Strong(tx(LobbyWords.HOST_STARTS),Modifier.outline(Paper,20).padding(12.dp))
+    Act(tx("Leave pitch"),id="leave-pitch"){g.home()}
 }
 @Composable fun Lookup(g:Game) {
+    val tx=LocalPhrases.current
     val result=g.lookup
     val kind=result.str("kind")
     val p=result.child(kind)
@@ -304,19 +312,19 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
         Title(p.str("name",result.str("tag")))
         if(kind=="player") {
             Art("Art/avatars/"+p.str("king","day-king")+"-256.png",Modifier.size(96.dp))
-            PitchSocial.place(p.child("city").str("name"),p.str("country")).ifEmpty { null }?.let { Copy(it) }
-            if(p.has("withYou"))Copy("${p.optInt("withYou")} games with you")
-            p.items("pitchList").forEach {q->Act(q.label()){g.pitchCard(q.str("code"))}}
+            PitchSocial.place(p.child("city").str("name"),p.str("country")).ifEmpty { null }?.let { Copy(tx(it)) }
+            if(p.has("withYou"))Copy(tx(if(p.optInt("withYou")==1)"1 game with you" else "{0} games with you",p.optInt("withYou")))
+            p.items("pitchList").forEach {q->Act(q.label(tx)){g.pitchCard(q.str("code"))}}
             FlowRow {com.throwingwood.pitch.ApiReaders.earnedBadges(p).forEach {(id,rank)->
                 val single=g.definitions.items("badges").find {it.str("id")==id}?.child("levels")?.has("one") ?: carriesBadge(id,"one")
                 BadgeImage(g,id,com.throwingwood.pitch.Catalogs.level(rank,single))
             }}
         } else {
-            Copy(p.child("pitch").label())
-            p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
-            if(result.isNull("replay")) Copy("Replay unavailable") else Act("Watch replay",id="watch-replay",color=Gold){g.runTask{g.watch(result.child("replay"))}}
+            Copy(p.child("pitch").label(tx))
+            p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(tx),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
+            if(result.isNull("replay")) Copy(tx("Replay unavailable")) else Act(tx("Watch replay"),id="watch-replay",color=Gold){g.runTask{g.watch(result.child("replay"))}}
         }
-        Act("Share",id="share"){ctx.share(g.tagLink(result.str("tag")))}
+        Act(tx("Share"),id="share"){ctx.share(g.tagLink(result.str("tag")))}
     }
 }
 fun Game.watch(r:JSONObject) {
@@ -334,19 +342,20 @@ fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
  * opening that member's player card (a guest, who has none, says who it is).
  */
 @Composable fun WatchersRow(g:Game,r:Pitch,mod:Modifier) {
+    val tx=LocalPhrases.current
     val list=PitchSocial.watchers(r.members,r.you)
     if(list.isEmpty()) return
     fun open(w:JSONObject) {
         val tag=w.child("card").str("tag")
-        if(tag.isNotBlank()) g.byTag(tag) else g.toast="${w.str("name")}, watching"
+        if(tag.isNotBlank()) g.byTag(tag) else g.toast=tx("{0}, watching",w.str("name"))
     }
     Row(mod.boxed(Paper).padding(8.dp,4.dp),Arrangement.spacedBy(4.dp),Alignment.CenterVertically) {
-        Copy(PitchSocial.WATCHING,size=13)
+        Copy(tx(PitchSocial.WATCHING),size=13)
         for(w in list.take(PitchSocial.FACES)) {
             val king=w.child("card").str("king")
             val face=if(king.isEmpty()) "day-king" else if('-' in king) king else "$king-king"
             Art("Art/avatars/$face-256.png",Modifier.size(30.dp).alpha(if(king.isEmpty()) .5f else 1f)
-                .border(2.dp,if(w.optBoolean("you")) Gold else Ink,CircleShape).woodClick { open(w) },"${w.str("name")}, watching")
+                .border(2.dp,if(w.optBoolean("you")) Gold else Ink,CircleShape).woodClick { open(w) },tx("{0}, watching",w.str("name")))
         }
         val rest=list.drop(PitchSocial.FACES)
         if(rest.isNotEmpty()) Box(Modifier.size(30.dp).border(2.dp,Ink,CircleShape).woodClick { open(rest.first()) },Alignment.Center) {

@@ -1,0 +1,77 @@
+package com.throwingwood.app
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import java.text.NumberFormat
+import java.util.Locale
+
+internal val LocalPhrases=staticCompositionLocalOf { Phrases("en") }
+
+internal data class Translation(val sv:String,val de:String)
+
+/** Only look up authored labels. User input, player names and codes are arguments,
+ * never lookup keys. A single replacement pass also keeps braces in names literal. */
+class Phrases(val language:String) {
+    companion object {
+        private val slot=Regex("""\{([0-9]+)\}""")
+        private val phrases by lazy { webPhrases()+nativePhrases() }
+        private val folded by lazy { phrases.keys.associateBy { it.trim().lowercase() } }
+        fun has(key:String)=key.trim().lowercase() in folded
+    }
+    val locale:Locale=Locale.forLanguageTag(language)
+
+    operator fun invoke(source:String,vararg args:Any?):String {
+        val text=if(language=="en")source else translated(source)
+        if(args.isEmpty())return text
+        return slot.replace(text) { match ->
+            args.getOrNull(match.groupValues[1].toInt())?.toString() ?: match.value
+        }
+    }
+
+    private fun translated(source:String):String {
+        val key=source.trim()
+        if(key.isEmpty())return source
+        val exact=phrases[source]
+        val row=exact ?: phrases[key] ?: folded[key.lowercase()]?.let(phrases::get) ?: return source
+        val value=when(language) {
+            "sv" -> row.sv
+            "de" -> row.de
+            else -> return source
+        }
+        val shown=if(key==key.uppercase() && key.any { it.isLetter() })value.uppercase(locale) else value
+        return if(exact!=null)shown else source.replaceFirst(key,shown.trim())
+    }
+
+    fun wind(source:String):String {
+        val speed=source.removePrefix("WIND ").removeSuffix(" M/S")
+        return if(source=="WIND $speed M/S" && speed.toIntOrNull()!=null)invoke("WIND {0} M/S",speed) else source
+    }
+
+    fun timing(source:String):String {
+        val ms=source.substringBefore(" MS ")
+        if(ms.toIntOrNull()==null)return invoke(source)
+        return when(source.removePrefix(ms)) {
+            " MS EARLY" -> invoke("{0} MS EARLY",ms)
+            " MS LATE" -> invoke("{0} MS LATE",ms)
+            else -> source
+        }
+    }
+
+    fun count(n:Int)=NumberFormat.getIntegerInstance(locale).format(n)
+    fun balance(n:Int)=if(n==1)invoke("1 chip") else invoke("{0} chips",count(n))
+    fun chips(n:Int)="+"+balance(n)
+    fun games(n:Int)=if(n==1)invoke("1 game") else invoke("{0} games",count(n))
+    fun bot(level:String)=invoke(level.title()+" Bot")
+    fun botName(name:String,level:String):String {
+        val builtIn=Regex("^(Beginner|Club|Pro) Bot( [1-9][0-9]?)?$").matchEntire(name)
+        return if(builtIn==null) bot(level) else bot(builtIn.groupValues[1])+builtIn.groupValues[2]
+    }
+
+    fun decimal(n:Double,digits:Int)=NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits=digits
+        maximumFractionDigits=digits
+        isGroupingUsed=false
+    }.format(n)
+}
+
+private val supportedPhrases=LanguagePreference.choices.associateWith(::Phrases)
+internal val GameCore.phrases get()=supportedPhrases.getValue(language.effective)

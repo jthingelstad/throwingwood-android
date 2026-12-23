@@ -25,14 +25,34 @@ def generate(messages):
     return "\n".join(lines + [")", ""])
 
 
+def generate_phrases(rows):
+    # Small functions keep the shared dictionary below the JVM method limit.
+    lines = ["// Generated from contract/words.json by scripts/messages.py.",
+             "package com.throwingwood.app", "", "internal fun webPhrases()=buildMap<String,Translation> {"]
+    keys = sorted(rows)
+    chunks = []
+    for i in range(0, len(keys), 80):
+        fn = f"webPart{i // 80}"
+        lines.append(f"    {fn}()")
+        chunks += ["", f"private fun MutableMap<String,Translation>.{fn}() {{"]
+        for key in keys[i:i+80]:
+            sv, de = (rows[key][tag] for tag in ("sv", "de"))
+            chunks.append(f"    this[{quote(key)}]=Translation({quote(sv)},{quote(de)})")
+        chunks.append("}")
+    return "\n".join(lines + ["}"] + chunks + [""])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("words", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    content = generate(json.loads(args.words.read_text(encoding="utf-8"))["messages"])
-    if args.check:
-        if content != OUT.read_text(encoding="utf-8"):
-            raise SystemExit("String catalog differs from the supplied contract.")
-    else:
-        OUT.write_text(content, encoding="utf-8")
+    words = json.loads(args.words.read_text(encoding="utf-8"))
+    files = {OUT: generate(words["messages"]),
+             OUT.with_name("WebPhrases.kt"): generate_phrases(words["phrases"])}
+    for path, content in files.items():
+        if args.check:
+            if content != path.read_text(encoding="utf-8"):
+                raise SystemExit(f"{path.name} differs from the supplied contract.")
+        else:
+            path.write_text(content, encoding="utf-8")

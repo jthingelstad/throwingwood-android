@@ -10,6 +10,7 @@ import org.json.JSONObject
 
 /** Local account page. Both the ticket provider and rollout switch are required for QR. */
 @Composable internal fun DesktopAccount(g:Game, login:SteamAccount) {
+    val tx=LocalPhrases.current
     val scope=rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -42,16 +43,16 @@ import org.json.JSONObject
                 pair=null
                 if(choice!=null) { choice=null; sent=false }
                 message=when((e as? Refusal)?.message) {
-                    "steam-unlinked" -> "Sign in by email, then choose Link Steam."
-                    "steam-linked" -> "One of these accounts is already linked. Try signing in with Steam."
-                    "email-required" -> "Sign out and verify your email again to link Steam."
-                    "account-changed" -> "The player changed. Check the Steam user and sign in again."
-                    "pair-expired" -> "This request is no longer available. Start again on Steam."
-                    "expired" -> "Request a new email code."
-                    "slow-down" -> "Please wait before trying again."
-                    "bad-email","bad-code","bad-name","bad-king","bad-city","accounts-off" -> AccountWords.of(e as Refusal)!!
-                    else -> if(finishing) "Couldn’t confirm the result. Sign in with Steam to check."
-                        else "Could not finish. Check your connection and try again."
+                    "steam-unlinked" -> tx("Sign in by email, then choose Link Steam.")
+                    "steam-linked" -> tx("One of these accounts is already linked. Try signing in with Steam.")
+                    "email-required" -> tx("Sign out and verify your email again to link Steam.")
+                    "account-changed" -> tx("The player changed. Check the Steam user and sign in again.")
+                    "pair-expired" -> tx("This request is no longer available. Start again on Steam.")
+                    "expired" -> tx("Request a new email code.")
+                    "slow-down" -> tx("Please wait before trying again.")
+                    "bad-email","bad-code","bad-name","bad-king","bad-city","accounts-off" -> AccountWords.of(e as Refusal){tx(it)}!!
+                    else -> if(finishing) tx("Couldn’t confirm the result. Sign in with Steam to check.")
+                        else tx("Could not finish. Check your connection and try again.")
                 }
             } finally { g.refreshPlayer(); g.authenticating=false }
         }
@@ -64,54 +65,54 @@ import org.json.JSONObject
     if(pending!=null && steam!=null) {
         SteamPhone(pending,steam.name,busy,
             close={ pair=null; message=it },
-            cancel={ request { pending.cancel(); pair=null; message="Request cancelled." } },
+            cancel={ request { pending.cancel(); pair=null; message=tx("Request cancelled.") } },
             finish={ tag -> request {
                 check(g.enabled("steamPair"))
                 unlinked=false
                 accepted(pending.finish(tag))
-                message="Steam linked. Either sign-in now opens this player."
+                message=tx("Steam linked. Either sign-in now opens this player.")
             } })
         return
     }
     if(player!=null) {
-        Heading("Account")
-        Copy(listOf(player.child("card").str("name","Signed in"),player.str("tag")).joinToString(" "))
+        Heading(tx("Account"))
+        Copy(listOf(player.child("card").str("name",tx("Signed in")),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
-        if(g.enabled("emotes")) Act("Locker · "+com.throwingwood.pitch.Gifts.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
-        if(g.enabled("badges")) Act("Badges",enabled=!busy){g.push(Page.BADGES)}
+        if(g.enabled("emotes")) Act(tx("Locker · ")+com.throwingwood.pitch.Gifts.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
+        if(g.enabled("badges")) Act(tx("Badges"),enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
         if(steam!=null && linkCandidate==id && "steam" !in player.strings("linked")) {
-            Copy("Link Steam user ${steam.name.take(40)} to this player to use either sign-in.")
-            Act("Link Steam",color=Gold,enabled=!busy) {
+            Copy(tx("Link Steam user {0} to this player to use either sign-in.",steam.name.take(40)))
+            Act(tx("Link Steam"),color=Gold,enabled=!busy) {
                 request {
                     login.link(id)
                     linkCandidate=null
-                    message="Steam linked. Either sign-in now opens this player."
+                    message=tx("Steam linked. Either sign-in now opens this player.")
                 }
             }
         }
-        Act("Sign out",enabled=!busy) {
+        Act(tx("Sign out"),enabled=!busy) {
             request { login.signOut(); linkCandidate=null; g.setAccount(null) }
         }
     } else if(login.hasSession) {
-        Heading("Account")
-        if(busy) Copy("Checking your player…")
+        Heading(tx("Account"))
+        if(busy) Copy(tx("Checking your player…"))
         else {
-            Act("Try again",color=Gold) { g.restoreLogin() }
-            Act("Sign out") { request { login.signOut() } }
+            Act(tx("Try again"),color=Gold) { g.restoreLogin() }
+            Act(tx("Sign out")) { request { login.signOut() } }
         }
     } else if(create!=null) {
-        Heading("Create a player?")
-        Copy("No player uses this email. Already play? Go back and use your other sign-in to keep your games.")
+        Heading(tx("Create a player?"))
+        Copy(tx("No player uses this email. Already play? Go back and use your other sign-in to keep your games."))
         Copy(create.address)
-        Act("Use another email",enabled=!busy) { choice=null; sent=false; address=""; message="" }
-        Act("Create player",enabled=!busy) { request { accepted(login.create(create),true) } }
+        Act(tx("Use another email"),enabled=!busy) { choice=null; sent=false; address=""; message="" }
+        Act(tx("Create player"),enabled=!busy) { request { accepted(login.create(create),true) } }
     } else {
-        Heading("Sign in")
+        Heading(tx("Sign in"))
         if(!sent) {
             if(steam!=null) {
-                Copy("Steam user · "+steam.name.take(40))
-                Act(if(unlinked && canPair)"Link with phone" else "Sign in with Steam",color=Gold,enabled=!busy) {
+                Copy(tx("Steam user · ")+steam.name.take(40))
+                Act(if(unlinked && canPair)tx("Link with phone") else tx("Sign in with Steam"),color=Gold,enabled=!busy) {
                     request {
                         if(unlinked && canPair)pair=login.startPair()
                         else try { accepted(login.signIn()) }
@@ -123,22 +124,22 @@ import org.json.JSONObject
                     }
                 }
             }
-            Copy("Use your Throwing Wood email to keep your existing player.")
+            Copy(tx("Use your Throwing Wood email to keep your existing player."))
             val canSend=!busy && '@' in address
             fun send() { if(canSend) request { login.start(address); sent=true } }
-            Field("Email",address,modifier=Modifier.submits(g,::send)) { if(!busy)address=it.take(254) }
-            Act("Send code",color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
+            Field(tx("Email"),address,modifier=Modifier.submits(g,::send)) { if(!busy)address=it.take(254) }
+            Act(tx("Send code"),color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {
-            Copy("Enter the six-digit code sent to $address.")
+            Copy(tx("Enter the six-digit code sent to {0}.",address))
             val canVerify=!busy && code.length==6
             fun verify() { if(canVerify) request { accepted(login.verify(address,code),true) } }
-            Field("Code",code,modifier=Modifier.submits(g,::verify)) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
-            Act("Verify",color=Gold,enabled=canVerify) { verify() }
-            Act("Change email",enabled=!busy) { sent=false; code=""; message="" }
+            Field(tx("Code"),code,modifier=Modifier.submits(g,::verify)) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
+            Act(tx("Verify"),color=Gold,enabled=canVerify) { verify() }
+            Act(tx("Change email"),enabled=!busy) { sent=false; code=""; message="" }
         }
     }
     if(message.isNotEmpty()) Copy(message)
-    Act("Back",enabled=!busy) { g.back() }
+    Act(tx("Back"),enabled=!busy) { g.back() }
 }
 
 /**

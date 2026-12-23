@@ -26,13 +26,15 @@ import kotlin.math.pow
 import com.throwingwood.pitch.Crumbs
 
 @Composable fun Version(g:Game) {
+    val tx=LocalPhrases.current
     Column {
         Copy("Throwing Wood "+AndroidBuild.VERSION_NAME,color=Muted,size=14)
-        Copy("build "+AndroidBuild.VERSION_CODE,color=Muted,size=14)
-        Copy("Engine "+g.engine.version,color=Muted,size=14)
+        Copy(tx("build")+" "+AndroidBuild.VERSION_CODE,color=Muted,size=14)
+        Copy(tx("Engine ")+g.engine.version,color=Muted,size=14)
     }
 }
 @Composable internal fun Opening(dismiss:()->Unit) {
+    val tx=LocalPhrases.current
     var time by remember {mutableDoubleStateOf(0.0)}
     LaunchedEffect(Unit) {
         val start=withFrameNanos {it}
@@ -40,7 +42,7 @@ import com.throwingwood.pitch.Crumbs
         dismiss()
     }
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {alpha=((2.95-time)/.30).coerceIn(0.0,1.0).toFloat()}
-        .clickable(onClickLabel="Skip opening",onClick=dismiss).background(Sky),contentAlignment=Alignment.Center) {
+        .clickable(onClickLabel=tx("Skip opening"),onClick=dismiss).background(Sky),contentAlignment=Alignment.Center) {
         Park(Modifier.matchParentSize()){time}
         val wide=maxWidth>maxHeight*.9f
         val width=minOf(maxWidth*.94f,maxHeight*if(wide).86f else .83f)
@@ -56,6 +58,6 @@ import com.throwingwood.pitch.Crumbs
             }
             scaleX=s.toFloat();scaleY=s.toFloat()
         },onRelease={ (it.drawable as? APNGDrawable)?.stop();it.setImageDrawable(null) })
-        Strong("Setting out the pitch...",Modifier.offset(y=maxHeight*.04f),size=(maxHeight.value*.02).toInt().coerceIn(14,24))
+        Strong(tx("Setting out the pitch..."),Modifier.offset(y=maxHeight*.04f),size=(maxHeight.value*.02).toInt().coerceIn(14,24))
     }
 }
