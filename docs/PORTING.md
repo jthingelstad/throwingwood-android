@@ -259,18 +259,26 @@ node tools/preview.mjs
 
 Connect an Android emulator to those services. Its API port forwards to
 the local pitch server, which includes a memory account store and fake mail.
-The preview must be on port 4322.
+The preview must be on port 4322. Run the normal instrumented suite
+**before** forwarding ports. OfflineLaunchTest simulates losing and
+regaining the signal by binding port 8798 itself.
+
+With one disposable emulator running, run just the two server tests.
+The first checks a bot pitch against a spectator. The second plays the
+sealed opening, reconnects a player and checks both engines agree.
 
 ```sh
-adb reverse tcp:8797 tcp:8797
-adb reverse tcp:8798 tcp:8797
-adb reverse tcp:4322 tcp:4322
-./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.loopback=yes
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -e install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -e install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -e reverse tcp:8797 tcp:8797
+adb -e reverse tcp:8798 tcp:8797
+adb -e reverse tcp:4322 tcp:4322
+adb -e shell am instrument -w -e loopback yes \
+  -e class 'com.throwingwood.app.GameTest#loopback,com.throwingwood.app.OnlineTest#twoPlayersThrowForFirstAndReconnect' \
+  com.throwingwood.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+for port in 8797 8798 4322; do adb -e reverse --remove "tcp:$port"; done
 ```
-
-The optional integration test starts a private Quick Pitch on the local
-server, adds a bot and checks that a separate watching engine agrees on the
-first throw. The normal app suite can run without either server.
 
 To see the gift card (the web's backend/api/API.md "Gifts"), start the
 pitch server with `KUBB_DEV_GIFTS` naming a file of test gifts, as that
