@@ -272,6 +272,7 @@ class Game(val context: Application,scope:CoroutineScope):
             else -> {
                 page=pages.removeLastOrNull() ?: Page.PLAY
                 if(page==Page.BOARD && session.mode==Session.Mode.ONLINE && session.kind=="over" && !session.busy) { page=Page.END; pitch?.let(::pitchPayment) }
+                if(page==Page.PLAY)cameBack()
             }
         }
     }
