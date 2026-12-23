@@ -2,6 +2,12 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
+    this["Mode badges"]=Translation("Märken för spellägen","Abzeichen für Spielmodi")
+    this["Loading badges…"]=Translation("Läser in märken…","Abzeichen werden geladen…")
+    this["Counting your badges…"]=Translation("Räknar dina märken…","Abzeichen werden gezählt…")
+    this["Best: {0}"]=Translation("Bästa resultat: {0}","Bestleistung: {0}")
+    this["{0} batons or fewer"]=Translation("Högst {0} kastpinnar","Höchstens {0} Wurfhölzer")
+    this["Your time is private. It won’t count toward records."]=Translation("Din tid är privat och räknas inte som rekord.","Deine Zeit ist privat und zählt nicht für Rekorde.")
     this["Your Baseball game is saved on this device."]=Translation("Ditt basebollspel är sparat på den här enheten.","Dein Baseballspiel ist auf diesem Gerät gespeichert.")
     this["The closest throw to the king gets to choose who bats first."]=Translation("Den som kastar närmast kungen väljer vem som slår först.","Wer am nächsten an den König wirft, entscheidet, wer zuerst schlägt.")
     this["{0} has not thrown for a week"]=Translation("{0} har inte kastat på en vecka","{0} hat seit einer Woche nicht geworfen")

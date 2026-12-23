@@ -161,6 +161,7 @@ suspend fun Game.buy(id:String) {
     }
 }
 @Composable fun Badges(g:Game){
+    if(ModeBook(g))return
     val tx=LocalPhrases.current
     val all=g.definitions.items("badges")
     val earned=g.badges.items("badges").associateBy {it.str("id")}

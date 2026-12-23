@@ -31,7 +31,8 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         return Checkpoints(root,if(owner.isEmpty())base else base+"-"+owner.encodeToByteArray().sha())
     }
     private val taught=Checkpoints(root,"hand-taught")
-    private var revision by mutableIntStateOf(0)
+    var revision by mutableIntStateOf(0)
+        private set
     val hasBaseball get()=saved(KubbMode.BASEBALL)
     fun saved(mode:KubbMode):Boolean { revision; return file(mode).exists }
     var innings by mutableIntStateOf(6)
@@ -45,6 +46,20 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     fun recent(mode:KubbMode,owner:String):List<JSONObject> {
         val h=history(mode,owner)
         return if(h.exists)runCatching {h.read().items("games")}.getOrDefault(emptyList()) else emptyList()
+    }
+
+    // Link a finished local replay to its personal server row in the local
+    // envelope, outside the engine snapshot and recorded action list.
+    fun submitted(mode:KubbMode,owner:String,uuid:String,id:String?) {
+        if(owner.isBlank() || uuid.isBlank() || mode==KubbMode.KUBB)return
+        val games=recent(mode,owner)
+        val game=games.find {it.str("uuid")==uuid && it.str("owner")==owner} ?: return
+        if(id==null)game.put("refused",true) else {
+            require(ModeLedger.gameId.matches(id))
+            game.put("modeGameId",id)
+        }
+        history(mode,owner).save(obj("games" to JSONArray(games)))
+        revision++
     }
 
     fun abandon() { lesson=null }

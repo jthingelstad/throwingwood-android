@@ -390,6 +390,19 @@ of it is a name, an id or anything typed.
 
 ## Served emotes and badges
 
+The 4.0 Badges screen has a Mode badges switch. Each mode’s setup also opens
+its own groups and the shared group. The signed-in player’s
+`GET account/badges?variant=any` supplies the groups, descriptions, thresholds,
+earned levels and art paths. Pages discard these on an account or access
+change. Only public art stays cached. The 26 sample definitions under desktop
+test resources exercise the current translations and tier art paths.
+
+On a mode’s end card, `ModeLedger` polls `account/games?variant=` by the solo
+upload’s id or by pitch code and match number. A verified payment can precede
+the badge count. Open Your games later to see delayed results. Guest games
+stay on the device even after sign-in. Only the server can grant chips,
+badges or records. The device clock in a solo race is private.
+
 Android and desktop share the Locker, Shop, picker and badge progress. Their
 catalog reader uses the existing site endpoint and caches public assets without
 account cookies. Reopening the Locker after five minutes rechecks the three
