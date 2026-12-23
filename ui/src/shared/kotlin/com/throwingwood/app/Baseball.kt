@@ -128,7 +128,8 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
     val result=s.lessonResult
     LaunchedEffect(s.matchKey(),result,s.busy,g.page) {
         if(result!=null && !s.busy && g.page==Page.BOARD) {
-            g.runTask {
+            // A deferred invitation owns its busy flag until the POST ends.
+            g.runTask(show=!stage.hosting) {
                 if(lesson==LocalGames.Lesson.GUIDED) stage.field(g,LocalGames.Lesson.LIVE)
                 else if(result) stage.finishLesson(g)
             }
