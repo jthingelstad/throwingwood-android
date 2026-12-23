@@ -1963,7 +1963,7 @@ private fun MutableMap<String,Translation>.webPart23() {
     this["your player"]=Translation("din spelare","dein Spieler")
     this["{0} games with you"]=Translation("{0} spel med dig","{0} Spiele mit dir")
     this["{0} more chip games today"]=Translation("{0} spel med marker kvar i dag","Heute noch {0} Spiele mit Chips")
-    this["{0} {1} off for this game: not every player has the newest Throwing Wood."]=Translation("{0} {1} avstängt i det här spelet. Alla har inte senaste versionen av Throwing Wood.","{0} {1} ist in diesem Spiel aus. Nicht alle haben die neueste Version von Throwing Wood.")
+    this["{0} {1} off for this game: not every player has the newest Throwing Wood."]=Translation("{0} {1} inte med i det här spelet. Alla har inte senaste versionen av Throwing Wood.","{0} {1} in diesem Spiel deaktiviert. Nicht alle haben die neueste Version von Throwing Wood.")
     this["· CONNECTING"]=Translation("· ANSLUTER","· VERBINDE")
     this["· RECONNECTING"]=Translation("· ÅTERANSLUTER","· VERBINDE ERNEUT")
 }
