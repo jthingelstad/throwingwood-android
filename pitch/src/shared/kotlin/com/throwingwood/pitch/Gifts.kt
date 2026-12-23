@@ -41,16 +41,19 @@ object Gifts {
     private fun text(g:JSONObject,k:String)=(g.opt(k) as? String) ?: ""
     private fun whole(g:JSONObject)=g.opt("chips").let { if(it is Int && it>0) it else if(it is Long && it in 1..Int.MAX_VALUE) it.toInt() else 0 }
 
-    /** A gift names an emote, so the card waits until the emote catalog has loaded. */
+    /** A gift names an emote, so it waits until the emote catalog has loaded. */
     fun needsCatalog(gifts:List<JSONObject>)=gifts.any { text(it,"emote").isNotEmpty() }
 
     /** What the card shows: one gift with an emote the catalog knows is the emote card, one
-     *  gift otherwise the chips card, more the list; null when there is nothing to show. The
+     *  gift otherwise the chips card, more the list; null when there is nothing to show. A gift
+     *  whose emote cannot be shown is held back, so it is not in `ids` and never marked seen
+     *  before the player saw it: with no [catalog] yet, or one that does not know the emote and
+     *  no chips to show in its place. The
      *  go button opens the Shop, or the Locker on the emote's own page (not ADD TO FAVORITES:
      *  every player starts with the free eight, the most there can be); GOT IT where neither can
      *  be done. */
-    fun view(gifts:List<JSONObject>,known:(String)->Boolean,shop:Boolean,locker:Boolean):View? {
-        val items=gifts.map { g->
+    fun view(gifts:List<JSONObject>,catalog:Boolean,known:(String)->Boolean,shop:Boolean,locker:Boolean):View? {
+        val items=gifts.filter { catalog || text(it,"emote").isEmpty() }.map { g->
             val e=text(g,"emote")
             Gift(text(g,"id"),whole(g),e.takeIf { it.isNotEmpty() && known(it) },text(g,"title"),text(g,"message"))
         }.filter { it.chips>0 || it.emote!=null }

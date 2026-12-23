@@ -235,8 +235,9 @@ first throw. The normal app suite can run without either server.
 To see the gift card (the web's backend/api/API.md "Gifts"), start the
 pitch server with `KUBB_DEV_GIFTS` naming a file of test gifts, as that
 section's "On this machine" shows, and sign in on the emulator with the code
-in its log. The card shows over the home once a launch; change a gift's `id`
-in the file to see it again.
+in its log. The app asks as the account is heard and each time the player comes back, at
+most every five minutes (`GiftAsks`); change a gift's `id` in the file to see it again. A
+gift whose emote the catalog does not have yet is held back and never marked seen.
 
 ## Distribution and remaining checks
 
