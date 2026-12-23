@@ -13,17 +13,15 @@ suspend fun Game.pitchRecord(code:String):JSONObject {
     return record.getJSONObject("pitch").also {require(it.str("code")==code)}
 }
 
-suspend fun Game.createBaseballPitch(innings:Int,title:String="",pin:String="") {
+suspend fun Game.createBaseballPitch(innings:Int) {
     onlineRefusal()?.let {error=it;return}
     if(!baseballAccess || !signed || !api.endpoints.local) {error=BaseballPitch.ACCESS;return}
     val owner=accountId
     val from=page
-    require(innings in 6..9 && (pin.isEmpty() || pin.matches(Regex("[0-9]{4}"))))
-    val record=api.send("pitches","POST",obj("variant" to BaseballPitch.MODE,"scene" to BaseballPitch.SCENE,
-        "name" to if(title.isBlank())JSONObject.NULL else title.trim(),"mode" to "invite",
-        "pin" to pin.ifBlank {null})).getJSONObject("pitch")
+    require(innings in 6..9)
+    val record=api.send("pitches","POST",obj("mode" to "invite","variant" to BaseballPitch.MODE)).getJSONObject("pitch")
     if(owner!=accountId || from!=page)return
-    enterBaseball(record,false,pin,true,innings)
+    enterBaseball(record,make=true,innings=innings)
 }
 
 fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6) {

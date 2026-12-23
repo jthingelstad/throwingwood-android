@@ -62,11 +62,10 @@ debug build above, the same reversed loopback ports as Quick Pitch and a local
 sign-in. The mode, account and pitch service must all be available. A regular
 launch keeps using the 3.x client.
 
-1. Choose **Baseball Kubb → Play a friend → New pitch**. Choose a throw level
-   and 6 to 9 innings. A pitch name and a four-digit PIN are optional.
-2. Choose **Make pitch** and share the invitation or copy its link. The host
-   can change the innings while waiting. Give the PIN separately.
-3. From **Play a friend → Join by code**, enter the code or paste the link.
+1. Choose **Baseball Kubb → Play a friend**. Choose a throw level and 6 to 9 innings.
+2. Choose **Invite** and share the invitation or copy its link. The host can
+   change the innings while waiting.
+3. From **Play a friend**, enter the code or paste the link.
    Choose **Watch** to observe without a seat or **Join** to play. Once both
    players have a seat, the host starts the game. Only the two players count.
 4. Each side throws for first without seeing the other's throw. The winner picks

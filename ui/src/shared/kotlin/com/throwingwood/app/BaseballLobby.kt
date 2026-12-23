@@ -28,41 +28,28 @@ import org.json.JSONObject
         return
     }
     val last=remember(g.accountId) { g.lastBaseballCode() }
-    var pin by remember(g.accountId) {mutableStateOf("")}
     if(last!=null) {
         Act(tx("Resume")+" · "+last.uppercase(),"resume-invite",enabled=!g.busy) {
-            g.runTask {g.openInvitation(last,pin=pin,requireBaseball=true)}
+            g.runTask {g.openInvitation(last,requireBaseball=true)}
         }
     }
     if(!g.baseballAccess) {
         Copy(tx(BaseballPitch.ACCESS))
         return
     }
-    var make by remember(g.accountId) {mutableStateOf(last==null)}
-    Line {
-        Act(tx("New pitch"),"baseball-new",Modifier.weight(1f),if(make)Gold else Paper){make=true;pin=""}
-        Act(tx("Join by code"),"baseball-code",Modifier.weight(1f),if(make)Paper else Gold){make=false;pin=""}
-    }
     ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
-    if(make) {
-        var title by remember(g.accountId) {mutableStateOf("")}
-        Label(tx("Innings"))
-        Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
-        Field(tx("Pitch name (optional)"),title){title=it.take(40)}
-        PinField(pin){pin=it}
-        Act(tx("Make pitch"),"baseball-create",color=Gold,enabled=!g.busy && (pin.isEmpty() || pin.length==4)) {
-            g.runTask {g.createBaseballPitch(stage.innings,title,pin)}
-        }
-    } else {
-        var input by remember(g.accountId) {mutableStateOf("")}
-        Field(tx("Pitch code or link"),input){input=it.take(200)}
-        PinField(pin){pin=it}
-        val code=invitationCode(input)
-        BaseballEntry(g,code!=null && (pin.isEmpty() || pin.length==4)) {watch->
-            if(code!=null)g.runTask { g.openInvitation(code,watch,pin,requireBaseball=true) }
-        }
+    Label(tx("Innings"))
+    Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
+    Act(tx("Invite"),"baseball-create",color=Gold,enabled=!g.busy) {
+        g.runTask {g.createBaseballPitch(stage.innings)}
     }
     Copy(tx("The game starts when both players join."),color=Muted)
+    var input by remember(g.accountId) {mutableStateOf("")}
+    Field(tx("Pitch code or link"),input){input=it.take(200)}
+    val code=invitationCode(input)
+    BaseballEntry(g,code!=null) {watch->
+        if(code!=null)g.runTask { g.openInvitation(code,watch,requireBaseball=true) }
+    }
     var history by remember(g.accountId){mutableStateOf<List<JSONObject>?>(null)}
     val owner=g.accountId
     Quiet(tx("Your pitches"),"baseball-history",enabled=!g.busy) {
