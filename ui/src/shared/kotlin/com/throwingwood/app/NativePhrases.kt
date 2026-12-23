@@ -111,6 +111,7 @@ private fun MutableMap<String,Translation>.nativePart1() {
     this["Move to front"]=Translation("Flytta först","An den Anfang")
     this["My emotes"]=Translation("Mina emotes","Meine Emotes")
     this["My emotes · {0}"]=Translation("Mina emotes · {0}","Meine Emotes · {0}")
+    this["NOT IN THE HALF"]=Translation("INTE PÅ HALVAN","NICHT IN DER SPIELFELDHÄLFTE")
     this["New badge levels · {0}"]=Translation("Nya märkesnivåer · {0}","Neue Abzeichenstufen · {0}")
     this["No cities found."]=Translation("Inga städer hittades.","Keine Städte gefunden.")
     this["No location yet. Try setting your city on your player card."]=Translation("Ingen plats ännu. Prova att ange din stad på spelarkortet.","Noch kein Standort. Trage deine Stadt auf der Spielerkarte ein.")
@@ -118,6 +119,7 @@ private fun MutableMap<String,Translation>.nativePart1() {
     this["No player uses this email. Already play? Go back and use your other sign-in to keep your games."]=Translation("Ingen spelare har den här e-postadressen. Har du redan spelat? Gå tillbaka och använd ditt andra inloggningssätt för att behålla dina spel.","Für diese E-Mail-Adresse gibt es keinen Spieler. Hast du schon gespielt? Geh zurück und nutze deine andere Anmeldemethode, um deine Spiele zu behalten.")
     this["Notices"]=Translation("Licenser","Lizenzen")
     this["Notifications are unavailable in this build. You can still follow pitches."]=Translation("Aviseringar är inte tillgängliga i den här versionen. Du kan ändå följa planer.","Diese Version bietet keine Benachrichtigungen. Du kannst Spielfeldern trotzdem folgen.")
+    this["ON A KUBB"]=Translation("PÅ EN KUBB","AUF EINEM KUBB")
     this["One of these accounts is already linked. Try signing in with Steam."]=Translation("Ett av kontona är redan kopplat. Prova att logga in med Steam.","Eines der Konten ist bereits verknüpft. Versuche die Anmeldung über Steam.")
     this["Online play is temporarily unavailable."]=Translation("Onlinespel är inte tillgängligt just nu.","Online-Spiele sind vorübergehend nicht verfügbar.")
     this["Open link?"]=Translation("Öppna länken?","Link öffnen?")
@@ -170,11 +172,11 @@ private fun MutableMap<String,Translation>.nativePart1() {
     this["Sign in by email, then choose Link Steam."]=Translation("Logga in via e-post och välj sedan Koppla Steam.","Melde dich per E-Mail an und wähle danach Steam verknüpfen.")
     this["Sign in on TV"]=Translation("Logga in på TV","Am TV anmelden")
     this["Sign in on the screen showing {0}?"]=Translation("Logga in på skärmen som visar {0}?","Auf dem Bildschirm mit {0} anmelden?")
-    this["Sign in or join"]=Translation("Logga in eller skapa konto","Anmelden oder registrieren")
-    this["Sign in to continue."]=Translation("Logga in för att fortsätta.","Melde dich an, um fortzufahren.")
 }
 
 private fun MutableMap<String,Translation>.nativePart2() {
+    this["Sign in or join"]=Translation("Logga in eller skapa konto","Anmelden oder registrieren")
+    this["Sign in to continue."]=Translation("Logga in för att fortsätta.","Melde dich an, um fortzufahren.")
     this["Sign in with Steam"]=Translation("Logga in med Steam","Mit Steam anmelden")
     this["Sign out and verify your email again to link Steam."]=Translation("Logga ut och verifiera e-postadressen igen för att koppla Steam.","Melde dich ab und bestätige deine E-Mail erneut, um Steam zu verknüpfen.")
     this["Sign-in code"]=Translation("Inloggningskod","Anmeldecode")
@@ -191,6 +193,8 @@ private fun MutableMap<String,Translation>.nativePart2() {
     this["Start a new game?"]=Translation("Starta nytt spel?","Neues Spiel starten?")
     this["Steam linked. Either sign-in now opens this player."]=Translation("Steam är kopplat. Båda inloggningssätten öppnar nu den här spelaren.","Steam verknüpft. Beide Anmeldemethoden öffnen jetzt diesen Spieler.")
     this["Steam user ·"]=Translation("Steam-användare ·","Steam-Konto ·")
+    this["TOO NEAR A STAKE"]=Translation("FÖR NÄRA EN HÖRNPINNE","ZU NAH AM ECKPFLOCK")
+    this["TOO NEAR THE KING"]=Translation("FÖR NÄRA KUNGEN","ZU NAH AM KÖNIG")
     this["TV confirmed"]=Translation("TV bekräftad","TV bestätigt")
     this["Tab / Arrows"]=Translation("Tabb / piltangenter","Tab / Pfeiltasten")
     this["Tap a target. Drag to fine-tune your aim or slide with two fingers to move your feet. Tap THROW, tap POWER at the white stripes, then RELEASE at the gold mark."]=Translation("Tryck på ett mål. Dra för att finjustera siktet eller flytta fötterna med två fingrar. Tryck på KASTA, sedan KRAFT vid de vita strecken och SLÄPP vid guldmarkeringen.","Tippe auf ein Ziel. Ziehe zum Feinzielen oder verschiebe deinen Stand mit zwei Fingern. Tippe auf WERFEN, dann auf KRAFT bei den weißen Streifen und auf LOSLASSEN bei Gold.")
@@ -239,8 +243,21 @@ private fun MutableMap<String,Translation>.nativePart2() {
     this["You can play the next one once everyone has updated."]=Translation("Ni kan spela nästa match när alla har uppdaterat.","Ihr könnt die nächste Partie spielen, wenn alle das Update installiert haben.")
     this["You can sign back in with an email code."]=Translation("Du kan logga in igen med en kod via e-post.","Du kannst dich erneut mit einem E-Mail-Code anmelden.")
     this["You get one rethrow. Miss again and your opponent places the kubb, at least a baton away from the king and corner stakes."]=Translation("Du får kasta om en gång. Missar du igen placerar motståndaren kubben minst en kastpinne från kungen och hörnpinnarna.","Du darfst einmal neu werfen. Verfehlst du erneut das Feld, platziert dein Gegner den Kubb mindestens eine Wurfholzlänge vom König und den Eckstäben entfernt.")
+    this["You had 1 kubb left."]=Translation("Du hade 1 kubb kvar.","Du hattest noch 1 Kubb.")
+    this["You had {0} kubbs left."]=Translation("Du hade {0} kubbar kvar.","Du hattest noch {0} Kubbs.")
+    this["You hit the king too soon on turn {0}."]=Translation("Du träffade kungen för tidigt i omgång {0}.","Du hast den König in Zug {0} zu früh getroffen.")
+    this["You hit the king too soon."]=Translation("Du träffade kungen för tidigt.","Du hast den König zu früh getroffen.")
+    this["You resigned on turn {0}."]=Translation("Du gav upp i omgång {0}.","Du hast in Zug {0} aufgegeben.")
+    this["You resigned."]=Translation("Du gav upp.","Du hast aufgegeben.")
+    this["You toppled the king on turn {0}."]=Translation("Du fällde kungen i omgång {0}.","Du hast den König in Zug {0} umgeworfen.")
+    this["You toppled the king with a kubb on turn {0}."]=Translation("Du fällde kungen med en kubb i omgång {0}.","Du hast den König in Zug {0} mit einem Kubb umgeworfen.")
+    this["You toppled the king with a kubb."]=Translation("Du fällde kungen med en kubb.","Du hast den König mit einem Kubb umgeworfen.")
+    this["You toppled the king."]=Translation("Du fällde kungen.","Du hast den König umgeworfen.")
     this["You vs {0} Bot"]=Translation("Du mot en bot på nivån {0}","Du gegen den Bot ({0})")
     this["You won!"]=Translation("Du vann!","Du hast gewonnen!")
+}
+
+private fun MutableMap<String,Translation>.nativePart3() {
     this["Your balance · {0}"]=Translation("Ditt saldo · {0}","Dein Guthaben · {0}")
     this["Your phone approved this Throwing Wood player."]=Translation("Din mobil har godkänt den här Throwing Wood-spelaren.","Dein Handy hat diesen Throwing Wood-Spieler bestätigt.")
     this["build"]=Translation("version","Build")
@@ -255,12 +272,12 @@ private fun MutableMap<String,Translation>.nativePart2() {
     this["{0}  Select    {1}  Back"]=Translation("{0}  Välj    {1}  Tillbaka","{0}  Auswählen    {1}  Zurück")
     this["{0}  Skip"]=Translation("{0}  Hoppa över","{0}  Überspringen")
     this["{0} / {1}  {2}   ·   {3}  View   ·   ↔  {4}"]=Translation("{0} / {1}  {2}   ·   {3}  Vy   ·   ↔  {4}","{0} / {1}  {2}   ·   {3}  Ansicht   ·   ↔  {4}")
-}
-
-private fun MutableMap<String,Translation>.nativePart3() {
+    this["{0} DOWN"]=Translation("{0} NERE","{0} GEFALLEN")
     this["{0} M"]=Translation("{0} M","{0} M")
     this["{0} MS EARLY"]=Translation("{0} MS FÖR TIDIGT","{0} MS ZU FRÜH")
     this["{0} MS LATE"]=Translation("{0} MS FÖR SENT","{0} MS ZU SPÄT")
+    this["{0} OUT: THROW AGAIN"]=Translation("{0} UTE: KASTA IGEN","{0} AUS: ERNEUT WERFEN")
+    this["{0} PUNISHMENT KUBBS"]=Translation("{0} STRAFFKUBBAR","{0} STRAFKUBBS")
     this["{0} and {1}"]=Translation("{0} och {1}","{0} und {1}")
     this["{0} are off for this game: not every player has the newest Throwing Wood."]=Translation("{0} är avstängda den här matchen. Alla har inte den senaste versionen av Throwing Wood.","{0} sind in diesem Spiel deaktiviert. Nicht alle haben die neueste Version von Throwing Wood.")
     this["{0} chips"]=Translation("{0} marker","{0} Chips")

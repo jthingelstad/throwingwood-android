@@ -41,6 +41,18 @@ class Phrases(val language:String) {
         return if(exact!=null)shown else source.replaceFirst(key,shown.trim())
     }
 
+    /** The engine's session.short output can start with a count. Keep the engine
+     * value intact for the replay and localize the display at the last step. */
+    fun verdict(source:String):String {
+        val count=source.substringBefore(" ").toIntOrNull() ?: return invoke(source)
+        return when(source.substringAfter(" ")) {
+            "DOWN" -> invoke("{0} DOWN",count)
+            "OUT: THROW AGAIN" -> invoke("{0} OUT: THROW AGAIN",count)
+            "PUNISHMENT KUBBS" -> invoke("{0} PUNISHMENT KUBBS",count)
+            else -> invoke(source)
+        }
+    }
+
     fun wind(source:String):String {
         val speed=source.removePrefix("WIND ").removeSuffix(" M/S")
         return if(source=="WIND $speed M/S" && speed.toIntOrNull()!=null)invoke("WIND {0} M/S",speed) else source

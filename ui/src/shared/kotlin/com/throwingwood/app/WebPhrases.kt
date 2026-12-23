@@ -666,7 +666,7 @@ private fun MutableMap<String,Translation>.webPart7() {
     this["Join"]=Translation("Gå med","Beitreten")
     this["Join a pitch"]=Translation("Gå med på en plan","Einem Spielfeld beitreten")
     this["Join a team to start. An empty side is played by a bot."]=Translation("Gå med i ett lag för att börja. En bot spelar på en tom sida.","Tritt zum Start einem Team bei. Ein Bot übernimmt eine leere Seite.")
-    this["Join with a code"]=Translation("Gå med med kod","Mit Code beitreten")
+    this["Join with a code"]=Translation("Anslut med kod","Mit Code beitreten")
     this["Joined again before the answer."]=Translation("Gick med igen före svaret.","Vor der Antwort erneut beigetreten.")
     this["Jump in as a guest?"]=Translation("Spela som gäst?","Als Gast mitspielen?")
     this["Jump in?"]=Translation("Vill du vara med?","Mitspielen?")
@@ -1651,7 +1651,7 @@ private fun MutableMap<String,Translation>.webPart19() {
     this["Throw a baton"]=Translation("Kasta en pinne","Ein Wurfholz werfen")
     this["Throw again. Closest to the king bats first or last, their choice."]=Translation("Kasta igen. Närmast kungen väljer att slå först eller sist.","Wirf erneut. Wer dem König am nächsten kommt, wählt, ob er zuerst oder zuletzt schlägt.")
     this["Throw again. Closest to the king goes first."]=Translation("Kasta igen. Närmast kungen börjar.","Erneut werfen. Wer dem König am nächsten kommt, beginnt.")
-    this["Throw at the King alone"]=Translation("Kasta bara på kungen","Nur auf den König werfen")
+    this["Throw at the King alone"]=Translation("Kasta själv mot kungen","Allein auf den König werfen")
     this["Throw for first"]=Translation("Öppningskast","Eröffnungswurf")
     this["Throw in kubbs that end up touching."]=Translation("Kasta in kubbar så att de rör vid varandra.","Wirf die Kubbs so ein, dass sie einander berühren.")
     this["Throw meter, shown for watching only."]=Translation("Kastmätare, visas bara för åskådare.","Wurfanzeige, nur zum Zuschauen.")
@@ -1689,7 +1689,7 @@ private fun MutableMap<String,Translation>.webPart19() {
 }
 
 private fun MutableMap<String,Translation>.webPart20() {
-    this["Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."]=Translation("För tidigt får motståndarna poängen och kungen. Planen ställs upp igen och din halvlek är slut.","Fällt er zu früh, bekommt die Gegenseite den Run und den König. Das Feld wird neu aufgestellt und deine Hälfte endet.")
+    this["Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."]=Translation("Faller kungen för tidigt får motståndarna poängen och kungen. Planen ställs upp igen och din halvlek är slut.","Fällt er zu früh, bekommt die Gegenseite den Run und den König. Das Feld wird neu aufgestellt und deine Hälfte endet.")
     this["Top"]=Translation("Första halvan","Erste Hälfte")
     this["Topple a baseline kubb"]=Translation("Fäll en baskubb","Einen Basiskubb umwerfen")
     this["Topple a field kubb"]=Translation("Fäll en fältkubb","Einen Feldkubb umwerfen")
