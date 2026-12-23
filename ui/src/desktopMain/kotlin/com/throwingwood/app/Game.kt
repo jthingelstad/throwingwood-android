@@ -123,6 +123,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                 pitch?.let { pitchPayment(it) }
             }
         }
+        language.restoreGuest(config.guestLanguage)
         backyard=config.backyard
         saveExists=checkpoints.exists
         session.save=::saveSolo
@@ -150,8 +151,9 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             finally { authenticating=false }
         }
     }
+    internal fun saveGuestLanguage()=persist()
     fun persist() {
-        settings.save(config.copy(backyard=backyard,guest=name,sound=sound,reduced=reduced,lag=correction).json())
+        settings.save(config.copy(backyard=backyard,guest=name,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest).json())
     }
     fun push(next:Page) {
         if(page==Page.BOARD)session.stroke.cancel()
@@ -265,6 +267,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         generation++
         forgetRewards()
         player=account
+        language.load(account)
         selected=obj();before=null
         toast="";busy=false
         if(!signed) {

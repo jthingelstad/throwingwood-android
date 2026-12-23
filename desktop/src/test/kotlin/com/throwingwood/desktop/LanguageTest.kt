@@ -1,0 +1,216 @@
+package com.throwingwood.desktop
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.input.Gamepads
+import com.throwingwood.pitch.Endpoints
+import com.throwingwood.pitch.Refusal
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import java.net.InetAddress
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import javax.swing.SwingUtilities
+import kotlin.test.*
+
+@OptIn(ExperimentalCoroutinesApi::class,ExperimentalComposeUiApi::class)
+class LanguageTest {
+    @Test fun orderedDeviceListAndFallbacks() {
+        assertEquals("sv",LanguagePreference.resolve(listOf("fr-CA","sv-FI","de")))
+        assertEquals("de",LanguagePreference.resolve(listOf("DE_at","sv-SE")))
+        assertEquals("en",LanguagePreference.resolve(listOf("en-AU","de")))
+        assertEquals("en",LanguagePreference.resolve(listOf("nl","fr")))
+        assertEquals("en",LanguagePreference.resolve(emptyList()))
+        assertNull(Preferences.of(obj("guestLanguage" to "xx")).guestLanguage)
+        assertFalse(Preferences().json().has("guestLanguage"))
+        assertEquals("Spiel mit mir Kubb auf {name}.",Messages("de")("sharePitch.message","name" to "{name}"))
+    }
+
+    @Test fun desktopPreferenceBridgeReturnsSupportedFallback() = SwingUtilities.invokeAndWait {
+        Gamepads().use { pads ->
+            val locales=pads.preferredLanguages()?.toList().orEmpty()
+            assertTrue(locales.none { it.isBlank() })
+            assertTrue(LanguagePreference.resolve(locales) in LanguagePreference.choices)
+        }
+    }
+
+    @Test fun guestSettingsSurviveRestartAndSignedOutAutomaticRemovesTheChoice() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("language").toFile()
+        try {
+            Game(dir).use { g ->
+                g.language.choose("sv",g::persist)
+                assertEquals("sv",g.language.effective)
+            }
+            Game(dir).use { g ->
+                assertEquals("sv",g.language.choice)
+                g.push(Page.SETTINGS)
+                val scene=ImageComposeScene(860,580,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun picture(name:String) {
+                    repeat(4) { i ->
+                        time+=100_000_000
+                        scene.render(time).use { image ->
+                            if(i==3) File("build/review/language","$name.png").apply {
+                                parentFile.mkdirs()
+                                writeBytes(image.encodeToData()!!.bytes)
+                            }
+                        }
+                    }
+                }
+                try {
+                    picture("swedish")
+                    g.language.choose("de",g::persist)
+                    picture("german")
+                    g.language.choose(null,g::persist)
+                } finally { scene.close() }
+            }
+            Game(dir).use { assertNull(it.language.choice) }
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun realAccountTransportVerifiesOwnerAndReturnsToGuestOnSignOut() {
+        val dir=Files.createTempDirectory("preferences").toFile()
+        val server=MockWebServer()
+        val writes=mutableListOf<JSONObject>()
+        server.dispatcher=object:Dispatcher() {
+            override fun dispatch(request:RecordedRequest):MockResponse {
+                val res=MockResponse()
+                val player=obj("id" to "first","language" to "de","deviceLanguage" to "en")
+                val answer=when(request.path) {
+                    "/api/account/verify" -> {
+                        res.addHeader("Set-Cookie","tw_session=first; Path=/; HttpOnly")
+                        obj("account" to player)
+                    }
+                    "/api/account/language" -> {
+                        if(request.method!="PUT" || request.getHeader("Cookie")!="tw_session=first")
+                            return res.setResponseCode(400)
+                        val body=JSONObject(request.body.readUtf8())
+                        writes+=body
+                        obj("account" to player.put("language",body.opt("language")))
+                    }
+                    "/api/account/signout" -> obj()
+                    else -> return res.setResponseCode(404)
+                }
+                return res.setBody(answer.toString())
+            }
+        }
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val site="http://127.0.0.1:${server.port}"
+            val endpoints=Endpoints(site,site.replace("http","ws"),site,true)
+            runBlocking(Dispatchers.Main) {
+                Game(dir,endpoints,true).use { g ->
+                    g.language.deviceChanged(listOf("en-GB"))
+                    g.language.choose("en") { g.persist() }
+                    val login=assertNotNull(g.login)
+                    g.setAccount(login.verify("player@example.test","123456"))
+                    assertEquals("de",g.language.effective)
+                    g.language.choose("sv") { fail() }
+                    withTimeout(5000) { while(g.language.saving)delay(10) }
+                    assertFalse(g.language.failed)
+                    assertEquals("first",writes.single().str("account"))
+                    assertEquals("sv",writes.single().str("language"))
+                    assertEquals("en",writes.single().str("deviceLanguage"))
+                    g.persist()
+                    login.signOut()
+                    g.setAccount(null)
+                    assertEquals("en",g.language.choice)
+                }
+                Game(dir).use { assertEquals("en",it.language.choice) }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
+    @Test fun accountFollowsDeviceOnlyInAutomaticAndNeverUsesTheGuestChoice()=runTest {
+        val requests=mutableListOf<JSONObject>()
+        val p=LanguagePreference(this,{ body ->
+            requests+=body
+            obj("id" to body.str("account"),"language" to body.opt("language"),
+                "deviceLanguage" to body.str("deviceLanguage"))
+        },{ fail(it.message) })
+        p.deviceChanged(listOf("de-DE"))
+        p.choose("sv") {}
+        p.load(obj("id" to "a","deviceLanguage" to "de"))
+        assertNull(p.choice)
+        assertEquals("de",p.effective)
+        p.deviceChanged(listOf("fr","en-GB"))
+        advanceUntilIdle()
+        assertEquals("a",requests.single().str("account"))
+        assertEquals("en",requests.single().str("deviceLanguage"))
+        assertFalse(requests.single().has("language"))
+        p.choose("sv") { fail("must not store an account choice locally") }
+        assertEquals("sv",p.effective)
+        assertTrue(p.saving)
+        p.choose("de") { fail() }
+        advanceUntilIdle()
+        assertFalse(p.failed)
+        assertEquals("sv",requests.last().str("language"))
+        p.deviceChanged(listOf("de"))
+        advanceUntilIdle()
+        assertEquals("sv",p.effective)
+        assertEquals(2,requests.size)
+        p.choose(null) { fail() }
+        advanceUntilIdle()
+        assertEquals(3,requests.size)
+        assertTrue(requests.last().has("language") && requests.last().isNull("language"))
+        assertEquals("de",requests.last().str("deviceLanguage"))
+        assertEquals("de",p.effective)
+        p.load(obj("id" to "a","language" to "en"))
+        assertEquals("en",p.effective)
+        p.load(null)
+        assertEquals("sv",p.effective)
+    }
+
+    @Test fun oldReadsAndLateWritesCannotReplaceAnotherAccount()=runTest {
+        val answer=CompletableDeferred<JSONObject>()
+        val p=LanguagePreference(this,{ answer.await() },{ fail() })
+        p.restoreGuest("de")
+        p.load(obj("id" to "a","language" to "en"))
+        val stale=p.beginRead()
+        p.choose("sv") { fail() }
+        runCurrent()
+        p.load(obj("id" to "a","language" to "de"),stale)
+        assertEquals("sv",p.effective)
+        p.load(null)
+        assertEquals("de",p.effective)
+        p.load(obj("id" to "b","language" to "en"))
+        answer.complete(obj("id" to "a","language" to "sv"))
+        advanceUntilIdle()
+        assertEquals("en",p.effective)
+        assertFalse(p.saving || p.failed)
+        val previous=p.beginRead()
+        val latest=p.beginRead()
+        p.load(obj("id" to "b","language" to "de"),previous)
+        assertEquals("en",p.effective)
+        p.load(obj("id" to "b","language" to "sv"),latest)
+        assertEquals("sv",p.effective)
+    }
+
+    @Test fun unsupportedServerDoesNotBlockLoginAndManualFailuresRollBack()=runTest {
+        val p=LanguagePreference(this,{ throw Refusal(404,obj()) },{})
+        p.deviceChanged(listOf("de"))
+        p.load(obj("id" to "a"))
+        advanceUntilIdle()
+        assertEquals("de",p.effective)
+        assertFalse(p.failed || p.saving)
+        p.choose("sv") { fail() }
+        assertEquals("SLÄPP",Messages(p.effective)("timedHand.release"))
+        advanceUntilIdle()
+        assertTrue(p.failed)
+        assertEquals("de",p.effective)
+        val wrong=LanguagePreference(this,{ obj("id" to "b","language" to "sv") },{})
+        wrong.load(obj("id" to "a","language" to "en"))
+        wrong.choose("sv") { fail() }
+        advanceUntilIdle()
+        assertTrue(wrong.failed)
+        assertEquals("en",wrong.effective)
+    }
+}

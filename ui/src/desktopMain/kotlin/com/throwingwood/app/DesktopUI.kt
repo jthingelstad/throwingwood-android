@@ -170,6 +170,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 @Composable fun Account(g:Game) {
     Heading("Settings")
+    LanguageRow(g)
     SwitchRow("Reduce motion",g.reduced) { g.reduced=it;g.persist() }
     if(g.friends)SwitchRow("Emote sounds",g.sound){g.sound=it;g.persist()}
     Label("Display")

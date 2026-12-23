@@ -59,6 +59,8 @@ fun android.content.Context.share(t:String) {
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, "Share"))
 }
 @Composable fun Wood(g:Game) {
+    val languages=androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
+    LaunchedEffect(g,languages) { g.language.deviceChanged(languages.split(',')) }
     val scene=if(g.page==Page.BOARD || g.page==Page.END || g.overBoard) g.session.scene else "day"
     val skin=Skin.of(scene)
     val ctx=LocalContext.current

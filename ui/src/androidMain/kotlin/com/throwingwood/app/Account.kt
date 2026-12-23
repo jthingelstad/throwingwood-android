@@ -30,7 +30,8 @@ import kotlinx.coroutines.withContext
     when(g.page) {
         Page.SETTINGS -> {
             Heading("Settings")
-            Copy("Kept on this device. Game options are in each game’s lobby.",color=Muted,size=14)
+            LanguageRow(g)
+            Copy("Game options are in each game’s lobby.",color=Muted,size=14)
             if(!g.signed) {
                 Strong("Your name for now",color=Muted)
                 Line {
@@ -99,6 +100,7 @@ import kotlinx.coroutines.withContext
                     val result=g.api.send("account/verify","POST",obj("email" to email,"code" to code))
                     if(result.optBoolean("made"))g.counts.add(Event.ACCOUNT)
                     g.account=result.getJSONObject("account")
+                    g.language.load(g.account)
                     g.refreshAccount()
                     g.back()
                     if(g.card.length()==0) g.push(Page.EDIT)
