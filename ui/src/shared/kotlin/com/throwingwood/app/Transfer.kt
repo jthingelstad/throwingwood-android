@@ -39,6 +39,13 @@ private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
         else target.validRecord(data)
 }
 
+/** Ordinary Kubb keeps its open team lists and explicit host Play action.
+ * ModePitch opts into the separate two-seat automatic start. */
+private fun GameCore.transferJoin(owner:String,mode:KubbMode,code:String,observer:Boolean) {
+    val invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode)
+    join(code,watch=observer,make=!observer,invite=invite,moved=true)
+}
+
 /** The host waits for the exact unsequenced move acknowledgement before
  * leaving. A stale creation, refusal, network loss or new match stays here. */
 suspend fun GameCore.moveEveryone(target:KubbMode):String? {
@@ -58,7 +65,7 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
             if(owner==accountId && pitch===source)toast=FAILED
             return null
         }
-        join(code,make=true,invite=ModePitch(owner,target),moved=true)
+        transferJoin(owner,target,code,false)
         return code.takeIf {pitch?.code==it}
     } catch(e:CancellationException) {throw e}
       catch(e:Exception) {
@@ -80,7 +87,7 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
             toast=OTHERS_LEFT
             return
         }
-        join(code,watch=room.observer,make=!room.observer,invite=ModePitch(owner,target),moved=true)
+        transferJoin(owner,target,code,room.observer)
     } catch(e:CancellationException) {throw e}
       catch(_:Exception) { if(room===pitch && owner==accountId)toast=OTHERS_LEFT }
       finally { if(moving===room)moving=null }
