@@ -93,8 +93,9 @@ class CollectionTest {
             return res.setBody(data.toString())
         }
     }
-    private fun local(test:suspend (Site,Game)->Unit) {
+    private fun local(taught:Boolean=false,test:suspend (Site,Game)->Unit) {
         val dir=Files.createTempDirectory("locker").toFile()
+        if(taught)Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
         val site=Site()
         val server=MockWebServer().apply { dispatcher=site;start(InetAddress.getByName("127.0.0.1"),0) }
         try {
@@ -106,6 +107,34 @@ class CollectionTest {
         } finally { server.shutdown();dir.deleteRecursively() }
     }
     private suspend fun until(check:()->Boolean)=withTimeout(8_000) { while(!check())delay(10) }
+
+    @Test fun soloModesUseTheSamePrivatePicker()=local(taught=true) {site,g->
+        site.count=73
+        site.bought=true
+        site.favorite=true
+        val player=assertNotNull(g.login).verify("player@example.test","123456")
+        g.setAccount(player.put("modes",JSONArray(listOf("baseball","speed","power"))))
+        until {g.showEmotes && "wave-73" in g.favorites && g.known.size==73}
+        for(mode in KubbMode.entries.drop(1)) {
+            g.startMode(mode)
+            assertEquals(mode.id,g.session.variant.str("id"))
+            assertTrue(g.showEmotes)
+            g.push(Page.PICK)
+            val pages=PitchSocial.pickerPages(g.known.map {it.str("id")},g.favorites,g.owned)
+            assertEquals(listOf("wave-73"),pages.first())
+            assertTrue("wave-1" in pages.last())
+            g.back()
+            g.sendEmote("wave-73")
+            assertEquals("wave-73",g.bubble?.id)
+            g.sendEmote("wave-1")
+            assertEquals("wave-1",g.bubble?.id)
+            g.sendEmote("wave-9")
+            assertEquals("wave-1",g.bubble?.id)
+            assertNull(g.pitch)
+            g.home()
+        }
+        assertTrue(site.frames.isEmpty())
+    }
 
     @Test fun sameCacheNewCatalogSoundSkewAndOfflineBadge()=local { site,g->
         var clock=0L

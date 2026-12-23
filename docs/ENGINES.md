@@ -80,6 +80,13 @@ Baseball, Power and King Race share the invitation flow. For example:
    includes Baseball pitches on other devices. A code also works.
    After the final score, either player can choose **Play again**.
 
+The host of an invitation can choose **Play something else** in the lobby
+or on the finished board. This makes a new invitation and moves the group
+after the original pitch confirms the switch. Observers stay observers.
+A player without access stays on the old pitch. House pitches and games
+in progress have no switch. Players and watchers use the same Emotes
+picker during play and at the end. Solo reactions stay on this device.
+
 `BaseballPitchTest` runs two seated games and a watcher against a loopback relay.
 The desktop UI captures go to `desktop/build/review/baseball-pitch/`. For the
 cross-client suite, build `./gradlew :desktop:mixedClasspath` and launch
@@ -87,7 +94,9 @@ cross-client suite, build `./gradlew :desktop:mixedClasspath` and launch
 The local controller supplies one test account per process and the endpoints
 for the local API and pitch server. The driver polls for commands, takes actions
 through the desktop game, and reports the sequence and native engine hash while
-settled. During Baseball or Power a state with `mayClaim: true` also accepts
+settled. For a group switch, send `{"op":"move","variant":"power"}` as the
+host. `state` includes `code`, `variant` and `observing` even in the lobby.
+During Baseball or Power a state with `mayClaim: true` also accepts
 `{"op":"claim"}`. Only the waiting member can claim and only once the server
 deadline passes. It is test code only. Never send production accounts to the controller.
 

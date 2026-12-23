@@ -24,7 +24,7 @@ private fun GameCore.canChange(room:Pitch,mode:KubbMode)=localGames!=null && roo
     room.mode!=mode && mode!=KubbMode.MANY && modeAccess(mode)
 
 internal fun GameCore.canFollow(room:Pitch,mode:KubbMode,code:String)=
-    !room.mine && moving!==room && Transport.validCode(code) && code!=room.code && canChange(room,mode)
+    moving!==room && Transport.validCode(code) && code!=room.code && canChange(room,mode)
 
 fun GameCore.transferChoices(room:Pitch):List<KubbMode> {
     if(moving===room || !room.mayMove)return emptyList()
@@ -33,8 +33,8 @@ fun GameCore.transferChoices(room:Pitch):List<KubbMode> {
 
 private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
     val code=data.str("code")
-    if(!Transport.validCode(code) || code==source || data.str("mode")!="invite" || data.optBoolean("pin") ||
-        data.optBoolean("quick") || data.optBoolean("faded") || data.optBoolean("house"))return false
+    if(!Transport.validCode(code) || code==source || data.str("mode")!="invite")return false
+    if(listOf("pin","quick","faded","house").any {!data.isNull(it) && data.opt(it)!=false})return false
     return if(target==KubbMode.KUBB)data.isNull("variant") && data.str("scene")=="day"
         else target.validRecord(data)
 }
