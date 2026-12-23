@@ -14,8 +14,6 @@ This page is how this app carries several: Android and the Steam builds alike.
   `engine/src/androidTest/assets/`.
 - `OLDER`, newest first: each in `engine/src/main/assets/Engines/<major.minor>/`, its
   golden driver and corpus in `engine/src/androidTest/assets/older/<major.minor>/`.
-- `DEVELOPMENT` stages v4.1.0 in `Engines/4.1/`, with a separate corpus in
-  `engine/src/androidTest/assets/development/`. The normal catalog still selects 3.3 and 3.2.
 - `engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt`, written by `sync`:
   OLDER's major.minors as compiled code. The app reads an older engine's assets only when
   this list names it.
@@ -25,23 +23,27 @@ first step) holds every carried engine to its own engine.json (every Lua file, n
 unlisted), its corpus to its version, no unnamed engine folder, `Supported.kt` to
 OLDER, and every file to the lock, `scripts/vendor.json`.
 
-## Local 4.1 games
+## 4.0 games
 
-Use `./gradlew :desktop:run --args="--development-4"` on desktop, or build the
-Android debug app with `./gradlew :app:assembleDebug -Pdevelopment4=true`. Android
-release variants ignore the property. Desktop rejects combining the switch with
-production services or Steam. These are local development paths, with no public
-mode availability change. New staged results stay out of the upload queue.
-
-From Play, choose Baseball Kubb, the innings (6 through 9), bot and throw level.
+`./gradlew :desktop:run` and `./gradlew :app:assembleDebug` both include the
+4.1.0 hand for ordinary Kubb, Practice and every additional game. A saved
+3.3 or 3.2 match still uses its original engine and three-tap stroke.
 The first guided throw stops at the marks, then a fresh field uses live timing.
 Skip goes directly to the requested game. Menu → How to throw repeats the lesson
-and leads to free practice. The opening winner chooses the batting order. The bot
-can play first. Home and Resume work at the last completed action, including in
-the middle of a bot turn. The local files are `baseball-4`, `backyard-4` and
-`hand-taught`. A legacy `backyard` remains independent. When both exist,
-the staged session takes precedence for this launch. Normal launches keep
-using the legacy save on its original major.minor.
+and leads to free practice.
+
+After one completed game or on upgrade, **Play something else** offers games
+allowed by the server. Offline guests retain the last validated public list.
+Private grants belong to the signed-in account. A saved game or previous
+pitch can be reopened without starting a new game.
+
+- Baseball Kubb offers 6 through 9 innings and a batting-order choice for the
+  opening winner.
+- Power Kubb (Beta) adds moves bought with power earned during the game.
+- Speed Kubb offers King Race and the solo eight-player Kubb 99.
+- Local checkpoints are separate per game. The files are `baseball-4`, `power-4`,
+  `speed-4`, `many-4` and `backyard-4`. A legacy `backyard` stays independent.
+  If both exist, Resume opens the 4.1 checkpoint first.
 
 The two web recordings in `desktop/src/test/resources/` come from the pinned
 `FIXTURE_WEB` commit. `BaseballHandTest` verifies both using native Lua.
@@ -52,17 +54,18 @@ drives the desktop UI and writes pictures under `desktop/build/review/baseball/`
 The Android instrumented `GameTest` exercises the hand, bot and restore on its
 own platform. Each release also runs its own golden corpus.
 
-### Local Baseball pitches
+### Local pitches
 
 Use the [loopback services](DESKTOP.md#local-account-experiment) and a separate
-local account enabled for Baseball Kubb on each client. Start the desktop client
-with `./gradlew :desktop:run --args="--development-4 --local-accounts"` and sign
-in from Home with the local API's email code. On Android use the development
-debug build above and a local sign-in. Reverse the API and socket ports and
+local account on each client. On the web test server set
+`KUBB_STAGE_4=true KUBB_DEV_MODES=baseball,speed,power KUBB_DEV_PUBLIC_MODES=baseball,speed,power`
+to exercise these games as players and guests. Start the desktop client
+with `./gradlew :desktop:run --args=--local-accounts` and sign in from Home
+with the local API's email code. On Android use the debug build and a local sign-in. Reverse the API and socket ports and
 the [preview port](PORTING.md) on 4322. The staged web preview serves
 `versions.json` with the social switches that let the Android app open pitches.
-The mode, account and pitch service must all be available. A regular
-launch keeps using the 3.x client.
+The mode, account and pitch service must all be available.
+Baseball, Power and King Race share the invitation flow. For example:
 
 1. Choose **Baseball Kubb → Play a friend**. Choose a throw level and 6 to 9 innings.
 2. Choose **Invite** and share the invitation or copy its link. The host can
@@ -111,8 +114,8 @@ Engine's own `call("x")` and Session's `aim("x")` and `begin("x")` (the session'
 and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`); a name
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
-engine with no `calls` (3.3.0 and older, so the carried 3.2.1) is skipped with a note;
-the newest carried engine (3.3.3) is checked against its own list, so a call the engine
+engine with no `calls` (3.3.0 and older, so the carried 3.2.2) is skipped with a note;
+the newest carried engine (4.1.0) is checked against its own list, so a call the engine
 drops fails there.
 
 ## How each match picks its engine
@@ -150,13 +153,13 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 3.3.3 and 3.2.1 (3.3 since Kubb Stacking, engine 3.3.0); the golden suite,
+The build carries 4.1.0, 3.3.4 and 3.2.2; the golden suite,
 `StackingTest` and the desktop two-engine tests (`twoEngines`) play the real 3.2. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
 engine.json's version and version.lua's hash rewritten), so the two play alike but name
 themselves apart. `EngineCatalogTest` (catalog, laziness, separate Lua states),
-`TwoEnginesTest` (desktop: kept solo match, refusal, three two-client pitches) and
+`TwoEnginesTest` (desktop: kept solo match, refusal, four two-client pitches) and
 `TwoEnginesPitchTest` (stand-in engines: speaking down, newer settings, an uncarried
 match) use it.
 
