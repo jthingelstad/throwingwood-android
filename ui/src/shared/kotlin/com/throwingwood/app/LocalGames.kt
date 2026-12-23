@@ -62,7 +62,18 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         revision++
     }
 
-    fun abandon() { lesson=null }
+    // Only an explicit Host action defers a request. Leaving the lesson
+    // discards the draft without ever creating a pitch on the server.
+    private var host:(()->Unit)?=null
+    val hosting get()=host!=null
+    val needsLesson get()=!taught.exists
+    fun abandon() { lesson=null; host=null }
+
+    fun teachHost(game:Game,mode:KubbMode,create:()->Unit) {
+        target=Target.valueOf(mode.name)
+        host=create
+        field(game,Lesson.GUIDED)
+    }
 
     fun start(game:Game,which:Target,resume:Boolean,scene:String,teach:Boolean=false) {
         this.scene=scene
@@ -86,6 +97,11 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         if(!taught.exists) progress.decision(skip)
         taught.save(obj("handTaught" to true))
         lesson=null
+        host?.let { create ->
+            game.home()
+            create()
+            return
+        }
         if(!game.mayStart(target.mode)) {
             game.home()
             game.error="This mode is currently unavailable."
@@ -175,6 +191,28 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
         "computer" to rank,"start" to stamp(),"teams" to obj(
             "A" to side(player,obj("name" to player,"throw" to level)),
             "B" to side(bot,obj("name" to bot,"level" to rank))))
+}
+
+/** Guide new hosts before reserving a room. Joins, watches, group moves
+ * and resumptions never detour to a lesson while a peer may be waiting. */
+internal fun Game.beforeHosting(mode:KubbMode=KubbMode.KUBB,create:()->Unit) {
+    onlineRefusal()?.let {error=it;return}
+    if(mode!=KubbMode.KUBB && (!signed || !modeAccess(mode))) {error=ModePitch.ACCESS;return}
+    val stage=localGames
+    if(stage==null || !stage.needsLesson)return create()
+    val owner=accountId
+    val from=page
+    home()
+    openLocal {
+        stage.teachHost(this,mode) {
+            if(owner==accountId) {
+                page=from
+                val refusal=onlineRefusal()
+                if(refusal==null)create() else error=refusal
+            }
+        }
+        page=Page.BOARD
+    }
 }
 
 fun Game.startMode(mode:KubbMode,resume:Boolean=false)=startLocal(LocalGames.Target.valueOf(mode.name),resume)

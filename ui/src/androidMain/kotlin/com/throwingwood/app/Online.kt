@@ -147,15 +147,16 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
         if(mode=="quick") Copy(tx("{0} · {1}. Send friends the link to play.",tx(LobbyWords.QUICK),tx(LobbyWords.QUICK_LINE)))
         else Field(tx("Four-digit PIN (optional)"),pin){pin=it.filter(Char::isDigit).take(4)}
         Act(tx("Make pitch"),id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
-            g.runTask {
-                // a build below the floor or offline makes no pitch it could not enter
-                g.onlineRefusal()?.let { g.error=it; return@runTask }
-                val quick=mode=="quick"
-                val data=obj("name" to if(title.isBlank())JSONObject.NULL else title.trim(),"scene" to scene,
-                    "mode" to mode.takeUnless{quick},"quick" to true.takeIf{quick},"pin" to pin.takeIf{!quick && it.isNotEmpty()},
-                    "point" to obj("lat" to point.num("lat"),"lon" to point.num("lon")).takeIf{mode=="nearby"})
-                val p=g.api.send("pitches","POST",data).getJSONObject("pitch")
-                g.detail=p;g.join(p.getString("code"),pin=pin,make=true)
+            val quick=mode=="quick"
+            val accessPin=pin
+            val data=obj("name" to if(title.isBlank())JSONObject.NULL else title.trim(),"scene" to scene,
+                "mode" to mode.takeUnless{quick},"quick" to true.takeIf{quick},"pin" to pin.takeIf{!quick && it.isNotEmpty()},
+                "point" to obj("lat" to point.num("lat"),"lon" to point.num("lon")).takeIf{mode=="nearby"})
+            g.beforeHosting {
+                g.runTask {
+                    val p=g.api.send("pitches","POST",data).getJSONObject("pitch")
+                    g.detail=p;g.join(p.getString("code"),pin=accessPin,make=true)
+                }
             }
         }
     }

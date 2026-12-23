@@ -44,7 +44,8 @@ import org.json.JSONObject
         Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
     }
     Act(tx("Invite"),"baseball-create",color=Gold,enabled=!g.busy) {
-        g.runTask {g.createPitch(mode,stage.innings)}
+        val innings=stage.innings
+        g.beforeHosting(mode) {g.runTask {g.createPitch(mode,innings)}}
     }
     Copy(tx("The game starts when both players join."),color=Muted)
     var input by remember(g.accountId) {mutableStateOf("")}

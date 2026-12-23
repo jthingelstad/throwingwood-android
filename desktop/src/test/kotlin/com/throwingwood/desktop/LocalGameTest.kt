@@ -48,10 +48,14 @@ class LocalGameTest {
                     g.startBaseball()
                     assertTrue(s.usesHand)
                     val baseball=s.track.str("hash")
+                    Checkpoints(dir,"hand-taught").clear()
                     g.play()
+                    assertFalse(s.lesson)
                     assertEquals(four,s.track.str("hash"))
                     g.startBaseball(true)
                     assertEquals(baseball,s.track.str("hash"))
+                    assertFalse(s.lesson)
+                    assertFalse(Checkpoints(dir,"hand-taught").exists)
                     assertEquals(before,legacy.read().str("hash"))
                 }
                 Game(dir,carried=EngineCatalog().alone(minor)).use { g ->

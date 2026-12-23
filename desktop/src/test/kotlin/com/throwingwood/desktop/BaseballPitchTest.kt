@@ -218,6 +218,20 @@ class BaseballPitchTest {
                     picture(a,"solo-and-friend",listOf(Offset(560f,116f)))
                     assertEquals(Page.BASEBALL_PITCH,a.page)
                     picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
+                    assertEquals(Page.BOARD,a.page)
+                    assertTrue(a.session.guided && a.session.lesson)
+                    assertNull(a.pitch)
+                    assertTrue(posts.isEmpty())
+                    picture(a,"teach-host")
+                    val start=System.nanoTime()*1e-9-3.0
+                    a.pressed(start);a.pressed(start+2.5);a.pressed(start+3.7)
+                    until("guided") {!a.session.busy}
+                    picture(a,"teach-live")
+                    assertTrue(a.session.lesson && !a.session.guided)
+                    assertTrue(posts.isEmpty())
+                    a.pressed(12.0);a.pressed(13.924);a.pressed(14.524)
+                    until("live") {!a.session.busy}
+                    picture(a,"teach-end")
                     until("connecting") {a.page==Page.LOBBY}
                     // Keep the same composition from Connecting through the
                     // invitation. A fresh scene would hide stale lobby controls.
@@ -238,6 +252,7 @@ class BaseballPitchTest {
                     b.language.deviceChanged(listOf("sv"))
                     b.openInvitation(code)
                     until("start") {games.all {it.page==Page.BOARD && it.pitch?.live==true}}
+                    assertFalse(games.any {it.session.lesson})
                     assertEquals("A",a.pitch!!.playingSide)
                     assertEquals("B",b.pitch!!.playingSide)
                     assertNull(fan.pitch!!.playingSide)
