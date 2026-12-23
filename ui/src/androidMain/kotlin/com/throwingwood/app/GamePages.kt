@@ -53,7 +53,7 @@ import org.json.JSONObject
             if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {if(!s.baseball)g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
             MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
             MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
-            if(online)MenuRow(tx("Invite"),id="invite"){ctx.share("https://play.throwingwood.com/p/${g.code}")}
+            if(online)MenuRow(tx("Invite"),id="invite"){ctx.share(if(g.pitch?.modePitch==true)g.baseballInvite(g.code) else "https://play.throwingwood.com/p/${g.code}")}
             if(practice && !s.lesson) {
                 var level by remember {mutableStateOf(s.stroke.level)}
                 if(s.ready)ThrowRow(level) {

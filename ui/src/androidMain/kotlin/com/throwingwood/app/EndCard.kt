@@ -29,7 +29,7 @@ fun EndCard(g:Game) {
     val bot = if (pitch==null) g.backyard.b.first() else pitch.computerLevel
     fun name(side:String):String {
         if (side==me) return tx("You")
-        if (s.baseball && side=="B") return tx.bot(g.localGames?.bot ?: "beginner")
+        if (s.baseball) return g.baseballName(side,tx)
         val team = teams.str(side,tx("Team {0}",side))
         if (team=="Computer") return shownSide(team,bot,tx)
         return players?.items(side)?.singleOrNull()?.str("name",team) ?: team
@@ -114,6 +114,8 @@ fun EndCard(g:Game) {
                         Act(tx("Replay"),id="replay",Modifier.weight(1f)) {g.runTask {g.replay()}}
                         if(g.localGames==null && g.feature("share"))Act(tx("Share"),id="share",Modifier.weight(1f)) {g.shareGame(ctx)}
                     }
+                } else if(pitch.modePitch) {
+                    BaseballRematch(g)
                 } else {
                     // PLAY AGAIN and LOBBY are every player's (engine 1.13.1): AGAIN asks the
                     // host to start the next match at once, as on the web and the iPhone

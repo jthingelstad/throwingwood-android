@@ -30,8 +30,8 @@ import com.throwingwood.renderer.stamp
     Line {
         Quiet(tx("Back")){g.back()}
         Quiet(tx("Delete")){code=code.dropLast(1)}
-        Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.join(code,watch=true)}
-        Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.join(code)}
+        Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code,watch=true)}}
+        Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code)}}
     }
 }
 
@@ -39,6 +39,12 @@ import com.throwingwood.renderer.stamp
     val tx=LocalPhrases.current
     g.revision
     val r=g.pitch ?: return
+    if(r.modePitch) {
+        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
+            BaseballLobby(g,r)
+        }
+        return
+    }
     Heading(tx(LobbyWords.QUICK))
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(tx(r.status))

@@ -17,6 +17,8 @@ import com.throwingwood.renderer.Session
         Heading("Baseball Kubb",30,Modifier.weight(1f))
         Quiet(tx("Back"),id="baseball-back"){g.back()}
     }
+    if(g.friends && g.api.endpoints.local && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
+        Act(tx("Play a friend"),id="baseball-friend"){g.push(Page.BASEBALL_PITCH)}
     if(stage.hasBaseball) {
         Copy(tx("Your Baseball game is saved on this device."))
         return
@@ -62,6 +64,14 @@ import com.throwingwood.renderer.Session
     Act(tx("Bat last"),id="bat-last",mod=Modifier){choose("last")}
 }
 
+/** Names supplied by other players must pass through verbatim. */
+internal fun Game.baseballName(side:String,tx:Phrases):String {
+    val room=pitch ?: return if(side=="A")tx("You") else tx.bot(localGames?.bot ?: session.computer ?: "beginner")
+    if(room.playingSide==side)return tx("You")
+    return room.match.child("players").items(side).singleOrNull()?.str("name")?.takeIf {it.isNotBlank()}
+        ?: session.need.child("teams").str(side,tx("Team {0}",side))
+}
+
 @NonSkippableComposable
 @Composable internal fun BaseballScore(g:Game) {
     g.revision
@@ -69,19 +79,18 @@ import com.throwingwood.renderer.Session
     val mode=s.need.child("variant")
     val tx=LocalPhrases.current
     val lines=mode.child("line")
-    val who=tx.bot(g.localGames?.bot ?: s.computer ?: "beginner")
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true) {},verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(tx("You"),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,color=Ink)
+            Text(g.baseballName("A",tx),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink)
             Title("${lines.child("A").optInt("R")}  –  ${lines.child("B").optInt("R")}",24)
-            Text(who,Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink,
+            Text(g.baseballName("B",tx),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink,
                 textAlign=androidx.compose.ui.text.style.TextAlign.End)
         }
         val inning=mode.optInt("inning",1)
         val half=if(mode.str("half")=="top")tx("Top") else tx("Bottom")
         val detail=when(mode.str("phase")) {
             "lag" -> tx("Throw for first")
-            "choose" -> if(s.isCpu)tx("Waiting for the other side") else tx("Choose the batting order")
+            "choose" -> if(!s.local)tx("Waiting for the other side") else tx("Choose the batting order")
             "throwoff" -> tx("Throw-off")
             else -> "$half $inning / ${mode.optInt("innings",6)}   ·   ${tx("Strikes")} ${mode.optInt("strikes")}/3"
         }
@@ -99,7 +108,7 @@ import com.throwingwood.renderer.Session
     if(g.session.kind=="over")Heading(m("baseball.final","a" to line.child("A").optInt("R"),"b" to line.child("B").optInt("R")),27)
     for(side in listOf("A","B")) {
         val team=line.child(side)
-        val name=if(side=="A")tx("You") else tx.bot(g.localGames?.bot ?: "beginner")
+        val name=g.baseballName(side,tx)
         val values=team.optJSONArray("innings")
         Line {
             Strong(name,Modifier.weight(1f))

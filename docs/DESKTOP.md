@@ -248,6 +248,9 @@ session lives in memory and cannot load a production cookie. The default build
 remains offline and the guest option stays available. Steam buttons appear only
 when a ticket provider is supplied. See [Steam sign-in](STEAM.md#one-player).
 
+Use [Local Baseball pitches](ENGINES.md#local-baseball-pitches) to run a 4.1
+game with a friend or watch from another account.
+
 Run the local web preview on 127.0.0.1 port 4322 with the emote assets available.
 Account opens the Locker, Shop and Badges. The menu also opens the picker during
 play. Page Up and Page Down or LB and RB turn its pages. Use Watch to join as

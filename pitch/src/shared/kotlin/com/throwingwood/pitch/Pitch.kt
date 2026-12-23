@@ -30,7 +30,15 @@ private fun JSONObject.ids(key: String)=optJSONArray(key)?.let { a -> List(a.len
 
 class Pitch(private val api: Transport, private val engines: LuaCatalog, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
-            level: String, private val pin: String, private val make: Boolean) {
+            level: String, private val pin: String, private val make: Boolean,
+            val baseball:BaseballPitch?=null) {
+    val modePitch get()=baseball!=null
+    var modeAccess:()->Boolean={false}
+    private var startedFor=-1
+    private var retriedCard=false
+    private val offered get()=if(modePitch) listOf(Supported.DEVELOPMENT) else engines.carries
+    private val compatible get()=Supported.DEVELOPMENT in engines.carries && api.endpoints.local
+    val live get()=connected && !rebuilding && !resyncing && sent==null
     /** A pitch for a build that carries one engine (the tests' stand-in). */
     constructor(api: Transport, engine: Lua, scope: CoroutineScope, code: String, observer: Boolean, name: String,
                 level: String, pin: String, make: Boolean) : this(api, OneEngine(engine), scope, code, observer, name, level, pin, make)
@@ -68,7 +76,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private var retry=0
     private var left=false
     private var wsJob: Job?=null
-    private val memberKey = "pitch.$code." + if (observer) "observer" else "player"
+    private val memberKey = (baseball?.let { "baseball.${it.account}." } ?: "") +
+        "pitch.$code." + if (observer) "observer" else "player"
     private var member=api.vault.read(memberKey) ?: UUID.randomUUID().toString().also { api.vault.put(memberKey,it) }
     /** A refused key is given up for a new member id once (PROTOCOL.md 3a, `bad-key`). */
     private var renewed=false
@@ -129,6 +138,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  connection for good: what a test reads, and the app's error report. */
     internal var refused: JSONObject?=null
         private set
+    val stopped get()=ended!=null
     internal var ended: JSONObject?=null
         private set
     /** The last lobby write: `landed`, and the error code when it was refused. */
@@ -150,7 +160,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private val inbound=ArrayDeque<Pair<JSONObject,Long>>()
     /** The ids of this member's writes not yet answered: one at most. */
     internal val outbox get()=listOfNotNull(sent?.str("id"))
-    val canWrite get()=connected && !rebuilding && !resyncing && sent==null && !observer
+    val canWrite get()=live && !observer
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.first.str("t")=="act" }
     private var controlsSomething=false
@@ -170,7 +180,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** The pitch's engine this client announces: null for its newest (what it joins with). */
     private var spoken: String?=null
     /** What this client says it carries (`me`): every engine, the pitch's named (`pitch.announce`). */
-    private fun announcement()=call("announce",obj("carries" to JSONArray(engines.carries),"engine" to spoken)) as JSONObject
+    private fun announcement()=call("announce",obj("carries" to JSONArray(offered),"engine" to spoken)) as JSONObject
     private var roomKey: List<Any?>?=null
     private var roomValue=obj()
     /**
@@ -185,7 +195,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (key==roomKey) return roomValue
         val top=engines.carries.first()
         roomValue=if (!several) obj("engine" to top,"missing" to JSONArray(),"unknown" to JSONArray(),"speak" to top) else {
-            val own=call("engineFor",obj("doc" to doc,"members" to members,"host" to host,"me" to member,"carries" to JSONArray(engines.carries))) as JSONObject
+            val own=call("engineFor",obj("doc" to doc,"members" to members,"host" to host,"me" to member,"carries" to JSONArray(offered))) as JSONObject
             val counted=mine || call("sideOf",obj("doc" to doc,"id" to member)) is String
             val room=if (counted) own else call("engineFor",obj("doc" to doc,"members" to members,"host" to host)) as JSONObject
             JSONObject(room.toString()).put("speak",own.opt("engine"))
@@ -240,10 +250,15 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun newerOff(scene: String)=newerRows(scene).filter { it.on }.map { it.label }.takeIf { it.isNotEmpty() }?.let(LobbyWords::newerOff)
     /** [newerNote] when the setting [key] is one the next match's engine lacks, else null (it is available). */
     fun unavailable(key: String, scene: String)=if (newerRows(scene).any { it.key==key }) newerNote() else null
-    private fun context()=obj("players" to match.opt("players"),"cpu" to match.opt("cpu"),"host" to host,
-        "connected" to JSONArray(members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }))
+    private fun context():JSONObject {
+        val here=members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }.toMutableSet()
+        // Mode seats always wait for their owners. Nobody stands in for an absent player.
+        if(modePitch) for(side in listOf("A","B"))here+=match.child("players").items(side).map { it.str("id") }
+        return obj("players" to match.opt("players"),"cpu" to match.opt("cpu"),"host" to host,
+            "connected" to JSONArray(here))
+    }
     fun permission(): Boolean {
-        if (!canWrite || n==0) return false
+        if (!canWrite || n==0 || modePitch && playingSide==null) return false
         val need=(matchEngine ?: return false).call("need")
         return if (need.optBoolean("cpu")) mine else call("mayAct",obj("ctx" to context(),"need" to need,"me" to member))==true
     }
@@ -254,6 +269,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun connect() {
         // in use on another device: only USE HERE connects again (a pending resync or send must not)
         if (left || elsewhere) return
+        if(modePitch && !compatible)return stop(BaseballPitch.UPDATE)
+        if(modePitch && !api.signedIn)return stop(BaseballPitch.ACCESS)
+        ended=null
         generation++
         val epoch=generation
         socket?.cancel()
@@ -275,15 +293,17 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     null
                 } catch (e: Exception) { null }
             if (epoch!=generation || left) return@launch
+            if(modePitch && card.isNullOrBlank())return@launch stop(BaseballPitch.ACCESS)
             keepCard()
             val me=announcement().put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
             fun hello()=obj("t" to "join","member" to member,"me" to me,
-                "role" to if(observer)"observer" else "player","create" to make,"rev" to 3,
+                "role" to if(observer)"observer" else "player","create" to (make || modePitch && !observer),"rev" to 3,
                 "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
                     // resume: the document version and the last action held, an unanswered own one
                     // included, but not one the pitch cannot have (ahead of its head, it answers
                     // with the whole match)
+                    if(modePitch)it.put("variant",BaseballPitch.MODE)
                     if (!observer) it.put("matchPay",1)
                     if (held) it.put("v",version).put("n",n).put("seq",if (unsent) seq else heldSeq())
                 }
@@ -402,7 +422,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  starts the next match with the same teams and options, once a match number, as the
      *  web's startAgain and the iPhone's do. */
     private fun checkAgain() {
-        if (!mine || observer || !canWrite) return
+        if (modePitch || !mine || observer || !canWrite) return
         val l=call("lobbyOf",obj("doc" to doc)) as? JSONObject ?: return
         if (!l.optBoolean("again") || l.optBoolean("started")) return
         val ln=l.optInt("n",-1)
@@ -415,6 +435,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         // the pitch's engine: the match is made on it, by its own pitch calls (docs/PITCH.md
         // "Speaking down"), so an older client's rules are exactly its own
         val mm=nextEngine ?: return say(EngineWords.NO_SHARED_ENGINE)
+        if(modePitch) {
+            if(!modeAccess())return say(BaseballPitch.ACCESS)
+            if(mm!=Supported.DEVELOPMENT || !BaseballPitch.validDoc(doc))return say(BaseballPitch.UPDATE)
+            if(listOf("A","B").any {BaseballPitch.seats(doc,it).isBlank()})return
+        }
         val lua=engines.lua(mm)
         val lineup=callOn(lua,"lineup",obj("doc" to doc,"members" to members,"engine" to mm)) as? JSONObject
             ?: return say("Choose a side first.")
@@ -429,7 +454,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 setup.child("teams").child(side).put("name",team.getString("text"))
             }
         }
-        if (setup.str("togo")=="on" || setup.optBoolean("togo")) setup.put("togoBlind",true)
+        if (modePitch || setup.str("togo")=="on" || setup.optBoolean("togo")) setup.put("togoBlind",true)
+        if(modePitch && !BaseballPitch.validSetup(setup))return say(BaseballPitch.UPDATE)
         lua.call("new",setup.put("mode","match"))
         matchEngine=lua
         val initial=lua.call("snapshotWithHash")
@@ -559,12 +585,22 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun rebuild() {
         // the match's own engine; one this build does not carry is shown, never played
         val mm=EngineCatalog.majorMinor(match.str("engine").ifEmpty { start.child("meta").str("engine") })
+        if(modePitch && mm!=Supported.DEVELOPMENT)return stop(BaseballPitch.UPDATE)
         if (mm==null || mm !in engines.carries) {
             matchEngine=null; oldAt=n; rebuilding=false; held=false; sent=null
             status=EngineWords.OLD_MATCH
             return
         }
         val engine=engines.lua(mm)
+        val meta=start.child("meta")
+        if(modePitch) {
+            val options=meta.child("setup")
+            val valid=BaseballPitch.validDoc(doc) && BaseballPitch.validSetup(options) &&
+                EngineCatalog.majorMinor(meta.str("engine"))==mm && EngineCatalog.majorMinor(meta.str("version"))==mm &&
+                options.child("variantOptions").optInt("innings",6)==doc.child("variantOptions").optInt("innings",6) &&
+                (callOn(engine,"mayPlay",obj("engine" to mm,"match" to meta)) as? JSONObject)?.optBoolean("ok")==true
+            if(!valid)return stop(BaseballPitch.UPDATE)
+        }
         matchEngine=engine
         hosts.clear()
         hosts+=start.ids("hosts").ifEmpty { listOf(match.str("host")) }+host
@@ -582,18 +618,32 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "head" to obj("h" to head.str("h"),"snap" to head.opt("snap")))
         val result=engine.call("rebuild",args)
         require(result.optBoolean("ok") && result.str("hash")==head.str("h"))
+        if(modePitch) {
+            val state=engine.call("need").child("variant")
+            if(state.str("id")!=BaseballPitch.MODE || state.optInt("rev")!=BaseballPitch.REV ||
+                state.optInt("innings")!=doc.child("variantOptions").optInt("innings",6))return stop(BaseballPitch.UPDATE)
+        }
         seq=head.optInt("seq"); rebuilding=false; held=true; again(engine); controls(); installed()
     }
     private fun receive(f: JSONObject) {
         val type=f.str("t")
         if (type in listOf("joined","state")) {
-            if (type=="joined") paymentMade=f.optLong("made").takeIf { it>0 }
+            if (type=="joined") {
+                paymentMade=f.optLong("made").takeIf { it>0 }
+                retriedCard=false
+                // A running mode game restores the account's original seat even on another device.
+                if(modePitch && !observer)f.str("you").takeIf { it.isNotBlank() && it!=member }?.let {
+                    member=it
+                    api.vault.put(memberKey,it)
+                }
+            }
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
             serial=f.optInt("s"); version=f.optInt("v",version); members=f.getJSONArray("members")
             host=f.str("host"); hostAt=heardAt; connected=true; retry=0; status=""; resyncing=false
             Crumbs.add("net","open")
             // the document comes only when the version this client holds is not the current one
             if (f.has("doc")) doc=f.optJSONObject("doc") ?: obj()
+            if(!validRoom())return stop(BaseballPitch.UPDATE)
             val m=f.optJSONObject("match")
             m?.optInt("n")?.takeIf { it>0 }?.let { matchN=it }
             if (type=="joined" && held && m!=null && !m.optBoolean("full",true) && m.optInt("n")==n) {
@@ -658,6 +708,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 } else f
                 version=f.optInt("v",version)
                 if (packet.has("doc")) doc=packet.getJSONObject("doc")
+                if(!validRoom())return stop(BaseballPitch.UPDATE)
                 if (packet.str("t")!="start" && packet.str("t")!="act") checkAgain()
                 if (packet.str("t")=="set") lastWrite=obj("landed" to true)
                 if (packet.str("t")=="start") {
@@ -672,7 +723,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     if (available()) controls() else controlsDue=true
                 }
             }
-            "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null; status="The pitch changed. Try again." }
+            "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null
+                if(!validRoom())return stop(BaseballPitch.UPDATE)
+                if(modePitch)startedFor=-1
+                status="The pitch changed. Try again."
+            }
             "refused" -> {
                 // someone else took this seq first, or the action was not this member's to send:
                 // back to the head, and the whole pitch again (the web's onRefused)
@@ -705,6 +760,20 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     sent=null
                     return inUseElsewhere()
                 }
+                if(modePitch)when(f.str("code")) {
+                    "variant" -> {
+                        if(f.str("why")=="other")return stop(BaseballPitch.UPDATE)
+                        if(!retriedCard && !connected && f.str("why") in listOf("expired","invalid","off")) {
+                            retriedCard=true
+                            return connect()
+                        }
+                        return stop(BaseballPitch.ACCESS)
+                    }
+                    "fixed","update","options" -> return stop(BaseballPitch.UPDATE)
+                    "pin" -> return stop(BaseballPitch.PIN)
+                    "no-pitch" -> return stop("This pitch is gone.")
+                    "full" -> return stop("This pitch is full")
+                }
                 if (sent?.str("t")=="set") lastWrite=obj("landed" to false,"error" to f.str("code"))
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))
@@ -715,10 +784,36 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         lobbyChanged()
         update()
     }
+    private fun validRoom()=if(modePitch)BaseballPitch.validDoc(doc) else doc.isNull("variant")
+
+    /** The same automatic seating as the web. A new owner sets the innings and
+     * takes a seat in a single write. A lost race to sit retries on the new doc. */
+    private fun fillBaseball() {
+        val settings=baseball ?: return
+        if(!canWrite || n!=0)return
+        if(!modeAccess()) { status=BaseballPitch.ACCESS;return }
+        val lobby=call("lobbyOf",obj("doc" to doc)) as JSONObject
+        val sides=listOf("A","B")
+        val seats=sides.map {BaseballPitch.seats(lobby,it)}
+        val empty=seats.indexOfFirst {it.isBlank()}
+        if(member !in seats && empty>=0) {
+            var next=call("joinTeam",obj("doc" to doc,"id" to member,"side" to sides[empty])) as? JSONObject ?: return
+            if(make && mine && lobby.optInt("n")==0 && settings.innings!=6)
+                next=call("setOptions",BaseballPitch.options(settings.innings).put("doc",next)) as? JSONObject ?: next
+            write(obj("t" to "set","base" to version,"doc" to next))
+            return
+        }
+        val round=lobby.optInt("n",0)
+        if(!mine || empty>=0 || startedFor==round)return
+        startedFor=round
+        scope.launch { yield(); if(!left && n==0 && mine && canWrite)startAgain() }
+    }
+
     /** In the lobby: the pitch's engine said again when it changed; an old match's words cleared. */
     private fun lobbyChanged() {
         if (n!=0) return
         if (status==EngineWords.OLD_MATCH) status=""
         if (several && connected) speak(roomEngine().str("speak").ifEmpty { null })
+        if(modePitch)fillBaseball()
     }
 }

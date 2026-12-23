@@ -1,0 +1,184 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.nio.file.Files
+import kotlin.system.exitProcess
+
+/** A test player on the desktop UI dispatcher. No live endpoints, stored logins,
+ * test protocol fields on the pitch socket or bypass of any game's controls. */
+private class MixedPitch:AutoCloseable {
+    private var dir:File?=null
+    private var game:Game?=null
+    private val g get()=checkNotNull(game)
+    private val r get()=checkNotNull(g.pitch)
+    private val s get()=g.session
+    private var tick:Job?=null
+    private var problem:String?=null
+    private var time=0.0
+
+    override fun close() {
+        tick?.cancel()
+        game?.close()
+        game=null
+        dir?.deleteRecursively()
+        dir=null
+        problem=null
+    }
+
+    private suspend fun waitFor(test:()->Boolean)=withTimeout(16000) {
+        while(!test()) {
+            check(g.error.isEmpty()){g.error}
+            problem?.let {error(it)}
+            check(r.connected || r.status in listOf("Connecting…","Reconnecting…")){r.status}
+            delay(10)
+        }
+    }
+
+    private suspend fun join(c:JSONObject,action:String):JSONObject {
+        close()
+        val api=c.getString("apiUrl").removeSuffix("/api")
+        val endpoints=Endpoints(api,c.getString("pitchUrl"),api,true)
+        val folder=Files.createTempDirectory("mixed-pitch").toFile()
+        dir=folder
+        val vault=object:Credentials {
+            private val values=mutableMapOf<String,String?>("account" to c.getString("cookie"))
+            @Synchronized override fun read(key:String)=values[key]
+            @Synchronized override fun put(key:String,value:String?) {values[key]=value}
+        }
+        Checkpoints(folder,"preferences").save(Preferences(Backyard(level="easy"),c.getString("name")).json())
+        game=Game(folder,endpoints,carried=developmentCatalog("desktop test",::engineResources),localCredentials=vault)
+        g.language.deviceChanged(listOf(c.str("locale","en")))
+        g.setAccount(g.api.send("account").getJSONObject("account"))
+        val watch=action=="watch"
+        val hosting=action=="host"
+        val innings=c.optInt("innings",9)
+        if(hosting)g.createBaseballPitch(innings)
+        else g.openInvitation(c.getString("code"),watch,requireBaseball=true)
+        check(g.error.isBlank()){g.error}
+        val p=r
+        p.problem={problem=it.message ?: it.javaClass.simpleName}
+        tick=CoroutineScope(Dispatchers.Main).launch {
+            try {
+                while(isActive) {
+                    if(g.page==Page.BOARD && s.wantsFrame)s.tick(1.0/20)
+                    if(s.busy)yield() else delay(10)
+                }
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){problem=e.message ?: e.javaClass.simpleName}
+        }
+        waitFor {p.live && (!hosting || BaseballPitch.seats(p.doc,"A")==p.you &&
+            p.doc.child("variantOptions").optInt("innings",6)==innings)}
+        return obj("code" to p.code)
+    }
+
+    private fun canAct()=g.page==Page.BOARD && r.live && !s.busy && s.local &&
+        !r.observer && r.playingSide!=null && r.permission()
+
+    private fun state():JSONObject {
+        problem?.let {error(it)}
+        check(g.error.isEmpty()){g.error}
+        val active=r.n>0 && s.mode==Session.Mode.ONLINE && !r.oldMatch && g.page in listOf(Page.END,Page.BOARD)
+        val response=obj("mode" to if(active)"match" else "lobby","connected" to r.connected,
+            "locale" to g.language.effective,"status" to r.status,"n" to r.n,
+            "engine" to s.engine.version,"mayAct" to false,"side" to (r.playingSide ?: JSONObject.NULL))
+        if(!active || s.busy || !r.live)return response
+        val need=s.need
+        val v=need.child("variant")
+        val lines=v.child("line")
+        return response.put("seq",r.seq).put("hash",s.engine.call("hash").str("hash"))
+            .put("turn",need.str("side")).put("phase",v.str("phase")).put("kind",s.kind).put("mayAct",canAct())
+            .put("inning",v.optInt("inning")).put("innings",v.optInt("innings")).put("half",v.str("half"))
+            .put("runsA",lines.child("A").optInt("R")).put("runsB",lines.child("B").optInt("R"))
+            .put("winner",need.child("winner").str("winner")).put("projectile",need.child("setup").str("projectile"))
+    }
+
+    suspend fun command(c:JSONObject):JSONObject {
+        when(val op=c.getString("op")) {
+            "host","join","watch" -> return join(c,op)
+            "state" -> return state()
+            "throw" -> {
+                check(canAct() && s.ready && s.usesHand){"not ready for a hand throw"}
+                val t=s.state.child("dial").child("timing")
+                val back=t.getDouble("back")
+                val stop=if(c.optBoolean("miss"))(t.getDouble("stop")-t.getDouble("sweep")*.2).coerceAtLeast(2.0)
+                    else t.getDouble("stop")
+                time+=10.0
+                val power=time+back/t.getDouble("descent")
+                g.pressed(time);g.pressed(power);g.pressed(power+(back+stop)/t.getDouble("sweep"))
+            }
+            "choose" -> {
+                check(canAct() && s.kind=="variant" && s.need.child("variant").str("phase")=="choose")
+                s.act(obj("type" to "variant","act" to "choose","bat" to "first"))
+            }
+            "raise" -> {
+                check(canAct() && s.kind=="raise")
+                s.act(obj("type" to "raise","at" to stamp()))
+            }
+            "punish" -> {
+                check(canAct() && s.kind=="punish")
+                val at=checkNotNull(s.cursor)
+                s.act(obj("type" to "punish","x" to at.num("x"),"y" to at.num("y"),
+                    "frame" to s.need.opt("frame"),"at" to stamp()))
+            }
+            "resign" -> {
+                check(!r.observer && r.canWrite && !s.busy && r.playingSide!=null)
+                s.act(obj("type" to "resign","side" to r.playingSide))
+            }
+            "rematch" -> {
+                check(g.page==Page.END && r.playingSide!=null && r.canWrite)
+                g.baseballAgain()
+            }
+            "reconnect" -> { r.connect(); waitFor {r.live} }
+            "close","stop" -> close()
+            else -> error("unknown command")
+        }
+        return obj()
+    }
+}
+
+private fun exchange(uri:URI,reply:JSONObject?=null):JSONObject? {
+    val c=uri.toURL().openConnection() as HttpURLConnection
+    c.instanceFollowRedirects=false
+    c.connectTimeout=3000
+    c.readTimeout=30000
+    try {
+        if(reply!=null) {
+            c.requestMethod="POST"
+            c.setRequestProperty("Content-Type","application/json")
+            c.doOutput=true
+            c.outputStream.use {it.write(reply.toString().encodeToByteArray())}
+        }
+        if(c.responseCode==204)return null
+        require(c.responseCode==200){"controller returned ${c.responseCode}"}
+        val text=c.inputStream.bufferedReader().use {it.readText()}
+        return if(reply==null)JSONObject(text) else null
+    }finally{c.disconnect()}
+}
+
+fun main() {
+    val uri=URI(System.getenv("TW_SHARED_URL"))
+    require(uri.scheme=="http" && uri.host=="127.0.0.1" && uri.port>0 && uri.path=="/kotlin" && uri.userInfo==null)
+    runBlocking {
+        val player=MixedPitch()
+        try {
+            while(true) {
+                val command=exchange(uri)
+                if(command==null){delay(100);continue}
+                val reply=try {
+                    withContext(Dispatchers.Main){player.command(command)}.put("ok",true)
+                }catch(e:Exception){obj("ok" to false,"error" to (e.message ?: e.javaClass.simpleName))}
+                exchange(uri,reply)
+                if(command.str("op")=="stop")break
+            }
+        }finally{withContext(Dispatchers.Main){player.close()}}
+    }
+    exitProcess(0)
+}
