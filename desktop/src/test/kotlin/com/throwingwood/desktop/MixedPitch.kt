@@ -70,6 +70,7 @@ private class MixedPitch:AutoCloseable {
             try {
                 while(isActive) {
                     g.pitch?.problem={problem=it.message ?: it.javaClass.simpleName}
+                    if(g.page==Page.LOBBY)chooseKubbSeat()
                     if(g.page==Page.BOARD && s.wantsFrame)s.tick(1.0/20)
                     if(s.busy)yield() else delay(10)
                 }
@@ -79,6 +80,20 @@ private class MixedPitch:AutoCloseable {
         waitFor {p.live && (!hosting || ModePitch.seats(p.doc,"A")==p.you &&
             (mode!=KubbMode.BASEBALL || p.doc.child("variantOptions").optInt("innings",6)==innings))}
         return obj("code" to p.code)
+    }
+
+    /** Simulate Join Team and Play in an ordinary Kubb lobby after a
+     * move. A real group can be larger than the driver's two players. */
+    private fun chooseKubbSeat() {
+        val room=g.pitch ?: return
+        if(room.invite!=null || room.n!=0 || !room.canWrite || room.modePitch)return
+        val sides=listOf("A","B")
+        val teams=room.doc.child("teams")
+        if(sides.none {room.you in teams.strings(it)}) {
+            val side=sides.firstOrNull {teams.strings(it).isEmpty()} ?: return
+            room.edit("joinTeam",obj("id" to room.you,"side" to side))
+        } else if(room.mine && sides.all {teams.strings(it).isNotEmpty()} && !room.doc.optBoolean("again"))
+            room.start(stamp())
     }
 
     private fun canAct()=g.page==Page.BOARD && r.live && !s.busy && s.local &&
@@ -169,7 +184,8 @@ private class MixedPitch:AutoCloseable {
             }
             "rematch" -> {
                 check(g.page==Page.END && r.playingSide!=null && r.canWrite)
-                g.baseballAgain()
+                if(r.invite==null)r.edit("backToLobby",obj("n" to r.n,"win" to s.winner,"again" to true))
+                else g.baseballAgain()
             }
             "reconnect" -> { r.connect(); waitFor {r.live} }
             "close","stop" -> close()
