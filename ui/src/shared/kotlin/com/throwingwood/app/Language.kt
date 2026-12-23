@@ -45,7 +45,7 @@ class LanguagePreference(
     // cannot replace a more recent choice, even when the same person signs in again.
     private var revision=0L
     private var latestRead=0L
-    private var report:String?=null
+    private var serverDevice:String?=null
     private val reports=Mutex()
     fun restoreGuest(saved:String?) { guest=supported(saved) }
     fun deviceChanged(tags:List<String>) {
@@ -61,14 +61,13 @@ class LanguagePreference(
         if(read!=null && (latestRead!=read || saving))return
         if(owner!=id) {
             saving=false
-            report=null
         } else if(saving)return
         latestRead++
         revision++
         owner=id
         failed=false
         explicit=supported(account?.str("language"))
-        if(account?.str("deviceLanguage")==device)report=device
+        serverDevice=supported(account?.str("deviceLanguage"))
         reportAutomatic()
     }
 
@@ -76,17 +75,22 @@ class LanguagePreference(
      *  without this endpoint must not hold up opening a session. */
     private fun reportAutomatic() {
         val id=owner ?: return
-        if(explicit!=null || saving || report==device)return
+        if(explicit!=null || saving || serverDevice==device)return
         val language=device
-        report=language
         val version=revision
         scope.launch {
             try {
                 reports.withLock {
-                    if(owner!=id || explicit!=null || device!=language || saving)return@withLock
+                    if(version!=revision || owner!=id || explicit!=null || device!=language ||
+                        saving || serverDevice==language)return@withLock
+                    // Only a read or a successful reply confirms the stored language.
+                    // A failed request stays retryable on the next session refresh.
+                    serverDevice=null
                     val account=put(obj("account" to id,"deviceLanguage" to language))
-                    if(version==revision && device==language && account.str("id")==id)
+                    if(version==revision && device==language && account.str("id")==id) {
+                        serverDevice=supported(account.str("deviceLanguage"))
                         explicit=supported(account.str("language"))
+                    }
                 }
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) { if(version==revision)requestFailed(e) }
@@ -134,7 +138,7 @@ class LanguagePreference(
                     revision++
                     saving=false
                     failed=!saved
-                    if(saved)report=language else explicit=previous
+                    if(saved)serverDevice=language else explicit=previous
                     reportAutomatic()
                 }
             }

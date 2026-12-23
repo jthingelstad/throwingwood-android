@@ -194,6 +194,42 @@ class LanguageTest {
         assertEquals("sv",p.effective)
     }
 
+    @Test fun automaticRetriesOnlyWhenARefreshStillShowsTheWrongDeviceLanguage()=runTest {
+        var requests=0
+        val p=LanguagePreference(this,{ body ->
+            requests++
+            assertFalse(body.has("language"))
+            if(requests==1)throw java.io.IOException("offline")
+            obj("id" to "a","deviceLanguage" to "de")
+        },{})
+        val stale=obj("id" to "a","deviceLanguage" to "sv")
+        p.deviceChanged(listOf("de"))
+        p.load(stale)
+        advanceUntilIdle()
+        assertEquals(1,requests)
+        assertFalse(p.failed)
+        p.load(stale,p.beginRead())
+        advanceUntilIdle()
+        assertEquals(2,requests)
+        p.load(obj("id" to "a","deviceLanguage" to "de"),p.beginRead())
+        advanceUntilIdle()
+        assertEquals(2,requests)
+    }
+
+    @Test fun oldDeviceReportCannotReplaceANewerRead()=runTest {
+        val late=CompletableDeferred<JSONObject>()
+        var requests=0
+        val p=LanguagePreference(this,{ requests++; late.await() },{ fail() })
+        p.deviceChanged(listOf("de"))
+        p.load(obj("id" to "a","deviceLanguage" to "sv"))
+        runCurrent()
+        p.load(obj("id" to "a","deviceLanguage" to "de","language" to "en"),p.beginRead())
+        late.complete(obj("id" to "a","deviceLanguage" to "de","language" to "sv"))
+        advanceUntilIdle()
+        assertEquals("en",p.choice)
+        assertEquals(1,requests)
+    }
+
     @Test fun unsupportedServerDoesNotBlockLoginAndManualFailuresRollBack()=runTest {
         val p=LanguagePreference(this,{ throw Refusal(404,obj()) },{})
         p.deviceChanged(listOf("de"))
