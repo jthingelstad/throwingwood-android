@@ -107,9 +107,8 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
             Copy(tx("Everyone here comes along."))
             for(target in choices) {
                 val title=when(target) {
-                    KubbMode.POWER -> "Power Kubb · "+tx("Beta")
-                    KubbMode.SPEED -> "Speed Kubb · "+tx("King Race")
-                    else -> target.title
+                    KubbMode.SPEED -> "Speed Kubb · "+g.title(target)
+                    else -> g.title(target)
                 }
                 Act(title,"take-${target.id}") {
                     pick=false

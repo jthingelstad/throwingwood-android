@@ -13,6 +13,9 @@ suspend fun Game.pitchRecord(code:String):JSONObject {
     return record.getJSONObject("pitch").also {require(it.str("code")==code)}
 }
 
+/** What a tag names. A build with modes knows every one, and a mode's pitch answers only to that. */
+suspend fun Game.tagRecord(tag:String)=api.send("tag/$tag"+if(localGames==null)"" else "?variant=any")
+
 sealed interface SharedLink {
     data class Record(val data:JSONObject):SharedLink
     data class Replay(val data:JSONObject):SharedLink
@@ -100,8 +103,8 @@ internal fun Game.baseballLink(code:String):String {
     val base=if(api.endpoints.local)api.endpoints.site else "https://play.throwingwood.com"
     return "$base/p/$code?variant=${mode.id}"+if(mode.race)"&game=kingrace" else ""
 }
-internal fun Game.baseballInvite(code:String)=
-    Messages(language.effective)("sharePitch.modeMessage","name" to (pitch?.mode?.title ?: "Baseball Kubb"))+"\n"+baseballLink(code)
+fun Game.baseballInvite(code:String)=
+    Messages(language.effective)("sharePitch.modeMessage","name" to title(pitch?.mode ?: KubbMode.BASEBALL))+"\n"+baseballLink(code)
 
 internal fun Game.lastMode(mode:KubbMode)=if(!signed || mode==KubbMode.MANY)null else
     api.vault.read("${mode.id}.$accountId.last")?.takeIf {Transport.validCode(it)}

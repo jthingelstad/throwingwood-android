@@ -65,7 +65,7 @@ fun EndCard(g:Game) {
             Column(Modifier.width(width).appear().plateShadow(14,5).outline(Paper,14)
                 .verticalScroll(rememberScrollState()).padding(17.dp),Arrangement.spacedBy(12.dp)) {
                 Line {
-                    Copy(if(s.variant.has("id"))tx.title(s.gameMode) else if(pitch==null) tx("Backyard") else if(g.detail.optBoolean("quick"))
+                    Copy(if(s.variant.has("id"))g.title(s.gameMode) else if(pitch==null) tx("Backyard") else if(g.detail.optBoolean("quick"))
                         "${tx(com.throwingwood.pitch.LobbyWords.QUICK)} · ${tx(com.throwingwood.pitch.LobbyWords.QUICK_LINE)}" else g.detail.label(tx),Modifier.weight(1f))
                     if(g.signed && g.enabled("emotes")) Art("emotes.png",
                         Modifier.size(48.dp).woodClick {g.push(Page.PICK)},tx("Emotes"))

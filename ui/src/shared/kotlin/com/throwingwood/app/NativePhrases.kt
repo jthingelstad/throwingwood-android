@@ -51,6 +51,7 @@ private fun MutableMap<String,Translation>.nativePart0() {
     this["Alerts"]=Translation("Aviseringar","Benachrichtigungen","Avisos")
     this["Alerts are off."]=Translation("Aviseringar är avstängda.","Benachrichtigungen sind aus.","Los avisos están desactivados.")
     this["Allow approximate location or set a city on your player card."]=Translation("Tillåt ungefärlig plats eller välj en stad på ditt spelarkort.","Erlaube den ungefähren Standort oder wähle eine Stadt auf deiner Spielerkarte.","Permite el acceso a tu ubicación aproximada o indica una ciudad en tu tarjeta de jugador.")
+    this["Strike {0}"]=Translation("Strike {0}","Strike {0}","Strike {0}")
     this["An invitation is needed to join this pitch."]=Translation("Du behöver en inbjudan för att gå med på den här planen.","Für dieses Spielfeld brauchst du eine Einladung.","Necesitas una invitación para entrar en este campo.")
     this["Arrows"]=Translation("Piltangenter","Pfeiltasten","Flechas")
     this["Auto. Stand this kubb on the end the game chooses"]=Translation("Automatiskt. Res kubben på den ände som spelet väljer","Automatisch. Stelle den Kubb auf das vom Spiel gewählte Ende","Automático. Pon este kubb de pie sobre el extremo que elija el juego")

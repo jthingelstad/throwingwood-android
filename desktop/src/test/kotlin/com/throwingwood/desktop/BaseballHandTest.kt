@@ -1,8 +1,10 @@
 package com.throwingwood.desktop
 
+import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.TimedThrow
 import java.security.MessageDigest
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.*
 
@@ -20,6 +22,42 @@ class BaseballHandTest {
 
     @Test fun preview()=run(reference)
     @Test fun staged()=run(companion)
+
+    /** Every ruling of a real game, in the words the notice shows: never the engine's own,
+     * which are Kubb's and stay English. */
+    @Test fun theNoticeIsInBaseballsWords()=catalog("4.1.0").use { all ->
+        val e=all.engine()
+        e.call("restore",obj("snap" to companion.str("start"),"strict" to true,"names" to "check"))
+        val said=mutableListOf<String?>()
+        for(entry in reference.items("log")) {
+            e.call("apply",entry.child("a"))
+            if(entry.child("a").str("type")!="throw")continue
+            val need=e.call("need")
+            said+=baseballCall(need.child("variant"),Phrases("es"),Messages("es"))
+        }
+        assertEquals(listOf<String?>("1 carrera!","1 carrera!","1 carrera!","Strike 1","1 carrera!","1 carrera!"),said)
+    }
+
+    @Test fun everyEventHasItsWords() {
+        fun call(language:String,vararg events:JSONObject)=
+            baseballCall(obj("events" to JSONArray(events.toList())),Phrases(language),Messages(language))
+        fun event(kind:String,vararg more:Pair<String,Any?>)=obj("kind" to kind,*more)
+        val early=event("early","side" to "A","to" to "B")
+        assertEquals("Early king",call("en",event("returned","why" to "base"),early,event("half","why" to "early")))
+        assertEquals("Rey antes de tiempo",call("es",early))
+        assertEquals("King!",call("en",event("run","count" to 2),event("king","rebound" to true)))
+        assertEquals("Run!",call("en",event("run","count" to 1)))
+        assertEquals("3 runs!",call("en",event("field","count" to 1),event("run","count" to 3)))
+        assertEquals("1 Run!",call("de",event("run","count" to 1)))
+        assertEquals("Walk-off!",call("en",event("run","count" to 1),event("half","why" to "walkoff")))
+        assertEquals("Strike 2",call("sv",event("returned"),event("strike","n" to 2,"why" to "miss")))
+        assertEquals("No run",call("en",event("returned","why" to "order")))
+        assertEquals("Demasiado pronto",call("es",event("returned")))
+        assertEquals("Hit!",call("en",event("throwoff","round" to 1,"result" to "hit"),event("throwoff","round" to 2)))
+        assertEquals("Fehlwurf",call("de",event("throwoff","round" to 1,"result" to "miss")))
+        assertNull(call("en",event("field","count" to 2)))
+        assertNull(call("en"))
+    }
 
     private fun run(game:JSONObject) {
         val sha=MessageDigest.getInstance("SHA-256").digest(original).joinToString(""){"%02x".format(it)}
