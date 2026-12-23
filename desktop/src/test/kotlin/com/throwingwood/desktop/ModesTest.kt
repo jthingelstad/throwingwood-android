@@ -7,6 +7,8 @@ import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,6 +42,30 @@ class ModesTest {
     private fun temp(test:(File)->Unit) {
         val root=Files.createTempDirectory("modes").toFile()
         try { test(root) } finally {root.deleteRecursively()}
+    }
+    @Test fun invitationShowsItsFieldBeforeTheFirstLobbyUpdate()=temp {root->
+        MockWebServer().use {server->
+            server.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+            val http="http://127.0.0.1:${server.port}"
+            val site=Endpoints(http,http.replace("http","ws"),http,true)
+            val credentials=object:Credentials {
+                override fun read(key:String)=if(key=="account")"tw_session=local" else null
+                override fun put(key:String,value:String?)=Unit
+            }
+            // Stay on the UI thread so no response can reach the lobby during the render.
+            repeat(3) { server.enqueue(MockResponse().setBody("""{"card":"local-card"}""")) }
+            SwingUtilities.invokeAndWait {
+                Game(root,site,localCredentials=credentials).use {g->
+                    g.setAccount(obj("id" to "host","modes" to JSONArray(listOf("power","speed","baseball"))))
+                    for(mode in listOf(KubbMode.POWER,KubbMode.SPEED,KubbMode.BASEBALL)) {
+                        g.join("abcdefgh",invite=ModePitch(g.accountId,mode))
+                        assertEquals(Page.LOBBY,g.page)
+                        assertFalse(assertNotNull(g.pitch).live)
+                        picture(g,"${mode.name}-waiting",mode)
+                    }
+                }
+            }
+        }
     }
     @Test fun separateOwners()=temp {root->
         PublicModes(root).update(config())

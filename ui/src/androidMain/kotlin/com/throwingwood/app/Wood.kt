@@ -64,10 +64,15 @@ fun android.content.Context.share(t:String) {
     LaunchedEffect(g,languages) { g.language.deviceChanged(languages.split(',')) }
     val scene=if(g.page==Page.BOARD || g.page==Page.END || g.overBoard) g.session.scene else "day"
     val skin=Skin.of(scene)
-    val darkSky=if(g.page==Page.LOBBY) {
-        g.revision
-        g.pitch?.sceneOf(g.lobbyFallback) in setOf("forge","night","neon")
-    } else skin.dark
+    val darkSky=when(g.page) {
+        Page.LOBBY -> {
+            g.revision
+            val lobby=g.pitch?.sceneOf(g.lobbyFallback) ?: "day"
+            lobby=="forge" || Skin.of(lobby).dark
+        }
+        in cardPages -> true // PaperScreen shades the entire field, including the status bar.
+        else -> scene=="forge" || skin.dark
+    }
     val ctx=LocalContext.current
     val activity=androidx.activity.compose.LocalActivity.current
     val reader=ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
