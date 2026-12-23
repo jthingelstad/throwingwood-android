@@ -11,27 +11,29 @@ import kotlin.random.Random
 
 /** One checkpoint per game, beside any pre-4.0 Backyard game. Metadata for
  * the UI never enters a rules snapshot or the game's action log. */
-internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
+internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTrack:()->Boolean,private val actor:()->String) {
     enum class Target(val mode:KubbMode) {
         KUBB(KubbMode.KUBB), PRACTICE(KubbMode.KUBB), BASEBALL(KubbMode.BASEBALL),
         POWER(KubbMode.POWER), SPEED(KubbMode.SPEED), MANY(KubbMode.MANY)
     }
     enum class Lesson { GUIDED, LIVE }
     val public=PublicModes(root)
-    val progress=HandProgress(root,count)
+    val progress=HandProgress(root,canTrack,count)
     var selection by mutableStateOf(KubbMode.BASEBALL)
-    private val files=KubbMode.entries.associateWith {
-        Checkpoints(root,when(it) {
+    // A player signing out must neither expose their game to the next
+    // account nor adopt a guest result. The bare paths are guest-only.
+    private fun file(mode:KubbMode,owner:String=actor()):Checkpoints {
+        val base=when(mode) {
             KubbMode.KUBB -> "backyard-4"
             KubbMode.MANY -> "many-4"
-            else -> "${it.id}-4"
-        })
+            else -> "${mode.id}-4"
+        }
+        return Checkpoints(root,if(owner.isEmpty())base else base+"-"+owner.encodeToByteArray().sha())
     }
-    val kubb get()=files.getValue(KubbMode.KUBB)
     private val taught=Checkpoints(root,"hand-taught")
-    private val slots=mutableStateMapOf<KubbMode,Boolean>().apply { files.forEach {(k,v)->put(k,v.exists)} }
+    private var revision by mutableIntStateOf(0)
     val hasBaseball get()=saved(KubbMode.BASEBALL)
-    fun saved(mode:KubbMode)=slots[mode]==true
+    fun saved(mode:KubbMode):Boolean { revision; return file(mode).exists }
     var innings by mutableIntStateOf(6)
     var bot by mutableStateOf("beginner")
     var target by mutableStateOf(Target.KUBB)
@@ -86,11 +88,12 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
             return
         }
         val options=when {
-            resume -> files.getValue(mode).read()
+            resume -> file(mode).read()
             mode==KubbMode.KUBB -> game.backyard.options(game.name)
             else -> modeOptions(game.engine,mode,game.name,game.backyard.level,bot,innings)
         }
         if(resume) {
+            require(options.str("owner")==game.accountId)
             require(EngineCatalog.majorMinor(options.str("engine"))==Supported.NEWEST)
             require(options.str("variant")==mode.variant.orEmpty() && options.str("game")==mode.game.orEmpty())
             require(options.optInt("variantRev",mode.revision)==mode.revision)
@@ -110,7 +113,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
 
     fun save(track:JSONObject,level:String) {
         val mode=target.mode
-        val file=files.getValue(mode)
+        val file=file(mode,track.str("owner"))
         if(track.optBoolean("done")) {
             val owner=track.str("owner")
             val list=listOf(track)+recent(mode,owner).filterNot {it.str("uuid")==track.str("uuid")}
@@ -122,7 +125,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit) {
             if(mode==KubbMode.MANY)track.put("rules",3)
             file.save(track.put("level",level))
         }
-        slots[mode]=file.exists
+        revision++
     }
 }
 

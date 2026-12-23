@@ -42,7 +42,8 @@ pitch can be reopened without starting a new game.
 - Power Kubb (Beta) adds moves bought with power earned during the game.
 - Speed Kubb offers King Race and the solo eight-player Kubb 99.
 - Local checkpoints are separate per game. The files are `baseball-4`, `power-4`,
-  `speed-4`, `many-4` and `backyard-4`. A legacy `backyard` stays independent.
+  `speed-4`, `many-4` and `backyard-4`. Those are the guest paths. Signed-in
+  players have their own files. A legacy `backyard` stays independent.
   If both exist, Resume opens the 4.1 checkpoint first.
 
 The two web recordings in `desktop/src/test/resources/` come from the pinned
@@ -86,7 +87,9 @@ cross-client suite, build `./gradlew :desktop:mixedClasspath` and launch
 The local controller supplies one test account per process and the endpoints
 for the local API and pitch server. The driver polls for commands, takes actions
 through the desktop game, and reports the sequence and native engine hash while
-settled. It is test code only. Never send production accounts to the controller.
+settled. During Baseball or Power a state with `mayClaim: true` also accepts
+`{"op":"claim"}`. Only the waiting member can claim and only once the server
+deadline passes. It is test code only. Never send production accounts to the controller.
 
 
 ## Adding an engine

@@ -126,7 +126,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     val values=listOf("easy","standard","hard")
     val g=LocalGame.current
     val pick:(String)->Unit=if(locked) { _->} else { next->
-        if(level!=next && g.localGames!=null)g.counts.add(com.throwingwood.pitch.Counts.Event.LEVEL_CHANGED)
+        if(level!=next && g.localGames!=null && g.canTrackHand())g.counts.add(com.throwingwood.pitch.Counts.Event.LEVEL_CHANGED)
         change(next)
     }
     Column(Modifier.fillMaxWidth().alpha(if(locked) .55f else 1f),verticalArrangement=gap) {

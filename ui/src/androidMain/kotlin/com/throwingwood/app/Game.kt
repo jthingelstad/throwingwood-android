@@ -321,7 +321,7 @@ class Game(val context: Application,scope:CoroutineScope):
         runTask { work() }
     }
     fun play(resume:Boolean=saveExists) {
-        if(localGames?.let { !resume || it.kubb.exists }==true)return startLocal(LocalGames.Target.KUBB,resume)
+        if(localGames?.let { !resume || it.saved(KubbMode.KUBB) }==true)return startLocal(LocalGames.Target.KUBB,resume)
         home(); prize=obj(); receipt="";earnedBefore=levelKeys()
         runTask {
             val options=if (resume) checkpoints.read() else backyard.options(name)
@@ -513,8 +513,9 @@ class Game(val context: Application,scope:CoroutineScope):
                     }
                     return@runTask
                 }
-                val r=api.replay(code,n)
-                if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)
+                val r=api.replay(code,n,expected?.variant ?: "any")
+                if(expected!=null && expected.variant.orEmpty()!=r.str("variant"))error=ModePitch.UPDATE
+                else if(n!=null || r.optBoolean("sealed"))watch(r.child("replay")) else pitchCard(code)
             }
             "t" -> byTag(path.last())
         }

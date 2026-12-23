@@ -202,6 +202,7 @@ class Session(engine: Engine) {
     }
     private var pause = 0.0
     private var elapsed = 0.0
+    private var replayLane:String?=null
     private var pending = false
     private var playing = false
     private var recording = JSONObject()
@@ -226,6 +227,7 @@ class Session(engine: Engine) {
         playback.clear()
         openedAt=FrameClock.millis();sceneryTime=0.0
         localClock=args.optDouble("raceMS",-3000.0)
+        replayLane=null
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
@@ -291,14 +293,12 @@ class Session(engine: Engine) {
         engine.call(method,args)
         refresh()
     }
-    var startedHand:()->Unit={}
     var releasedBaton:(Boolean)->Unit={}
     var letDown:()->Unit={}
-    private val liveBaton get()=usesHand && !lesson && !racing && !isCpu &&
-        kind=="throw" && need.child("setup").str("projectile")=="baton"
+    private val liveHand get()=usesHand && !lesson && !racing && !isCpu && mode!=Mode.REPLAY
     fun expire(t:Double,now:Double=t):Boolean {
         val missed=stroke.expire(t,now)
-        if(missed && usesHand && !lesson)letDown()
+        if(missed && liveHand)letDown()
         return missed
     }
     fun tap(seconds: Double, lag: Double = 0.0) {
@@ -307,8 +307,7 @@ class Session(engine: Engine) {
         planning=false
         val before=stroke.phase
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
-        if(liveBaton && before==TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.POWER)startedHand()
-        if(usesHand && !lesson && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
+        if(liveHand && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
         notice=stroke.message
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
@@ -363,14 +362,18 @@ class Session(engine: Engine) {
             tracked(a,snap?.str("snap"))
         } else if (a!=null) acted(a.str("type"))
         if (mode==Mode.REPLAY) {
+            replayLane=a?.str("lane")?.ifBlank {null}
             val replay=f.child("replay")
             require(!replay.optBoolean("differs")) { "Replay differs" }
             replayDone=replay.optBoolean("done")
         }
         verdict=null
         recording=f.child("recording")
-        if(!remote && liveBaton && mode!=Mode.REPLAY && a?.str("type")=="throw" && !a.optBoolean("scripted"))
-            releasedBaton(recording.child("result").optInt("down")>0)
+        if(!remote && liveHand && a?.str("type")=="throw" && a.str("how")=="baton" &&
+            !a.optBoolean("cpu") && !a.optBoolean("scripted")) {
+            val result=recording.child("result")
+            releasedBaton(result.optBoolean("legal") && result.optInt("down")>0)
+        }
         if(lesson && recording.has("result"))lessonResult=recording.child("result").optInt("down")>0
         playback.watch(recording.child("timeline"))
         bursts=recording.child("timeline").items("bursts")
@@ -449,7 +452,7 @@ class Session(engine: Engine) {
             else if (kind=="togo") return
         }
         if (playing) {
-            val shown=engine.call("showAt",obj("t" to elapsed))
+            val shown=engine.call("showAt",obj("t" to elapsed,"lane" to replayLane))
             if (!shown.optBoolean("pending")) {
                 val time=shown.num("t",elapsed)
                 if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced)}

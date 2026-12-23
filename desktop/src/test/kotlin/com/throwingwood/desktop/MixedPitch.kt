@@ -95,6 +95,7 @@ private class MixedPitch:AutoCloseable {
         val v=need.child("variant")
         val lines=v.child("line")
         val phase=v.str("phase",when(s.kind){"over"->"over";"togo"->"lag";else->"play"})
+        response.put("mayClaim",r.offeredClaim()?.let(r::claimStillDue)==true)
         response.put("lanes",v.child("lanes"))
         response.put("moves",org.json.JSONArray(v.items("moves").filter {it.optBoolean("ok")}.map {it.str("id")}))
         return response.put("seq",r.seq).put("hash",s.engine.call("hash").str("hash"))
@@ -109,6 +110,11 @@ private class MixedPitch:AutoCloseable {
             "host","join","watch" -> return join(c,op)
             "state" -> return state()
             "ready" -> check(r.race)
+            "claim" -> {
+                val claim=checkNotNull(r.offeredClaim()){"claim unavailable"}
+                check(g.page==Page.BOARD && r.claimStillDue(claim)){"claim not due"}
+                check(r.endForAbsence(claim)){"claim refused"}
+            }
             "buy" -> {
                 check(canAct())
                 s.act(obj("type" to "variant","act" to "buy","move" to c.getString("move")))

@@ -22,6 +22,29 @@ class ModesTest {
         val root=Files.createTempDirectory("modes").toFile()
         try { test(root) } finally {root.deleteRecursively()}
     }
+    @Test fun separateOwners()=temp {root->
+        PublicModes(root).update(config())
+        Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
+        Game(root).use {g->
+            val hashes=mutableMapOf<String,String>()
+            for(owner in listOf("","account-one","account-two")) {
+                g.home()
+                g.setAccount(if(owner=="")null else obj("id" to owner))
+                assertFalse(g.saveExists)
+                g.play(false)
+                assertTrue(g.saveExists)
+                assertEquals(owner,g.session.track.str("owner"))
+                hashes[owner]=g.session.track.str("hash")
+            }
+            for((owner,hash) in hashes) {
+                g.home()
+                g.setAccount(if(owner=="")null else obj("id" to owner))
+                g.play()
+                assertEquals(owner,g.session.track.str("owner"))
+                assertEquals(hash,g.session.track.str("hash"))
+            }
+        }
+    }
     @Test fun publicOnly()=temp {root->
         val gates=PublicModes(root)
         assertFalse(gates.allows(KubbMode.BASEBALL))
@@ -33,6 +56,75 @@ class ModesTest {
         assertTrue(PublicModes(root).allows(KubbMode.MANY))
         assertFalse(PublicModes(root).allows(KubbMode.POWER,true))
     }
+    @Test fun aWeekWithoutAThrow() {
+        val header=obj("n" to 3,"seq" to 7,"claim" to 1000)
+        fun offer(side:String?,observer:Boolean=false,seq:Int=7,mode:KubbMode=KubbMode.POWER)=
+            TurnClaim.offered(mode,observer,side,3,seq,header)
+        assertNull(offer(null))
+        assertNull(offer("B",true))
+        assertNull(offer("B",seq=8))
+        assertNull(offer("B",mode=KubbMode.SPEED))
+        assertNull(offer("B",mode=KubbMode.KUBB))
+        EngineCatalog().use {catalog->
+            val live=catalog.engine()
+            live.call("new",modeOptions(live,KubbMode.POWER,"Happy Hazel","easy","club").put("seed",57))
+            val hash=live.call("hash").str("hash")
+            val claim=assertNotNull(offer("B"))
+            assertNull(claim.packet(catalog,live,999,"desktop"))
+            assertNull(offer("A")!!.packet(catalog,live,1000,"desktop"))
+            val packet=assertNotNull(claim.packet(catalog,live,1000,"desktop"))
+            assertTrue(packet.optBoolean("claim") && packet.optBoolean("over"))
+            assertEquals(8,packet.getInt("seq"))
+            val a=packet.getJSONObject("a")
+            assertEquals("resign",a.str("type"))
+            assertEquals("A",a.str("side"))
+            assertFalse(a.has("now"))
+            // No server acceptance: the original game still plays.
+            assertEquals(hash,live.call("hash").str("hash"))
+            assertEquals("throw",live.call("need").str("kind"))
+            assertTrue(live.call("apply",a).optBoolean("ok"))
+            assertEquals("over",live.call("need").str("kind"))
+            assertEquals(packet.str("h"),live.call("hash").str("hash"))
+        }
+    }
+    @Test fun disabledResumeCannotStart()=temp {root->
+        val modes=PublicModes(root)
+        modes.update(config())
+        Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
+        val saved=Game(root).use {g->
+            g.startMode(KubbMode.POWER)
+            g.session.track.str("hash")
+        }
+        modes.update(config().put("disabled",JSONArray(listOf("power"))))
+        Game(root).use {g->
+            g.startMode(KubbMode.POWER,true)
+            assertEquals(Page.BOARD,g.page)
+            assertEquals(saved,g.session.engine.call("hash").str("hash"))
+            g.startMode(KubbMode.POWER)
+            assertEquals(Page.PLAY,g.page)
+            assertEquals("This mode is currently unavailable.",g.error)
+        }
+    }
+    @Test fun kidAndUnreleasedHandsNeverConsumeMilestones()=temp {root->
+        val events=mutableListOf<Counts.Event>()
+        var kid=true
+        val progress=HandProgress(root,{!kid}){events+=it}
+        progress.decision(true)
+        progress.released(true)
+        progress.finish(true)
+        assertFalse(Checkpoints(root,"hand-progress").exists)
+        kid=false
+        EngineCatalog().use { catalog->
+            val s=Session(catalog.engine())
+            s.releasedBaton=progress::released
+            s.open(Session.Mode.PRACTICE,obj("scene" to "day"))
+            s.tap(1.0);s.tap(1.01)
+            assertTrue(events.isEmpty())
+            release(s,20.0)
+            repeat(300) {if(s.busy)s.tick(.05)}
+            assertEquals(listOf(Counts.Event.HAND_STARTED,Counts.Event.HIT_1),events)
+        }
+    }
     @Test fun exclusiveAnonymousCounts() {
         val expected=listOf(Counts.Event.HIT_1,Counts.Event.HIT_3,Counts.Event.HIT_6,Counts.Event.HIT_12)
         for(n in 1..13)temp {root->
@@ -41,12 +133,12 @@ class ModesTest {
             new().recognize(false)
             new().recognize(true)
             assertFalse(new().returning)
-            repeat(2) {new().started();new().decision(it>0)}
+            repeat(2) {new().decision(it>0)}
             repeat(n-1) {new().released(false)}
             repeat(2) {new().released(true);new().finish(true)}
             assertTrue(new().returning)
             val bin=listOf(1,3,6,12).indexOfFirst {it>=n}
-            assertEquals(listOfNotNull(Counts.Event.HAND_STARTED,Counts.Event.LESSON_DONE,
+            assertEquals(listOfNotNull(Counts.Event.LESSON_DONE,Counts.Event.HAND_STARTED,
                 expected.getOrNull(bin),Counts.Event.HAND_GAME_FINISHED),counts)
         }
     }
@@ -107,6 +199,11 @@ class ModesTest {
                     assertTrue(response.optBoolean("ok"),response.str("why"))
                     assertEquals(step.str("h"),g.engine.call("hash").str("hash"))
                 }
+                assertEquals(hash,g.engine.call("hash").str("hash"))
+                s.open(Session.Mode.REPLAY,t)
+                s.speed=8
+                repeat(12000) {if(!s.replayDone || s.busy)s.tick(.5)}
+                assertTrue(s.replayDone,"$mode ${s.kind} ${s.busy} size=${t.items("log").size}")
                 assertEquals(hash,g.engine.call("hash").str("hash"))
             }
         }

@@ -281,6 +281,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         inbound.clear()
         // an action not yet answered is sent again after the join, unchanged (PROTOCOL.md 7);
         // a lobby write is not: its base may be gone
+        if(sent?.optBoolean("claim")==true) { sent=null; held=false }
         if (sent?.str("t")!="act") sent=null
         connected=false; rebuilding=false; resyncing=false
         status=if (retry>0) "Reconnecting…" else "Connecting…"
@@ -512,6 +513,20 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
     }
     fun emote(id: String) { if (api.signedIn && connected) send(obj("t" to "emote","id" to id)) }
+    /** Only the player's own committed side can lose a reveal. In particular
+     * there is no "lost" decision while the opponent can still change a throw. */
+    fun lostOpening(need:JSONObject):String? {
+        val side=playingSide ?: return null
+        if(!canWrite || inbound.isNotEmpty() || !needsReveal(need,side))return null
+        return if(keptOpening(n,side,need.optInt("round"))==null)side else null
+    }
+    private fun keptOpening(number:Int,side:String,round:Int):JSONObject? {
+        val raw=api.vault.read("$memberKey.$number.$side") ?: return null
+        return runCatching {JSONObject(raw)}.getOrNull()?.takeIf {
+            it.str("type")=="togoReveal" && it.str("side")==side && it.optInt("round")==round &&
+                it.str("baton").isNotBlank() && it.str("salt").isNotBlank()
+        }
+    }
     fun remember(reveal: JSONObject) = api.vault.put("$memberKey.$n."+reveal.str("side"),reveal.toString())
     // An acknowledgement can arrive while the engine is still showing
     // the local throw. Re-evaluate the actor once playback releases the engine.
@@ -539,13 +554,22 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (!canWrite || need.str("kind")!="togo") return
         val current=n
         val epoch=generation
+        // Ordinary Kubb defers resignations to the player's turn. A lost seal
+        // would otherwise leave the lobby waiting forever. Match the web's
+        // host grace period and check the current head again after the wait.
+        if(mine && openingStuck(need))scope.launch {
+            delay(10_000)
+            if(epoch==generation && current==n && mine && canWrite && available() &&
+                inbound.isEmpty() && openingStuck(engine.call("need"))) {
+                edit("backToLobby",obj("n" to current))
+            }
+        }
         scope.launch {
             // Let the frame that changed the controls finish installing. After a
             // rebuild Lua no longer holds the reveal, but the device still does.
             yield()
             for(side in listOf("A","B")) {
-                val key="$memberKey.$current.$side"
-                val reveal=api.vault.read(key)?.let { JSONObject(it) } ?: continue
+                val reveal=keptOpening(current,side,need.optInt("round")) ?: continue
                 if(side=="B")delay(180)
                 if(epoch!=generation || current!=n || !canWrite || !available())return@launch
                 val now=engine.call("need")
@@ -655,6 +679,33 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private var raceEnded=false
     private var raceAt=0L
     private var offset=Long.MIN_VALUE
+    private var dismissedClaim:TurnClaim?=null
+    private fun settledTurn()=modePitch && !race && canWrite && !oldMatch && available() && inbound.isEmpty() && n>0
+    private fun serverNow()=if(offset==Long.MIN_VALUE)0L else clock()+offset
+    fun offeredClaim():TurnClaim? {
+        if(!settledTurn())return null
+        return TurnClaim.offered(mode,observer,playingSide,n,seq,head)?.takeUnless {it==dismissedClaim}
+    }
+    fun untilClaim(claim:TurnClaim)=(claim.at-serverNow()).coerceAtLeast(0)
+    fun claimStillDue(claim:TurnClaim):Boolean {
+        if(claim!=offeredClaim() || untilClaim(claim)>0)return false
+        val engine=matchEngine ?: return false
+        val need=engine.call("need")
+        return claim.due(serverNow(),need) && claim.canEnd(need,serverNow(),engine.call("snapshotWithHash").str("snap"))
+    }
+    fun waitForTurn(claim:TurnClaim) { dismissedClaim=claim }
+    fun checkTurn(number:Int,atSeq:Int) {
+        if(settledTurn() && number==n && atSeq==seq && !observer && !head.has("claim"))resync()
+    }
+    fun endForAbsence(claim:TurnClaim):Boolean {
+        if(claim!=offeredClaim())return false
+        val engine=matchEngine ?: return false
+        val packet=claim.packet(engines as? EngineCatalog ?: return false,engine,serverNow(),api.client) ?: return false
+        dismissedClaim=claim
+        write(packet)
+        return true
+    }
+
     fun raceMillis()=if(race && offset!=Long.MIN_VALUE && raceAt>0)clock()+offset-raceAt-3000 else -3000L
 
     private fun finishRace() {
@@ -667,7 +718,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
 
     private fun receive(f: JSONObject) {
         val type=f.str("t")
-        if(race && f.has("ts"))offset=maxOf(offset,f.getLong("ts")-heardAt)
+        if(modePitch && f.has("ts"))offset=maxOf(offset,f.getLong("ts")-heardAt)
         if (type in listOf("joined","state")) {
             if (type=="joined") {
                 paymentMade=f.optLong("made").takeIf { it>0 }
@@ -687,6 +738,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             if(!validRoom())return stop(ModePitch.UPDATE)
             val m=f.optJSONObject("match")
             m?.optInt("n")?.takeIf { it>0 }?.let { matchN=it }
+            if(sent?.optBoolean("claim")==true) {
+                // Claims were calculated separately. Rebuild from the server
+                // rather than applying an unanswered claim optimistically.
+                sent=null
+                held=false
+            }
             if (type=="joined" && held && m!=null && !m.optBoolean("full",true) && m.optInt("n")==n) {
                 // a resume (PROTOCOL.md 7): the actions missed, then every action not yet answered again
                 rebuilding=false; unsent=false
@@ -759,6 +816,17 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     log=JSONArray()
                     rebuild()
                 } else if (packet.str("t")=="act") {
+                    if(packet.optBoolean("claim")) {
+                        val engine=matchEngine ?: return resync()
+                        val action=packet.getJSONObject("a")
+                        val result=engine.call("apply",action)
+                        if(!result.optBoolean("ok") || engine.call("hash").str("hash")!=packet.str("h"))return resync()
+                        seq=packet.getInt("seq")
+                        controls()
+                        onMove(result,action)
+                        update()
+                        return
+                    }
                     seq=maxOf(seq,if(race)f.getInt("seq") else packet.getInt("seq"))
                     if(race && packet.optBoolean("over"))raceEnded=true
                     if (packet.child("a").str("type")=="togoReveal") api.vault.put("$memberKey.$n."+packet.child("a").str("side"),null)
@@ -863,4 +931,19 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (several && connected) speak(roomEngine().str("speak").ifEmpty { null })
         if(invite!=null)fillSeats()
     }
+}
+
+/** The web's pitch-checked.js resignedStuck and missingSeal conditions. */
+internal fun needsReveal(need:JSONObject,side:String):Boolean {
+    if(need.str("kind")!="togo" || !need.isNull("resignPending"))return false
+    val thrown=need.child("thrown")
+    val committed=need.child("blind").child("committed")
+    val people=listOf("A","B").filterNot {need.child("throwers").child(it).optBoolean("cpu")}
+    return side in people && !thrown.optBoolean(side) && committed.optBoolean(side) &&
+        people.all {thrown.optBoolean(it) || committed.optBoolean(it)}
+}
+private fun openingStuck(need:JSONObject):Boolean {
+    if(need.isNull("resignPending") || need.str("kind")!="togo")return false
+    val check=JSONObject(need.toString()).apply {remove("resignPending")}
+    return listOf("A","B").any { needsReveal(check,it) }
 }

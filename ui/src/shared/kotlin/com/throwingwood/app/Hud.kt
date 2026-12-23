@@ -76,7 +76,8 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         else if(setup.str("side")=="B")other else first
     val label=when {
         s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,
-            tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),tx("Batons"))
+            tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),
+            tx(if(!s.variant.optBoolean("unlimited") && s.variant.optInt("batonsLeft")==1)"Baton" else "Batons"))
         s.baseball && s.kind=="throw" -> tx("{0} · {1} {2}/{3}",me,tx("Kubb"),setup.optInt("n"),setup.optInt("of"))
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
@@ -112,6 +113,30 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
             }
         }
         if(s.kind=="over")return@Column
+        val room=g.pitch
+        val lost=if(s.mode==Session.Mode.ONLINE && !s.busy && s.kind=="togo")room?.lostOpening(n) else null
+        if(room!=null && lost!=null) {
+            val game=room.n
+            val round=n.optInt("round")
+            Column(Modifier.outline(Paper).padding(12.dp),Arrangement.spacedBy(8.dp)) {
+                Title(tx("Opening throw lost"),20)
+                Copy(tx("The other team wins this match."))
+                Line {
+                    Act(tx("Resign"),mod=Modifier.weight(1f),color=Gold) {
+                        if(g.pitch===room && room.n==game && s.need.optInt("round")==round &&
+                            !s.busy && room.lostOpening(s.need)==lost) {
+                            s.act(obj("type" to "resign","side" to lost))
+                        }
+                    }
+                    Quiet(tx("Home")){g.home()}
+                }
+            }
+            return@Column
+        }
+        if(room!=null && room.modePitch && !room.race && room.live && room.playingSide!=null &&
+            s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
+            WeekChoice(g,room)
+        }
         if(s.lesson) LessonActions(g)
         if(s.power)PowerBar(g)
         if(!s.gameMode.race && !practice && !(s.baseball && s.kind in listOf("variant","togo")))Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){

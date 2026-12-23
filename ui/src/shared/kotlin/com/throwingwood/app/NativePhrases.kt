@@ -4,6 +4,8 @@ package com.throwingwood.app
 internal fun nativePhrases()=buildMap<String,Translation> {
     this["Your Baseball game is saved on this device."]=Translation("Ditt basebollspel är sparat på den här enheten.","Dein Baseballspiel ist auf diesem Gerät gespeichert.")
     this["The closest throw to the king gets to choose who bats first."]=Translation("Den som kastar närmast kungen väljer vem som slår först.","Wer am nächsten an den König wirft, entscheidet, wer zuerst schlägt.")
+    this["{0} has not thrown for a week"]=Translation("{0} har inte kastat på en vecka","{0} hat seit einer Woche nicht geworfen")
+    this["You can keep waiting, or end the game now. It counts as a win for you, as if {0} had resigned."]=Translation("Du kan fortsätta vänta eller avsluta spelet nu. Då vinner du, precis som om {0} hade gett upp.","Du kannst weiter warten oder das Spiel jetzt beenden. Das zählt als Sieg für dich, so als hätte {0} aufgegeben.")
     this["Kubb"]=Translation("Kubb","Kubb")
     this["Choose the batting order"]=Translation("Välj slagordning","Schlagreihenfolge wählen")
     this["{0} · {1} {2}/{3}"]=Translation("{0} · {1} {2}/{3}","{0} · {1} {2}/{3}")
@@ -19,6 +21,8 @@ internal fun nativePhrases()=buildMap<String,Translation> {
     this["Knock down kubbs to send them to a rival. Clear incoming kubbs before they crack your king."]=Translation("Fäll kubbar för att skicka dem till en motspelare. Ta hand om inkommande kubbar innan din kung spricker.","Wirf Kubbs um, um sie einem Gegner zu schicken. Wehre ankommende Kubbs ab, bevor dein König Risse bekommt.")
     this["Everyone races on Standard."]=Translation("Alla tävlar på nivån Standard.","Alle treten auf der Stufe Standard an.")
     this["{0} left · {1} cracks · {2} incoming"]=Translation("{0} kvar · {1} sprickor · {2} på väg","{0} übrig · {1} Risse · {2} im Anflug")
+    this["{0} left · {1} crack · {2} incoming"]=Translation("{0} kvar · {1} spricka · {2} på väg","{0} übrig · {1} Riss · {2} im Anflug")
+    this["{0} crack"]=Translation("Sprickor: {0}","Risse: {0}")
     this["{0} cracks"]=Translation("Sprickor: {0}","Risse: {0}")
     this["{0} left"]=Translation("{0} kvar","{0} übrig")
     this["Choose a spot on your half"]=Translation("Välj en plats på din planhalva","Wähle eine Stelle auf deiner Hälfte")
