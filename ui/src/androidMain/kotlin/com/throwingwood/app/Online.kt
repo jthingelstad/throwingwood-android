@@ -273,12 +273,12 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             Heading(tx(if(side==mine)LobbyWords.US else LobbyWords.THEM),24)
             teams.strings(side).forEach {id->
                 val bot=seats.child(id)
-                val who=people.find{it.str("id")==id}?.child("me")
+                val member=people.find{it.str("id")==id}
+                val who=member?.child("me")
                 val level=bot.str("level","club")
                 val name=who?.str("name") ?: tx.botName(bot.str("name"),level)
                 Line {
-                    val face=who?.child("card")?.str("king","day-king")?:"day-king"
-                    Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png",Modifier.size(40.dp))
+                    Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else memberFace(member),Modifier.size(40.dp))
                     Column(Modifier.weight(1f)) {
                         Strong(name+if(id==r.you)" · "+tx("you") else if(id==r.host)" · "+tx("host") else "")
                         // each person's throw on a line of its own, live with each `member`

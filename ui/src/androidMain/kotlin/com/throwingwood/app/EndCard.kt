@@ -15,6 +15,7 @@ import org.json.JSONObject
 
 @Composable
 fun EndCard(g:Game) {
+    g.revision
     val tx=LocalPhrases.current
     val ctx = LocalContext.current
     val pitch = g.pitch
@@ -48,12 +49,11 @@ fun EndCard(g:Game) {
     else players?.items(winner).orEmpty().map { person ->
         val id = person.str("id")
         val member = pitch.members.objects().find { it.str("id")==id }
-        val face = member?.child("me")?.child("card")?.str("king","day") ?: "day"
         when {
             id==pitch.you -> "Art/avatars/${g.face}-256.png"
             person.optBoolean("cpu") || person.str("name").endsWith(" Bot") ->
                 "Art/bots/bot-${person.str("level","club")}-256.png"
-            else -> "Art/avatars/"+(if('-' in face)face else "$face-king")+"-256.png"
+            else -> memberFace(member)
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=14.dp,vertical=10.dp)) {

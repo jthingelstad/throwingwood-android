@@ -267,6 +267,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
  Act(tx("Back"),color=Gold){g.back()} }
 
 @Composable private fun End(g:Game) {
+    g.revision
     val tx=LocalPhrases.current
     val n=g.session.need
     val winner=g.session.winner

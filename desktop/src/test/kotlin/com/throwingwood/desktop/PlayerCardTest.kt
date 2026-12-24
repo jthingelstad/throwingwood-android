@@ -147,4 +147,32 @@ class PlayerCardTest {
             assertEquals(TimedThrow.Phase.POWER,g.session.stroke.phase)
         }
     }
+
+    /** As the pitch server sends a member (PROTOCOL.md "What others see"). */
+    @Test fun aFriendsKingIsTheirOwn() {
+        fun member(card:JSONObject?)=obj("id" to "m","me" to obj("name" to "Kind Kapok")).apply { if(card!=null)put("card",card) }
+        assertEquals("Art/avatars/neon-kubb-b-256.png",memberFace(member(obj("name" to "Kind Kapok","king" to "neon-kubb-b"))))
+        assertEquals("Art/avatars/beach-king-256.png",memberFace(member(obj("king" to "beach"))))
+        assertEquals("Art/avatars/day-king-256.png",memberFace(member(null)))
+    }
+
+    /** The parts over the board follow it: Power's moves are a button only while a throw is the player's. */
+    @Test fun powersMovesGoOnceTheBatonIsThrown()=local { g ->
+        g.session.open(Session.Mode.BACKYARD,modeOptions(g.engine,KubbMode.POWER,"Happy Hazel","easy","club").put("seed",57))
+        g.page=Page.BOARD
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            suspend fun paper():Boolean {
+                repeat(10) { scene.render(System.nanoTime()).close();delay(20) }
+                return scene.render(System.nanoTime()).use { org.jetbrains.skia.Bitmap.makeFromImage(it).getColor(20,150)==0xFFF7F0DE.toInt() }
+            }
+            scene.until { g.session.ready }
+            assertTrue(paper(),"a button")
+            val dial=g.session.state.child("dial")
+            val power=(dial.num("powerHi")+dial.num("powerLo"))/2
+            val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
+            for(time in listOf(10.0,10+power/90,10+power/90+(power+stop)/400))g.press(Press(Control.SPACE,Source.KEYBOARD,time))
+            assertFalse(g.session.ready)
+            assertFalse(paper(),"a plate, once the baton is thrown")
+        }
+    }
 }
