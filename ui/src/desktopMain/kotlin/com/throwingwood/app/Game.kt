@@ -146,7 +146,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
         language.restoreGuest(config.guestLanguage)
         loadCheckpoints(dir)
-        localGames?.progress?.recognize(settings.exists || saveExists)
+        localGames?.progress?.recognize(config.throws>0 || threwBefore())
         backyard=if(localGames!=null && !settings.exists)config.backyard.copy(level="easy") else config.backyard
         session.save=::saveSolo
         persist()

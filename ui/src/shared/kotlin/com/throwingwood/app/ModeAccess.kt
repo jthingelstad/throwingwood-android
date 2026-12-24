@@ -39,8 +39,10 @@ class PublicModes(root:File) {
 }
 
 /** Anonymous installation milestones. No names, outcomes per player or input traces.
- * [returning] is whether Home offers the modes: a brand-new player sees Kubb alone until a
- * throw made, a finished lesson or match, or games on the account they sign in to. */
+ * [returning] is whether Home offers the modes: a brand-new player sees them locked (the web's
+ * docs/MODES.md "Who may open one") until a match finished here, a throw from before 4.0 or a
+ * game on the account they sign in to. A throw or the lesson alone does not count; it did in
+ * early 4.0 builds, and whoever those opened the modes for keeps them. */
 class HandProgress(root:File,private val eligible:()->Boolean={true},private val count:(Counts.Event)->Unit) {
     private val file=Checkpoints(root,"hand-progress")
     private val state=if(file.exists)runCatching {file.read()}.getOrNull() ?: obj() else obj()
@@ -68,12 +70,10 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
         if(hand)first("finished",Counts.Event.HAND_GAME_FINISHED)
     }
     fun decision(skip:Boolean) {
-        if(!skip && eligible())played()
         first("taught",if(skip)Counts.Event.LESSON_SKIP else Counts.Event.LESSON_DONE)
     }
     fun released(hit:Boolean) {
         if(!eligible())return
-        played()
         if(state.optBoolean("hit"))return
         val n=state.optInt("released")+1
         if(n>12)return

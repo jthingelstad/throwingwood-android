@@ -359,6 +359,8 @@ abstract class GameCore(
     private var publicRead=0
     fun refreshModes() {
         val modes=localGames?.public ?: return
+        // a new player may have played on another device meanwhile
+        if(finding?.isActive!=true)gamesOf=""
         findGames()
         val number=++publicRead
         scope.launch {
@@ -369,7 +371,11 @@ abstract class GameCore(
             catch(_:Exception) { /* What the last good answer paused stays paused, and nothing else is hidden. */ }
         }
     }
+    /** A throw of the player's in the game kept from before 4.0. */
+    protected fun threwBefore()=checkpoints.exists && runCatching {checkpoints.read()}.getOrNull()
+        ?.items("log").orEmpty().map {it.child("a")}.any {it.str("type")=="throw" && !it.optBoolean("cpu")}
     private var gamesOf=""
+    private var finding:Job?=null
     /** Somebody signed in on a new device has played before: their games say so, once an account.
      *  Kubb's list holds no mode's matches (API.md "Its matches"), so each is asked until one has some. */
     protected fun findGames() {
@@ -377,7 +383,7 @@ abstract class GameCore(
         val owner=accountId
         if(progress.returning || !signed || owner.isBlank() || gamesOf==owner)return
         gamesOf=owner
-        scope.launch {
+        finding=scope.launch {
             try {
                 for(id in KubbMode.entries.map {it.variant}.distinct()) {
                     val games=api.send("account/games"+id?.let {"?variant=$it"}.orEmpty()).items("games")
@@ -561,7 +567,10 @@ abstract class GameCore(
     /** Back to no pitch: the pitch is left, the board is the newest engine's and empty. */
     protected fun leavePitch() {
         quietEmotes()
+        val left=pitch!=null
         pitch?.leave(); pitch=null
+        // a friend's link may have been a new player's first game: ask the account again
+        if(left) {gamesOf="";findGames()}
         session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
         session.abandon(); session.stroke.cancel()
         useEngine(engine)

@@ -1,9 +1,15 @@
 package com.throwingwood.app
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
@@ -21,14 +27,32 @@ internal fun Phrases.title(mode:KubbMode,beta:Boolean=false)=
     (if(mode==KubbMode.SPEED)this("King Race") else mode.title)+if(beta || mode==KubbMode.POWER)" · "+this("Beta") else ""
 fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mode)==true)
 
+/** How Home shows a mode: ready to play, only its game under way, or locked. */
+enum class Offer { OPEN, RESUME, LOCKED }
+/** The modes Home shows, in order (the web's docs/MODES.md "Who may open one"). A new player has
+ * each one Home would offer them later, locked, and goes back to a game under way; a paused one is
+ * left out. Speed Kubb's two games are one mode while they are locked. */
+fun Game.offers():List<Pair<KubbMode,Offer>> {
+    val games=localGames ?: return emptyList()
+    val open=games.progress.returning
+    val all=KubbMode.entries.drop(1).mapNotNull {mode->
+        val underWay=games.saved(mode) || lastMode(mode)!=null
+        when {
+            open -> Offer.OPEN.takeIf {underWay || mayStart(mode)}
+            underWay -> Offer.RESUME
+            mayStart(mode) -> Offer.LOCKED
+            else -> null
+        }?.let {mode to it}
+    }
+    val speed=setOf(KubbMode.SPEED,KubbMode.MANY)
+    val resumes=all.any {it.first in speed && it.second==Offer.RESUME}
+    return all.filterNot {(mode,offer)-> offer==Offer.LOCKED && (mode==KubbMode.MANY || mode==KubbMode.SPEED && resumes)}
+}
+
 @Composable internal fun OtherGames(g:Game) {
     g.pitch?.let {TransferPicker(g,it);return}
-    val games=g.localGames ?: return
     val tx=LocalPhrases.current
-    if(KubbMode.entries.any {it!=KubbMode.KUBB && (games.saved(it) || g.lastMode(it)!=null ||
-            games.progress.returning && g.mayStart(it))}) {
-        Act(tx("Play something else"),"other-games") {g.push(Page.MODES)}
-    }
+    if(g.offers().isNotEmpty())Act(tx("Play something else"),"other-games") {g.push(Page.MODES)}
 }
 
 @Composable internal fun ModePicker(g:Game) {
@@ -39,21 +63,59 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
         Quiet(tx("Back")){g.back()}
     }
     Act("Kubb","kubb"){g.home()}
-    for(mode in KubbMode.entries.drop(1)) {
+    for((mode,offer) in g.offers()) {
         val saved=games.saved(mode)
-        if(!saved && g.lastMode(mode)==null && !(games.progress.returning && g.mayStart(mode)))continue
-        if(mode==KubbMode.SPEED)Label("Speed Kubb")
         val title=g.title(mode)
-        Act(if(saved)tx("Resume")+" · "+title else title,"mode-${mode.name.lowercase()}") {
-            games.selection=mode
-            g.push(Page.BASEBALL)
+        if(offer==Offer.LOCKED) {
+            ModeTile(mode,if(mode==KubbMode.SPEED)"Speed Kubb" else title,locked=true) {}
+            continue
         }
-        Copy(tx(when(mode) {
-            KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
-            KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
-            KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
-            else -> "Outlast seven bots. Three cracks and you’re out."
-        }),color=Muted,size=14)
+        if(mode==KubbMode.SPEED)Label("Speed Kubb")
+        ModeTile(mode,if(saved || offer==Offer.RESUME)tx("Resume")+" · "+title else title) {
+            when {
+                offer==Offer.OPEN -> {games.selection=mode;g.push(Page.BASEBALL)}
+                saved -> g.startMode(mode,true)
+                else -> g.lastMode(mode)?.let {code-> g.runTask {g.openInvitation(code,requireMode=mode)}}
+            }
+        }
+    }
+}
+
+/** A mode in the picker: its picture, name and what it is. A [locked] one says what opens it. The
+ * keyboard, a controller and a screen reader reach it, and it does nothing: off, and why. */
+@Composable private fun ModeTile(mode:KubbMode,title:String,locked:Boolean=false,onTap:()->Unit) {
+    val tx=LocalPhrases.current
+    val id="mode-${mode.name.lowercase()}"
+    val tap=if(locked)Modifier.ring {}.clickable(remember {MutableInteractionSource()},null,role=Role.Button) {}
+        .semantics {disabled()} else Modifier.press(id=id,onClick=onTap)
+    Row(Modifier.fillMaxWidth().then(tap).plateShadow(6,3).outline(if(locked)LocalSkin.current.header else Paper,6)
+        .padding(12.dp,10.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
+        Box(contentAlignment=Alignment.Center) {
+            Art("modes/${mode.variant}.webp",Modifier.size(92.dp,69.dp).alpha(if(locked).45f else 1f))
+            if(locked)Lock()
+        }
+        Column(Modifier.weight(1f),Arrangement.spacedBy(3.dp)) {
+            Title(title,21)
+            Copy(tx(when(mode) {
+                KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
+                KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
+                KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
+                else -> "Outlast seven bots. Three cracks and you’re out."
+            }),color=Muted,size=14)
+            if(locked)Strong(tx(LOCKED),size=14)
+        }
+    }
+}
+internal const val LOCKED="Finish a game of Kubb to open this mode."
+
+@Composable private fun Lock() {
+    val ink=Ink
+    Canvas(Modifier.outline(Paper,10).padding(8.dp,6.dp).size(20.dp,24.dp)) {
+        val u=size.width/20
+        drawRoundRect(ink,Offset(2*u,10*u),Size(16*u,12*u),CornerRadius(2*u))
+        drawPath(Path().apply {
+            moveTo(6*u,10*u);lineTo(6*u,7*u);cubicTo(6*u,1.7f*u,14*u,1.7f*u,14*u,7*u);lineTo(14*u,10*u)
+        },ink,style=Stroke(3*u))
     }
 }
 
