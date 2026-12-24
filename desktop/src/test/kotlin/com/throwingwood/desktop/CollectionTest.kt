@@ -25,6 +25,7 @@ class CollectionTest {
         @Volatile var offline=false
         lateinit var dir:java.io.File
         @Volatile var broken=false
+        @Volatile var ended=false
         @Volatile var spent=false
         @Volatile var oldApi=false
         @Volatile var badges=JSONArray()
@@ -78,6 +79,8 @@ class CollectionTest {
                     res.addHeader("Set-Cookie","tw_session=$owner; Path=/; HttpOnly")
                     obj("account" to obj("id" to owner))
                 }
+                "/api/account" -> if(ended)return res.setResponseCode(401).setBody(obj("error" to "signed-out").toString())
+                    else obj("account" to obj("id" to owner))
                 "/api/account/signout" -> obj()
                 "/api/account/chips?variant=any" -> if(oldApi)return res.setResponseCode(400).setBody(obj("error" to "bad-variant").toString())
                     else obj("balance" to inventory(mine).optInt("balance"),"modes" to JSONArray(),"payments" to JSONArray())
@@ -103,7 +106,7 @@ class CollectionTest {
             return res.setBody(data.toString())
         }
     }
-    private fun local(taught:Boolean=false,test:suspend (Site,Game)->Unit) {
+    private fun local(taught:Boolean=false,credentials:Credentials?=null,test:suspend (Site,Game)->Unit) {
         val dir=Files.createTempDirectory("locker").toFile()
         val folder=dir
         if(taught)Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
@@ -113,7 +116,7 @@ class CollectionTest {
             val http="http://127.0.0.1:${server.port}"
             val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
             runBlocking {
-                withContext(Dispatchers.Main) { Game(dir,endpoints,true).use { test(site,it) } }
+                withContext(Dispatchers.Main) { Game(dir,endpoints,credentials==null,localCredentials=credentials).use { test(site,it) } }
             }
         } finally { server.shutdown();dir.deleteRecursively() }
     }
@@ -230,6 +233,60 @@ class CollectionTest {
         g.setAccount(login.verify("second@example.test","123456"))
         delay(300)
         assertEquals(1,site.results.size)
+    }
+
+    /** 3.2 kept a session and no owner: its first launch as 4.0, with no signal. */
+    private class Upgraded:Credentials {
+        val kept=java.util.concurrent.ConcurrentHashMap<String,String>(mapOf("account" to "tw_session=first"))
+        override fun read(key:String)=kept[key]
+        override fun put(key:String,value:String?) { if(value==null)kept.remove(key) else kept[key]=value }
+    }
+    /** One Power match finished and one Kubb match begun. Their uuids. */
+    private suspend fun Game.playUnheard():Pair<String,String> {
+        startMode(KubbMode.POWER)
+        session.act(obj("type" to "resign","side" to session.need.str("side")))
+        until { session.tick(5.0);page==Page.END }
+        val done=session.track.str("uuid")
+        home()
+        play(false)
+        until { saveExists }
+        return done to session.track.str("uuid").also { home() }
+    }
+    @Test fun gamesBeforeTheAccountIsHeardFromAreItsOwn()=local(taught=true,credentials=Upgraded()) {site,g->
+        site.offline=true
+        assertFailsWith<Refusal> { g.api.send("account") }
+        val (done,begun)=g.playUnheard()
+        assertTrue(g.saveExists,"offered before the account is heard from")
+        assertTrue(g.queued(done))
+        site.offline=false
+        g.setAccount(g.api.send("account").child("account"))
+        until { site.results.isNotEmpty() && !g.queued(done) }
+        assertEquals("first",site.results.single().str("forAccount"))
+        assertTrue(g.saveExists,"and after")
+        g.play()
+        assertEquals(begun,g.session.track.str("uuid"))
+        assertEquals("first",g.session.track.str("owner"))
+        g.home()
+        // a guest here later has none of it
+        assertEquals("",g.api.unheard)
+        g.setAccount(null)
+        g.api.send("account/signout","POST",obj())
+        assertFalse(g.saveExists)
+    }
+    @Test fun gamesOfASessionThatEndedUnheardGoToNobodyElse()=local(taught=true,credentials=Upgraded()) {site,g->
+        site.offline=true
+        val (done,_)=g.playUnheard()
+        site.offline=false
+        site.ended=true
+        assertFailsWith<Refusal> { g.api.send("account") }
+        assertFalse(g.saveExists,"not a guest's")
+        site.ended=false
+        site.owner="second"
+        g.setAccount(g.api.send("account/verify","POST",obj()).child("account"))
+        delay(300)
+        assertFalse(g.saveExists)
+        assertTrue(site.results.isEmpty(),"another account's game")
+        assertTrue(g.queued(done))
     }
 
     /** A match the computer gives up on its first turn: a win. */

@@ -9,6 +9,7 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.TimeZone
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 fun ByteArray.sha() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
@@ -41,6 +42,19 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
     /** The signed-in account's id, kept with its session so a launch with no signal still knows
      *  whose games are on this device. It names an owner and grants nothing. "" signed out. */
     val owner get() = if(session!=null) kept else ""
+    /** A session whose account nobody has heard yet: a build before 4.0 kept no owner, and the
+     *  first launch after it may have no signal. Its games are kept under a name of their own,
+     *  never a guest's, until this same session's account answers ([games], [claimed]). */
+    @Volatile var unheard=vault.read("unheard").orEmpty()
+        private set
+    /** Whose games a new one here joins: the account's, "" for a guest. */
+    val games:String get()=synchronized(monitor) {
+        if(session==null)return ""
+        if(kept.isEmpty() && unheard.isEmpty())unheard="unheard-"+UUID.randomUUID().also { vault.put("unheard","unheard-$it") }
+        kept.ifEmpty { unheard }
+    }
+    /** The games kept under [unheard] are the owner's now; or the session ended, and they are nobody's. */
+    fun claimed() { synchronized(monitor) { if(unheard.isNotEmpty()) { unheard="";vault.put("unheard",null) } } }
     private fun keepOwner(id:String) {
         if(id==kept)return
         kept=id
@@ -84,6 +98,8 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                     if (login ||
                         res.code==401 && result.str("error")=="signed-out" ||
                         res.isSuccessful && (path=="account/signout" || path=="account" && method=="DELETE")) {
+                        // another sign-in never takes over what an unheard session left
+                        claimed()
                         session=if (login) "$name=${new!!.value}" else null
                         vault.put("account",session)
                         keepOwner(if (login) result.child("account").str("id") else "")

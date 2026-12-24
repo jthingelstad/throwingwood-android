@@ -30,7 +30,7 @@ import org.json.JSONObject
     val mode=s.gameMode
     val access=g.badgeAccess()
     if(mode.id !in access || s.kind!="over")return
-    val owner=g.accountId
+    val owner=g.gameOwner
     val games=g.localGames ?: return
     val room=g.pitch
     val tx=LocalPhrases.current
@@ -60,7 +60,7 @@ import org.json.JSONObject
         var row by remember {mutableStateOf<JSONObject?>(null)}
         var ended by remember {mutableStateOf(false)}
         LaunchedEffect(Unit) {
-            val live={ owner==g.accountId && access==g.badgeAccess() && g.page==Page.END &&
+            val live={ owner==g.gameOwner && access==g.badgeAccess() && g.page==Page.END &&
                 g.pitch===room && if(room!=null)room.n==lookup.n && !room.elsewhere && room.playingSide!=null
                 else s.track.str("uuid")==uuid }
             ModeLedger.follow(lookup,{g.api.send(it)},live) { row=it }

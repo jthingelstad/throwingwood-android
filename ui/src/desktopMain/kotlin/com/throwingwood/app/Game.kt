@@ -82,6 +82,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         Transport(local,localCredentials ?: credentials,desktopVersion,client="desktop")
     }
     override val api by transport
+    override val hasApi get()=friends
     override val counts=Counts(production,desktopVersion,steamPlatform())
     override val reports=ErrorReporter(production,(site ?: Endpoints.debug).api+"/api/report",desktopVersion,null,
         FileTally(File(dir,"error-tally")),client=com.throwingwood.pitch.ApiNames.STEAM_CLIENT,os=com.throwingwood.pitch.steamOs()).also {

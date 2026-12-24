@@ -110,7 +110,8 @@ class ModeLedgerTest {
         server.start(InetAddress.getByName("127.0.0.1"),0)
         val url="http://127.0.0.1:${server.port}"
         val credentials=object:Credentials {
-            override fun read(key:String)=if(key=="account")"tw_session=fixture" else null
+            // no session: it is a guest who plays first
+            override fun read(key:String):String?=null
             override fun put(key:String,value:String?)=Unit
         }
         try {
