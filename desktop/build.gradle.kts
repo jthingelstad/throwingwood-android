@@ -187,6 +187,7 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
     val depot = depotDir.get().asFile
     inputs.dir(input)
     inputs.files(appIcon, rootProject.file("desktop/steam/game_actions.vdf"))
+    inputs.property("steamAppId", steamAppId.orEmpty())
     outputs.dir(depot)
     executable(jdkTool("jpackage"))
     args("--type", "app-image", "--name", appName, "--app-version", appVersion.substringBefore('-'),
