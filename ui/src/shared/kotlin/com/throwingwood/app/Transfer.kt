@@ -9,6 +9,8 @@ import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.Session
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 internal const val OTHERS_LEFT="The others went to play something else"
@@ -94,6 +96,19 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
       finally { if(moving===room)moving=null }
 }
 
+/** [moveEveryone], after the card a mode's pitch asks for: a host without one makes it, joins this pitch
+ * again with it, and the move they chose goes on. */
+fun Game.takeEveryone(room:Pitch,target:KubbMode) {
+    if(!signed || card.length()>0) {runTask(false) {moveEveryone(target)};return}
+    withCard {
+        room.connect()
+        runTask(false) {
+            withTimeoutOrNull(15_000) {while(room===pitch && target !in transferChoices(room))delay(50)}
+            if(room===pitch && moveEveryone(target)==null && toast.isBlank())toast=FAILED
+        }
+    }
+}
+
 @NonSkippableComposable
 @Composable internal fun TransferPicker(g:Game,r:Pitch) {
     g.revision
@@ -113,10 +128,7 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
                 }
                 Act(title,"take-${target.id}") {
                     pick=false
-                    if(g.pitch===r) {
-                        if(g.signed && g.card.length()==0)g.withCard { r.connect() } // joins again, with the card
-                        else g.runTask(false) {g.moveEveryone(target)}
-                    }
+                    if(g.pitch===r)g.takeEveryone(r,target)
                 }
             }
         }
