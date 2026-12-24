@@ -295,6 +295,28 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  A side the host may stand in for is shown only while its player is away. */
     @Volatile var shown=false
         private set
+    /** The member whose turn it is has gone: their [name], and who acts for them ([mine] here,
+     *  otherwise [actor], null while everyone waits). The web's awayLine. */
+    data class Away(val name:String,val actor:String?,val mine:Boolean,val kind:String)
+    @Volatile var away:Away?=null
+        private set
+    /** Null when nobody is away, for the computer's turn and for the one who is. */
+    private fun awayNow(need:JSONObject):Away? {
+        val kind=need.str("kind")
+        if(race || kind=="over" || need.optBoolean("cpu"))return null
+        val actor=call("shownActor",obj("ctx" to context(),"need" to need)) as? String ?: return null
+        if(actor=="cpu")return null
+        val here=members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }
+        val owner=if(kind=="throw")need.child("setup").child("thrower").str("key") else ""
+        val gone=listOf(owner,actor).firstOrNull { it.isNotEmpty() && it !in here } ?: return null
+        if(gone==member)return null
+        return Away(nameOf(gone),if(actor in here)nameOf(actor) else null,actor==member,kind)
+    }
+    private fun nameOf(id:String):String {
+        val players=match.child("players")
+        return ((players.items("A")+players.items("B")).find { it.str("id")==id }?.str("name") ?: "")
+            .ifBlank { members.objects().find { it.str("id")==id }?.child("me")?.str("name") ?: "" }
+    }
     fun connect() {
         // in use on another device: only USE HERE connects again (a pending resync or send must not)
         if (left || elsewhere) return
@@ -584,6 +606,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         engine.call("setControl",control)
         controlsSomething=(control.optJSONArray("sides")?.length() ?: 0)>0 || control.optBoolean("cpu")
         shown=!observer && runCatching { permission() }.getOrDefault(false)
+        away=runCatching { awayNow(need) }.getOrNull()
         engine.call("setView",obj("side" to (control.optJSONArray("sides")?.optString(0)?.takeIf { it in listOf("A","B") }?:"A"),"watch" to "tv"))
         if (!canWrite || need.str("kind")!="togo") return
         val current=n

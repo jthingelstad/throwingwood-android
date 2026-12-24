@@ -180,11 +180,17 @@ class ResignTest {
     }
 
     @Test fun aHostStandingInGivesUpTheirOwnSide()=match {
+        fun Game.line(language:String="en")=waitingLine(pitch!!,session.need,Phrases(language))
+        assertEquals(listOf(null,null),games.map {it.line()},"nobody is away")
         val host=standIn()
+        val gone=games.first {it!==host}.name.uppercase()
+        assertEquals("$gone IS AWAY. YOU THROW FOR THEM.",host.line())
+        assertEquals("$gone IST WEG. DU ÜBERNIMMST: WERFEN.",host.line("de"))
         host.resign()
         until("sent") {resigned().isNotEmpty() && host.pitch!!.canWrite}
         assertEquals(listOf(host.pitch!!.playingSide),resigned())
         assertEquals("",host.toast)
+        assertEquals("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.",host.line())
     }
     /** Nothing had the focus while they waited, so Space throws and does not open the menu. */
     @Test fun aKeyboardPlayerStandingInThrowsWithSpace()=match {
@@ -253,7 +259,7 @@ class ResignTest {
         racer.resign()
         until("sent") {resigned().size==2}
         assertEquals(listOf(racer.pitch!!.playingSide,racer.pitch!!.playingSide),resigned())
-        assertEquals(racer.pitch!!.playingSide,relay.sent.last().str("lane"))
+        assertEquals(racer.pitch!!.playingSide,relay.sent.last {it.child("a").str("type")=="resign"}.str("lane"))
         until("over") {games.all {it.page==Page.END}}
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.Pitch
 import com.throwingwood.renderer.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,6 +52,27 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 }
 
 @NonSkippableComposable
+/** Under the turn: a side that has resigned while it waits for its turn, else the player whose
+ *  turn it is and who has gone, in the web's words (its src/net/away-words.js). */
+fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
+    val side=need.str("resignPending")
+    if(side.isNotEmpty()) {
+        if(room.playingSide==side && room.match.child("players").items(side).size<=1)
+            return tx("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.")
+        val team=need.child("teams").str(side).ifBlank { tx(if(side=="A")"Team A" else "Team B") }
+        return tx("{0} RESIGNED. THE GAME ENDS ON THEIR TURN.",team.uppercase())
+    }
+    val away=room.away ?: return null
+    // a mode's turn is its player's alone
+    if(room.modePitch)return tx("{0} is away. It is their turn: it keeps for a week.",away.name)
+    val act=tx(when(away.kind) { "throw" -> "THROW"; "raise" -> "RAISE"; "punish" -> "PLACE"; else -> "PLAY" })
+    val actor=away.actor
+    return tx("{0} IS AWAY.",away.name.uppercase())+" "+when {
+        actor==null -> tx("WAITING FOR THEM TO COME BACK.")
+        away.mine -> tx("YOU {0} FOR THEM.",act)
+        else -> tx("{0} {1}S FOR THEM.",actor.uppercase(),act)
+    }
+}
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean) {
     val tx=LocalPhrases.current
     val skin=LocalSkin.current
@@ -153,6 +175,9 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
         if(s.power)PowerBar(g)
         if(!s.gameMode.race && !practice && !(s.baseball && s.kind in listOf("variant","togo")))Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             Title(label,15,if(skin.dark)Paper else skin.plateText)
+        }
+        if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
+            Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {

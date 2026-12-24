@@ -16,7 +16,8 @@ import org.json.JSONObject
     var code by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var linkCandidate by remember { mutableStateOf<String?>(null) }
+    // the offer to link Steam lasts while the player is here or making their card
+    DisposableEffect(g) { onDispose { if(g.page!=Page.EDIT)g.linkCandidate=null } }
     var pair by remember { mutableStateOf<SteamPair?>(null) }
     var unlinked by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf<SteamAccount.NewPlayer?>(null) }
@@ -25,7 +26,7 @@ import org.json.JSONObject
     val canPair=steam!=null && g.enabled("steamPair")
     fun accepted(player:JSONObject, email:Boolean=false) {
         pair=null
-        linkCandidate=if(email)player.getString("id") else null
+        g.linkCandidate=if(email)player.getString("id") else null
         sent=false; address=""; code=""; choice=null; unlinked=false
         g.setAccount(player)
         // as the web and the phones: a new player has no name until the card is saved
@@ -84,18 +85,18 @@ import org.json.JSONObject
         if(g.enabled("emotes")) Act(tx("Locker · ")+com.throwingwood.pitch.Gifts.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
         if(g.enabled("badges")) Act(tx("Badges"),enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
-        if(steam!=null && linkCandidate==id && "steam" !in player.strings("linked")) {
+        if(steam!=null && g.linkCandidate==id && "steam" !in player.strings("linked")) {
             Copy(tx("Link Steam user {0} to this player to use either sign-in.",steam.name.take(40)))
             Act(tx("Link Steam"),color=Gold,enabled=!busy) {
                 request {
                     login.link(id)
-                    linkCandidate=null
+                    g.linkCandidate=null
                     message=tx("Steam linked. Either sign-in now opens this player.")
                 }
             }
         }
         Act(tx("Sign out"),enabled=!busy) {
-            request { login.signOut(); linkCandidate=null; g.setAccount(null) }
+            request { login.signOut(); g.linkCandidate=null; g.setAccount(null) }
         }
     } else if(login.hasSession) {
         Heading(tx("Account"))

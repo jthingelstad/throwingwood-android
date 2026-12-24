@@ -97,6 +97,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var editingAccount=false
     /** What Enter does in the focused account field (Main's key dispatcher calls it), or null. */
     var submit:(()->Unit)?=null
+    /** The player who has just verified their email here, and so may link Steam. */
+    var linkCandidate by mutableStateOf<String?>(null)
     private var making:Job?=null
     fun replayBot():String?=null
     var correction by mutableDoubleStateOf(config.lag)
@@ -191,7 +193,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         prize=obj()
         before=null
         busy=false
-        afterCard=null
+        afterCard=null;linkCandidate=null
         leavePitch()
         controls.reset()
         stack.clear()

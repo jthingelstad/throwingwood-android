@@ -100,6 +100,10 @@ class PlayerCardTest {
             assertEquals("Kind Kapok",g.name,"others see the card's name")
             assertEquals("beach-kubb",g.face)
             assertEquals(Page.ACCOUNT,g.page)
+            repeat(5) { scene.render(System.nanoTime()).close();delay(20) }
+            assertEquals("new-player",g.linkCandidate,"Steam can still be linked")
+            g.push(Page.BADGES)
+            scene.until { g.linkCandidate==null }
         }
     }
 
