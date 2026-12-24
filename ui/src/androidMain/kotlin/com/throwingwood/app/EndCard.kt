@@ -87,25 +87,22 @@ fun EndCard(g:Game) {
                     Title(tx.chips(amount),21,Ink,Modifier.weight(1f))
                     Copy(tx.count(g.prize.optInt("balance")))
                 }
-                val earned=g.badges.items("badges").filter {it.str("level").isNotEmpty() &&
-                    it.str("id")+"-"+it.str("level") !in g.earnedBefore}
+                val earned=g.newBadges
                 if(!s.variant.has("id") && earned.isNotEmpty()) Column(Modifier.fillMaxWidth().boxed(Color.White).padding(12.dp),gap) {
                     Copy(tx("New badge levels · {0}",earned.size))
                     Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
                         for (badge in earned) {
-                            val id=badge.str("id")
-                            val level=badge.str("level")
                             Column(Modifier.width(80.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                BadgeImage(g,id,level,Modifier.size(60.dp))
-                                Text(tx(g.definitions.items("badges").find {it.str("id")==id}?.str("name") ?: id.title()),
+                                BadgeImage(g,badge.id,badge.level,Modifier.size(60.dp))
+                                Text(tx(badge.name),
                                     fontFamily=Body,fontSize=14.sp,textAlign=TextAlign.Center)
-                                Copy(tx(level.title()),size=13)
+                                Copy(tx.level(badge.level),size=13)
                             }
                         }
                     }
                 }
                 // a guest: one wood strip, the web's and the iPhone's words (EndWords.guest)
-                if(!g.signed && pitch?.observer!=true && g.enabled("accounts"))
+                if(!g.signed && !g.api.signedIn && pitch?.observer!=true && g.enabled("accounts"))
                     Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
                         Copy(tx("Sign in and games like this earn badges."),Modifier.weight(1f))
                         Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }

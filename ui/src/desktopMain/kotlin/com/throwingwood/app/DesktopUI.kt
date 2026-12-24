@@ -288,8 +288,15 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         if(g.session.variant.has("id"))ModePayment(g)
         else if(g.prize.optInt("amount")>0 &&
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
-        if(!g.session.variant.has("id") && g.newBadges.isNotEmpty())Line {
-            g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
+        if(!g.session.variant.has("id") && g.newBadges.isNotEmpty()) {
+            Copy(tx("New badge levels · {0}",g.newBadges.size))
+            Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
+                for(badge in g.newBadges)Column(Modifier.width(84.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    BadgeImage(g,badge.id,badge.level,Modifier.size(46.dp))
+                    Text(tx(badge.name),fontFamily=Body,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    Copy(tx.level(badge.level),size=13)
+                }
+            }
         }
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
         if(g.pitch==null) Act(tx("Play again"),color=Gold){g.again()}

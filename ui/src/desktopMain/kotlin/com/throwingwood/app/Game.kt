@@ -54,13 +54,9 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val results=ResultQueue(File(dir,"results"))
     override val client="desktop"
     private var generation=0
-    private var before:Set<String>?=null
-    val newBadges get()=before?.let { old-> earned().filterNot { it.key() in old } }.orEmpty()
-    private fun earned()=badges.items("badges").filter { it.str("level").isNotEmpty() }
-    private fun JSONObject.key()=str("id")+"-"+str("level")
     private fun begin() {
         prize=obj()
-        before=if(badges.has("badges"))earned().map { it.key() }.toSet() else null
+        clearNewBadges()
         if(friends)refreshLists()
     }
     private val transport=lazy {
@@ -191,7 +187,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         making?.cancel()
         quietEmotes()
         prize=obj()
-        before=null
+        clearNewBadges()
         busy=false
         afterCard=null;linkCandidate=null
         leavePitch()
@@ -295,7 +291,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         forgetRewards()
         player=account
         language.load(account)
-        selected=obj();before=null
+        selected=obj()
         toast="";busy=false
         if(!signed) {
             if(page in collectionPages)home()
@@ -373,7 +369,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         scope.cancel()
         if(transport.isInitialized())api.retire()
         player=null
-        chips=obj(); badges=obj(); emotes=obj(); selected=obj(); prize=obj(); before=null
+        chips=obj(); badges=obj(); emotes=obj(); selected=obj(); prize=obj()
         engines.close()
     }
 }

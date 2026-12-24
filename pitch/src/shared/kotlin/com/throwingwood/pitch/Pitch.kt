@@ -182,6 +182,15 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         private set
     internal var log=JSONArray()
         private set
+    /** The match as a replay takes it: its start and the actions up to when it was last put on the board,
+     *  then [since], those played on the board after that. */
+    fun played(since:JSONArray):JSONObject {
+        val all=JSONArray(log.objects())
+        since.objects().forEach { all.put(obj("a" to it)) }
+        val snap=start.str("snap")
+        return (if(snap.isNotEmpty())obj("start" to snap) else obj("setup" to start.child("meta").opt("setup")))
+            .put("h0",start.str("h0").ifEmpty { null }).put("log",all)
+    }
     private var page=0
     private var waiting=false
     /** The frames not yet taken, each with when it arrived. */

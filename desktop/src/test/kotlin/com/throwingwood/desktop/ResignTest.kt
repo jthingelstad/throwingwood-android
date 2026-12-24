@@ -263,6 +263,29 @@ class ResignTest {
         delay(200)
         assertEquals(listOf(other.pitch!!.playingSide),resigned())
     }
+    /** What a pitch match's badges are worked out from is the whole match, also on a device that came
+     *  back in the middle and was given the log again. */
+    @Test fun aFinishedMatchIsPlayedAgainWhole()=match {
+        until("ready") {games.count {it.session.ready}==1}
+        throwNow(games.first {it.session.ready})
+        until("thrown") {games.all {!it.session.busy && it.pitch!!.canWrite && it.pitch!!.seq>0}}
+        relay.refuse="seq"
+        two().resign()
+        until("back") {two().pitch!!.canWrite && two().session.trail()?.getJSONArray("actions")?.length()==0}
+        games.first().resign()
+        until("over") {games.all {it.session.kind=="over" && !it.session.busy}}
+        EngineCatalog().use {spare ->
+            for(g in games) {
+                val since=g.session.trail()!!.getJSONArray("actions")
+                val facts=spare.engine().call("badges.facts",g.pitch!!.played(since).put("where","pitch").put("date","2026-12-24"))
+                assertTrue(facts.optBoolean("ok"),facts.toString())
+                assertEquals(g.session.winner,facts.child("match").str("winner"))
+                val gained=assertNotNull(BadgeGains.of(spare.engine(),g.pitch!!.played(since),"pitch","2026-12-24",emptyMap(),g.pitch!!.playingSide,1))
+                assertEquals(g.session.winner==g.pitch!!.playingSide,gained.gains.any {it.id=="winner" && it.level=="beginner"})
+            }
+        }
+    }
+    private fun Table.two()=games.last()
     /** Each racer gives up their own lane, a refused one is told, and the race goes on until then. */
     @Test fun aRacerGivesUpTheirOwnLane()=match(race=true) {
         val racer=games.last()

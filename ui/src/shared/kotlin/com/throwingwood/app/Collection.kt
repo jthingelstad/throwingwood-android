@@ -42,7 +42,14 @@ suspend fun Game.saveFavorites(ids:List<String>) {
 }
 
 suspend fun Game.buy(id:String) {
-    emotes=api.send("account/emotes/buy","POST",obj("id" to id))
+    try { emotes=api.send("account/emotes/buy","POST",obj("id" to id)) }
+    catch(e:com.throwingwood.pitch.Refusal) {
+        // the chips went on another device: say so, and show what is left
+        if(e.status!=409 || e.payload.str("error")!="chips")throw e
+        toast="Need more chips"
+        loadRewards()
+        return
+    }
     pitch?.refreshCard()
     // The buy answer already carries the new balance, even if the ledger refresh fails.
     if(emotes.has("balance"))chips=JSONObject(chips.toString()).put("balance",emotes.optInt("balance"))

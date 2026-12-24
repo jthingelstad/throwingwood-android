@@ -67,6 +67,8 @@ suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",re
         if(requireMode!=null)error=ModePitch.UPDATE else join(code,watch,pin)
         return
     }
+    val known=accountKnown()
+    if(!known && requireMode!=null) {error=GameCore.NO_CONNECTION;return}
     val owner=accountId
     val from=page
     val record=pitchRecord(code)

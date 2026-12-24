@@ -86,6 +86,12 @@ class EngineCatalog(private val client: String, newest: EngineFiles,
      *  [NotCarried] when not. A record that names none is the newest's (before engines). */
     fun engineFor(version: String?) = if (version.isNullOrEmpty()) engine() else engine(version)
 
+    /** Another engine of [version]'s major.minor, for work away from the board. The caller closes it. */
+    fun spare(version: String?): Engine {
+        val entry = entries[if (version.isNullOrEmpty()) newest else majorMinor(version)] ?: throw NotCarried(version)
+        return Engine(client, entry.files)
+    }
+
     /** That engine if it has been made, else null: what a test reads to see it is lazy. */
     @Synchronized fun loaded(minor: String) = made[majorMinor(minor)]
 
