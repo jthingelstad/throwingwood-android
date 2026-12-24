@@ -61,10 +61,11 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             LaunchedEffect(g.page,menu,waiting,confirm,g.botMenu,g.check,g.error,c.source) {
                 val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
                 before=menu
+                if(g.submit!=null) return@LaunchedEffect // a field being typed in keeps the focus
                 if(c.source==Source.MOUSE || turn || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
                 else if(menu && !waiting && c.select==null) {
                     withFrameNanos { }
-                    if(c.select==null) c.move(Direction.FORWARD)
+                    if(c.select==null && g.submit==null) c.move(Direction.FORWARD)
                 }
             }
             Box(modifier.fillMaxSize().background(Sky)) {

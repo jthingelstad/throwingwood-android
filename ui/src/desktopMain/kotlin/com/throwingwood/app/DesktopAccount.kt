@@ -2,7 +2,7 @@ package com.throwingwood.app
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
@@ -131,19 +131,26 @@ import org.json.JSONObject
             Copy(tx("Use your Throwing Wood email to keep your existing player."))
             val canSend=!busy && '@' in address
             fun send() { if(canSend) request { login.start(address,g.language.effective); sent=true } }
-            Field(tx("Email"),address,modifier=Modifier.submits(g) { send() }) { if(!busy)address=it.take(254) }
+            Field(tx("Email"),address,modifier=Modifier.typedFirst(g,steam==null).submits(g) { send() }) { if(!busy)address=it.take(254) }
             Act(tx("Send code"),color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {
             Copy(tx("Enter the six-digit code sent to {0}.",address))
             val canVerify=!busy && code.length==6
             fun verify() { if(canVerify) request { accepted(login.verify(address,code),true) } }
-            Field(tx("Code"),code,modifier=Modifier.submits(g) { verify() }) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
+            Field(tx("Code"),code,modifier=Modifier.typedFirst(g).submits(g) { verify() }) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
             Act(tx("Verify"),color=Gold,enabled=canVerify) { verify() }
             Act(tx("Change email"),enabled=!busy) { sent=false; code=""; message="" }
         }
     }
     if(message.isNotEmpty()) Copy(message)
     Act(tx("Back"),enabled=!busy) { g.back() }
+}
+
+/** Ready to type in as it opens, unless a controller is in use or something else comes first. */
+@Composable private fun Modifier.typedFirst(g:Game, first:Boolean=true):Modifier {
+    val field=remember { FocusRequester() }
+    LaunchedEffect(Unit) { if(first && g.controls.playing==null)field.requestFocus() }
+    return focusRequester(field)
 }
 
 /**
