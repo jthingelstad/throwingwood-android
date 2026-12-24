@@ -213,9 +213,6 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable internal fun Player(g:Game) { g.login?.let { DesktopAccount(g,it) } }
 /** The desktop is told of no turn. */
 @Composable internal fun TurnNotices(g:Game) {}
-@Composable internal fun PitchesTab(g:Game,wide:Boolean)=TabPage(g,LocalPhrases.current("Pitches"),wide) {
-    Column(Modifier.widthIn(max=440.dp).fillMaxWidth(),gap) {Join(g,tab=true)}
-}
 @Composable fun GamePages(g:Game) {
     val tx=LocalPhrases.current
     val s=g.session

@@ -1,0 +1,85 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
+import kotlinx.coroutines.*
+import okhttp3.mockwebserver.*
+import org.json.JSONArray
+import java.net.InetAddress
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.*
+
+/** The Pitches tab on the desktop: the list, a search, and a pitch's card over it. */
+class PitchesTest {
+    private val asked=CopyOnWriteArrayList<String>()
+    private fun pitch(code:String,name:String)=obj("code" to code,"name" to name,"scene" to "day","players" to 1,"games" to 3)
+    private val site=object:Dispatcher() {
+        override fun dispatch(request:RecordedRequest):MockResponse {
+            val path=request.path.orEmpty().removePrefix("/api/")
+            asked+=path
+            val data=when {
+                path.startsWith("pitches/list?filter=all&q=&cursor=two") -> obj("pitches" to JSONArray(listOf(pitch("bbbbcccc","Second"),pitch("ccccdddd","Third"))))
+                path=="pitches/list?filter=all&q=" -> obj("pitches" to JSONArray(listOf(pitch("aaaabbbb","First"),pitch("bbbbcccc","Second"))),"next" to "two")
+                path.startsWith("pitches/list?filter=house") -> obj("pitches" to JSONArray(listOf(pitch("hhhhkkkk","Clubhouse Green").put("house",true))))
+                path.startsWith("pitches/list") -> obj("pitches" to JSONArray())
+                path.startsWith("pitch/ccccdddd") || path.startsWith("pitch/ddddeeee") -> obj("pitch" to pitch(path.substring(6,14),"Third"))
+                path.startsWith("tag/ABCD2345") -> obj("pitch" to pitch("ccccdddd","Third"))
+                path.startsWith("tag/PLAYER22") -> obj("player" to obj("name" to "Kind Kapok"))
+                else -> return MockResponse().setResponseCode(404).setBody("{}")
+            }
+            return MockResponse().setBody(data.toString())
+        }
+    }
+    private fun local(test:suspend (Game)->Unit) {
+        val dir=Files.createTempDirectory("pitches").toFile()
+        val server=MockWebServer().apply { dispatcher=site;start(InetAddress.getByName("127.0.0.1"),0) }
+        try {
+            val http="http://127.0.0.1:${server.port}"
+            runBlocking { withContext(Dispatchers.Main) { Game(dir,Endpoints(http,http.replace("http","ws"),http,true),true).use { test(it) } } }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+    private suspend fun until(check:()->Boolean)=withTimeout(20_000) { while(!check())delay(10) }
+    private fun Game.names()=pitches.items("pitches").map {it.str("name")}
+
+    @Test fun theTabListsPitchesAndTheNextPageAddsNoneTwice()=local {g->
+        g.tab(Page.PITCHES)
+        until { g.names().size==2 && !g.busy }
+        g.listPitches(cursor=g.pitches.str("next"))
+        until { g.names().size==3 }
+        assertEquals(listOf("First","Second","Third"),g.names())
+    }
+
+    @Test fun aCodeOrATagOpensThePitchsCard()=local {g->
+        g.tab(Page.PITCHES)
+        until { g.names().isNotEmpty() && !g.busy }
+        g.findPitch("DDDDEEEE")
+        until { g.over!=null }
+        g.back()
+        assertNull(g.over);assertEquals(Page.PITCHES,g.page)
+        g.findPitch("#abcd2345")
+        until { g.over!=null }
+        g.back()
+        g.findPitch("#PLAYER22")
+        until { g.error.isNotEmpty() }
+        assertEquals("Check the tag.",g.error)
+    }
+
+    @Test fun aNameIsSearchedAsWritten()=local {g->
+        g.tab(Page.PITCHES)
+        g.findPitch("kind & quiet")
+        until { asked.any { "q=kind+%26+quiet" in it } }
+        until { !g.busy }
+        assertNull(g.over);assertEquals("",g.error)
+    }
+
+    /** A house has no card: its code goes to its lobby. */
+    @Test fun aHousesCodeOpensItsLobby()=local {g->
+        g.tab(Page.PITCHES)
+        g.findPitch("hhhhkkkk")
+        until { g.page==Page.LOBBY }
+        assertEquals("",g.error)
+        assertEquals("hhhhkkkk",g.pitch?.code)
+    }
+}

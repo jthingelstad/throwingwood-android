@@ -76,6 +76,10 @@ abstract class GameCore(
     internal var starring=false
     /** The account's games, and its pitches once the You page asked for them. */
     var games by mutableStateOf(obj())
+    /** The list of pitches on the Pitches tab. */
+    var pitches by mutableStateOf(obj())
+    /** The pitch opened from it. */
+    var detail by mutableStateOf(obj())
     var yourPitches by mutableStateOf<List<JSONObject>?>(null)
     /** The signed-in account as the api gives it, or empty. */
     abstract val me:JSONObject

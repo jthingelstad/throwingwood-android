@@ -198,6 +198,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         if(authenticating)return
         stack.clear();error="";page=next
         if(next in collectionPages && next!=Page.SHOP) { refreshLists();loadRewards() }
+        if(next==Page.PITCHES)listPitches()
         cameBack()
     }
     fun back() {
