@@ -113,6 +113,12 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var active by mutableStateOf(true)
     /** The window is minimized: nothing is drawn, and a race against the computer waits. */
     var hidden by mutableStateOf(false)
+    /** A match this player is in is not over, whatever page is open over it (the web's leave-guard). */
+    val inPlay get()=(page==Page.BOARD || overBoard) && session.kind!="over" && when(session.mode) {
+        Session.Mode.BACKYARD -> true
+        Session.Mode.ONLINE -> pitch?.playingSide!=null
+        else -> false
+    }
     /** The window's close button: asked first in a match, once. True when it may close now. */
     fun mayClose(close:()->Unit):Boolean {
         if(!inPlay || check!=null || error.isNotEmpty() || confirmed?.title==phrases("Close the game?"))return true

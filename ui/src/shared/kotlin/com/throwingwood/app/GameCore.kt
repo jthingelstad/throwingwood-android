@@ -623,12 +623,6 @@ abstract class GameCore(
         showPage(Page.LOBBY)
         r.connect()
     }
-    /** A match this player is in is not over: closing the app asks first (the web's leave-guard). */
-    val inPlay get()=page in listOf(Page.BOARD,Page.MENU) && session.kind!="over" && when(session.mode) {
-        Session.Mode.BACKYARD -> true
-        Session.Mode.ONLINE -> pitch?.playingSide!=null
-        else -> false
-    }
     private var resigning:Job?=null
     /**
      * Resign, from the menu. On a pitch it is always this player's own side, whoever's turn it is:
