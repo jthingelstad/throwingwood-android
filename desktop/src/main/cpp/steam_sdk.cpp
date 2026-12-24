@@ -2,6 +2,7 @@
 // SDK (docs/STEAM.md "Build the bridge"). Nothing of the SDK is in this repository.
 #include "steam_port.h"
 #include <cstdio>
+#include <cstring>
 #include "steam/steam_api.h"
 #include "steam/isteaminput.h"
 #include "steam/steam_api_flat.h"
@@ -35,11 +36,41 @@ void tw_steam_stop(void) {
 
 int tw_steam_restart(uint32_t app) { return SteamAPI_RestartAppIfNecessary(app); }
 
+// Answers the game has not read yet. It reads them right after every pump and asks for one
+// ticket at a time, so the oldest is only ever dropped when nobody is reading.
+static GetTicketForWebApiResponse_t answers[4];
+static int answered;
+
+int tw_steam_ticket(const char *identity) {
+    return (int)SteamAPI_ISteamUser_GetAuthTicketForWebApi(SteamAPI_SteamUser_v023(), identity);
+}
+void tw_steam_ticket_cancel(int ticket) {
+    SteamAPI_ISteamUser_CancelAuthTicket(SteamAPI_SteamUser_v023(), (HAuthTicket)ticket);
+}
+int tw_steam_ticket_next(int *ticket, uint8_t *bytes) {
+    if (!answered) return -1;
+    const GetTicketForWebApiResponse_t &a = answers[0];
+    int size = a.m_eResult == k_EResultOK && a.m_cubTicket > 0 && a.m_cubTicket <= TW_STEAM_TICKET ? a.m_cubTicket : 0;
+    *ticket = (int)a.m_hAuthTicket;
+    memcpy(bytes, a.m_rgubTicket, size);
+    memmove(answers, answers + 1, --answered * sizeof *answers);
+    return size;
+}
+static_assert(GetTicketForWebApiResponse_t::k_nCubTicketMaxLength <= TW_STEAM_TICKET, "steam_port.h's ticket is too small");
+
+static void keep(const GetTicketForWebApiResponse_t *answer) {
+    if (answered == 4) memmove(answers, answers + 1, --answered * sizeof *answers);
+    answers[answered++] = *answer;
+}
+
 void tw_steam_pump(void) {
     SteamAPI_ManualDispatch_RunFrame(steam_pipe);
     CallbackMsg_t message;
-    while (SteamAPI_ManualDispatch_GetNextCallback(steam_pipe, &message))
+    while (SteamAPI_ManualDispatch_GetNextCallback(steam_pipe, &message)) {
+        if (message.m_iCallback == GetTicketForWebApiResponse_t::k_iCallback)
+            keep((const GetTicketForWebApiResponse_t *)message.m_pubParam);
         SteamAPI_ManualDispatch_FreeLastCallback(steam_pipe);
+    }
 }
 
 uint64_t tw_steam_user(void) { return SteamAPI_ISteamUser_GetSteamID(SteamAPI_SteamUser_v023()); }

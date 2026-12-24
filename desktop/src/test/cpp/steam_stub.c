@@ -24,6 +24,11 @@ static int number(const char *name) {
     return ++count;
 }
 
+// Tickets are numbered from 1; each is answered in the pump after it was asked for.
+enum { REFUSE_AT_ONCE, REFUSE, ACCEPT, SILENT };
+static int issued, answering, cancelled, reply = ACCEPT;
+static char asked[64];
+
 int tw_steam_start(char *why, int size) {
     if (!running) { snprintf(why, size, "No Steam client"); return 0; }
     started++;
@@ -39,6 +44,9 @@ JNIEXPORT void JNICALL JNI(reset)(JNIEnv *env, jobject self, jboolean run, jbool
     running = run; relaunches = relaunch; started = pumps = 0;
     known = count = 0;
     memset(pads, 0, sizeof pads);
+    issued = cancelled = 0;
+    reply = ACCEPT;
+    asked[0] = 0;
 }
 JNIEXPORT jint JNICALL JNI(started)(JNIEnv *env, jobject self) { return started; }
 JNIEXPORT jint JNICALL JNI(pumps)(JNIEnv *env, jobject self) { return pumps; }
@@ -103,3 +111,21 @@ JNIEXPORT void JNICALL JNI(bind)(JNIEnv *env, jobject self, jint pad, jstring ac
 JNIEXPORT jstring JNICALL JNI(active)(JNIEnv *env, jobject self, jint pad) {
     return (*env)->NewStringUTF(env, pads[pad].set ? names[pads[pad].set - 1] : "");
 }
+
+int tw_steam_ticket(const char *identity) {
+    if (reply == REFUSE_AT_ONCE) return 0;
+    snprintf(asked, sizeof asked, "%s", identity);
+    answering = 0;
+    return ++issued;
+}
+void tw_steam_ticket_cancel(int ticket) { cancelled |= 1 << ticket; }
+int tw_steam_ticket_next(int *ticket, uint8_t *bytes) {
+    if (!issued || answering == issued || reply == SILENT) return -1;
+    *ticket = answering = issued;
+    if (reply == REFUSE) return 0;
+    bytes[0] = 0x0a; bytes[1] = 0xff; bytes[2] = (uint8_t)issued;
+    return 3;
+}
+JNIEXPORT void JNICALL JNI(tickets)(JNIEnv *env, jobject self, jint how) { reply = how; }
+JNIEXPORT jstring JNICALL JNI(asked)(JNIEnv *env, jobject self) { return (*env)->NewStringUTF(env, asked); }
+JNIEXPORT jboolean JNICALL JNI(cancelled)(JNIEnv *env, jobject self, jint ticket) { return cancelled >> ticket & 1; }

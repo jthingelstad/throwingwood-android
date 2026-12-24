@@ -17,4 +17,12 @@ internal object SteamStub {
     external fun bind(pad:Int,action:String,first:String,second:String?=null)
     /** The set the game asked for. */
     external fun active(pad:Int):String
+
+    // Tickets, numbered from 1 and answered in the next pump.
+    enum class Reply { REFUSE_AT_ONCE, REFUSE, ACCEPT, SILENT }
+    fun tickets(reply:Reply)=tickets(reply.ordinal)
+    private external fun tickets(how:Int)
+    /** The service the last ticket was for. */
+    external fun asked():String
+    external fun cancelled(ticket:Int):Boolean
 }

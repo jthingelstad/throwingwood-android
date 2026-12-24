@@ -49,14 +49,13 @@ private fun play(args:Array<String>,steam:Steam?) = application {
     val simulated="--local-steam" in args
     val accounts="--local-accounts" in args
     require("--production" !in args || !simulated && !accounts && "--local-pitches" !in args)
-    val game=if(simulated) {
-        val players=remember {
-            SteamPlayers(appData(), Endpoints.debug).apply {
-                select(SteamUser("local-test", "Local player") {
-                    SteamTickets.Ticket("aa"+UUID.randomUUID().toString().replace("-","")) {}
-                })
-            }
-        }
+    val user=remember {
+        if(simulated) SteamUser("local-test", "Local player") {
+            SteamTickets.Ticket("aa"+UUID.randomUUID().toString().replace("-","")) {}
+        } else steamUser(args,steam)
+    }
+    val game=if(user!=null) {
+        val players=remember { SteamPlayers(appData(), Endpoints.debug).apply { select(user) } }
         DisposableEffect(players) { onDispose { players.close() } }
         players.game ?: return@application
     } else remember { Game(appData(),site=when {

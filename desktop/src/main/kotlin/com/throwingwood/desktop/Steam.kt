@@ -23,6 +23,11 @@ internal class SteamBridge {
     external fun label(origin:Int):ByteArray
     external fun picture(origin:Int):ByteArray
 
+    // Sign-in tickets (SteamWebTickets.kt).
+    external fun ticket(identity:String):Int
+    external fun cancelTicket(ticket:Int)
+    external fun nextTicket(ticket:IntArray):ByteArray?
+
     companion object {
         fun file(library:String="steambridge"):File?=System.getProperty("java.library.path").orEmpty()
             .split(File.pathSeparator).map { File(it,System.mapLibraryName(library)) }.firstOrNull { it.isFile }
@@ -57,12 +62,15 @@ internal class Steam private constructor(private val bridge:SteamBridge):AutoClo
     val user:String=bridge.user().toULong().toString()
     val name:String get()=bridge.name().decodeToString()
     val input=SteamInput(bridge)
+    /** Asks this user's client for sign-in tickets. Who gets to use it is [steamUser]'s choice. */
+    val tickets=SteamWebTickets(bridge)
     private var open=true
 
-    fun pump() { if(open)bridge.pump() }
+    fun pump() { if(open) { bridge.pump();tickets.answers() } }
     override fun close() {
         if(!open)return
         open=false
+        tickets.close()
         bridge.stop()
     }
 

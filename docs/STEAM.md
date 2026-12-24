@@ -48,6 +48,16 @@ it stands for, so the game treats it as it does an SDL one. Some details:
   hints draw Steam's picture of the control. The THROW button and How to throw write its
   label (A, R2, R4). The Deck's are `Source.STEAM_DECK`. The D-pad is always written out.
 
+### Tickets
+
+`SteamWebTickets.kt` is the `SteamTickets` of a running client: it asks with
+`GetAuthTicketForWebApi` for the service named, waits up to 20 seconds for the answer and
+cancels every ticket with `CancelAuthTicket`, used or not. Nothing stores or logs one.
+
+It is **off**: `steamUser` hands it to the game only in the loopback account build
+(`--local-accounts`). The plain build and `--production` have no Steam sign-in, whether
+Steam runs or not, and the server's `social.steamPair` switch is untouched.
+
 ### The actions file
 
 In development Steam reads the actions from its own folder, by App ID: copy
@@ -129,8 +139,11 @@ The private beta still requires the App ID.
 
 ## The depots
 
-One depot per OS, each the contents of `desktop/build/depot/<os>/` from that OS's CI
-artifact (`app-image-<runner>`, a `tar.gz` that keeps the files' permissions):
+One depot per OS, each the contents of `desktop/build/depot/<os>/`. **CI's images are not
+depots**: they have no Steam bridge, and cannot have one, since anyone can download this
+public repository's artifacts and those must not hold Valve's library. Build each depot on
+its own OS with the SDK and the App ID ("Build the bridge"), or in a private pipeline, and
+keep it as a `tar.gz`, which keeps the files' permissions:
 
 ```text
 macOS                         Windows                  Linux
@@ -174,11 +187,30 @@ Built and tested against the scripted client only: everything under "The bridge"
    have `packageAppImage` copy them, and extend `SteamActionsTest` to it. Then, on the
    partner site, set Steam Input to "Custom Configuration (Bundled with game)" with the
    manifest's path in the depot. That setting is Jamie's.
-5. **Sign in with Steam.** Implement `SteamTickets` with the Steamworks callback
-   for `GetAuthTicketForWebApi` and `CancelAuthTicket`. Supply it to the account
-   page, switch the approved client to production and check both paths above with
-   real players in a private beta. The app ID and publisher key are configured on
-   the server. The publisher key must never ship in the game.
+5. **Sign in with Steam.** The client side is built (`SteamWebTickets`, "Tickets" above) and
+   off. Left: the App ID and the publisher Web API key on the server (the key goes in AWS
+   Secrets Manager and 1Password, never in the game or this repository), production handed
+   the Steam user in `steamUser`, and both paths of "One player" checked with real players in
+   a private beta.
+
+### Try it with Valve's sample App ID
+
+App ID 480 is Valve's own sample. It shows the connection, the overlay and Steam Input
+without ours. It needs a person signed in to Steam, so nobody has done it yet:
+
+1. Start Steam and sign in.
+2. Build with the SDK: `./gradlew :desktop:assemble -PsteamworksSdk=/path/to/sdk`.
+3. Write `480` alone in `desktop/steam_appid.txt` (gitignored, never shipped).
+4. Copy `desktop/steam/game_actions.vdf` to `controller_config/game_actions_480.vdf` in
+   Steam's folder ("The actions file" above) and restart Steam.
+5. Connect a pad, and turn Steam Input on for it in Steam's controller settings.
+6. Run `./gradlew :desktop:run -PsteamworksSdk=/path/to/sdk`. "Steam is off" on standard
+   error means it did not connect, with the reason. Steam should show you in Spacewar.
+7. In Steam's overlay, or its controller settings for Spacewar, bind the actions of
+   "Playing" and "Menus". Until they are bound the pad does nothing in the game.
+8. Play a Practice throw with the pad: Home, Practice, THROW, POWER, RELEASE. Check that the
+   hints show the pad's own buttons, and that they change after a rebinding.
+9. Quit, then delete `desktop/steam_appid.txt` and `game_actions_480.vdf`.
 
 ## Not ours to do
 
@@ -187,10 +219,11 @@ Jamie's, in the partner site.
 
 ## Depot receipts
 
-The manual full workflow builds all three app images and runs their own launcher
-checks before archiving them. Keep the JSON receipt beside each tarball. Compare
-all three commits, versions and engine tags and verify the archive hashes before
-staging a depot. On a final signed build repeat the self-check and make a fresh
-receipt with `python3 scripts/artifact.py steam-linux throwing-wood-linux.tar.gz`
-(or the matching windows or macos names). CI has no Steam publisher credentials.
-A passing image check does not verify the real Steam client, Steam Runtime or Deck.
+For the images without Steam, the manual full workflow builds all three app images and
+runs their own launcher checks before archiving them. Keep the JSON receipt beside
+each tarball. Compare all three commits, versions and engine tags and verify the
+archive hashes before staging a depot. On a final signed build repeat the self-check
+and make a fresh receipt with `python3 scripts/artifact.py steam-linux throwing-wood-
+linux.tar.gz` (or the matching windows or macos names). CI has no Steam publisher
+credentials. A passing image check does not verify the real Steam client, Steam
+Runtime or Deck.

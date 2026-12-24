@@ -61,3 +61,24 @@ JNIEXPORT jintArray JNICALL JNI(origins)(JNIEnv *env, jobject self, jlong pad, j
 }
 JNIEXPORT jbyteArray JNICALL JNI(label)(JNIEnv *env, jobject self, jint origin) { return text(env, tw_steam_label(origin)); }
 JNIEXPORT jbyteArray JNICALL JNI(picture)(JNIEnv *env, jobject self, jint origin) { return text(env, tw_steam_picture(origin)); }
+
+JNIEXPORT jint JNICALL JNI(ticket)(JNIEnv *env, jobject self, jstring identity) {
+    const char *s = (*env)->GetStringUTFChars(env, identity, NULL);
+    if (!s) return 0;
+    int ticket = tw_steam_ticket(s);
+    (*env)->ReleaseStringUTFChars(env, identity, s);
+    return ticket;
+}
+JNIEXPORT void JNICALL JNI(cancelTicket)(JNIEnv *env, jobject self, jint ticket) { tw_steam_ticket_cancel(ticket); }
+// The next answer's bytes, empty for a refusal, with its ticket in out[0]. Null when none waits.
+JNIEXPORT jbyteArray JNICALL JNI(nextTicket)(JNIEnv *env, jobject self, jintArray out) {
+    uint8_t bytes[TW_STEAM_TICKET];
+    int ticket = 0;
+    int size = tw_steam_ticket_next(&ticket, bytes);
+    if (size < 0) return NULL;
+    jint number = ticket;
+    (*env)->SetIntArrayRegion(env, out, 0, 1, &number);
+    jbyteArray result = (*env)->NewByteArray(env, size);
+    if (result && size) (*env)->SetByteArrayRegion(env, result, 0, size, (const jbyte *)bytes);
+    return result;
+}
