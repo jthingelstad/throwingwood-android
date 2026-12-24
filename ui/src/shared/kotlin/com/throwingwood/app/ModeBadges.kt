@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /** Mode gains never join the regular Kubb totals, levels or public player card. */
 internal fun GameCore.badgeAccess():Set<String> =
-    if(!signed || accountId.isBlank() || !enabled("badges") || localGames==null)emptySet()
+    if(accountId.isBlank() || !enabled("badges") || localGames==null)emptySet()
     else KubbMode.entries.drop(1).filter(::modeAccess).map {it.id}.toSet()
 
 @Composable internal fun ModeBook(g:Game,mode:KubbMode?=null):Boolean {

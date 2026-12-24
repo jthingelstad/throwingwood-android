@@ -171,6 +171,31 @@ abstract class GameCore(
     var badges by mutableStateOf(obj())
     var prize by mutableStateOf(obj())
     protected val matchEnd=MatchEnd()
+    /** The badge levels the match just finished earned, for its end card (BadgeGains). */
+    var newBadges by mutableStateOf(emptyList<BadgeGains.Gain>())
+        private set
+    private var badgeMatch=0
+    /** What this device has counted since the account was read: the api's list may not have it yet. */
+    private var counted=emptyMap<String,BadgeGains.Had>()
+    /** Another match, or none: the last one's levels go. */
+    protected fun clearNewBadges() { badgeMatch++;newBadges=emptyList() }
+    /** Works out what a finished Kubb match earned. Nothing is claimed as new before the account's badges are read. */
+    private fun earnBadges(engine:String,match:JSONObject,where:String,side:String?=null,seat:Int=0) {
+        clearNewBadges()
+        if(!signed || !enabled("badges") || !badges.has("badges") || !canTrackHand())return
+        val mine=badgeMatch
+        val owner=accountId
+        val known=BadgeGains.more(BadgeGains.known(badges),counted)
+        val date=java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
+        scope.launch {
+            val found=try {
+                withContext(Dispatchers.Default) { engines.spare(engine).use { BadgeGains.of(it,match,where,date,known,side,seat) } }
+            } catch(e:CancellationException) { throw e } catch(e:Exception) { report(e);null } ?: return@launch
+            if(owner!=accountId)return@launch
+            counted=BadgeGains.more(counted,found.after)
+            if(mine==badgeMatch)newBadges=found.gains
+        }
+    }
     private var rewardsJob:Job?=null
     /**
      * After every account request: [failure] is what went wrong, or null. The platform
@@ -184,8 +209,15 @@ abstract class GameCore(
     /** Signed out or another account: nothing the last one loaded stays. */
     protected fun forgetRewards() {
         matchEnd.clear()
+        clearNewBadges();counted=emptyMap()
         rewardsJob?.cancel()
         chips=obj(); badges=obj(); emotes=obj(); prize=obj()
+    }
+    /** A link can arrive before the account has answered: signed in here, it is waited for a moment.
+     *  False when it is still not known, which is not the same as signed out. */
+    internal suspend fun accountKnown():Boolean {
+        withTimeoutOrNull(ACCOUNT_WAIT_MS) { while(api.signedIn && !signed)delay(50) }
+        return signed || !api.signedIn
     }
     private suspend fun account(work:suspend ()->Unit) {
         var failure:Exception?=null
@@ -211,13 +243,19 @@ abstract class GameCore(
      * account/chips for the payment naming this pitch and match (PitchChips) and show it on
      * the card, then load the badges, which the same verification counted. Signed in, a seat.
      */
-    protected fun pitchPayment(r:Pitch) {
+    protected fun pitchPayment(r:Pitch,arrived:Boolean=false) {
         // Modes have a separate ledger. Never look up a Baseball result as a Kubb reward.
         if(r.modePitch || !signed || !enabled("badges") || r.observer || r.playingSide==null) return
         val n=r.n
         val owner=accountId
         val made=r.paymentMade
         val current=matchEnd.begin(r,n,owner,made) ?: return
+        // one already over when it was opened was counted before
+        if(!arrived)r.playingSide?.let { side->
+            val seat=r.match.child("players").items(side).indexOfFirst { it.str("id")==r.you }+1
+            val since=session.trail()?.optJSONArray("actions") ?: JSONArray()
+            if(seat>0)earnBadges(session.engine.version,r.played(since),"pitch",side,seat)
+        }
         val same=sameAccount()
         val still={ current() && same() && r.paymentMade==made && owner==accountId && pitch===r && r.n==n &&
             !r.elsewhere && session.mode==Session.Mode.ONLINE }
@@ -313,6 +351,9 @@ abstract class GameCore(
         // the checkpoint goes only once the result is safely queued: a failed write (a full
         // disk) keeps the match to be queued again, so the finished match is never lost
         val entry=obj("owner" to t.str("owner"),"g" to g)
+        if(staged==null || staged.target?.mode==KubbMode.KUBB)
+            earnBadges(t.str("engine"),obj("start" to t.str("start"),"h0" to t.str("h0").ifEmpty { null },
+                "log" to JSONArray(t.optJSONArray("log")?.objects().orEmpty())),"device")
         staged?.target?.mode?.takeIf {it!=KubbMode.KUBB}?.let {entry.put("mode",it.name)}
         try { results.add(t.str("uuid"),entry) }
         catch(e:Exception) { t.remove("submitted"); throw e }
@@ -475,6 +516,7 @@ abstract class GameCore(
             if(lastMatch!=r.n) {
                 lastMatch=r.n
                 matchEnd.clear()
+                clearNewBadges()
                 prize=obj()
                 if(!watch)counts.add(Counts.Event.START_ONLINE)
                 matchBegins(r,watch)
@@ -488,7 +530,7 @@ abstract class GameCore(
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
             showPage(if(session.kind=="over") Page.END else Page.BOARD)
-            if(page==Page.END) pitchPayment(r)
+            if(page==Page.END) pitchPayment(r,arrived=true)
         }
         r.controlChanged={
             if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
@@ -545,6 +587,8 @@ abstract class GameCore(
     companion object {
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=com.throwingwood.pitch.Tunes.EMOTE_PLAY_MS
+        private const val ACCOUNT_WAIT_MS=6_000L
+        internal const val NO_CONNECTION="Can't connect. Check your connection and try again."
         const val UNAVAILABLE="Online play is temporarily unavailable."
         /** The floor's verdict, then the `pitches` switch, in the player's words; null: may play. */
         fun refusal(online:ReleaseSettings.Online,pitches:Boolean):String? = when(online) {
@@ -595,7 +639,7 @@ data class Preferences(
 
 /**
  * Finished solo matches waiting for the api, one atomic file each: `<prefix><uuid>` in
- * [dir]. Only the newest eight, at most a day old, are kept.
+ * [dir]. The newest [KEEP], at most [AGE] old: the end card says a game goes by itself later.
  */
 class ResultQueue(private val dir:File,private val prefix:String="",private val now:()->Long=System::currentTimeMillis) {
     private fun file(uuid:String):Checkpoints {
@@ -606,18 +650,18 @@ class ResultQueue(private val dir:File,private val prefix:String="",private val 
     fun add(uuid:String,entry:JSONObject)=file(uuid).save(entry)
     fun read(uuid:String):JSONObject?=runCatching { file(uuid).read() }.getOrNull()
     fun remove(uuid:String)=file(uuid).clear()
-    /** The results to send, newest first; past the eighth or a day old, each is deleted. */
+    /** The results to send, newest first; past [KEEP] or [AGE], each is deleted. */
     fun recent():List<String> {
         val found=dir.listFiles()?.filter { it.isFile && it.name.startsWith(prefix) && ID.matches(it.name.removePrefix(prefix)) }
             ?.sortedByDescending { it.lastModified() }.orEmpty()
         return found.mapIndexedNotNull { i,f->
             val uuid=f.name.removePrefix(prefix)
-            if(i>=KEEP || now()-f.lastModified()>DAY) { remove(uuid); null } else uuid
+            if(i>=KEEP || now()-f.lastModified()>AGE) { remove(uuid); null } else uuid
         }
     }
     companion object {
         private val ID=Regex("[a-f0-9-]{36}")
-        const val KEEP=8
-        const val DAY=86_400_000L
+        const val KEEP=40
+        const val AGE=14*86_400_000L
     }
 }

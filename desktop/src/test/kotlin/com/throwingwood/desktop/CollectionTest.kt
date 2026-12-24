@@ -23,6 +23,8 @@ class CollectionTest {
         @Volatile var soundCount=72
         @Volatile var offline=false
         @Volatile var broken=false
+        @Volatile var spent=false
+        @Volatile var badges=JSONArray()
         @Volatile var owner="first"
         @Volatile var bought=false
         @Volatile var favorite=false
@@ -74,9 +76,10 @@ class CollectionTest {
                 }
                 "/api/account/signout" -> obj()
                 "/api/account/chips" -> obj("balance" to inventory(mine).optInt("balance"))
-                "/api/account/badges" -> obj("badges" to JSONArray())
+                "/api/account/badges" -> obj("badges" to badges)
                 "/api/account/emotes" -> inventory(mine)
                 "/api/account/emotes/buy" -> {
+                    if(spent)return res.setResponseCode(409).setBody(obj("error" to "chips").toString())
                     if(mine && JSONObject(request.body.readUtf8()).str("id")=="wave-73")bought=true
                     inventory(mine)
                 }
@@ -191,6 +194,62 @@ class CollectionTest {
         assertEquals("first",site.result?.str("forAccount"))
         assertEquals("desktop",site.result?.child("g")?.str("client"))
         assertEquals(Page.END,g.page)
+    }
+
+    /** A match the computer gives up on its first turn: a win. */
+    private suspend fun Game.win() {
+        backyard=backyard.copy(togo=false)
+        play(false)
+        until { page==Page.BOARD }
+        var n=0
+        while(session.need.str("side")!="B" && n++<200) {
+            session.tick(5.0)
+            if(!session.ready || session.need.str("side")!="A")continue
+            val t=100.0*n
+            val dial=session.state.child("dial").getJSONObject("timing")
+            val power=t+dial.num("back")/dial.num("descent")
+            session.tap(t);session.tap(power);session.tap(power+(dial.num("back")+dial.num("stop"))/dial.num("sweep"))
+        }
+        assertEquals("B",session.need.str("side"))
+        session.act(obj("type" to "resign","side" to "B"))
+        until { session.tick(5.0);page==Page.END }
+        assertEquals("A",session.winner)
+    }
+
+    @Test fun aMatchShowsTheLevelsItEarnedWithoutWaitingForTheServer()=local(taught=true) { site,g->
+        // 9 won: this one is the 10th, and the api's list goes on saying 9 until it has checked it
+        site.badges=JSONArray(listOf(obj("id" to "winner","count" to 9,"level" to "beginner")))
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until { g.badges.has("badges") && g.enabled("badges") }
+        g.win()
+        until { g.newBadges.isNotEmpty() }
+        val gain=g.newBadges.first { it.id=="winner" }
+        assertEquals("winner" to "club",gain.id to gain.level)
+        assertTrue(Phrases.has(gain.name))
+        // the next match neither shows it again nor starts with it on the card
+        g.home()
+        assertTrue(g.newBadges.isEmpty())
+        g.win()
+        delay(1500)
+        assertTrue(g.newBadges.none { it.id=="winner" })
+    }
+
+    @Test fun nothingIsCalledNewBeforeTheBadgesAreRead()=local(taught=true) { site,g->
+        g.win()
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until { g.badges.has("badges") }
+        delay(500)
+        assertTrue(g.newBadges.isEmpty())
+    }
+
+    @Test fun aBuyWithChipsSpentElsewhereSaysSo()=local { site,g->
+        site.count=73;site.spent=true
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until { g.known.size==73 && g.emotes.has("owned") }
+        g.buy("wave-73")
+        assertEquals("Need more chips",g.toast)
+        assertTrue(Phrases.has(g.toast))
+        assertFalse("wave-73" in g.owned)
     }
 
     @Test fun purchasesFollowTheAccountAndLocalReactionsStayLocal()=local { site,g->

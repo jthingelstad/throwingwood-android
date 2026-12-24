@@ -110,6 +110,7 @@ class Game(val context: Application,scope:CoroutineScope):
     override val checkpoints = Checkpoints(files)
     override val results = ResultQueue(files,"result-")
     override val client = "android"
+    private val claims by lazy { GuestClaims(api.vault) }
     /** Gifts the api gave and this player has not seen (API.md "Gifts"), for the card over the home. */
     var gifts by mutableStateOf<List<JSONObject>>(emptyList())
     var giftBalance by mutableStateOf<Int?>(null)
@@ -169,7 +170,7 @@ class Game(val context: Application,scope:CoroutineScope):
                     val r=pitch
                     if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->
                         val proof="throwing-wood seat ${r.code} ${r.n} $key".encodeToByteArray().sha()
-                        api.vault.put("claim",obj("pitch" to r.code,"n" to r.n,"proof" to proof).toString())
+                        claims.keep(r.code,r.n,proof)
                     }
                     refreshAccount()
                     if(r!=null) pitchPayment(r)
@@ -259,7 +260,7 @@ class Game(val context: Application,scope:CoroutineScope):
                 429 -> "Slow down and try again."
                 else -> phrases(e.payload.str("error","Try again").title())+". "+e.payload.strings("suggestions").joinToString()
             }
-            is java.io.IOException -> "Can't connect. Check your connection and try again."
+            is java.io.IOException -> NO_CONNECTION
             is EngineException -> "The game couldn’t make that move."
             is NotCarried -> EngineWords.OLD_REPLAY
             else -> "Something went wrong. Please try again."
@@ -323,12 +324,12 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     internal fun openLocal(work:()->Unit) {
-        prize=obj(); receipt="";earnedBefore=levelKeys()
+        prize=obj(); receipt="";clearNewBadges()
         runTask { work() }
     }
     fun play(resume:Boolean=saveExists) {
         if(localGames?.let { !resume || it.saved(KubbMode.KUBB) }==true)return startLocal(LocalGames.Target.KUBB,resume)
-        home(); prize=obj(); receipt="";earnedBefore=levelKeys()
+        home(); prize=obj(); receipt="";clearNewBadges()
         runTask {
             val options=if (resume) checkpoints.read() else backyard.options(name)
             // a kept match carries on on the engine it was made on; a new one is the newest's
@@ -352,8 +353,6 @@ class Game(val context: Application,scope:CoroutineScope):
         } ?: o.str("computer").ifBlank { null }
     }.getOrNull()?.takeIf { it in ranks }
     var replayReturn=false
-    var earnedBefore=setOf<String>()
-    fun levelKeys()=badges.items("badges").map { it.str("id")+"-"+it.str("level") }.toSet()
     fun finishReplay(){
         if(replayReturn) {
             session.abandon()
@@ -391,19 +390,11 @@ class Game(val context: Application,scope:CoroutineScope):
             language.load(account,read)
             findGames()
             retryResults(); loadRewards(); loadNews()
-            api.vault.read("claim")?.let { saved->
-                val claim=JSONObject(saved)
-                val owner=account.str("id")
-                if(claim.str("forAccount",owner)==owner) {
-                    api.vault.put("claim",claim.put("forAccount",owner).toString())
-                    api.send("account/claim","POST",claim)
-                    api.vault.put("claim",null)
-                    loadRewards()
-                }
-            } }
+            if(claims.send(account.str("id")) { api.send("account/claim","POST",it) }>0)loadRewards()
+        }
     }
     /** The app is in front again: what a return asks for. */
-    fun cameBack() { findAccount(); loadNews() }
+    fun cameBack() { findAccount(); loadNews(); if(signed)retryResults() }
     /** Asks for gifts not yet seen (it pays any that are due), signed in: as the account is
      *  heard, and when the player comes back to the app or the home ([GiftAsks]). Not while a
      *  card waits or shows. A failed call shows nothing and never holds up the home. */
@@ -498,6 +489,14 @@ class Game(val context: Application,scope:CoroutineScope):
         if (!settingsLoaded) { openingLink=uri; return }
         val path=uri.pathSegments
         if(path.size!=2) return
+        // a notice for the pitch this player is on: its match, or its lobby, with nothing to leave
+        val here=pitch
+        if(here!=null && path.first()=="p" && path.last()==here.code && uri.fragment==null) {
+            if(uri.getQueryParameter("from")=="push")counts.add(Event.PUSH_OPENED)
+            if(page !in listOf(Page.BOARD,Page.END,Page.LOBBY))
+                tab(if(here.n<1 || session.mode!=Session.Mode.ONLINE)Page.LOBBY else if(session.kind=="over" && !session.busy)Page.END else Page.BOARD)
+            return
+        }
         if(page==Page.BOARD || pitch!=null) { pendingPitch=uri.toString();return }
         when(path.first()) {
             "p" -> if(Transport.validCode(path.last()) && uri.getQueryParameter("from")=="push") {
@@ -507,6 +506,7 @@ class Game(val context: Application,scope:CoroutineScope):
                     val declared=uri.getQueryParameter("variant")
                     val mode=declared?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
                     if(declared!=null && (mode==null || mode==KubbMode.MANY))error=ModePitch.UPDATE
+                    else if(!accountKnown() && mode!=null)error=NO_CONNECTION
                     // signed out since: its card, which offers to sign in
                     else if(mode!=null && !signed)openCode(path.last(),true)
                     else openInvitation(path.last(),requireMode=mode)
@@ -545,7 +545,6 @@ class Game(val context: Application,scope:CoroutineScope):
     override fun online()=if(context.packageName=="com.throwingwood.app" &&
         ReleaseSettings.onlineUpdate(versions,AndroidBuild.VERSION_NAME)!=null) ReleaseSettings.Online.UPDATE else ReleaseSettings.Online.OPEN
     override fun joined(r:Pitch,watch:Boolean,make:Boolean) { code=r.code }
-    override fun matchBegins(r:Pitch,watch:Boolean) { earnedBefore=levelKeys() }
     override fun startAgain(r:Pitch)=runTask { r.start(stamp()) }
     /** The throw chosen in Settings, told to the pitch so every seat in its lobby shows it. */
     fun chooseThrow(level:String) {
