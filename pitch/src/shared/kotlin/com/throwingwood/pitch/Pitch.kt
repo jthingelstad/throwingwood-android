@@ -442,11 +442,14 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         held=false
         status=message; sent=null; inbound.clear(); update()
     }
+    /** Off this screen: Home, Back, the app closed or another pitch opened. A player stays on the pitch,
+     *  away, as on the web (its page only closes): their seat, turn and place as host wait for them.
+     *  A watcher has nothing to keep, so theirs is given up. */
     fun leave() {
         cancelMove()
         inbound.clear()
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
-        socket?.send("""{"t":"leave"}""")
+        if(observer)socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
         socket=null; connected=false
         Crumbs.add("net","closed")
@@ -488,18 +491,57 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** The host starts the next match: set by the app (it holds the clock). */
     var startAgain: () -> Unit = {}
     private var againFor=-1
+    /** The teams PLAY AGAIN began to wait with, and for which match number. */
+    private var againWait:Pair<Int,String>?=null
+    /** The people with a seat who are not on the pitch now, by id. */
+    private fun seatsAway():List<String> {
+        val here=members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }
+        return listOf("A","B").flatMap { doc.child("teams").ids(it) }.filter { !it.startsWith("cpu:") && it !in here }
+    }
+    /** In the lobby: who the next match waits for, by name. A race is run by both at once, and PLAY
+     *  AGAIN is for the same people; any other game starts without them and keeps their turn. */
+    val waitingFor:String? get() {
+        if(n!=0 || !connected)return null
+        val waits=if(modePitch)race && listOf("A","B").none { ModePitch.seats(doc,it).isBlank() }
+            else asked()!=null
+        return if(waits)seatsAway().firstOrNull { it!=member }?.let(::nameOf) else null
+    }
+    /** The lobby, while a PLAY AGAIN waits for its answer. */
+    private fun asked()=(call("lobbyOf",obj("doc" to doc)) as? JSONObject)
+        ?.takeIf { it.optBoolean("again") && !it.optBoolean("started") && it.optInt("n",-1)!=againFor }
     /** PLAY AGAIN pressed by any player (engine 1.13.1, the document's `again`): the host
      *  starts the next match with the same teams and options, once a match number, as the
      *  web's startAgain and the iPhone's do. */
     private fun checkAgain() {
         if (invite!=null || !mine || observer || !canWrite) return
-        val l=call("lobbyOf",obj("doc" to doc)) as? JSONObject ?: return
-        if (!l.optBoolean("again") || l.optBoolean("started")) return
+        val l=asked() ?: return
         val ln=l.optInt("n",-1)
-        if (ln==againFor) return
+        val teams=l.child("teams").toString()
+        if(seatsAway().isNotEmpty()) {
+            if(againWait?.first!=ln)againWait=ln to teams
+            return
+        }
+        // other teams than were waited with: the host presses START
+        val waited=againWait?.takeIf { it.first==ln }
+        againWait=null
         againFor=ln
+        if(waited!=null && waited.second!=teams)return
         scope.launch { startAgain() }
     }
+    /** The host takes whoever left the pitch for good off the teams, between matches (the web's
+     *  pruneLater): their seat is free again, and never the computer's. */
+    private fun pruneLater() {
+        pruning?.cancel()
+        pruning=scope.launch {
+            delay(300)
+            if(left || n!=0 || !mine)return@launch
+            while(!canWrite) { if(left || !connected || n!=0)return@launch; delay(50) }
+            val next=call("pruneTeams",obj("doc" to doc,"present" to JSONArray(members.objects().map { it.str("id") }))) as? JSONObject ?: return@launch
+            if(mine && next.child("teams").toString()!=doc.child("teams").toString())
+                write(obj("t" to "set","base" to version,"doc" to next))
+        }
+    }
+    private var pruning:Job?=null
     fun start(clock: JSONObject) {
         if (!mine || !canWrite) return
         // the pitch's engine: the match is made on it, by its own pitch calls (docs/PITCH.md
@@ -508,7 +550,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(modePitch) {
             if(!modeAccess())return say(ModePitch.PAUSED)
             if(mm!=Supported.NEWEST || !mode.validDoc(doc))return say(ModePitch.UPDATE)
-            if(listOf("A","B").any {ModePitch.seats(doc,it).isBlank()})return
+            // a seat with nobody of the pitch in it would be the computer's
+            val people=members.objects().map { it.str("id") }
+            if(listOf("A","B").any {ModePitch.seats(doc,it) !in people})return pruneLater()
         }
         val lua=engines.lua(mm)
         val lineup=callOn(lua,"lineup",obj("doc" to doc,"members" to members,"engine" to mm)) as? JSONObject
@@ -872,6 +916,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if (n>0 && !rebuilding) {controls();controlChanged()}
                 // the host handed on while a PLAY AGAIN waits: the new host answers it
                 if (n==0) checkAgain()
+                if (type=="left") pruneLater()
             }
             "log" -> {
                 // between matches the pitch still sends the last one's log to whoever joins: nothing to
@@ -979,6 +1024,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 val unstarted=if(modePitch && connected && f.str("re")=="start")ModePitch.startRefused(f.str("code")) else null
                 if(unstarted!=null) {
                     sent=null
+                    // a racer went as it started: once they are back it begins by itself
+                    if(f.str("code")=="away")startedFor=-1
                     return say(unstarted)
                 }
                 if(modePitch)when(f.str("code")) {
@@ -1033,6 +1080,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
         val round=lobby.optInt("n",0)
         if(!mine || empty>=0 || startedFor==round)return
+        // a race needs both at once: it starts by itself when the other is back
+        if(race && seatsAway().isNotEmpty())return
         startedFor=round
         scope.launch { yield(); if(!left && n==0 && mine && canWrite)startAgain() }
     }
