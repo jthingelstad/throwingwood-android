@@ -190,7 +190,7 @@ class Game(val context: Application,scope:CoroutineScope):
             val config=Preferences.of(saved)
             language.deviceChanged(context.resources.configuration.locales.toLanguageTags().split(','))
             language.restoreGuest(config.guestLanguage)
-            localGames?.progress?.recognize(saveExists || config.throws>0 || api.signedIn)
+            localGames?.progress?.recognize(config.throws>0 || threwBefore())
             throwsMade=config.throws
             guest=config.guest.ifEmpty { guest }
             sound=config.sound

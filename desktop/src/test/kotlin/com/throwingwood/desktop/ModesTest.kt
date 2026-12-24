@@ -2,9 +2,12 @@ package com.throwingwood.desktop
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
+import com.throwingwood.input.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
@@ -40,6 +43,10 @@ internal fun assertModeGround(file:File,mode:KubbMode) {
 class ModesTest {
     private fun config()=obj("engine" to "4.1","public" to JSONArray(listOf("baseball","speed","power")),
         "disabled" to JSONArray(),"beta" to JSONArray(listOf("power")))
+    private fun <T> temp0(test:(File)->T):T {
+        val root=Files.createTempDirectory("modes").toFile()
+        return try { test(root) } finally {root.deleteRecursively()}
+    }
     private fun temp(test:(File)->Unit) {
         val root=Files.createTempDirectory("modes").toFile()
         try { test(root) } finally {root.deleteRecursively()}
@@ -141,8 +148,8 @@ class ModesTest {
             }
         }
     }
-    /** Kubb alone on Home until a throw made, a finished lesson or a finished match. */
-    @Test fun aFirstGameOpensTheModes() {
+    /** Kubb alone is open on Home until a finished match: throws or the lesson alone do not count. */
+    @Test fun aFinishedGameOpensTheModes() {
         fun returning(play:(HandProgress)->Unit):Boolean {
             var seen=false
             temp {root->
@@ -156,11 +163,124 @@ class ModesTest {
             return seen
         }
         assertFalse(returning {it.decision(true)}) // a skipped lesson is no game
-        assertTrue(returning {it.decision(false)})
-        assertTrue(returning {it.released(false)})
+        assertFalse(returning {it.decision(false)})
+        assertFalse(returning {p-> repeat(9) {p.released(it>2)}})
         assertTrue(returning {it.finish(true)})
+        assertTrue(returning {it.finish(false)}) // a match on an older engine too
         assertTrue(returning {it.played()})
     }
+    /** Whoever has the modes open today keeps them; before 4.0 it takes a throw, not a file. */
+    @Test fun anExistingPlayerKeepsTheModes() {
+        fun open(prepare:(File)->Unit)=temp0 {root-> prepare(root);Game(root).use {it.offers().map {o->o.second}.distinct()}}
+        fun kept(vararg actions:JSONObject)=obj("log" to JSONArray(actions.map {obj("a" to it,"h" to "x")}))
+        val mine=obj("type" to "throw");val bots=obj("type" to "throw","cpu" to true)
+        // opened by one throw or the lesson in an early 4.0 build, with no finished game
+        assertEquals(listOf(Offer.OPEN),open {Checkpoints(it,"hand-progress").save(obj("returning" to true,"released" to 1))})
+        // an update from before 4.0
+        assertEquals(listOf(Offer.OPEN),open {Checkpoints(it).save(kept(bots,mine))})
+        assertEquals(listOf(Offer.LOCKED),open {Checkpoints(it).save(kept(bots))})
+        assertEquals(listOf(Offer.LOCKED),open {Checkpoints(it,"preferences").save(obj("guest" to "Happy Hazel"))})
+        assertEquals(listOf(Offer.LOCKED),open {})
+    }
+    /** What Home shows a new player: all of them locked, a paused one left out, a game under way to resume. */
+    @Test fun aNewPlayerSeesEveryModeLocked()=temp {root->
+        val locked=listOf(KubbMode.BASEBALL,KubbMode.POWER,KubbMode.SPEED).map {it to Offer.LOCKED}
+        val order=listOf(KubbMode.BASEBALL,KubbMode.POWER,KubbMode.SPEED,KubbMode.MANY)
+        Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
+        fun policy(vararg paused:String)=PublicModes(root).update(config().put("disabled",JSONArray(paused.toList())))
+        Game(root).use {assertEquals(locked,it.offers())}
+        policy("power")
+        Game(root).use {assertEquals(locked-(KubbMode.POWER to Offer.LOCKED),it.offers())}
+        policy()
+        Game(root).use {g->
+            g.startMode(KubbMode.POWER);g.home()
+            assertEquals(locked.map {if(it.first==KubbMode.POWER)KubbMode.POWER to Offer.RESUME else it},g.offers())
+            g.startMode(KubbMode.MANY);g.home()
+            assertEquals(listOf(KubbMode.BASEBALL to Offer.LOCKED,KubbMode.POWER to Offer.RESUME,KubbMode.MANY to Offer.RESUME),g.offers())
+        }
+        // under way and paused: the way back stays
+        policy("power")
+        Game(root).use {assertTrue(KubbMode.POWER to Offer.RESUME in it.offers())}
+        policy()
+        // a finished game of Kubb opens them all, and they stay open
+        Game(root).use {g->
+            finishKubb(g)
+            assertEquals(order.map {it to Offer.OPEN},g.offers())
+        }
+        Game(root).use {assertEquals(order.map {o->o to Offer.OPEN},it.offers())}
+    }
+    private fun finishKubb(g:Game) {
+        g.backyard=g.backyard.copy(togo=false)
+        g.play(false)
+        assertEquals(Page.BOARD,g.page,g.error)
+        g.session.act(obj("type" to "resign","side" to "A"))
+        val until=System.currentTimeMillis()+20000
+        while(g.page!=Page.END && System.currentTimeMillis()<until) {g.session.tick(5.0);Thread.sleep(2)}
+        assertEquals(Page.END,g.page,g.session.kind+" "+g.error)
+        g.home()
+    }
+    /** The picker as a new player has it: no click, key or controller starts a locked mode, and a
+     *  finished game opens them with no restart. */
+    @Test fun aLockedModeStartsNothing()=SwingUtilities.invokeAndWait {temp {root->
+        Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
+        Game(root).use {g->
+            for((w,h) in listOf(1280 to 800,880 to 600))for(language in listOf("en","de","fr")) {
+                g.language.restoreGuest(language)
+                val scene=ImageComposeScene(w,h,Density(1f)) {DesktopUI(g)}
+                var time=System.nanoTime()
+                fun render(name:String?=null)=repeat(if(name==null)1 else 4) {i->
+                    time+=100_000_000
+                    scene.render(time).use {
+                        if(i==3 && name!=null)File("build/review/locked/$w-$language-$name.png").apply {parentFile.mkdirs()}
+                            .writeBytes(it.encodeToData()!!.bytes)
+                    }
+                }
+                /** Every page a press anywhere in the picker leads to. */
+                fun reached():Set<Page> {
+                    val pages=mutableSetOf<Page>()
+                    fun look() {render();pages+=g.page;if(g.page!=Page.MODES) {g.home();g.push(Page.MODES);render()}}
+                    g.home();g.push(Page.MODES);render()
+                    for(y in 30 until h step 45) {
+                        val at=Offset(w/2f,y.toFloat())
+                        scene.sendPointerEvent(PointerEventType.Press,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                        scene.sendPointerEvent(PointerEventType.Release,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                        look()
+                    }
+                    for((next,go,source) in listOf(Triple(Control.DPAD,Control.SOUTH,Source.XBOX),Triple(Control.TAB,Control.ENTER,Source.KEYBOARD)))
+                        for(steps in 1..7) {
+                            repeat(steps) {g.press(Press(next,source,time/1e9,Direction.DOWN));render()}
+                            g.press(Press(go,source,time/1e9))
+                            look()
+                        }
+                    return pages
+                }
+                g.home();render("home")
+                g.push(Page.MODES);render("picker")
+                if(language=="en" && w==1280)assertEquals(setOf(Page.MODES,Page.PLAY),reached()) // Kubb and Back go home
+                assertFalse(g.session.mode==Session.Mode.BACKYARD)
+                scene.close()
+            }
+            g.language.restoreGuest("en")
+            val scene=ImageComposeScene(1280,800,Density(1f)) {DesktopUI(g)}
+            var time=System.nanoTime()
+            fun render(name:String)=repeat(if(name=="opened")5 else 2) {time+=100_000_000;scene.render(time).use {
+                File("build/review/locked/$name.png").writeBytes(it.encodeToData()!!.bytes)}}
+            finishKubb(g)
+            g.push(Page.MODES);render("opened")
+            assertTrue(g.offers().all {it.second==Offer.OPEN} && g.offers().size==4)
+            var opened=false
+            for(y in 30 until 800 step 45) {
+                val at=Offset(640f,y.toFloat())
+                scene.sendPointerEvent(PointerEventType.Press,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                render("after")
+                opened=opened || g.page==Page.BASEBALL
+                if(g.page!=Page.MODES) {g.home();g.push(Page.MODES);render("after")}
+            }
+            assertTrue(opened,"an open mode is reached by the same press")
+            scene.close()
+        }
+    }}
     /** A new device, and an account that has played before. */
     @Test fun gamesOnTheAccountOpenTheModes() {
         val lists=listOf("","?variant=baseball","?variant=power","?variant=speed").map {"/api/account/games$it"}
@@ -170,7 +290,7 @@ class ModesTest {
                 server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
                     override fun dispatch(request:okhttp3.mockwebserver.RecordedRequest)=when {
                         request.path !in lists -> MockResponse().setBody("{}")
-                        // the first ask fails: the next return asks again, and an answer ends it
+                        // the first ask fails: the next return asks again, until the account has a game
                         asked.incrementAndGet()==1 -> MockResponse().setResponseCode(503)
                         else -> MockResponse().setBody(if(request.path==played)"""{"games":[{"tag":"PLAY2345"}]}""" else """{"games":[]}""")
                     }
@@ -186,12 +306,19 @@ class ModesTest {
                         g.setAccount(obj("id" to "a"))
                         // Kubb's list first, then each mode's, until one has a game
                         val asks=if(played.isEmpty())1+lists.size else 2+lists.indexOf(played)
-                        withTimeout(10000) {while(asked.get()<asks){g.refreshModes();delay(20)}}
-                        delay(200)
-                        g.refreshModes()
+                        withTimeout(10000) {while(asked.get()<2){g.refreshModes();delay(20)}}
+                        withTimeout(10000) {while(asked.get()<asks)delay(20)}
                         delay(200)
                         assertEquals(asks,asked.get())
+                        g.refreshModes()
+                        delay(300)
+                        assertEquals(if(played.isEmpty())asks+lists.size else asks,asked.get())
                         assertEquals(played.isNotEmpty(),returning())
+                    }
+                    // kept: the next start offline has them open too
+                    Game(root).use {assertEquals(if(played.isEmpty())Offer.LOCKED else Offer.OPEN,it.offers().first().second)}
+                    if(played.isNotEmpty())Game(root,Endpoints("http://127.0.0.1:1","ws://127.0.0.1:1","http://127.0.0.1:1",true)).use {g->
+                        assertEquals(Offer.OPEN,g.offers().first().second)
                     }
                 }
             }

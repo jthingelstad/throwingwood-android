@@ -182,7 +182,9 @@ renderer fixtures. The chip pictures are the web's public/art/emotes/chips at th
 `CHIPS` commit, at 72, 144 and 288 px: `Chip` draws the smallest that covers its size.
 Desktop packs the same files (`processResources` in `desktop/build.gradle.kts`).
 The landing stills and emote button are from the web repo at 06791586 under
-public/landing and public/art/emotes.
+public/landing and public/art/emotes. The modes' pictures (`app/src/main/assets/modes`)
+are the web's `src/modes/<mode>/art.svg` at 353963dc, drawn at 600x450 by Chrome and kept
+as lossless WebP.
 
 ### The build
 
@@ -406,6 +408,16 @@ linked to the account that played it, which `/privacy/` has to say (Jamie's deci
 Play's Data safety answers: diagnostics (crash logs and other
 diagnostic data), collected, not linked to the player, not shared, and none
 of it is a name, an id or anything typed.
+
+## The modes on Home
+
+The web's docs/MODES.md "Who may open one" is the rule. "Play something else" lists the
+modes (`Game.offers` in `Modes.kt`). A new player sees Baseball, Power and Speed Kubb
+locked, with the web's line, and the cards do nothing. They open, with no restart, when
+`HandProgress.returning` turns true: a match finished here, a throw from before 4.0, or a
+game on the signed-in account, asked for again when a pitch is left or the app comes back. An early 4.0 build
+opened them after one throw or the lesson: a kept yes stays a yes. A paused mode is left
+out; one with a game under way offers the way back. An invitation opens its mode for anybody.
 
 ## Served emotes and badges
 

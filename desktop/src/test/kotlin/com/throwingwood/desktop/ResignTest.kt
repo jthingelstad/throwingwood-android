@@ -142,6 +142,8 @@ class ResignTest {
         }
     }
 
+    /** The account's games in Speed Kubb, as the api lists them. */
+    @Volatile private var listed="[]"
     private class Table(val games:List<Game>,val relay:Relay) {
         /** Ticks the boards in [ticking] until [done]. */
         suspend fun until(label:String,ticking:List<Game> = games,done:()->Boolean) {
@@ -160,6 +162,7 @@ class ResignTest {
         server.dispatcher=object:Dispatcher() {
             override fun dispatch(request:RecordedRequest)=when {
                 request.path!!.startsWith("/ws") -> MockResponse().withWebSocketUpgrade(relay)
+                request.path=="/api/account/games?variant=speed" -> MockResponse().setBody("""{"games":$listed}""")
                 request.path=="/api/account/card-token" -> MockResponse().setBody("""{"card":"local"}""")
                 else -> MockResponse().setBody("{}")
             }
@@ -386,6 +389,16 @@ class ResignTest {
         until("dropped") {!racer.pitch!!.connected}
         until("back") {racer.pitch!!.canWrite && racer.pitch!!.shown}
         assertEquals(Page.MENU,racer.page)
+    }
+    /** A new player whose first game came by a friend's link: Home has the way back to it, and the
+     *  account, asked again when the pitch is left, opens the other modes. */
+    @Test fun aFriendsMatchOpensTheModesOnceLeft()=match(race=true) {
+        val g=games.last()
+        assertEquals(listOf(Offer.LOCKED,Offer.LOCKED,Offer.RESUME),g.offers().map {it.second})
+        listed="""[{"tag":"PLAY2345","over":false}]"""
+        g.home()
+        until("open") {g.offers().all {it.second==Offer.OPEN}}
+        assertEquals(4,g.offers().size)
     }
     /** A race against the computer waits after the window was minimized, until GO ON. */
     @Test fun aSoloRaceWaitsForThePlayer()=match {
