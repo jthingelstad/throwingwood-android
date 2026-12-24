@@ -11,13 +11,31 @@ import kotlin.test.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The bar's pages as the web has them: a mode's games, and the ways between the tabs. */
+/** The bar's pages as the web has them: the order of badges, a mode's games, and the ways between the tabs. */
 class PagesTest {
     private val en=Phrases("en")
     private fun game(test:(Game)->Unit)=SwingUtilities.invokeAndWait {
         val root=Files.createTempDirectory("pages").toFile()
         Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
         try { Game(root).use(test) } finally {root.deleteRecursively()}
+    }
+
+    @Test fun theNewestBadgeStandsFirstAndThenTheNearest() {
+        fun badge(id:String,vararg levels:Pair<String,Int>)=obj("id" to id,"name" to id,"levels" to obj(*levels))
+        val list=obj("badges" to JSONArray(listOf(
+            badge("far","beginner" to 1,"club" to 100),badge("single","one" to 1),
+            badge("near","beginner" to 10,"club" to 20),badge("old","one" to 1),badge("done","one" to 1))))
+        val mine=obj("badges" to JSONArray(listOf(
+            obj("id" to "near","count" to 9),
+            obj("id" to "old","count" to 1,"level" to "one","earned" to obj("one" to 1_700_000_000L)),
+            // the api kept some in milliseconds once
+            obj("id" to "done","count" to 1,"level" to "one","earned" to obj("one" to 1_800_000_000_000L)))))
+        val rows=badgeRows(list,mine)
+        assertEquals(listOf("done","old","near","far","single"),badgeOrder(rows).map {it.id})
+        val near=rows.first {it.id=="near"}
+        assertEquals(90,near.pct)
+        assertEquals("9 of 10",badgeLine(near,en))
+        assertEquals("Not yet",badgeLine(rows.first {it.id=="single"},en))
     }
 
     @Test fun aModesGamesSayWhoseTurnItIsAndWhatCanBeOpened() {

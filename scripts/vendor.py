@@ -32,6 +32,8 @@ APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 WEB = "353963dcddee8956e82d948f7bea4d923d0c963e"
 # The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
 CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
+# The badge pictures (public/art/badges), at the size the apps pack.
+BADGES = "5264f2270856c4bf09523bd1c4f17d95061f66d5"
 CHIP_FILES = {"counter.png": "chip.png", "counter-144.png": "chip-144.png", "counter-288.png": "chip-288.png"}
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
@@ -121,6 +123,8 @@ def sync():
     apple("ThrowingWoodKit/Tests/KubbEngineTests/Fixtures/probe.lua",GOLDEN+"/probe.lua")
     for folder in ("Opening.png","Sounds","Art"):
         apple(kit+"KubbRenderer/"+folder,ART+"/"+folder,lambda n: "/Art/" not in n or n.endswith(("-256.png",".json")))
+    # the badges are the web's own: the Apple copy can be older
+    install("throwingwood-web",BADGES,"public/art/badges",ART+"/Art/badges",lambda n: n.endswith("-256.png"))
     fonts="ThrowingWood/Fonts/"
     for file, name in (("Inter.ttf","inter.ttf"),("LondrinaSolid-Black.ttf","londrina.ttf")):
         apple(fonts+file, APP+"/res/font/"+name)
@@ -170,7 +174,7 @@ def inventory():
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
                 files[str(path.relative_to(ROOT))]=hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, chips=CHIPS, files=files)
+    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, chips=CHIPS, badges=BADGES, files=files)
 
 def check_engine(tag):
     """The engine of `tag` is its release byte for byte: every Lua file as its engine.json
