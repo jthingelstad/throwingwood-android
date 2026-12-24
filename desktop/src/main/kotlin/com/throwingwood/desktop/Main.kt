@@ -88,6 +88,7 @@ private fun play(args:Array<String>,steam:Steam?) = application {
                 override fun windowGainedFocus(event:WindowEvent) {
                     if(!game.active && game.friends)game.refreshModes()
                     game.active=true
+                    game.cameBack()
                 }
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.

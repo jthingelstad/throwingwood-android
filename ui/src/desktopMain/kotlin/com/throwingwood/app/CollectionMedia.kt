@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import kotlinx.coroutines.*
@@ -15,9 +16,16 @@ import org.json.JSONObject
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.FloatControl
 
-@Composable fun ChipIcon() {
-    Box(Modifier.size(58.dp).background(Gold,CircleShape),Alignment.Center) { Title("TW",22) }
+@Composable fun ChipIcon()=Chip(58.dp)
+/** The wood chip, [size] across. */
+@Composable internal fun Chip(size:Dp) {
+    Box(Modifier.size(size).background(Gold,CircleShape),Alignment.Center) { Title("TW",(size.value*.38f).toInt()) }
 }
+@Composable internal fun Still(g:Game,path:String,desc:String?) {
+    remote(g,"art/emotes/$path")?.let { Image(it,desc,Modifier.fillMaxSize()) }
+}
+/** A gift's emote, which this app's player shows with its sound as in the Locker. */
+@Composable internal fun PlayedOnce(g:Game,e:JSONObject)=Emote(g,e,"collection",true,Modifier.fillMaxSize())
 
 @Composable private fun remote(g:Game,path:String):ImageBitmap? {
     val bmp by produceState<ImageBitmap?>(null,path) {

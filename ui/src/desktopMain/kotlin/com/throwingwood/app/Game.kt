@@ -177,11 +177,16 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
             check!=null -> check=null
             error.isNotEmpty() -> error=""
+            gift!=null -> giftChosen(gift!!,null)
             page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             page==Page.END || page==Page.LOBBY || page==Page.MAKE -> home()
-            else -> page=stack.removeLastOrNull() ?: Page.PLAY
+            else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack() }
         }
     }
+    /** The gift card, over the home only, never a match. */
+    val gift get()=if(page==Page.PLAY && signed)giftView() else null
+    /** The home again, or the window. */
+    fun cameBack() { if(page==Page.PLAY)loadNews() }
     fun home() {
         localGames?.abandon()
         making?.cancel()
@@ -194,6 +199,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         controls.reset()
         stack.clear()
         page=Page.PLAY
+        cameBack()
     }
     fun chooseScene(select:(String)->Unit) {
         initialScene=if(page==Page.MENU)session.scene else backyard.scene
@@ -301,6 +307,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         retryResults()
         findGames()
         loadRewards()
+        loadNews()
     }
     fun runTask(show:Boolean=true,work:suspend ()->Unit) {
         val started=generation

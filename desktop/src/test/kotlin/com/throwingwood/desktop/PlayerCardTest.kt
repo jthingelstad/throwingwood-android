@@ -29,6 +29,8 @@ class PlayerCardTest {
     private val code="abcdefghjkmn"
     @Volatile private var card:JSONObject?=null
     @Volatile private var askedForCard=0
+    @Volatile private var gift=false
+    private val seen=java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val asked=java.util.concurrent.ConcurrentLinkedQueue<String>()
     private fun account()=obj("id" to "new-player","tag" to "#K7QM3RXT","email" to "kim@example.test","card" to (card ?: JSONObject.NULL))
 
@@ -36,7 +38,12 @@ class PlayerCardTest {
         override fun dispatch(request:RecordedRequest):MockResponse {
             val reply=MockResponse()
             asked.add(request.path!!)
-            val data=when(request.path) {
+            val data=if(gift && request.path=="/versions.json")
+                obj("schema" to 1,"social" to obj("accounts" to true,"badges" to true,"emotes" to true,"chips" to true))
+            else if(gift && request.path=="/api/account/news") obj("balance" to 1050,"news" to JSONArray(listOf(
+                obj("id" to "test-chips","kind" to "gift","chips" to 1000,"title" to "A test gift","message" to "Enjoy."))))
+            else if(gift && request.path=="/api/account/news/seen") { seen.add(request.body.readUtf8());obj() }
+            else when(request.path) {
                 "/api/account/start" -> obj()
                 "/api/account/verify" -> {
                     reply.addHeader("Set-Cookie","tw_session=new; Path=/; HttpOnly")
@@ -110,6 +117,27 @@ class PlayerCardTest {
             assertEquals("new-player",g.linkCandidate,"Steam can still be linked")
             g.push(Page.BADGES)
             scene.until { g.linkCandidate==null }
+        }
+    }
+
+    /** Chips we give are said, over the home only, and either button marks them seen for every device. */
+    @Test fun aGiftIsShownOnTheHomeUntilItIsTaken()=local { g ->
+        gift=true
+        val login=assertNotNull(g.login)
+        g.controls.source=Source.KEYBOARD
+        g.setAccount(login.verify("kim@example.test","123456"))
+        ImageComposeScene(880,600,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            scene.until { g.gift!=null && g.controls.select!=null }
+            assertEquals(1050,g.giftBalance)
+            g.push(Page.SETTINGS)
+            assertNull(g.gift,"over the home only")
+            g.back()
+            assertNotNull(g.gift)
+            g.back() // Esc: later
+            assertNull(g.gift)
+            assertEquals(Page.PLAY,g.page)
+            scene.until { seen.isNotEmpty() }
+            assertEquals("""{"ids":["test-chips"]}""",seen.single())
         }
     }
 

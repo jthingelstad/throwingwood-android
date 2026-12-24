@@ -212,6 +212,7 @@ abstract class GameCore(
         clearNewBadges();counted=emptyMap()
         rewardsJob?.cancel()
         chips=obj(); badges=obj(); emotes=obj(); prize=obj()
+        gifts=emptyList(); giftBalance=null; giftAsks.forget()
     }
     /** A link can arrive before the account has answered: signed in here, it is waited for a moment.
      *  False when it is still not known, which is not the same as signed out. */
@@ -240,6 +241,67 @@ abstract class GameCore(
             launch { account { chips=readChips() } }
             launch { account { badges=api.send("account/badges") } }
             if(enabled("emotes"))launch { account { emotes=api.send("account/emotes") } }
+        }
+    }
+
+    // Gifts (API.md "The gift screen")
+    private var gifts by mutableStateOf<List<JSONObject>>(emptyList())
+    var giftBalance by mutableStateOf<Int?>(null)
+        private set
+    private val giftAsks=GiftAsks { awakeMs() }
+    /** Milliseconds that go on while the device sleeps. */
+    protected open fun awakeMs()=System.nanoTime()/1_000_000
+    /** The Locker over the home, as each platform opens it. */
+    protected open fun openLocker()=push(Page.LOCKER)
+    /** Asks for gifts not yet seen (it pays any that are due), signed in: as the account is
+     *  heard, and when the player comes back to the app or the home ([GiftAsks]). Not while a
+     *  card waits or shows. A failed call shows nothing and never holds up the home. */
+    protected fun loadNews() {
+        if(!signed) return
+        if(Gifts.needsCatalog(gifts)) refreshLists()
+        val whose=accountId
+        if(giftView()!=null || !giftAsks.begin(whose)) return
+        val same=sameAccount()
+        scope.launch {
+            var answered=false
+            try {
+                account {
+                    beforeRewards()
+                    if(!enabled("badges")) return@account
+                    val answer=api.send("account/news")
+                    answered=true
+                    if(accountId!=whose || !same()) return@account
+                    val list=Gifts.of(answer)
+                    giftBalance=if(answer.opt("balance") is Number) answer.optInt("balance") else null
+                    gifts=list
+                    if(list.isEmpty()) return@account
+                    if(Gifts.needsCatalog(list)) refreshLists()
+                    loadRewards()
+                }
+            } finally { giftAsks.end(whose,answered) }
+        }
+    }
+    /** What the gift card shows now, or null. A gift with an emote waits for the catalog. */
+    fun giftView()=Gifts.view(gifts,catalog.has("emotes"),{ id-> known.any { it.str("id")==id } },
+        shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),locker=enabled("emotes"))
+    /** Either button or back: every gift the card showed is seen, on every device. */
+    fun giftChosen(view:Gifts.View,go:Gifts.Go?) {
+        // one held back for its emote stays, to show when it can
+        gifts=gifts.filterNot { it.str("id") in view.ids }
+        scope.launch { account { api.send("account/news/seen","POST",obj("ids" to JSONArray(view.ids))) } }
+        when(go) {
+            Gifts.Go.SHOP -> { openLocker(); push(Page.SHOP) }
+            Gifts.Go.LOCKER -> {
+                // the Locker on the emote's own page: it plays, owned; back leaves the Locker.
+                // It stars nothing: every player starts with the free eight as the favorites.
+                val id=view.items.first().emote ?: return
+                openLocker()
+                scope.launch { account {
+                    emotes=api.send("account/emotes")
+                    if(page==Page.LOCKER) known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
+                } }
+            }
+            else -> Unit
         }
     }
     /**
