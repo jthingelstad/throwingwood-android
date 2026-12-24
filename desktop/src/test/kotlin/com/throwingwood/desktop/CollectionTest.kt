@@ -385,15 +385,18 @@ class CollectionTest {
         site.count=73;site.elsewhere=true;site.refuseHere=true
         g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
         until { g.known.size==73 && g.emotes.has("owned") }
-        assertFalse(g.buy("wave-73"))
+        g.buy("wave-73")
         assertEquals(ACTIVE_SHOP,g.toast)
-        assertFalse(g.useHere(),"it did not work: the button stays")
+        assertTrue(g.shopElsewhere)
+        g.useHere()
         assertEquals(ACTIVE_FAILED,g.toast)
+        assertTrue(g.shopElsewhere,"it did not work: the button stays")
         site.refuseHere=false
-        assertTrue(g.useHere())
+        g.useHere()
         assertEquals("",g.toast)
+        assertFalse(g.shopElsewhere)
         assertFalse(site.bought)
-        assertTrue(g.buy("wave-73"))
+        g.buy("wave-73")
         assertTrue("wave-73" in g.owned)
     }
 
