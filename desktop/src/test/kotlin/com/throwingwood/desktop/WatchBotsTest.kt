@@ -3,6 +3,7 @@ package com.throwingwood.desktop
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
+import com.throwingwood.input.*
 import com.throwingwood.renderer.Session
 import java.nio.file.Files
 import kotlinx.coroutines.*
@@ -25,8 +26,15 @@ class WatchBotsTest {
                 picture(g,"board")
                 assertNotNull(s.free.lens,"the whole pitch, as the web opens it")
                 picture(g,"phone",390,844)
-                s.speed=4
                 var frames=0
+                while(!s.busy && frames++<2000)s.tick(1/20.0)
+                assertTrue(s.busy)
+                val skip=assertNotNull(Press(Control.TAP,Source.KEYBOARD,1.0).resolve(Context.PLAYBACK))
+                assertEquals(Action.SKIP,skip.action)
+                g.controls.play(g,skip)
+                assertTrue(s.busy,"Space or a controller's button does not cut a watched throw short")
+                s.speed=4
+                frames=0
                 while(s.kind!="over" && frames++<200_000) {
                     s.tick(1/20.0)
                     if(s.busy && frames%2==0)s.skip()
