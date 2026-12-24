@@ -13,11 +13,11 @@ SHARDS = {"ubuntu-latest": 3, "macos-latest": 2, "windows-latest": 3}
 DEVICE_SHARDS = 6
 MAC = "macos-latest"
 # GitHub gives the account five Macs at a time, for every repository. A pull request waits for
-# them only when it changes what is built differently there: the native libraries, SDL or the
-# app image. Otherwise the push that merges it runs them (after_pr).
-MACS = re.compile(r"(engine|input|desktop)/src/(.+/)?(cpp|c|native)/|(engine|input|desktop)/build\.gradle\.kts$|"
-                  r"scripts/(check-app-image|check-desktop-native|stage-desktop-natives)$|"
-                  r"(.+/)?CMakeLists\.txt$")
+# them only for a file that may build differently there: the native libraries, a module's build,
+# the app image's checks and anything unknown. The files below get every other job, and the
+# push that merges them runs the Macs (after_pr), as it does for the files plan() knows.
+NO_MAC = re.compile(r"(engine|renderer)/src/(main|androidTest)/assets/|gradle/wrapper/|\.github/|"
+                    r"scripts/(?!check-app-image$|check-desktop-native$|stage-desktop-natives$)")
 # What the emulator's instrumented tests exercise: the app, its screens and their input.
 UI = re.compile(r"app/src/(main|androidTest)/|(ui|renderer)/src/(androidMain|shared|main)/|input/src/(androidMain|commonMain)/")
 
@@ -59,7 +59,7 @@ def plan(files):
 
 def needs_macs(files):
     """Whether a pull request with these files waits for the Macs."""
-    return any(MACS.match(path) for path in files)
+    return not files or any("/cpp/" in path or plan([path]) == FULL and not NO_MAC.match(path) for path in files)
 
 
 def outputs(selected, macs):
@@ -110,10 +110,10 @@ def tests():
     assert MAC in full["goldens"] and MAC in full["engines"] and MAC in full["packages"]
     assert MAC not in "".join(outputs(FULL, set()).values())
     for path in ("engine/src/main/cpp/A.c", "engine/src/main/cpp/lua/lvm.c", "input/src/desktopMain/cpp/pads.c",
-                 "engine/build.gradle.kts", "scripts/check-app-image", "desktop/build.gradle.kts"):
+                 "engine/build.gradle.kts", "scripts/check-app-image", "desktop/build.gradle.kts", "new-file"):
         assert needs_macs([path]), path
     for path in ("engine/src/main/assets/Engine/session/api.lua", "ui/src/shared/kotlin/Home.kt",
-                 "gradle/wrapper/gradle-wrapper.properties", ".github/workflows/check.yml", "docs/PORTING.md"):
+                 "gradle/wrapper/gradle-wrapper.properties", ".github/workflows/check.yml", "scripts/vendor.json", "docs/PORTING.md"):
         assert not needs_macs([path]), path
     # and the push that merges it runs them, with nothing the pull request already ran
     rest, macs = after_pr(["engine/src/main/assets/Engine/session/api.lua"])

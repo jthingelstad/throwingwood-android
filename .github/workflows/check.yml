@@ -52,6 +52,8 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             python3 scripts/ci.py HEAD^1 HEAD
           elif [[ $(python3 scripts/verified.py check.yml) == true ]]; then
+            # a nightly of the commit the last one passed on: nothing to run again
+            if [[ "$GITHUB_EVENT_NAME" != push ]]; then python3 scripts/ci.py --skip; exit; fi
             # the PR's run covered this tree; only the emulator and the Macs, if it left them
             # out. A rebase merge pushes every commit of the PR: from the branch before them all
             before=$(jq -r .before "$GITHUB_EVENT_PATH")

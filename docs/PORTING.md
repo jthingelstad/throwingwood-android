@@ -176,8 +176,8 @@ The emulator boots from a cached AVD snapshot.
 
 **The Macs run after the merge.** GitHub gives the account five Macs at a time, for every
 repository, so a pull request does not wait for the four Mac jobs (`golden` twice, `engine`
-and `package`) unless it changes what is built differently there: the C sources, a CMake
-file, a module's build file or the app image's checks (`MACS` in `scripts/ci.py`). The push
+and `package`) unless it changes a file that may build differently there: the C sources, a
+module's build file, the app image's checks or anything `scripts/ci.py` does not know. The push
 that merges it to `main` or an `integration/` branch runs the ones it left out, and the
 nightly run and `gh workflow run check.yml --ref <branch>` run all of them. So a break only
 on macOS shows on the branch after the merge: look at that run before naming a commit for a
