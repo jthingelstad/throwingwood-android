@@ -27,6 +27,7 @@ class TransferTest {
     private val early=AtomicInteger()
     private var host=""
     private var reverse=false
+    private var cardless=false
     private val invitation get()=if(reverse)obj("mode" to "invite","scene" to "day","code" to second)
         else obj("mode" to "invite","variant" to "baseball","scene" to "ballpark","code" to second)
     private val old=object:WebSocketListener() {
@@ -81,6 +82,12 @@ class TransferTest {
         exercise()
     }
 
+    /** The host picks where to go, is asked for a card, and saving it goes on to there. */
+    @Test fun aHostWithoutACardStillTakesEveryone() {
+        reverse=true;cardless=true
+        exercise()
+    }
+
     private fun exercise() {
         val root=Files.createTempDirectory("switch-pitches").toFile()
         val server=MockWebServer()
@@ -92,6 +99,7 @@ class TransferTest {
                     MockResponse().setBody(obj("pitch" to record).toString())
                 }
                 "/api/pitch/$second?variant=any" -> MockResponse().setBody(obj("pitch" to invitation).toString())
+                "/api/account/card" -> MockResponse().setBody(obj("account" to obj("id" to "actor-0","card" to JSONObject(request.body.readUtf8()))).toString())
                 "/api/account/card-token" -> MockResponse().setBody("""{"card":"local-card"}""")
                 "/ws?pitch=$first" -> MockResponse().withWebSocketUpgrade(old)
                 "/ws?pitch=$second" -> MockResponse().withWebSocketUpgrade(arrived)
@@ -126,7 +134,13 @@ class TransferTest {
                     val a=games.first()
                     val source=assertNotNull(a.pitch)
                     if(reverse) {
-                        assertEquals(second,a.moveEveryone(KubbMode.KUBB))
+                        if(cardless) {
+                            a.setAccount(obj("id" to "actor-0"))
+                            a.takeEveryone(source,KubbMode.KUBB)
+                            assertEquals(Page.EDIT,a.page)
+                            assertTrue(posts.isEmpty())
+                            a.saveCard("Rapid Redwood","day-king")
+                        } else assertEquals(second,a.moveEveryone(KubbMode.KUBB))
                         waitUntil {games.all {it.pitch?.code==second && it.pitch?.live==true}}
                         assertTrue(games.all {it.page==Page.LOBBY && it.pitch!!.invite==null && it.pitch!!.n==0})
                         assertTrue(moves.single().isNull("variant"))
