@@ -682,7 +682,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 edit("backToLobby",obj("n" to current))
             }
         }
-        scope.launch {
+        scope.launch { try {
             // Let the frame that changed the controls finish installing. After a
             // rebuild Lua no longer holds the reveal, but the device still does.
             yield()
@@ -700,7 +700,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     return@launch
                 }
             }
-        }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            // As [drain]: nothing else catches what this scope throws, and the app would close.
+            problem(e)
+            if(epoch==generation && !left)stop("This match is out of step.")
+        } }
     }
     /** Another member's action at the next seq, an unanswered own one counted as held. False when
      *  it is not the next one: the whole pitch is asked for. Judged by the host there is now; one
