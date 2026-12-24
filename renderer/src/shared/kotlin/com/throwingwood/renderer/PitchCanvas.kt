@@ -493,6 +493,8 @@ class PitchCanvas(engine: Engine) {
         }
     }
     internal fun hit(x: Float,y: Float) = if (::cam.isInitialized) cam.ground(x,y) else null
+    /** The spot of the pitch under a point of the drawing, as { x, y }. */
+    fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
              playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null) {

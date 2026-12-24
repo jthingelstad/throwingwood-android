@@ -100,14 +100,7 @@ class Controls(initial:Source) {
     fun placePenalty(s:Session,dir:Direction):Boolean {
         if (s.kind!="punish" || s.busy || !s.local || s.isCpu) return false
         val at=s.cursor ?: return false
-        var x=at.num("x")+.05*dir.x
-        var y=at.num("y")+.05*dir.y
-        s.need.optJSONObject("bounds")?.let { b ->
-            x=x.coerceIn(b.num("xMin"),b.num("xMax"))
-            y=y.coerceIn(b.num("yMin"),b.num("yMax"))
-        }
-        s.cursor=obj("x" to x,"y" to y)
-        s.changed()
+        s.place(at.num("x")+.05*dir.x,at.num("y")+.05*dir.y)
         return true
     }
 

@@ -106,10 +106,8 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                         "y" to seat.num("y")-(y-move.fromY)*5/width))
                 }
                 Action.AIM -> if(move.snap) pitch.hit(x,y)?.let { at ->
-                    if(session.kind=="punish") {
-                        session.cursor=obj("x" to at.x,"y" to at.y)
-                        session.changed()
-                    } else session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
+                    if(session.kind=="punish")session.place(at.x,at.y)
+                    else session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
                 } else {
                     val before=pitch.hit(move.fromX,move.fromY)
                     val at=pitch.hit(x,y)

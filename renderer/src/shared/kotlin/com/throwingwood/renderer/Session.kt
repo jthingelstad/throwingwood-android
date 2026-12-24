@@ -325,12 +325,21 @@ class Session(engine: Engine) {
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
     var canResign:()->Boolean={false}
+    /** Where a penalty kubb would stand, kept to where one may (the web's punishMove). */
+    fun place(x:Double,y:Double) {
+        val b=need.optJSONObject("bounds")
+        cursor=if(b==null)obj("x" to x,"y" to y) else obj("x" to x.coerceIn(b.num("xMin"),b.num("xMax")),
+            "y" to y.coerceIn(b.num("yMin"),b.num("yMax")))
+        changed()
+    }
     fun act(action: JSONObject) {
         val leaving=action.str("type")=="resign" && mode==Mode.ONLINE && action.str("side")==viewer && canResign()
         if (busy || !gate() && !leaving) return
         if(action.str("type")=="resign" && variant.has("id") && !racing)action.put("now",true)
         val result = engine.call("apply",action)
         if (!result.optBoolean("ok",true)) { notice=result.str("label",result.str("why")); changed(); return }
+        // what the last one was refused for is answered now
+        notice=""
         accept(result,action)
     }
     private fun begin(method: String, args: JSONObject) {

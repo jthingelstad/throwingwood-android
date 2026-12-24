@@ -258,10 +258,28 @@ class WindowTest {
                             // so far it has only moved: nothing placed, focus still on Confirm
                             assertEquals("punish",s.kind)
                             assertEquals(n,s.need.optInt("n"))
+                            // a click puts it where it lands, and never out of bounds
+                            fun click(at:Offset) {
+                                scene.sendPointerEvent(PointerEventType.Press,at,button=PointerButton.Primary)
+                                scene.sendPointerEvent(PointerEventType.Release,at,button=PointerButton.Primary)
+                                render()
+                            }
+                            val spot=checkNotNull(g.drawing.spot(560f,500f))
+                            click(Offset(560f,500f))
+                            assertEquals(spot.num("x").coerceIn(b.num("xMin"),b.num("xMax")),s.cursor!!.num("x"),1e-6)
+                            assertEquals(spot.num("y").coerceIn(b.num("yMin"),b.num("yMax")),s.cursor!!.num("y"),1e-6)
+                            click(Offset(560f,799f))
+                            assertTrue(s.cursor!!.num("y")>=b.num("yMin"))
+                            // a refused place says why, until one is taken
+                            s.act(obj("type" to "punish","x" to 0.0,"y" to -1.0,"frame" to s.need.opt("frame")))
+                            assertTrue(s.notice.isNotBlank())
+                            val refused=s.notice
+                            s.place(x,y);render()
                             pad.press(0)
                             repeat(2000) { if(s.busy)s.tick(.08) }
                             val placed=s.track.items("log").last().child("a")
                             assertEquals("punish",placed.str("type"))
+                            assertNotEquals(refused,s.notice)
                             assertEquals(x,placed.num("x"),1e-9)
                             assertEquals(y,placed.num("y"),1e-9)
                             assertTrue(s.kind!="punish" || s.need.optInt("n")>n)
