@@ -18,6 +18,9 @@ class Controls(initial:Source) {
     var source by mutableStateOf(initial)
     /** The labels Steam Input gives, while it reads the controllers: the player's own bindings. */
     var steamGlyphs by mutableStateOf<Glyphs?>(null)
+    var steamPlaying by mutableStateOf<Glyphs?>(null)
+    /** What the controls of the pitch are called, for a menu page that explains them. */
+    val playing get()=source.glyphs?.let { steamPlaying ?: it }
     /** The labels of the controller in use, or null for touch, mouse and keyboard. */
     val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
     var row by mutableIntStateOf(0)

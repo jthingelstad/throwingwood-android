@@ -141,6 +141,8 @@ class SteamInputTest {
         context=Context.MENU
         steam.input.step()
         assertEquals("A",steam.input.glyphs!!.south,"a menu names its own select")
+        assertEquals("R4",steam.input.playing!!.throws,"How to throw is a menu page about the pitch")
+        assertEquals("",steam.input.playing!!.trigger,"one button throws, so there is no other to name")
     }
 
     @Test fun theLastPadUsedNamesTheButtons()=opened().use { steam ->
@@ -208,6 +210,10 @@ class SteamInputTest {
                     assertEquals(Page.MENU,g.page)
                     assertEquals("menus",SteamStub.active(1))
                     draw("deck-menu")
+                    SteamStub.bind(1,"throw","R4")
+                    delay(1100);round()
+                    g.push(Page.GUIDE);round()
+                    draw("deck-guide")
                     Unit
                 } finally { scene.close() }
             }
