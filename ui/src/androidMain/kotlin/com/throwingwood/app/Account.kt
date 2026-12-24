@@ -173,7 +173,7 @@ import kotlinx.coroutines.withContext
         }
         Act(tx("Edit player card"),id="edit-player-card",color=Gold){g.push(Page.EDIT)}
         Act(tx("Share card"),id="share-card"){ctx.share(g.tagLink(g.account.str("tag")))}
-        Act(tx("Your games"),id="your-games"){g.runTask{g.games=g.api.send("account/games");g.push(Page.GAMES)}}
+        Act(tx("Your games"),id="your-games"){g.openGames()}
         Act(tx("Pitch alerts"),id="pitch-alerts"){g.push(Page.ALERTS)}
     }
     CardBox {

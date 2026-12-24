@@ -11,6 +11,11 @@ import org.json.JSONObject
 import java.time.*
 import java.time.format.DateTimeFormatter
 
+/** Your games, from their newest page. */
+fun Game.openGames()=runTask {
+    games=api.send("account/games")
+    push(Page.GAMES)
+}
 /** Every game this player played or watched, newest first. */
 @Composable internal fun YourGames(g:Game,wide:Boolean,modifier:Modifier=Modifier) {
     val tx=LocalPhrases.current

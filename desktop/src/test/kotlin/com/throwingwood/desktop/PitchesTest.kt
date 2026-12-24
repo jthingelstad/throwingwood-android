@@ -25,6 +25,7 @@ class PitchesTest {
                 path.startsWith("pitches/list?filter=house") -> obj("pitches" to JSONArray(listOf(pitch("hhhhkkkk","Clubhouse Green").put("house",true))))
                 path.startsWith("pitches/list") -> obj("pitches" to JSONArray())
                 path.startsWith("pitch/ccccdddd") || path.startsWith("pitch/ddddeeee") -> obj("pitch" to pitch(path.substring(6,14),"Third"))
+                path=="account/games" -> obj("games" to JSONArray(listOf(obj("tag" to "PLAY2345"))))
                 path.startsWith("tag/ABCD2345") -> obj("pitch" to pitch("ccccdddd","Third"))
                 path.startsWith("tag/PLAYER22") -> obj("player" to obj("name" to "Kind Kapok"))
                 else -> return MockResponse().setResponseCode(404).setBody("{}")
@@ -81,5 +82,12 @@ class PitchesTest {
         until { g.page==Page.LOBBY }
         assertEquals("",g.error)
         assertEquals("hhhhkkkk",g.pitch?.code)
+    }
+    /** YOUR GAMES asks for them first: nothing else has. */
+    @Test fun yourGamesComeWithTheirPage()=local {g->
+        g.tab(Page.PITCHES)
+        g.openGames()
+        until { g.page==Page.GAMES }
+        assertEquals(listOf("PLAY2345"),g.games.items("games").map {it.str("tag")})
     }
 }

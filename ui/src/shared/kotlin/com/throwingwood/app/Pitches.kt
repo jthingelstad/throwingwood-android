@@ -102,7 +102,7 @@ fun Game.findPitch(input:String,filter:String="all",location:String="") {
         Cells(cards,if(wide)4 else 1,14.dp,10.dp,even=wide) {card,modifier->card(modifier)}
         if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){load(g.pitches.str("next"))}
         Row(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {
-            if(g.signed)Quiet(tx("Your games"),"your-games") {g.push(Page.GAMES)}
+            if(g.signed)Quiet(tx("Your games"),"your-games") {g.openGames()}
             Quiet(tx("Refresh"),"refresh") {load()}
             Spacer(Modifier.weight(1f))
             VersionLine(g)
