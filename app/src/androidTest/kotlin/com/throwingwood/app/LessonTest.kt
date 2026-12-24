@@ -2,6 +2,9 @@ package com.throwingwood.app
 
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.throwingwood.engine.*
@@ -35,6 +38,11 @@ class LessonTest {
             rule.waitUntil(20000) { g.loaded }
             rule.runOnUiThread { g.play(false) }
             rule.waitUntil(20000) { g.session.lesson && !g.busy && g.page==Page.BOARD }
+            rule.runOnUiThread {
+                rule.activity.setContent { ThrowHand(g.session,Modifier.size(300.dp)) { 0.0 } }
+            }
+            // a screen reader hears the three presses, not the 3.x ring's
+            rule.waitUntil(10000) { rule.onNodeWithContentDescription("Throwing hand. Press THROW",substring=true).isDisplayed() }
             Crumbs.shared=Crumbs()
             rule.runOnUiThread {
                 g.push(Page.MENU)

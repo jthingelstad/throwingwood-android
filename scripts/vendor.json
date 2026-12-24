@@ -463,16 +463,16 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
-    "pitch/src/androidUnitTest/resources/platforms.json": "9feebde8ae82b14a9609b9f2dc722ad4854c7e7df8f27068b73c0ce5eca895d1",
-    "pitch/src/androidUnitTest/resources/references/API.md": "1c67a2367af527fc88f57d06416386dceb21043e50f7f67317c5fd20fa77a3cf",
+    "pitch/src/androidUnitTest/resources/platforms.json": "15d46e195b61190ef11d5d6430aa973b8c468bc3962f9faa56cbbad8c7b38033",
+    "pitch/src/androidUnitTest/resources/references/API.md": "9fe94e5a513529ed493335e4f2c45cb7c307734d8c3f917d1715ea58e8bfe5fa",
     "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "8b24e7e860c008670cfb9f07d19bd35d6918ca3cc8b3d7807b7c7c99fc060fe8",
-    "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "16fc9d7534cd1f62015b44b377da0ce0ccb8a61a474284ba0bfab69d288f60fd",
+    "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "a35fcfdbba582b70887e7bc9922b61ce0979b6a325c818318dd4811ff2f16be2",
     "pitch/src/androidUnitTest/resources/references/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "pitch/src/androidUnitTest/resources/references/pitch-transition.json": "871090bc8d116c7fe51a79daa76eb3fecf4941023781d2a2c9bb5fe6005f830c",
     "pitch/src/androidUnitTest/resources/references/replay-north-south.json": "067288505ea7375b888c7f1ba54e658fa30fbe8438ccd3a6218fd10fb183ef0f",
     "pitch/src/androidUnitTest/resources/references/social-contract.json": "6f271b62b06e8202b19baa490d91242164f4ef7527ef233675b01959e1a6ee5c",
     "pitch/src/androidUnitTest/resources/references/solo-3.3-seed22.json": "16e6403c50b60b2a023c8cf0c83f2ca4f72e4d1185b448288b2656e15bc76219",
-    "pitch/src/androidUnitTest/resources/words.json": "de76fae24a4da51cd37c341bdd13a1a33c12e1960488c18ffaf4e4e155504605",
+    "pitch/src/androidUnitTest/resources/words.json": "2ee0888db734befb84d8464c408bb057cb3098d897cb2ef687b07f60145c81ed",
     "renderer/src/main/assets/Art/avatars/beach-baton-256.png": "1c6b520924dee2e47730bd11304a8a1fe9e2470249d9f0aff845f3853bb083b6",
     "renderer/src/main/assets/Art/avatars/beach-king-256.png": "c97c4fe232c7f4a6cd7412a7ca137e98d5fc55a546056d8abac4a06eeba90afd",
     "renderer/src/main/assets/Art/avatars/beach-kubb-256.png": "b57585cce77405bb4adb36559ec749f0590052bc0d3cb0d1fbfc156cdc40dbe3",
@@ -599,5 +599,5 @@
     "v3.2.2"
   ],
   "reference": "v4.0.18",
-  "web": "c3dffc75a09525d686e549c7768ba74bf33187e5"
+  "web": "60f61cc9c5e3144743e570fcb37f88412a19e491"
 }

@@ -121,7 +121,7 @@ class SteamPairTest {
     @Test fun unknownEmailRequiresAnExplicitChoice()=local { api,account ->
         val email="new"+"@example.invalid"
         server.enqueue(MockResponse().setBody("{}"))
-        account.start(email)
+        account.start(email,"en")
         assertEquals("existing",post("start").str("intent"))
         server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":"no-player","proof":"one-use"}"""))
         val choice=assertFailsWith<SteamAccount.NewPlayer> { account.verify(email,"123456") }

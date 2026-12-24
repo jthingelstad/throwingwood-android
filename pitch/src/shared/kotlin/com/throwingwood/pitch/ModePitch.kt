@@ -55,12 +55,30 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
     }
 }
 
+/** What Send Feedback posts to `report`. A game mode's match names the mode, and which of
+ *  its games where it has several; Kubb's names neither (API.md "report"). */
+fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String)=obj("r" to
+    obj("kind" to "feedback","mode" to where,"text" to text.trim(),"engine" to engine,"client" to client).apply {
+        mode.variant?.let {put("variant",it)}
+        mode.game?.let {put("game",it)}
+    })
+
 /** Link identity is fixed at lookup and kept across socket reconnects and rematches. */
 data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
     init { require(account.isNotBlank() && mode!=KubbMode.MANY && innings in 6..9) }
     companion object {
         const val ACCESS="Sign in with an account that has access to this mode."
         const val UPDATE="This pitch needs a compatible version of the game."
+        /** The account does not have the pitch's mode: joining it again changes nothing. */
+        const val CLOSED="This pitch plays a game mode your account does not have yet. Play Kubb with everyone at play.throwingwood.com."
+        private const val START_OPTIONS="Reload to get the newest version, then start: this game has an option yours does not know."
+        private const val START_VARIANT="A player here no longer has this game mode, so another game cannot start."
+        /** Why the pitch server started nothing, by its code (PROTOCOL.md 4e); null for one with no words here. */
+        fun startRefused(code:String)=when(code) {
+            "options" -> START_OPTIONS
+            "variant" -> START_VARIANT
+            else -> null
+        }
         const val PIN="Check the four-digit PIN and join again."
         fun seats(doc:JSONObject,side:String)=doc.child("teams").optJSONArray(side)?.optString(0).orEmpty()
         fun options(innings:Int)=obj("options" to obj("variantOptions" to obj("innings" to innings)))
