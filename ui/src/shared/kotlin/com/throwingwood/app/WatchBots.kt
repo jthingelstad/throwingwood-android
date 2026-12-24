@@ -136,7 +136,7 @@ internal fun wideBox(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Doub
             if(!stopped)Copy(tx("The next match starts in {0} seconds.",NEXT/1000),Modifier.fillMaxWidth().wrapContentWidth())
             Act(tx("NEXT MATCH"),"next-match",Modifier.fillMaxWidth(),Gold) {g.watchBots()}
             Line {
-                Act(tx("SCORE SHEET"),"sheet",Modifier.weight(1f)) {g.push(Page.SHEET)}
+                Act(tx("SCORE SHEET"),"sheet",Modifier.weight(1f)) {g.openSheet()}
                 if(!stopped)Act(tx("STOP THE BOTS"),"stop",Modifier.weight(1f)) {stopped=true}
             }
             Act(tx("Home"),"home",Modifier.fillMaxWidth()) {g.home()}

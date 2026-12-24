@@ -55,7 +55,7 @@ import org.json.JSONObject
             if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.push(Page.MOVES)}
             Act(tx("Back to the pitch"),id="back-to-the-pitch",color=Gold){g.back()}
             MenuRow(tx("Settings"),id="settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.runTask {if(!s.baseball && !s.gameMode.race)g.sheet=g.session.engine.call("sheet");g.push(Page.SHEET)}}
+            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.openSheet()}
             MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
             MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
             if(online)MenuRow(tx("Invite"),id="invite"){ctx.share(if(g.pitch?.modePitch==true)g.baseballInvite(g.code) else "https://play.throwingwood.com/p/${g.code}")}
@@ -115,4 +115,10 @@ fun shareRefused(why:String)=when(why) {
         ranks.forEach { next -> DropdownMenuItem({Strong(tx(next.title()))},{choose(next)}) }
         if(remove)DropdownMenuItem({Strong(tx("Remove"),color=Red)},{choose(null)})
     }
+}
+
+/** The score sheet of the match on the board. A mode's own page reads its result itself. */
+internal fun Game.openSheet()=runTask {
+    if(!session.baseball && !session.gameMode.race)sheet=session.engine.call("sheet")
+    push(Page.SHEET)
 }
