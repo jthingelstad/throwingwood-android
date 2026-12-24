@@ -30,6 +30,9 @@ APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
 WEB = "60f61cc9c5e3144743e570fcb37f88412a19e491"
+# The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
+CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
+CHIP_FILES = {"counter.png": "chip.png", "counter-144.png": "chip-144.png", "counter-288.png": "chip-288.png"}
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
@@ -119,6 +122,8 @@ def sync():
         apple(fonts+name, ART+"/"+name)
     apple("ThrowingWood/Assets.xcassets/AppIcon.appiconset/AppIcon.png",APP+"/res/drawable-nodpi/king.png")
     apple("LICENSE",ART+"/LICENSE-ios")
+    for src, dest in CHIP_FILES.items():
+        install("throwingwood-web",CHIPS,"public/art/emotes/chips/"+src,APP+"/assets/"+dest)
     shutil.rmtree(ROOT/WEB_TESTS, ignore_errors=True)
     install("throwingwood-web",WEB,"contract/platforms.json",WEB_TESTS+"/platforms.json")
     install("throwingwood-web",WEB,"contract/words.json",WEB_TESTS+"/words.json")
@@ -143,12 +148,12 @@ def check_web():
 
 def inventory():
     files={}
-    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES)]:
+    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values())]:
         root=ROOT/name
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
                 files[str(path.relative_to(ROOT))]=hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, files=files)
+    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, chips=CHIPS, files=files)
 
 def check_engine(tag):
     """The engine of `tag` is its release byte for byte: every Lua file as its engine.json

@@ -76,7 +76,7 @@ private val BatonColor=Color(0xfffbf6ea)
 @Composable private fun ChipsGift(gift:Gifts.Gift) {
     val tx=LocalPhrases.current
     Box(Modifier.size(120.dp).background(BatonColor,CircleShape).border(3.dp,Ink,CircleShape),Alignment.Center) {
-        Art("chip.png",Modifier.size(72.dp))
+        Chip(72.dp)
     }
     if(gift.title.isNotBlank()) Big(gift.title,34,Modifier.semantics { heading() })
     Big(tx.chips(gift.chips),48)
@@ -110,7 +110,7 @@ private val BatonColor=Color(0xfffbf6ea)
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true) {}.padding(12.dp,10.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
                 val shape=if(e!=null) RoundedCornerShape(6.dp) else CircleShape
                 Box(Modifier.size(56.dp).background(BatonColor,shape).border(2.dp,Ink,shape).clearAndSetSemantics {},Alignment.Center) {
-                    if(e!=null) Box(Modifier.size(54.dp,41.dp)) { Still(g,e.str("still"),null) } else Art("chip.png",Modifier.size(36.dp))
+                    if(e!=null) Box(Modifier.size(54.dp,41.dp)) { Still(g,e.str("still"),null) } else Chip(36.dp)
                 }
                 Column(Modifier.weight(1f),Arrangement.spacedBy(2.dp)) {
                     Big(e?.let {tx(it.str("name"))} ?: tx.chips(gift.chips),24,align=TextAlign.Start)

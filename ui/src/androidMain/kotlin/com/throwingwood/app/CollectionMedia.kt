@@ -41,7 +41,15 @@ import kotlinx.coroutines.*
 import java.io.File
 
 
-@Composable fun ChipIcon()=Art("chip.png",Modifier.size(66.dp))
+@Composable fun ChipIcon()=Chip(66.dp)
+
+/** The web's chip pictures by their own pixels across (scripts/vendor.py), smallest first. */
+private val chips=listOf(72 to "chip.png",144 to "chip-144.png",288 to "chip-288.png")
+/** The smallest chip picture that covers [px] pixels, so none is drawn enlarged. */
+internal fun chipFile(px:Float)=(chips.firstOrNull { it.first>=px } ?: chips.last()).second
+/** The wood chip, [size] across. */
+@Composable internal fun Chip(size:Dp,desc:String?=null)=
+    Art(chipFile(with(LocalDensity.current) { size.toPx() }),Modifier.size(size),desc)
 
 internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap()
 /** The badge's carried picture, or the king's where the app has none. */
