@@ -32,12 +32,13 @@ class Phrases(language:String) {
         val key=source.trim()
         if(key.isEmpty())return source
         val exact=phrases[source]
-        val row=exact ?: phrases[key] ?: folded[key.lowercase()]?.let(phrases::get) ?: return source
+        val found=if(exact!=null)source else if(key in phrases)key else folded[key.lowercase()] ?: return source
+        val row=phrases.getValue(found)
         val value=when(language) {
             "sv" -> row.sv
             "de" -> row.de
             "es" -> row.es
-            else -> return source
+            else -> Drafts.phrase(language,found) ?: return source
         }
         val shown=if(key==key.uppercase() && key.any { it.isLetter() })value.uppercase(locale) else value
         return if(exact!=null)shown else source.replaceFirst(key,shown.trim())
@@ -81,7 +82,7 @@ class Phrases(language:String) {
         language=="sv" -> "Erhållet"
         language=="de" -> "Erhalten"
         language=="es" -> "Conseguida"
-        else -> "Got it"
+        else -> Drafts.phrase(language,"earned.Got it") ?: "Got it"
     }
     fun games(n:Int)=if(n==1)invoke("1 game") else invoke("{0} games",count(n))
     fun bot(level:String)=invoke(level.title()+" Bot")

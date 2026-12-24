@@ -41,6 +41,24 @@ Add `--check` to compare without writing. `MessageCatalog.kt` carries the
 shared message IDs and plurals. `WebPhrases.kt` carries shared authored
 English phrases. Keep Android and Steam additions in `NativePhrases.kt`.
 
+### A draft language
+
+Danish, French and Dutch are written and not offered: no build a player gets has them.
+`scripts/drafts/<code>.json` has the words only these apps say (the keys of
+`NativePhrases.kt` and `ChipRows.kt`). The rest are the web's, `src/languages/<code>.json`
+there. A new line in `NativePhrases.kt` needs no draft's words: CI warns that they are
+missing and never fails. To see what is missing, and to read a draft on a screen:
+
+```sh
+python3 scripts/draft_words.py ../throwingwood-web
+python3 scripts/draft_words.py ../throwingwood-web --write
+./gradlew :desktop:run -PdraftLanguages
+```
+
+When Jamie lets players have one, it becomes a language like the other three: a column in
+`Translation`, in `messages.py` and in `LanguagePreference.choices`. The web and the api
+have it first.
+
 Read `LocalPhrases.current` at presentation time. Pass only authored text
 and known option labels as keys. Use numbered arguments such as `{0}` for
 names and values. Keep player text, links, Planet Kubb Notation, asset IDs
