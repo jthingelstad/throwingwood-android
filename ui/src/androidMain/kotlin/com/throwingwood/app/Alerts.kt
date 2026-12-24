@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.*
 import org.json.JSONArray
@@ -36,55 +38,64 @@ import kotlin.coroutines.resumeWithException
 
 private const val CHANNEL="pitch"
 internal fun Context.allowed()=Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
-private fun device(token:String)=obj("platform" to com.throwingwood.pitch.ApiNames.ANDROID_DEVICE,"token" to token)
 internal fun Context.messagingReady()=FirebaseApp.getApps(this).isNotEmpty()
 private suspend fun token()=suspendCancellableCoroutine<String>{c->
     FirebaseMessaging.getInstance().token.addOnSuccessListener {c.resume(it)}.addOnFailureListener {c.resumeWithException(it)}
 }
 /** Pushes can reach this build: Firebase configured, not a local build. */
 val Game.pushConfigured get()=!local && context.messagingReady()
+private val Game.pushDevice get()=PushDevice(api.vault) { path,method,body->api.send(path,method,body) }
 /** Registers this device's FCM token with the api (`account/device`), once permission is given. */
-suspend fun Game.enablePush() {
-    val t=token()
-    api.send("account/device","PUT",device(t).put("modeTurns",true))
-    api.vault.put("push",t)
-}
+suspend fun Game.enablePush()=pushDevice.register(token())
 suspend fun Game.disablePush() {
-    val old=api.vault.read("push") ?: return
-    api.send("account/device","DELETE",device(old))
-    api.vault.put("push",null)
+    if(pushDevice.token==null)return
+    pushDevice.remove()
     if(!local && context.messagingReady()) FirebaseMessaging.getInstance().deleteToken()
     context.getSystemService(NotificationManager::class.java).cancelAll()
 }
 @Composable fun Alerts(g:Game) {
     val tx=LocalPhrases.current
-    var on by remember {mutableStateOf(g.api.vault.read("push")!=null)}
     var watching by remember {mutableStateOf(obj())}
     val ctx=LocalContext.current
     val configured=!g.local && ctx.messagingReady()
+    // read again on coming back: the permission can be taken away in the system's settings
+    var allowed by remember {mutableStateOf(ctx.allowed())}
+    var on by remember {mutableStateOf(g.pushDevice.on(allowed))}
+    fun look() {allowed=ctx.allowed();on=g.pushDevice.on(allowed)}
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {look()}
     fun reload(){g.runTask{watching=g.api.send("account/watch")}}
     LaunchedEffect(g.signed){if(g.signed)reload()}
-    fun enable() {
-        g.runTask { g.enablePush();on=true }
+    fun switchTurns(to:Boolean) {
+        val owner=g.accountId
+        g.runTask {
+            if(to && !on) {g.enablePush();look()}
+            if(owner!=g.accountId || g.account.optBoolean("turnNotices")==to)return@runTask
+            val account=g.api.send("account/turn-notices","PUT",obj("on" to to)).child("account")
+            if(owner==g.accountId && account.str("id")==owner)g.refreshAccount()
+        }
     }
-    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)enable() else g.toast=tx("Alerts are off.")}
+    fun enable()=g.runTask {g.enablePush();look()}
+    var forTurns by remember {mutableStateOf(false)}
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if(!it)g.toast=tx("Alerts are off.") else if(forTurns)switchTurns(true) else enable()
+    }
+    fun turnOn(turns:Boolean) {
+        forTurns=turns
+        if(!ctx.allowed())ask.launch(Manifest.permission.POST_NOTIFICATIONS) else if(turns)switchTurns(true) else enable()
+    }
     CardBox {
         Title(tx("Pitch alerts"))
         Copy(tx("Get a notification when people gather at a pitch you follow."))
         if(!configured) Copy(tx("Notifications are unavailable in this build. You can still follow pitches."))
         else Act(if(on)tx("Turn off") else tx("Turn on"),color=Gold,enabled=!g.busy){
-            if(on)g.runTask{g.disablePush();on=false} else if(ctx.allowed())enable() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if(on)g.runTask{g.disablePush();look()} else turnOn(false)
         }
-        if(g.signed && g.account.has("turnNotices")) {
-            val owner=g.accountId
-            val turns=g.account.optBoolean("turnNotices")
+        if(configured && g.signed && g.account.has("turnNotices")) {
+            val turns=on && g.account.optBoolean("turnNotices")
             Title(tx("Your turn"))
             Copy(tx(if(turns)"You get a note when it is your turn." else "Get a note when it is your turn."))
             Act(tx(if(turns)"Turn off" else "Turn on"),id="turn-notices",enabled=!g.busy) {
-                g.runTask {
-                    val account=g.api.send("account/turn-notices","PUT",obj("on" to !turns)).child("account")
-                    if(owner==g.accountId && account.str("id")==owner)g.refreshAccount()
-                }
+                if(turns)switchTurns(false) else turnOn(true)
             }
         }
         Title(tx("Following"))
@@ -110,6 +121,8 @@ fun Context.nameChannel() {
 internal suspend fun Game.keepAlertLanguage() {
     snapshotFlow { Triple(api.signedIn && !signed,language.choice,language.effective) }.collect { (waiting,choice,_) ->
         if(waiting)return@collect
+        // a phone 3.x registered says once that it takes the turn notices of every mode
+        if(signed && pushConfigured)runTask(false) {pushDevice.renew(context.allowed())}
         context.alertSettings().edit().putString("language",choice).apply()
         if(context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)!=null)context.nameChannel()
     }
@@ -118,15 +131,11 @@ class PitchNotifications:FirebaseMessagingService() {
     override fun onNewToken(token:String) {
         if(AndroidBuild.DEBUG || localDevice())return
         val vault=Vault(this)
-        val old=vault.read("push") ?: return
+        if(vault.read("push")==null)return
         val api=Transport(Endpoints.production,vault,AndroidBuild.VERSION_NAME,AndroidBuild.BETA)
-        if(!api.signedIn || !allowed() || old==token)return
+        if(!api.signedIn || !allowed())return
         runBlocking {
-            runCatching {
-                api.send("account/device","PUT",device(token).put("modeTurns",true))
-                if(vault.read("push")==old) vault.put("push",token)
-                api.send("account/device","DELETE",device(old))
-            }
+            runCatching { PushDevice(vault) { path,method,body->api.send(path,method,body) }.replace(token) }
         }
     }
     override fun onMessageReceived(message:RemoteMessage) {

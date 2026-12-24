@@ -1,0 +1,40 @@
+package com.throwingwood.app
+
+import com.throwingwood.engine.*
+import org.json.JSONObject
+
+/** The web's sentences for chips (its src/ui/chips.js, translated in src/game/sentences.json
+ *  and game-words.json), which contract/words.json does not carry. */
+internal val chipWords=mapOf(
+    "Won against {0}" to Translation("Vann mot {0}","Gegen {0} gewonnen","Victoria contra {0}"),
+    "Played {0}" to Translation("Spelade mot {0}","Gespielt gegen {0}","Partida contra {0}"),
+    "{0} badge, {1}" to Translation("Märke: {0}, {1}","Abzeichen {0}, {1}","Insignia {0}, {1}"),
+    "Bought {0}" to Translation("Köpte {0}","{0} gekauft","Compraste {0}"),
+    "With {0}" to Translation("Med {0}","Mit {0}","Con {0}"),
+    "{0} played" to Translation("{0} för matchen","{0} fürs Spielen","{0} por jugar"),
+    "{0} win" to Translation("{0} för vinst","{0} für den Sieg","{0} por ganar"),
+    "{0} standing" to Translation("{0} för stående kubbar","{0} für stehende Kubbs","{0} por los kubbs en pie"),
+    "{0} streak" to Translation("{0} för segersviten","{0} für die Siegesserie","{0} por la racha"),
+    "{0} beta bonus" to Translation("{0} betabonus","{0} Betabonus","{0} por la beta"),
+)
+
+/** The account's chips have been read: until then there is no balance to show, not a balance of 0. */
+fun chipsKnown(chips:JSONObject)=chips.has("balance")
+
+/** A row of the Locker's recent chips: what it was for, and a second line ("" for none). */
+fun chipRow(entry:JSONObject,tx:Phrases,badge:(String)->String?,emote:(String)->String?):Pair<String,String> {
+    fun emoteName()=tx(emote(entry.str("emote")) ?: "an emote")
+    return when(entry.str("kind")) {
+        "match" -> {
+            val opponent=entry.str("opponent")
+            val who=if(opponent=="person")tx("a player") else tx.bot(opponent.takeIf { it in ranks } ?: "beginner")
+            tx(if(entry.optBoolean("won"))"Won against {0}" else "Played {0}",who) to chipParts(entry.child("parts"),tx)
+        }
+        "emote" -> tx("Bought {0}",emoteName()) to ""
+        "gift" -> tx("A gift") to if(entry.str("emote").isEmpty())"" else tx("With {0}",emoteName())
+        else -> tx("{0} badge, {1}",tx(badge(entry.str("badge")) ?: entry.str("badge")),tx.level(entry.str("level"))) to ""
+    }
+}
+private fun chipParts(parts:JSONObject,tx:Phrases)=
+    listOf("played" to "{0} played","won" to "{0} win","standing" to "{0} standing","streak" to "{0} streak","beta" to "{0} beta bonus")
+        .filter { (key)->parts.optInt(key)>0 }.joinToString(" + ") { (key,words)->tx(words,parts.optInt(key)) }

@@ -1,0 +1,53 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import kotlin.test.*
+
+/** The Locker's words for chips and badge levels are the web's (its src/ui/chips.js and src/net/badges.js). */
+class ChipRowsTest {
+    private val badges=mapOf("WinStreak" to "Win streak")
+    private val emotes=mapOf("popcorn-kubb" to "Popcorn")
+    private fun row(entry:org.json.JSONObject,language:String="en")=
+        chipRow(entry,Phrases(language),{badges[it]},{emotes[it]})
+
+    @Test fun eachPaymentSaysWhatItWasFor() {
+        assertEquals("Win streak badge, Club" to "",
+            row(obj("kind" to "badge","amount" to 20,"badge" to "WinStreak","level" to "club")))
+        assertEquals("Win streak badge, Got it" to "",
+            row(obj("kind" to "badge","amount" to 20,"badge" to "WinStreak","level" to "one")))
+        assertEquals("Won against Club Bot" to "10 played + 10 win + 6 standing + 5 streak + 7 beta bonus",
+            row(obj("kind" to "match","amount" to 38,"won" to true,"opponent" to "club",
+                "parts" to obj("played" to 10,"won" to 10,"standing" to 6,"streak" to 5,"beta" to 7))))
+        assertEquals("Played a player" to "10 played",
+            row(obj("kind" to "match","amount" to 10,"won" to false,"opponent" to "person","parts" to obj("played" to 10,"won" to 0))))
+        assertEquals("Bought Popcorn" to "",row(obj("kind" to "emote","amount" to -250,"emote" to "popcorn-kubb")))
+        assertEquals("Bought an emote" to "",row(obj("kind" to "emote","amount" to -250,"emote" to "not-known")))
+        assertEquals("A gift" to "With Popcorn",row(obj("kind" to "gift","amount" to 0,"emote" to "popcorn-kubb")))
+        assertEquals("A gift" to "",row(obj("kind" to "gift","amount" to 100,"emote" to org.json.JSONObject.NULL)))
+    }
+
+    @Test fun everyLanguageHasTheWords() {
+        val won=obj("kind" to "match","won" to true,"opponent" to "pro","parts" to obj("played" to 10,"won" to 20))
+        assertEquals("Vann mot Proffsbot" to "10 för matchen + 20 för vinst",row(won,"sv"))
+        for(language in listOf("sv","de","es")) {
+            val tx=Phrases(language)
+            for(key in listOf("Won against {0}","Played {0}","{0} badge, {1}","Bought {0}","With {0}","{0} played","{0} win",
+                "{0} standing","{0} streak","{0} beta bonus","A gift","a player","an emote","Chips","Not yet"))
+                assertTrue(Phrases.has(key) && (key=="Chips" || key!=tx(key)),"$language $key")
+        }
+    }
+
+    @Test fun aBadgeWithOneLevelIsGotAndNotUnderstood() {
+        assertEquals("Got it",Phrases("en").level("one"))
+        assertEquals("Erhållet",Phrases("sv").level("one"))
+        assertEquals("Erhalten",Phrases("de").level("one"))
+        assertEquals("Conseguida",Phrases("es").level("one"))
+        assertEquals("Club",Phrases("en").level("club"))
+    }
+
+    @Test fun chipsNotLoadedYetAreNotZero() {
+        assertFalse(chipsKnown(obj()))
+        assertTrue(chipsKnown(obj("balance" to 0)))
+    }
+}
