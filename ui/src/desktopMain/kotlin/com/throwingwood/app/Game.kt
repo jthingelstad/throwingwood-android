@@ -91,7 +91,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     val login=if(localAccounts)SteamAccount(api,steam?.tickets) else null
     var authenticating by mutableStateOf(false)
-    var editingAccount=false
     /** What Enter does in the focused account field (Main's key dispatcher calls it), or null. */
     var submit:(()->Unit)?=null
     /** The player who has just verified their email here, and so may link Steam. */
@@ -320,7 +319,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         selected=obj()
         toast="";busy=false
         if(!signed) {
-            if(page in collectionPages)home()
+            if(page in collectionPages || page==Page.EDIT)home()
             return
         }
         refreshLists()

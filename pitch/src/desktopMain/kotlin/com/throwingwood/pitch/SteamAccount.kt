@@ -111,6 +111,12 @@ class SteamPair internal constructor(reply: JSONObject, private val api: Transpo
         check(api.send("account/steam/pair/cancel","POST",body()).opt("cancelled")==true)
     }
 
+    /** The player's Cancel. The request is over here at once, and nothing else holds its poll token:
+     *  with no signal it only runs out at the api by itself. */
+    suspend fun drop() {
+        try { cancel() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+    }
+
     suspend fun finish(confirm: String): JSONObject {
         checkOpen()
         check(approved==confirm)

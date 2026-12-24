@@ -29,6 +29,8 @@ tasks.processTestResources {
         exclude("baseball-hand.json", "baseball-hand-4.1.json")
     }
 }
+// The web's chip pictures as scripts/vendor.py installs them for the Android app, with their license.
+tasks.processResources { from("../app/src/main/assets") { include("chip*.png", "LICENSE-web") } }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
 // Windows finds a JNI library's own dependencies (SDL3.dll) on PATH, not

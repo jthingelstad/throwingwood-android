@@ -14,7 +14,7 @@ import org.json.JSONObject
 /** A guest at the end of a game: one wood strip, the web's and the iPhone's words. The game goes
  *  with them when it is waiting here (GameCore.retryResults); else only the next ones count. */
 @Composable internal fun GuestStrip(g:Game) {
-    if(!g.accounts || !g.enabled("accounts") || g.signed || g.api.signedIn || g.pitch?.observer==true)return
+    if(!g.asksGuest())return
     val tx=LocalPhrases.current
     val kept=g.pitch==null && g.session.mode==Session.Mode.BACKYARD && g.queued(g.session.track.str("uuid"))
     Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
@@ -22,6 +22,9 @@ import org.json.JSONObject
         Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
     }
 }
+
+/** Signed in with no signal is not a guest: the account is only still to be heard. */
+fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn && pitch?.observer!=true
 
 /** Mode results are checked after play. A POST /game acknowledgment only
  * identifies the row to ask for; it is never itself a chip or badge grant. */

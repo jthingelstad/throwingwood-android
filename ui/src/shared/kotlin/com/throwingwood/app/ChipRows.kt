@@ -1,5 +1,10 @@
 package com.throwingwood.app
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import org.json.JSONObject
@@ -57,3 +62,11 @@ fun chipRow(entry:JSONObject,tx:Phrases,badge:(String)->String?,emote:(String)->
 private fun chipParts(parts:JSONObject,tx:Phrases)=
     listOf("played" to "{0} played","won" to "{0} win","standing" to "{0} standing","streak" to "{0} streak","beta" to "{0} beta bonus")
         .filter { (key)->parts.optInt(key)>0 }.joinToString(" + ") { (key,words)->tx(words,parts.optInt(key)) }
+
+/** The web's chip pictures by their own pixels across (scripts/vendor.py), smallest first. */
+private val chipFiles=listOf(72 to "chip.png",144 to "chip-144.png",288 to "chip-288.png")
+/** The smallest chip picture that covers [px] pixels, so none is drawn enlarged. */
+internal fun chipFile(px:Float)=(chipFiles.firstOrNull { it.first>=px } ?: chipFiles.last()).second
+/** The wood chip, [size] across. */
+@Composable internal fun Chip(size:Dp,desc:String?=null)=
+    Art(chipFile(with(LocalDensity.current) { size.toPx() }),Modifier.size(size),desc)

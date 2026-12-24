@@ -1,5 +1,6 @@
 package com.throwingwood.desktop
 
+import androidx.compose.ui.use
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import kotlin.test.*
@@ -63,5 +64,21 @@ class ChipRowsTest {
     @Test fun chipsNotLoadedYetAreNotZero() {
         assertFalse(chipsKnown(obj()))
         assertTrue(chipsKnown(obj("balance" to 0)))
+    }
+
+    /** The wood chip is the web's picture, at each size a screen has, not a disc drawn here. */
+    @Test fun theChipIsThePicture() {
+        for(size in listOf(72,144,288)) {
+            val file=if(size==72)"/chip.png" else "/chip-$size.png"
+            assertEquals(size,javax.imageio.ImageIO.read(checkNotNull(Game::class.java.getResource(file)) { file }).width)
+        }
+        val shown=androidx.compose.ui.ImageComposeScene(72,72,androidx.compose.ui.unit.Density(72/58f)) { ChipIcon() }.use { scene ->
+            javax.imageio.ImageIO.read(scene.render().encodeToData()!!.bytes.inputStream())
+        }
+        val picture=javax.imageio.ImageIO.read(Game::class.java.getResource("/chip.png"))
+        for((x,y) in listOf(36 to 36,20 to 36,36 to 58)) {
+            val a=java.awt.Color(shown.getRGB(x,y));val b=java.awt.Color(picture.getRGB(x,y))
+            assertTrue(listOf(a.red-b.red,a.green-b.green,a.blue-b.blue).all { kotlin.math.abs(it)<=6 },"$x,$y: $a is not $b")
+        }
     }
 }

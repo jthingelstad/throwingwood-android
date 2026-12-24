@@ -61,11 +61,11 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             LaunchedEffect(g.page,menu,waiting,confirm,g.gift!=null,g.botMenu,g.check,g.error,c.source) {
                 val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
                 before=menu
-                if(g.submit!=null) return@LaunchedEffect // a field being typed in keeps the focus
+                if(c.typing!=null) return@LaunchedEffect // a field being typed in keeps the focus
                 if(c.source==Source.MOUSE || turn || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
                 else if(menu && !waiting && c.select==null) {
                     withFrameNanos { }
-                    if(c.select==null && g.submit==null) c.move(Direction.FORWARD)
+                    if(c.select==null && c.typing==null) c.move(Direction.FORWARD)
                 }
             }
             Box(modifier.fillMaxSize().background(Sky)) {
@@ -256,7 +256,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     Line {
         if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
         else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
-            g.confirmed=Confirmation(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{}) {
+            g.confirmed=Confirmation(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{}) {
                 g.back()
                 g.resign()
             }
