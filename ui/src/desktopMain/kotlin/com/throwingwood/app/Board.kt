@@ -96,7 +96,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
         }
         if(g.showEmotes && s.stroke.phase==TimedThrow.Phase.THROW)
-            Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
+            Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).widthIn(min=116.dp)){g.push(Page.PICK)}
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
@@ -142,7 +142,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                     }
                 }
             }
-            val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
+            // clear of the throw on the right, whatever the language
+            val position=Modifier.align(Alignment.BottomStart).padding(14.dp).widthIn(max=this@BoxWithConstraints.maxWidth-rail-42.dp)
             when {
                 s.lesson && keys!=null -> Hints(position,keys.throws to tx("Throw"))
                 s.lesson && keyboard -> Hints(position,tx("Space   ").trim() to tx("Throw"))
