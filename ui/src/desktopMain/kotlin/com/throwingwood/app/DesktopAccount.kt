@@ -126,7 +126,7 @@ import org.json.JSONObject
             }
             Copy(tx("Use your Throwing Wood email to keep your existing player."))
             val canSend=!busy && '@' in address
-            fun send() { if(canSend) request { login.start(address); sent=true } }
+            fun send() { if(canSend) request { login.start(address,g.language.effective); sent=true } }
             Field(tx("Email"),address,modifier=Modifier.submits(g,::send)) { if(!busy)address=it.take(254) }
             Act(tx("Send code"),color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {

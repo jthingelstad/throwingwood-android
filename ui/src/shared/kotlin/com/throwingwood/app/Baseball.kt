@@ -46,6 +46,7 @@ import org.json.JSONObject
     Copy(tx("Once your targets are down, even on a rebound: a run, a king, the pitch stands again and your half goes on."))
     Copy(tx("Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."))
     Copy(tx("The last inning never runs dry: batons keep coming until three strikes."))
+    Copy(tx("Baseball Kubb was created by Andy Terveer."),color=Muted)
 }
 
 @Composable internal fun BaseballAction(g:Game) {

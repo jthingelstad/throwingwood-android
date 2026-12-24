@@ -21,9 +21,10 @@ class SteamAccount(private val api: Transport, private val tickets: SteamTickets
     suspend fun player(): JSONObject = api.send("account").getJSONObject("account")
     suspend fun signOut() { api.send("account/signout", "POST") }
 
-    suspend fun start(email: String) {
+    /** [language] is this screen's: the mail's, for an address the api keeps none for. */
+    suspend fun start(email: String, language: String) {
         check(!hasSession)
-        api.send("account/start", "POST", obj("email" to email.trim(), "newsletter" to false, "intent" to "existing"))
+        api.send("account/start", "POST", obj("email" to email.trim(), "newsletter" to false, "intent" to "existing", "language" to language))
     }
 
     suspend fun verify(email: String, code: String): JSONObject {

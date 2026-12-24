@@ -47,9 +47,9 @@ class SteamAccountTest {
             server.enqueue(ok())
             server.enqueue(login("email"))
             val address = "player" + "@example.invalid"
-            account.start(address)
+            account.start(address, "sv")
             val id = account.verify(address, "123456").getString("id")
-            request("account/start")
+            assertEquals("sv", JSONObject(request("account/start").body.readUtf8()).getString("language"))
             request("account/verify")
             assertEquals("tw_session=email", store.cookie)
             assertFailsWith<IllegalStateException> { account.signIn() }

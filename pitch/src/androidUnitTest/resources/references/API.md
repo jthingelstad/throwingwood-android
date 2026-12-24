@@ -55,7 +55,8 @@ whole contract: nothing here needs the retired `docs/ROOMS.md`.
 `"feedback"`), `mode` (`practice`, `solo`, `watch`, `pitch`), `happened` and `should`
 (throw: text, 1000 characters each, at least one not blank) or `text` (feedback: 2000
 characters after trimming), optional `pitch` (a code), `client`, `engine`, optional `paint`, and the game
-as it stood. At most 64 KB.
+as it stood. At most 64 KB. A game mode's match adds `variant`, the mode, and `game`, which
+of its games where it has several ("Modes"); both are kept as sent, and absent for Kubb.
 
 `paint` (either kind, optional) is where the player painted on a picture of the pitch, in
 the same frame and units as the report's `pieces`, which with a `paint` are the pieces
@@ -678,26 +679,26 @@ pitches stack with the table is applied. The web shows nothing about accounts un
 `/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
 apps call none of them before 2.1.
 
-| Call                   | Method | Body or query                               | Answer                                                            |
-| ---------------------- | ------ | ------------------------------------------- | ----------------------------------------------------------------- |
-| `account/start`        | POST   | `{ email, turnstile, newsletter, intent? }` | `202 { sent: true }`                                              |
-| `account/link`         | GET    | `?t=<token>`                                | `200 { email }`                                                   |
-| `account/verify`       | POST   | `{ token }` or `{ email, code }`, `app?`    | `200 { account, made }` and the cookie                            |
-| `account/create`       | POST   | `{ email, proof }`                          | `200 { account, made: true }` and the cookie                      |
-| `account`              | GET    |                                             | `200 { account, here }`                                           |
-| `account/card`         | PUT    | `{ name, king, city }`                      | `200 { account }`                                                 |
-| `account/card-token`   | POST   | (no body), or `{ pitch?, watch? }`          | `200 { card, expires }`                                           |
-| `account/use-here`     | POST   | (no body)                                   | `200 { here: true }`                                              |
-| `account/language`     | PUT    | `{ account, language?, deviceLanguage? }`   | `200 { account }`                                                 |
-| `account/newsletter`   | PUT    | `{ on }`                                    | `200 { account }`                                                 |
-| `account/turn-notices` | PUT    | `{ on }`                                    | `200 { account }`; `404` without a mode ("Your turn")             |
-| `account/signout`      | POST   | `{ everywhere? }` (or no body)              | `204`, the cookie cleared                                         |
-| `account/tv`           | POST   | (no body)                                   | `201 { code, poll, expires, every }`                              |
-| `account/tv/confirm`   | POST   | `{ code }`                                  | `200 { confirmed: true }`                                         |
-| `account/tv/poll`      | POST   | `{ code, poll }`                            | `200 { waiting: true }` or `200 { account, made }` and the cookie |
-| `account/export`       | GET    |                                             | `200`, everything kept, as JSON                                   |
-| `account`              | DELETE |                                             | `204`, the cookie cleared                                         |
-| `places`               | GET    | `?q=<text>`                                 | `200 { places: [city] }`                                          |
+| Call                   | Method | Body or query                                          | Answer                                                            |
+| ---------------------- | ------ | ------------------------------------------------------ | ----------------------------------------------------------------- |
+| `account/start`        | POST   | `{ email, turnstile, newsletter, intent?, language? }` | `202 { sent: true }`                                              |
+| `account/link`         | GET    | `?t=<token>`                                           | `200 { email }`                                                   |
+| `account/verify`       | POST   | `{ token }` or `{ email, code }`, `app?`               | `200 { account, made }` and the cookie                            |
+| `account/create`       | POST   | `{ email, proof }`                                     | `200 { account, made: true }` and the cookie                      |
+| `account`              | GET    |                                                        | `200 { account, here }`                                           |
+| `account/card`         | PUT    | `{ name, king, city }`                                 | `200 { account }`                                                 |
+| `account/card-token`   | POST   | (no body), or `{ pitch?, watch? }`                     | `200 { card, expires }`                                           |
+| `account/use-here`     | POST   | (no body)                                              | `200 { here: true }`                                              |
+| `account/language`     | PUT    | `{ account, language?, deviceLanguage? }`              | `200 { account }`                                                 |
+| `account/newsletter`   | PUT    | `{ on }`                                               | `200 { account }`                                                 |
+| `account/turn-notices` | PUT    | `{ on }`                                               | `200 { account }`; `404` without a mode ("Your turn")             |
+| `account/signout`      | POST   | `{ everywhere? }` (or no body)                         | `204`, the cookie cleared                                         |
+| `account/tv`           | POST   | (no body)                                              | `201 { code, poll, expires, every }`                              |
+| `account/tv/confirm`   | POST   | `{ code }`                                             | `200 { confirmed: true }`                                         |
+| `account/tv/poll`      | POST   | `{ code, poll }`                                       | `200 { waiting: true }` or `200 { account, made }` and the cookie |
+| `account/export`       | GET    |                                                        | `200`, everything kept, as JSON                                   |
+| `account`              | DELETE |                                                        | `204`, the cookie cleared                                         |
+| `places`               | GET    | `?q=<text>`                                            | `200 { places: [city] }`                                          |
 
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
@@ -731,7 +732,9 @@ codes and malformed changes with `400 bad-message`.
   concurrent requests. A failed device update must never block play.
 - Outbound sign-in and recovery mail, pitch arrivals and turn notifications
   use the recipient's explicit language, then the last reported device language,
-  then English. This hint never sets another device's interface. The response
+  then English. A sign-in request may carry `language`, the language its screen is in:
+  the mail to an address with neither kept is written in it. It is not kept, and one that
+  is no supported code is ignored, never refused. The device language never sets another device's interface. The response
   to a sign-in request reveals neither the account nor the chosen language.
 
 These fields stay off public cards, pitch traffic and game records. Deleting
@@ -1025,6 +1028,7 @@ Apple JS popup with the exact HTTPS return URL on the play host at
    challenge. Only an explicitly chosen `account/apple/create` with
    `{ state, verifier }` can create the account. This requires an Apple-verified
    email and the creation switch. A claimed address requires email proof.
+   `canCreate` is also false for a relay whose forwarding Apple says is off.
    The answer includes the session and `{ account, made: true }`.
 4. A link gets `{ confirm: true, account }`. Confirm the player before calling
    `account/apple/link` with `{ state, verifier, account }`. Success is
@@ -1051,7 +1055,31 @@ Renewing consent for the same subject can reopen that sign-in. Permanent
 Apple deletion removes the link and retires its relay. The Throwing Wood
 player and independent ways back in survive both events.
 
+**A relay's hold** (`email#<digest>/forwarding`, `disabled: true`) stops sign-in
+mail to it. `account/start` still answers 202. There are two kinds:
+
+- **Ours**, `by: "disconnect"`. Disconnecting Apple revokes the consent that the
+  relay came with. The next verified Apple authorization of that relay (a link,
+  a sign-in or a creation) removes this hold in its own transaction. It must be
+  newer than the disconnect. The hold survives deleting the account, so a player
+  who disconnected, deleted and came back can create a new one.
+- **Apple's**, with no `by`, from `email-disabled` or a deleted Apple Account.
+  Only Apple's `email-enabled` lifts it. An
+  [identity token](https://developer.apple.com/documentation/signinwithapple/authenticating-users-with-sign-in-with-apple)
+  says whose address it is (`email`, `email_verified`, `is_private_email`) and has
+  no claim about forwarding. A valid one is therefore no evidence that mail gets
+  through, and lifting the hold on it would override the player's choice at Apple.
+  A disconnect leaves an Apple hold as it is, and an `email-disabled` that comes
+  after a disconnect makes the hold Apple's.
+
 ### Recovery and disconnect
+
+Disconnecting Apple is open whenever `appleLink`, `appleSignIn` or
+`accountRecovery` is on, so no stage of the rollout leaves a player linked with no
+way out. It never depends on `appleWeb`. Disconnecting Steam and the recovery
+address need `accountRecovery`. The proof below is the same at every stage. A
+player whose only address is a relay needs a recovery address first
+(`independent-email`), so open `appleCreate` only together with `accountRecovery`.
 
 With `accountRecovery` enabled, POST `{ account, email }` to
 `account/recovery/start` after fresh email or linked Apple proof. A separate
@@ -1213,24 +1241,30 @@ In the accounts table, like the day's caps (`limit#<what>#<hash>`, a counter an 
 a day, gone a little after its window). A limit reached is `429 slow-down`. A counter
 that cannot be written lets the request in.
 
-| Limit (`ACCOUNT_LIMITS`)                                   | Value        |
-| ---------------------------------------------------------- | ------------ |
-| sign-in mails to one address                               | 5 an hour    |
-| sign-in mails asked for from one network                   | 20 an hour   |
-| sign-in mails, every address together                      | 2000 a day   |
-| links and codes tried from one network (`link`, `verify`)  | 60 an hour   |
-| city searches from one network                             | 120 an hour  |
-| language updates to one account                            | 60 an hour   |
-| card and newsletter changes to one account                 | 60 an hour   |
-| typed names new to one account's card ("Typed names")      | 5 a day      |
-| typed names one account has Claude Haiku judge             | 20 a day     |
-| card tokens made for one account                           | 120 an hour  |
-| TV codes asked for from one network (`account/tv`)         | 10 an hour   |
-| TV codes one account confirms or tries                     | 10 an hour   |
-| TV polls from one network                                  | 1500 an hour |
-| score sheets one account asks for (`account/sheet`)        | 120 an hour  |
-| gift news one account reads or marks seen (`account/news`) | 120 an hour  |
-| wrong codes a login takes                                  | 5            |
+| Limit (`ACCOUNT_LIMITS`)                                                                             | Value        |
+| ---------------------------------------------------------------------------------------------------- | ------------ |
+| sign-in mails to one address                                                                         | 5 an hour    |
+| sign-in mails asked for from one network                                                             | 20 an hour   |
+| sign-in mails, every address together                                                                | 2000 a day   |
+| links and codes tried from one network (`link`, `verify`, and Apple's `verify`, `create` and `link`) | 60 an hour   |
+| Apple challenges asked for from one network                                                          | 600 an hour  |
+| Apple challenges cancelled from one network                                                          | 600 an hour  |
+| city searches from one network                                                                       | 120 an hour  |
+| language updates to one account                                                                      | 60 an hour   |
+| card and newsletter changes to one account                                                           | 60 an hour   |
+| typed names new to one account's card ("Typed names")                                                | 5 a day      |
+| typed names one account has Claude Haiku judge                                                       | 20 a day     |
+| card tokens made for one account                                                                     | 120 an hour  |
+| TV codes asked for from one network (`account/tv`)                                                   | 10 an hour   |
+| TV codes one account confirms or tries                                                               | 10 an hour   |
+| TV polls from one network                                                                            | 1500 an hour |
+| score sheets one account asks for (`account/sheet`)                                                  | 120 an hour  |
+| gift news one account reads or marks seen (`account/news`)                                           | 120 an hour  |
+| wrong codes a login takes                                                                            | 5            |
+
+The apps ask for an Apple challenge whenever the sign-in card opens, so a challenge and
+its cancel have limits of their own: one venue's network cannot use up the tries that
+email codes need by opening the card.
 
 A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
 The device's address is CloudFront's `CloudFront-Viewer-Address` when the origin request
@@ -1385,8 +1419,8 @@ nobody has thrown for 14 days) is left out, so a page may hold fewer than 20. A 
 no match yet is in `account/pitches?variant=<id>`, which also lists the ones the account has
 played on. `replay?pitch=<code>&n=<n>&variant=<id>` (or `any`) gives the replay, with
 `variant` in the answer and each line of `games`; without `variant` it answers as for a pitch
-with nothing kept. Past the replay window its `result` still says how it ended. The link's preview page (`backend/pages`) shows a mode's pitch as a code
-nobody has used. The export lists them as `modeGames`, absent when there are none.
+with nothing kept. Past the replay window its `result` still says how it ended. The link's preview page (`backend/pages`) names a mode's pitch by its mode
+("Power Kubb (Beta)") and who made it, and nothing of its match. The export lists them as `modeGames`, absent when there are none.
 
 **Chips and facts.** A whole match of a mode is verified as Kubb's is ("Verified results"),
 played again by the reel function on the modes' engine (`vendor/engine-modes`, packaged
@@ -1945,7 +1979,8 @@ message, at, seen }], waiting }`, `waiting` the account's own gifts not yet paid
 ### The gift screen
 
 What the web shows (web 3.2.12, `src/ui/look/gift.jsx`, docs/CLIENT.md "Gifts"); the
-apps show the same. Signed in, the home asks `account/news` once as it opens and, when
+apps show the same. Signed in, the home asks `account/news` once as it opens, and again
+when the player comes back to it (at most every five minutes, per account), and, when
 it has gifts, shows one card over the home once nothing else is over it (the opening, a
 sheet), never during a match; a guest never sees it. A paper card (3 px ink line, 8 px
 corners, 5 px ink shadow) over the page dimmed with ink at 45%, a wood band in label
@@ -1954,8 +1989,8 @@ type: "A GIFT FROM THROWING WOOD", or "GIFTS FROM THROWING WOOD" for more than o
 - **One gift of chips:** the chip on a baton disc, the gift's `title`, "+1,000 chips"
   (display type, 48), its `message`, a baton row "YOUR CHIPS" with the `balance`, then
   LATER (quiet) and OPEN THE SHOP (the go button).
-- **One emote** (one the catalog knows): its still in a baton frame, "A new emote", its
-  name with its tier, the `message` (and "+N chips" under the name when chips came with
+- **One emote** (one the catalog knows): the emote in a baton frame, played once with no
+  sound (its still with reduced motion), the gift's `title`, its name with its tier, the `message` (and "+N chips" under the name when chips came with
   it, and the balance), then LATER and SEE IT IN THE LOCKER, which opens the Locker on
   the emote's own card (it plays, marked owned; its close leaves the Locker). It stars
   nothing: every player starts with the free eight as the favorites, the most there can
@@ -1963,6 +1998,10 @@ type: "A GIFT FROM THROWING WOOD", or "GIFTS FROM THROWING WOOD" for more than o
 - **Several:** "While you were away" and a row each (the chip or the emote's still; the
   amount or the emote's name; the title and message, muted), the balance, then LATER and
   OPEN THE SHOP.
+
+A gift with an emote waits for the catalog: until it is in, that gift is not on the card
+and its id is not marked seen (one of an emote the catalog does not know and no chips
+waits too; with chips it is a gift of chips).
 
 Either button, Escape (LATER) or a tap on the dim posts `account/news/seen` with every
 id the card showed, so no device shows them again. Where the Shop is not there, the go

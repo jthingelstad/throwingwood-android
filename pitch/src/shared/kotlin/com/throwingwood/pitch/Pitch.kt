@@ -855,6 +855,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     start=obj("snap" to packet.str("snap"),"h0" to packet.str("h"),"meta" to packet.child("meta"))
                     head=obj("h" to packet.str("h"),"seq" to 0,"at" to f.opt("ts"),"lanes" to f.opt("lanes"))
                     log=JSONArray()
+                    status="" // what refused an earlier start is over
                     rebuild()
                 } else if (packet.str("t")=="act") {
                     if(packet.optBoolean("claim")) {
@@ -927,6 +928,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     sent=null
                     return inUseElsewhere()
                 }
+                // a start the pitch refused leaves everyone in the lobby, which says why
+                val unstarted=if(modePitch && connected && f.str("re")=="start")ModePitch.startRefused(f.str("code")) else null
+                if(unstarted!=null) {
+                    sent=null
+                    return say(unstarted)
+                }
                 if(modePitch)when(f.str("code")) {
                     "variant" -> {
                         if(f.str("why")=="other")return stop(ModePitch.UPDATE)
@@ -934,7 +941,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                             retriedCard=true
                             return connect()
                         }
-                        return stop(ModePitch.ACCESS)
+                        return stop(if(f.str("why")=="account")ModePitch.CLOSED else ModePitch.ACCESS)
                     }
                     "fixed","update","options" -> return stop(ModePitch.UPDATE)
                     "pin" -> return stop(ModePitch.PIN)

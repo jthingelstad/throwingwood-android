@@ -67,7 +67,9 @@ class BaseballPitchTest {
         for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
             "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
             assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
-        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE))for(language in LanguagePreference.choices.filter {it!="en"})
+        val started=listOf("options","variant").map {assertNotNull(ModePitch.startRefused(it))}
+        assertNull(ModePitch.startRefused("away"))
+        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE,ModePitch.CLOSED)+started)for(language in LanguagePreference.choices.filter {it!="en"})
             assertNotEquals(key,Phrases(language)(key))
     }
 
@@ -136,6 +138,46 @@ class BaseballPitchTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /** The words come from the refusal's code and why, never from the server's English. */
+    @Test fun aRefusedJoinSaysWhy() {
+        val dir=Files.createTempDirectory("mode-refused").toFile()
+        val server=MockWebServer()
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        val why=java.util.concurrent.atomic.AtomicReference("")
+        val socket=object:WebSocketListener() {
+            override fun onMessage(webSocket:WebSocket,text:String) {
+                if(JSONObject(text).str("t")=="join")webSocket.send(obj("t" to "error","re" to "join","code" to "variant",
+                    "why" to why.get(),"variant" to "power","message" to "The server's English.").toString())
+            }
+            override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+        }
+        server.dispatcher=object:Dispatcher() {
+            override fun dispatch(request:RecordedRequest)=when(request.path) {
+                "/api/account/card-token" -> MockResponse().setBody("""{"card":"local"}""")
+                "/ws?pitch=abcdefgh" -> MockResponse().withWebSocketUpgrade(socket)
+                else -> MockResponse().setBody("{}")
+            }
+        }
+        val credentials=object:Credentials {
+            override fun read(key:String)=if(key=="account")"tw_session=local" else null
+            override fun put(key:String,value:String?)=Unit
+        }
+        try {
+            runBlocking(Dispatchers.Main) {
+                Game(dir,Endpoints(http,http.replace("http","ws"),http,true),carried=EngineCatalog(),localCredentials=credentials).use {g->
+                    g.setAccount(obj("id" to "a","modes" to JSONArray(listOf("power"))))
+                    for((reason,words) in listOf("account" to ModePitch.CLOSED,"card" to ModePitch.ACCESS,"other" to ModePitch.UPDATE)) {
+                        why.set(reason)
+                        g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
+                        withTimeout(10000) {while(g.pitch?.stopped!=true)delay(15)}
+                        assertEquals(words,g.pitch!!.status,reason)
+                    }
+                }
+            }
+        } finally { server.shutdown();dir.deleteRecursively() }
+    }
+
     /** No match logic in the relay. The host builds the start and three isolated
      * engines independently verify every action against the sender's hash. */
     @Test fun seatObserveThrowAndRematch() {
@@ -149,6 +191,7 @@ class BaseballPitchTest {
         val posts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val joins=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val starts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
+        val refusals=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
         val joinGate=java.util.concurrent.CountDownLatch(1)
         val sockets=linkedMapOf<WebSocket,String>()
         val members=JSONArray()
@@ -176,6 +219,10 @@ class BaseballPitchTest {
                             ws.send(frame.put("m",sockets.getValue(webSocket)).toString())
                     }
                     "start","set","act" -> {
+                        if(type=="start")refusals.poll()?.let {
+                            webSocket.send(it.put("t","error").put("re","start").put("id",frame.str("id")).toString())
+                            return
+                        }
                         if(type=="start")starts.add(frame)
                         if(frame.has("doc"))doc=frame.getJSONObject("doc")
                         clock++
@@ -284,8 +331,17 @@ class BaseballPitchTest {
                     until("watch") {fan.pitch?.live==true}
                     assertTrue(starts.isEmpty())
                     b.language.deviceChanged(listOf("sv"))
+                    refusals.add(obj("code" to "variant","why" to "account","message" to "The server's English."))
+                    refusals.add(obj("code" to "options","options" to JSONArray(listOf("later")),"message" to "The server's English."))
                     b.openInvitation(code)
+                    for(refused in listOf("variant","options")) {
+                        until("refused $refused") {a.pitch!!.status==ModePitch.startRefused(refused)}
+                        assertEquals(Page.LOBBY,a.page)
+                        assertTrue(a.pitch!!.live && !a.pitch!!.stopped && a.pitch!!.n==0)
+                        a.pitch!!.start(stamp())
+                    }
                     until("start") {games.all {it.page==Page.BOARD && it.pitch?.live==true}}
+                    assertEquals("",a.pitch!!.status)
                     assertFalse(games.any {it.session.lesson})
                     assertEquals("A",a.pitch!!.playingSide)
                     assertEquals("B",b.pitch!!.playingSide)

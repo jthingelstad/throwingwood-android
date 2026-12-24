@@ -21,7 +21,7 @@ import kotlin.math.*
 
 /** This overlay takes no pointer input. Both shells keep the button in the same place. */
 @NonSkippableComposable
-@Composable internal fun ThrowHand(s:Session,modifier:Modifier,angle:()->Double) {
+@Composable fun ThrowHand(s:Session,modifier:Modifier,angle:()->Double) {
     val hand=s.stroke.hand
     val timing=hand.timing
     val winding=hand.step==HandStroke.Step.POWER
@@ -39,7 +39,9 @@ import kotlin.math.*
     }
     val skin=LocalSkin.current
     val kubb=s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill")
-    Column(modifier,verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally) {
+    val tx=LocalPhrases.current
+    val spoken=tx("Throwing hand. Press THROW to start the backswing. Press POWER at the white stripes, then RELEASE at gold.")
+    Column(modifier.semantics { contentDescription=spoken },verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally) {
         if(timing!=null) {
             val back=hand.back
             Canvas(Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha=.76f }) {

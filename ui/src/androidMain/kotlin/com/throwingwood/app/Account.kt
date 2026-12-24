@@ -1,6 +1,8 @@
 package com.throwingwood.app
 
 import com.throwingwood.pitch.Counts.Event
+import com.throwingwood.pitch.KubbMode
+import com.throwingwood.pitch.feedback
 
 import android.content.Intent
 import android.net.Uri
@@ -65,8 +67,9 @@ import kotlinx.coroutines.withContext
                 Copy(tx("Please leave out personal details."))
                 Act(tx("Send"),id="send",color=Gold,enabled=msg.isNotBlank() && !g.busy) {
                     val mode=if(g.pitch!=null)"pitch" else if(g.session.mode==Session.Mode.PRACTICE)"practice" else "solo"
+                    val played=g.pitch?.mode ?: if(g.overBoard)g.session.gameMode else KubbMode.KUBB
                     g.runTask {
-                        g.api.send("report","POST",obj("r" to obj("kind" to "feedback","mode" to mode,"text" to msg.trim(),"engine" to g.engine.version,"client" to "android")))
+                        g.api.send("report","POST",feedback(msg,mode,played,g.engine.version,"android"))
                         g.counts.add(Event.SENT);g.back();g.toast=tx("Thanks for the feedback!")
                     }
                 }
@@ -92,7 +95,7 @@ import kotlinx.coroutines.withContext
             Field(tx("Email"),email){email=it.trim()}
             Toggle(tx("Send me Throwing Wood news"),news){news=it}
             Act(tx("Email a code"),id="email-a-code",color=Gold,enabled='@' in email && !g.busy) {
-                g.runTask {g.api.send("account/start","POST",obj("email" to email,"newsletter" to news));sent=true}
+                g.runTask {g.api.send("account/start","POST",obj("email" to email,"newsletter" to news,"language" to g.language.effective));sent=true}
             }
         } else {
             Copy(tx("Enter the code sent to {0}. Signing in ends your other session.",email))
