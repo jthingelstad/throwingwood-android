@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -201,7 +202,7 @@ suspend fun Game.buy(id:String) {
                     val level=earned[id]?.str("level").orEmpty()
                     Column(Modifier.weight(1f).woodClick{picked=b},horizontalAlignment=Alignment.CenterHorizontally) {
                         BadgeImage(g,id,level.ifBlank{if(b.child("levels").has("one"))"one" else "beginner"},Modifier.fillMaxWidth().aspectRatio(1f))
-                        Text(tx(b.str("name")),fontFamily=Head,fontSize=17.sp)
+                        Text(tx(b.str("name")),fontFamily=Head,fontSize=17.sp,textAlign=TextAlign.Center)
                         Copy(if(level.isEmpty())tx("Locked") else tx.level(level),size=12)
                     }
                 }

@@ -20,7 +20,9 @@ import org.json.JSONObject
 
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.text.*
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 
@@ -50,8 +52,12 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Line(content:@Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth(),gap,Alignment.CenterVertically,content)
 }
-@Composable fun Field(label:String,value:String,lines:Int=1,modifier:Modifier=Modifier,onChange:(String)->Unit) {
-    OutlinedTextField(value,onChange,modifier.fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners)
+/** [type] is the keyboard a phone shows for it; [done] is its last key, and Enter. */
+@Composable fun Field(label:String,value:String,lines:Int=1,modifier:Modifier=Modifier,
+                      type:KeyboardType=KeyboardType.Text,done:(()->Unit)?=null,onChange:(String)->Unit) {
+    OutlinedTextField(value,onChange,modifier.fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners,
+        keyboardOptions=KeyboardOptions(keyboardType=type,imeAction=if(done==null)ImeAction.Default else ImeAction.Go),
+        keyboardActions=KeyboardActions(onGo=done?.let {go->{go()}}))
 }
 @Composable fun Choice(name:String,active:String,values:List<String>,change:(String)->Unit) {
     if(name.isNotEmpty()) Title(name,20)

@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.ui.text.input.KeyboardType
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -145,7 +146,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             Nearby(g){point=it}
         }
         if(mode=="quick") Copy(tx("{0} · {1}. Send friends the link to play.",tx(LobbyWords.QUICK),tx(LobbyWords.QUICK_LINE)))
-        else Field(tx("Four-digit PIN (optional)"),pin){pin=it.filter(Char::isDigit).take(4)}
+        else Field(tx("Four-digit PIN (optional)"),pin,type=KeyboardType.NumberPassword){pin=it.filter(Char::isDigit).take(4)}
         Act(tx("Make pitch"),id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
             val quick=mode=="quick"
             val accessPin=pin
@@ -195,7 +196,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     CardBox {
         Copy("${g.sceneName(scene)} · ${tx(p.str("mode").title())} · ${tx.games(p.optInt("games"))}  ${p.str("tag")}")
         if(code.isBlank()) { Copy(tx("An invitation is needed to join this pitch."));return@CardBox }
-        if(p.optBoolean("pin")) Field(tx("Pitch PIN"),pin){pin=it.take(4)}
+        if(p.optBoolean("pin")) Field(tx("Pitch PIN"),pin,type=KeyboardType.NumberPassword){pin=it.take(4)}
         if(p.isNull("faded") || p.opt("faded")==false || p.optBoolean("house")) Line {
             Act(tx("Join"),id="join",Modifier.weight(1f),Gold){g.join(code,pin=pin)}
             Act(tx("Watch"),id="watch",Modifier.weight(1f)){g.join(code,true,pin)}
