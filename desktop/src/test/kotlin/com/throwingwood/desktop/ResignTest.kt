@@ -1,0 +1,232 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.input.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.*
+import kotlinx.coroutines.*
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.InetAddress
+import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.test.*
+
+/** Resign on a pitch gives up the player's own side, whoever's turn it is, and never fails silently. */
+class ResignTest {
+    private val dir=Files.createTempDirectory("resign").toFile()
+    @AfterTest fun clean() { dir.deleteRecursively() }
+
+    /** A pitch server with no match logic, that keeps the log and can refuse the next action. */
+    private class Relay(private val race:Boolean):WebSocketListener() {
+        val sockets=linkedMapOf<WebSocket,String>()
+        val members=JSONArray()
+        val sent=ConcurrentLinkedQueue<JSONObject>()
+        @Volatile var refuse=""
+        private var doc=if(race)obj("variant" to "speed","settings" to obj("scene" to "speedway")) else obj()
+        private var host=""
+        private var serial=0
+        private var seq=0
+        private var start=obj()
+        private var lanes=obj()
+        private val counts=obj("A" to 0,"B" to 0)
+        private val acts=JSONArray()
+        private var hash=""
+        private var at=0L
+        private fun whole(type:String)=obj("t" to type,"host" to host,"s" to serial,"v" to serial,"members" to members,
+            "doc" to doc,"ts" to System.currentTimeMillis()).apply {
+            if(start.length()>0)put("match",obj("n" to 1,"seq" to seq,"h" to if(race)JSONObject.NULL else hash,"full" to true,
+                "log" to 1,"at" to at,"lanes" to lanes,"k" to counts))
+        }
+        @Synchronized fun away(id:String,next:String) {
+            host=next
+            val gone=members.objects().first {it.str("id")==id}.put("connected",false)
+            serial++
+            for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to gone,"s" to serial).toString())
+        }
+        @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
+            val p=JSONObject(text)
+            val from=sockets[webSocket] ?: p.str("member")
+            when(val type=p.str("t")) {
+                "join" -> {
+                    if(sockets.isEmpty())host=from
+                    val entry=obj("id" to from,"me" to p.child("me"),"connected" to true,"role" to "player")
+                    members.put(entry)
+                    serial++
+                    for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to entry,"s" to serial).toString())
+                    sockets[webSocket]=from
+                    webSocket.send(whole("joined").put("you",from).toString())
+                }
+                "resync" -> {
+                    webSocket.send(whole("state").toString())
+                    if(start.length()>0)webSocket.send(obj("t" to "log","n" to 1,"i" to 0,"of" to 1,"start" to start,"acts" to acts).toString())
+                }
+                "start","set","act" -> {
+                    if(type=="act") {
+                        sent.add(p)
+                        if(refuse.isNotEmpty()) {
+                            webSocket.send((if(refuse=="rate")obj("t" to "error","code" to "rate","re" to "act")
+                                else obj("t" to "refused","why" to refuse,"n" to 1,"seq" to seq,"h" to hash)).put("id",p.str("id")).toString())
+                            refuse=""
+                            return
+                        }
+                    }
+                    serial++
+                    val now=System.currentTimeMillis()
+                    if(p.has("doc"))doc=p.getJSONObject("doc")
+                    if(type=="start") {
+                        at=now;lanes=p.child("lanes");hash=p.str("h")
+                        start=obj("snap" to p.str("snap"),"h0" to p.str("h"),"meta" to p.child("meta"),"at" to at,"hosts" to JSONArray(listOf(host)))
+                    }
+                    if(type=="act") {
+                        seq++;hash=p.str("h")
+                        val lane=p.str("lane")
+                        if(lane.isNotEmpty())counts.put(lane,p.getInt("k"))
+                        acts.put(obj("a" to p.child("a"),"m" to from,"h" to p.opt("h")).apply {if(lane.isNotEmpty())put("lane",lane)})
+                    }
+                    for(ws in sockets.keys) {
+                        val out=if(ws===webSocket)obj("t" to "ok","id" to p.str("id"))
+                            else JSONObject(text).put("t",if(type=="set")"doc" else type).put("m",from)
+                        if(type=="act")out.put("seq",seq)
+                        if(type=="start" && race)out.put("lanes",lanes)
+                        ws.send(out.put("s",serial).put("v",serial).put("ts",now).toString())
+                    }
+                }
+            }
+        }
+        override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+    }
+
+    private class Table(val games:List<Game>,val relay:Relay) {
+        /** Ticks the boards in [ticking] until [done]. */
+        suspend fun until(label:String,ticking:List<Game> = games,done:()->Boolean) {
+            repeat(1500) {
+                for(g in ticking)if(g.session.busy || g.session.racing)g.session.tick(.1)
+                if(done())return
+                delay(10)
+            }
+            error(label+" "+games.joinToString {"${it.page}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}/${it.toast}"}+" "+relay.sent)
+        }
+        fun resigned()=relay.sent.filter {it.child("a").str("type")=="resign"}.map {it.child("a").str("side")}
+    }
+    private fun match(race:Boolean=false,test:suspend Table.()->Unit) {
+        val server=MockWebServer()
+        val relay=Relay(race)
+        server.dispatcher=object:Dispatcher() {
+            override fun dispatch(request:RecordedRequest)=when {
+                request.path!!.startsWith("/ws") -> MockResponse().withWebSocketUpgrade(relay)
+                request.path=="/api/account/card-token" -> MockResponse().setBody("""{"card":"local"}""")
+                else -> MockResponse().setBody("{}")
+            }
+        }
+        server.start(InetAddress.getByName("127.0.0.1"),0)
+        val http="http://127.0.0.1:${server.port}"
+        val local=Endpoints(http,http.replace("http","ws"),http,true)
+        fun game(id:String):Game {
+            val credentials=if(!race)null else object:Credentials {
+                private val values=mutableMapOf<String,String?>("account" to "tw_session=$id")
+                @Synchronized override fun read(key:String)=values[key]
+                @Synchronized override fun put(key:String,value:String?){values[key]=value}
+            }
+            return Game(dir.resolve(id),local,localCredentials=credentials).apply {if(race)setAccount(obj("id" to id))}
+        }
+        try {
+            runBlocking {withContext(Dispatchers.Main) {
+                game("a").use {one -> game("b").use {two ->
+                    val table=Table(listOf(one,two),relay)
+                    with(table) {
+                        for(g in games)g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+                        if(!race) {
+                            until("join") {games.all {it.pitch?.canWrite==true && it.pitch!!.members.length()==2}}
+                            for((side,g) in listOf("A" to one,"B" to two)) {
+                                g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
+                                until("seat $side") {games.all {it.pitch!!.canWrite && g.pitch!!.you in it.pitch!!.doc.child("teams").strings(side)}}
+                            }
+                            one.pitch!!.start(stamp())
+                        }
+                        until("start") {games.all {it.page==Page.BOARD && it.pitch!!.canWrite}}
+                        test()
+                    }
+                } }
+            } }
+        } finally { server.shutdown() }
+    }
+    /** The host standing in for a thrower who is away, their turn to throw. */
+    private suspend fun Table.standIn():Game {
+        until("ready") {games.count {it.session.ready}==1}
+        val away=games.first {it.session.ready}
+        val host=games.first {it!==away}
+        relay.away(away.pitch!!.you,host.pitch!!.you)
+        until("standing in") {host.session.ready && host.pitch!!.host==host.pitch!!.you}
+        assertNotEquals(host.pitch!!.playingSide,host.session.need.str("side"))
+        return host
+    }
+    private fun throwNow(g:Game) {
+        val dial=g.session.state.child("dial")
+        val power=(dial.num("powerHi")+dial.num("powerLo"))/2
+        val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
+        for(time in listOf(10.0,10+power/90,10+power/90+(power+stop)/400))g.press(Press(Control.SPACE,Source.KEYBOARD,time))
+    }
+
+    @Test fun aHostStandingInGivesUpTheirOwnSide()=match {
+        val host=standIn()
+        host.resign()
+        until("sent") {resigned().isNotEmpty() && host.pitch!!.canWrite}
+        assertEquals(listOf(host.pitch!!.playingSide),resigned())
+        assertEquals("",host.toast)
+    }
+    /** The board goes back to the pitch's, the player is told, and Resign works again. */
+    @Test fun aRefusedResignationSaysSo()=refusedWith("sender")
+    /** An `error` in place of `refused`: the same, and its code is not shown. */
+    @Test fun aResignationThatErrsSaysSo()=refusedWith("rate")
+    private fun refusedWith(why:String)=match {
+        val host=standIn()
+        val before=host.session.engine.call("hash").str("hash")
+        relay.refuse=why
+        host.resign()
+        until("refused") {resigned().size==1 && host.pitch!!.canWrite}
+        until("told") {host.toast=="That did not work. Try again in a moment."}
+        until("back to the pitch's board") {host.pitch!!.canWrite}
+        assertEquals(before,host.session.engine.call("hash").str("hash"))
+        assertEquals(Page.BOARD,host.page)
+        assertEquals("",host.pitch!!.status)
+        host.toast=""
+        host.resign()
+        until("again") {resigned().size==2 && host.pitch!!.canWrite}
+        assertEquals("",host.toast)
+        assertNotEquals(before,host.session.engine.call("hash").str("hash"))
+    }
+    /** Confirmed while a throw is still being shown: it goes in once the board is still. */
+    @Test fun resigningDuringAThrowWaitsForIt()=match {
+        until("ready") {games.count {it.session.ready}==1}
+        val thrower=games.first {it.session.ready}
+        val other=games.first {it!==thrower}
+        throwNow(thrower)
+        until("the throw arrives",listOf(thrower)) {other.session.busy}
+        other.resign()
+        other.resign()
+        assertEquals(emptyList(),resigned())
+        until("sent") {resigned().isNotEmpty() && games.none {it.session.busy}}
+        delay(200)
+        assertEquals(listOf(other.pitch!!.playingSide),resigned())
+    }
+    /** Each racer gives up their own lane, a refused one is told, and the race goes on until then. */
+    @Test fun aRacerGivesUpTheirOwnLane()=match(race=true) {
+        val racer=games.last()
+        until("racing") {racer.session.ready}
+        relay.refuse="seq"
+        racer.resign()
+        until("told") {racer.toast=="That did not work. Try again in a moment." && racer.pitch!!.canWrite}
+        assertEquals(Page.BOARD,racer.page)
+        racer.toast=""
+        racer.resign()
+        until("sent") {resigned().size==2}
+        assertEquals(listOf(racer.pitch!!.playingSide,racer.pitch!!.playingSide),resigned())
+        assertEquals(racer.pitch!!.playingSide,relay.sent.last().str("lane"))
+        until("over") {games.all {it.page==Page.END}}
+    }
+}

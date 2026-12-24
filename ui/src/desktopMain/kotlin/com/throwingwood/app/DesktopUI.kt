@@ -240,7 +240,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
             g.confirmed=Confirmation(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{}) {
                 g.back()
-                if(g.pitch==null || g.pitch?.canWrite==true)s.act(obj("type" to "resign","side" to (g.pitch?.playingSide ?: "A")))
+                g.resign()
             }
         }
         Spacer(Modifier.weight(1f))
