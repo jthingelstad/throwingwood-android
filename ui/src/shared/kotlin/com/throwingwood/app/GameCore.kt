@@ -396,18 +396,19 @@ abstract class GameCore(
     }
     /** Whose a game started now is: [accountId], also before the account is first heard from. */
     val gameOwner get()=accountId.ifEmpty { if(hasApi)api.games else "" }
-    /** The account of this session was heard from: what was played before that is theirs. */
+    /** The account of this session was heard from: what was played before that is theirs. A write
+     *  that fails (a full disk) keeps the name they wait under, and the next time goes on from there. */
     private fun claimGames() {
         if(!hasApi)return
         val from=api.unheard
         val owner=api.owner
         if(from.isEmpty() || owner.isEmpty())return
-        localGames?.claim(from,owner)
-        if(checkpoints.exists)runCatching {
-            val saved=checkpoints.read()
-            if(saved.str("owner")==from)checkpoints.save(saved.put("owner",owner))
-        }
-        for(uuid in results.recent())results.read(uuid)?.takeIf {it.str("owner")==from}?.let {results.add(uuid,it.put("owner",owner))}
+        try {
+            localGames?.claim(from,owner)
+            if(checkpoints.exists)runCatching {checkpoints.read()}.getOrNull()?.takeIf {it.str("owner")==from}
+                ?.let {checkpoints.save(it.put("owner",owner))}
+            for(uuid in results.recent())results.read(uuid)?.takeIf {it.str("owner")==from}?.let {results.add(uuid,it.put("owner",owner))}
+        } catch(e:Exception) { report(e);return }
         if(session.track.str("owner")==from)session.track.put("owner",owner)
         api.claimed()
     }
