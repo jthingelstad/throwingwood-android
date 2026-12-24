@@ -351,6 +351,8 @@ abstract class GameCore(
         set(value) {legacySave=value}
     internal var localGames:LocalGames?=null
         private set
+    /** A signed-in player with a card who has played before: Home says "Back for more", as the web. */
+    val returning get()=card.has("name") && localGames?.progress?.returning==true
     private var publicRead=0
     fun refreshModes() {
         val modes=localGames?.public ?: return

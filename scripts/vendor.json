@@ -9,7 +9,7 @@
     "app/src/main/res/drawable-nodpi/king.png": "41ba7dc6ca712c756432be379a440d1c904bb0ce234fff93daeb5f5e01a75eb9",
     "app/src/main/res/font/inter.ttf": "936414a8d1a0e73a2e07b39ac7f1451f06984f40a96402b1d332dbf61634f014",
     "app/src/main/res/font/londrina.ttf": "8c63a15e3fa34e0b362abeb903944a2bd45e71b1efa122486c0a47e295eae06f",
-    "desktop/src/test/resources/baseball-hand-4.1.json": "55b44ba8fd2f93c24714b9df40dc9bc81ae3f9caff81305e1a80cc1baacb58c6",
+    "desktop/src/test/resources/baseball-hand-4.1.json": "edbc274e869d9f59e127b2b72a1e9649137b5b5f6b36d758436322610f8e2c99",
     "desktop/src/test/resources/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "desktop/src/test/resources/reference-engine/engine.json": "caa54897764017b7985b8d6b191a3b3b1c17d48ba3cabbf0f5a00868c33c17ef",
     "desktop/src/test/resources/reference-engine/session/session.lua": "d3e7f70502265d742ca841d08da3da078b6bc15d459a898f52ac8cede24c8e19",
@@ -468,8 +468,8 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
-    "pitch/src/androidUnitTest/resources/platforms.json": "49245d40da399dd32aa4a6a373be69cf2a3868d678b9a1f44f6dc1de5dd791aa",
-    "pitch/src/androidUnitTest/resources/references/API.md": "a34a941db40ec6d8cc7bf5fefc02d1898fe94cc86312fd72fb24749a633e35c3",
+    "pitch/src/androidUnitTest/resources/platforms.json": "5af467d08ce5afe0aa548a40a4b12e68edde1ba8a62acd4b706256e2143a3955",
+    "pitch/src/androidUnitTest/resources/references/API.md": "513402502e16fb208b15c693ddcad0d23f2680e62dc14e72033488b5acf885b2",
     "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "8c5c0e16d3e9e0eb3e98a937b54c358188f230c0038ad40c8242e25c524019b9",
     "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "72bcf97dd1c3d7ea0b23aa623fd9f255b777ded882cc0d55d3f2a1e70cc7a97d",
     "pitch/src/androidUnitTest/resources/references/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
@@ -598,11 +598,11 @@
     "renderer/src/main/assets/Sounds/knock-8.wav": "757b382f9561ec1e6da6820e1c28c61ec3d335fc01462c3615064de5b7b67c3d",
     "renderer/src/main/assets/Sounds/knock-9.wav": "c61615d7676cad5719cc74f4c25cd36fc587bbb4c07863bd2f777ba44ffc2bf0"
   },
-  "fixture_web": "548b64d20490aef7cbfe5a7fed07886e27cdf680",
+  "fixture_web": "ac1be7e5c890509f1038e308d6838598de8af9a0",
   "older": [
     "v3.3.4",
     "v3.2.2"
   ],
   "reference": "v4.0.18",
-  "web": "bb659d8421422520af65a2480613398d579b3601"
+  "web": "ac1be7e5c890509f1038e308d6838598de8af9a0"
 }

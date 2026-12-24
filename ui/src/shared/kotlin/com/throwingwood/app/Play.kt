@@ -35,7 +35,7 @@ fun Game.sceneName(id:String)=phrases(scenes.find {it.str("id")==id}?.str("name"
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val wide=maxWidth>=600.dp
     Column(Modifier.fillMaxWidth().padding(top=if(wide)0.dp else 16.dp),Arrangement.spacedBy(15.dp),Alignment.CenterHorizontally) {
-        if(!wide)Text(if(g.card.has("name")) tx("Back for more, {0}?",g.name) else tx("Hej! Want a game?"),
+        if(!wide)Text(if(g.returning) tx("Back for more, {0}?",g.name) else tx("Hej! Want a game?"),
             Modifier.plateShadow(24).outline(Paper,24).padding(20.dp,12.dp),fontFamily=Head,fontSize=26.sp)
         val screenHeight=with(androidx.compose.ui.platform.LocalDensity.current){androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()}
         if(g.accounts)Spacer(Modifier.height(if(wide)(screenHeight-630.dp).coerceIn(0.dp,220.dp) else (screenHeight-710.dp).coerceIn(24.dp,330.dp)))

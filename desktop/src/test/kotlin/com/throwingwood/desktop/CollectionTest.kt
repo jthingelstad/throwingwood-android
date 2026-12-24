@@ -27,6 +27,9 @@ class CollectionTest {
         @Volatile var broken=false
         @Volatile var ended=false
         @Volatile var spent=false
+        @Volatile var elsewhere=false
+        @Volatile var refuseHere=false
+        @Volatile var card:Any=JSONObject.NULL
         @Volatile var oldApi=false
         @Volatile var badges=JSONArray()
         @Volatile var owner="first"
@@ -77,7 +80,7 @@ class CollectionTest {
                         obj("animationRevision" to "a","asset" to "$i.wav","byteLength" to 40,"sha256" to "b".repeat(64))) })
                 "/api/account/verify" -> {
                     res.addHeader("Set-Cookie","tw_session=$owner; Path=/; HttpOnly")
-                    obj("account" to obj("id" to owner))
+                    obj("account" to obj("id" to owner,"card" to card))
                 }
                 "/api/account" -> if(ended)return res.setResponseCode(401).setBody(obj("error" to "signed-out").toString())
                     else obj("account" to obj("id" to owner))
@@ -87,7 +90,12 @@ class CollectionTest {
                 "/api/account/chips" -> obj("balance" to inventory(mine).optInt("balance"))
                 "/api/account/badges" -> obj("badges" to badges)
                 "/api/account/emotes" -> inventory(mine)
+                "/api/account/use-here" -> {
+                    if(refuseHere)return res.setResponseCode(503)
+                    elsewhere=false;obj()
+                }
                 "/api/account/emotes/buy" -> {
+                    if(elsewhere)return res.setResponseCode(409).setBody(obj("error" to "active-elsewhere").toString())
                     if(spent)return res.setResponseCode(409).setBody(obj("error" to "chips").toString())
                     if(mine && JSONObject(request.body.readUtf8()).str("id")=="wave-73")bought=true
                     inventory(mine)
@@ -370,6 +378,35 @@ class CollectionTest {
         assertEquals("Need more chips",g.toast)
         assertTrue(Phrases.has(g.toast))
         assertFalse("wave-73" in g.owned)
+    }
+
+    /** The Shop's way on when another device is in use: USE HERE takes it over and buys nothing. */
+    @Test fun theShopCanTakeOverFromAnotherDevice()=local { site,g->
+        site.count=73;site.elsewhere=true;site.refuseHere=true
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until { g.known.size==73 && g.emotes.has("owned") }
+        assertFalse(g.buy("wave-73"))
+        assertEquals(ACTIVE_SHOP,g.toast)
+        assertFalse(g.useHere(),"it did not work: the button stays")
+        assertEquals(ACTIVE_FAILED,g.toast)
+        site.refuseHere=false
+        assertTrue(g.useHere())
+        assertEquals("",g.toast)
+        assertFalse(site.bought)
+        assertTrue(g.buy("wave-73"))
+        assertTrue("wave-73" in g.owned)
+    }
+
+    @Test fun onlySomebodyWhoHasPlayedIsWelcomedBack()=local(taught=true) { site,g->
+        site.card=obj("name" to "Kind Kapok","king" to "day-king")
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until { g.emotes.has("owned") }
+        assertTrue(g.card.has("name"))
+        assertFalse(g.returning,"a new account has nothing to come back to")
+        g.startMode(KubbMode.POWER)
+        g.session.act(obj("type" to "resign","side" to g.session.need.str("side")))
+        until { g.session.tick(5.0);g.page==Page.END }
+        assertTrue(g.returning)
     }
 
     @Test fun purchasesFollowTheAccountAndLocalReactionsStayLocal()=local { site,g->

@@ -42,20 +42,32 @@ suspend fun Game.saveFavorites(ids:List<String>) {
     emotes=api.send("account/emotes/fav","PUT",obj("fav" to JSONArray(ids)))
 }
 
-suspend fun Game.buy(id:String) {
+/** False when it was refused because another device is in use: the Shop then offers USE HERE. */
+suspend fun Game.buy(id:String):Boolean {
     try { emotes=api.send("account/emotes/buy","POST",obj("id" to id)) }
     catch(e:com.throwingwood.pitch.Refusal) {
+        // one device in use: the Shop says so, never a sign-out
+        if(e.status==409 && e.payload.str("error")=="active-elsewhere") { toast=com.throwingwood.pitch.ACTIVE_SHOP; return false }
         // the chips went on another device: say so, and show what is left
         if(e.status!=409 || e.payload.str("error")!="chips")throw e
         toast="Need more chips"
         loadRewards()
-        return
+        return true
     }
     pitch?.refreshCard()
     // The buy answer already carries the new balance, even if the ledger refresh fails.
     if(emotes.has("balance"))chips=JSONObject(chips.toString()).put("balance",emotes.optInt("balance"))
     toast="Added to your Locker"
     runTask(false) { chips=readChips() }
+    return true
+}
+/** USE HERE in the Shop: this device is the one in use from now. It never buys. False when it did not work. */
+suspend fun Game.useHere():Boolean {
+    try { api.send("account/use-here","POST") }
+    catch(e:kotlinx.coroutines.CancellationException) { throw e }
+    catch(_:Exception) { toast=com.throwingwood.pitch.ACTIVE_FAILED; return false }
+    toast=""
+    return true
 }
 
 @Composable fun Collection(g:Game) {
@@ -111,6 +123,7 @@ suspend fun Game.buy(id:String) {
             val owned=id in g.owned
             var attempt by remember {mutableIntStateOf(0)}
             var buy by remember {mutableStateOf(false)}
+            var elsewhere by remember(id) {mutableStateOf(false)}
             val fav=g.favorites
             val price=g.price(item)
             CardBox {
@@ -132,17 +145,11 @@ suspend fun Game.buy(id:String) {
                 } else {
                     if(chipsKnown(g.chips))Copy(tx("Your balance · {0}",tx.balance(g.chips.optInt("balance"))))
                     Act(tx("Buy · {0}",tx.balance(price)),color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
+                    if(elsewhere)Act(tx(com.throwingwood.pitch.ACTIVE_USE_HERE),id="shop-use-here",enabled=!g.busy){g.runTask { elsewhere=!g.useHere() }}
                 }
             }
             if(buy)Confirm(tx("Buy {0}?",tx(item.str("name"))),tx("Spend {0} from your Locker.",tx.balance(price)),tx("Buy"),{buy=false}){
-                g.runTask {
-                    try { g.buy(id) }
-                    catch(e:com.throwingwood.pitch.Refusal) {
-                        // one device in use: the Shop says so, never a sign-out
-                        if(e.status==409 && e.payload.str("error")=="active-elsewhere") { g.toast=com.throwingwood.pitch.ACTIVE_SHOP; return@runTask }
-                        throw e
-                    }
-                }
+                g.runTask { elsewhere=!g.buy(id) }
             }
         }
         Page.PICK -> Picker(g)
