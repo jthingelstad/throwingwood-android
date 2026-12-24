@@ -105,11 +105,16 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     g.page==Page.EDIT && g.signed -> CenterCard { EditCard(g) }
                     g.page==Page.MAKE -> CenterCard { Join(g) }
                     g.page==Page.LOBBY -> CenterCard { Lobby(g) }
-                    g.page==Page.BOARD -> DesktopBoard(g)
-                    g.page==Page.END -> End(g)
+                    g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
+                        val tray=g.page==Page.PICK
+                        Box(if(tray)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInert provides tray) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
+                        }
+                        if(tray)EmoteTray(g,Modifier)
+                    }
                     else -> key(g.page) { PaperScreen(g) }
                 }
-                if(g.page==Page.BOARD || g.page==Page.END)g.bubble?.let { b->
+                if(g.onScreen==Page.BOARD || g.onScreen==Page.END)g.bubble?.let { b->
                     key(b) { ShowBubble(g,b,220.dp) }
                 }
                 if(g.toast.isNotEmpty()) {

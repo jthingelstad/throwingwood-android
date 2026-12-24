@@ -140,11 +140,18 @@ abstract class GameCore(
         botJob=scope.launch {
             delay(e.optLong("delay").coerceAtLeast(0))
             if(session.matchKey()!=asked) return@launch
-            if(session.busy || page!=Page.BOARD && page!=Page.END) return@launch
+            if(session.busy || onScreen!=Page.BOARD && onScreen!=Page.END) return@launch
             if(!lists.has(id) || known.none { it.str("id")==id }) return@launch
             show(Bubble(id,session.botRole(e),"",e.str("name")))
         }
     }
+
+    /** The throw's controls stand at the left. */
+    open val leftHanded get()=false
+    /** The page under this one, or null at the bottom. */
+    open val under:Page? get()=null
+    /** What is on the screen: the emote tray lies over the pitch or the end card, which goes on under it. */
+    val onScreen get()=if(page==Page.PICK)under ?: page else page
 
     // The player's choices for solo play
     var backyard by mutableStateOf(Backyard())

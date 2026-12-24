@@ -87,11 +87,13 @@ class Game(val context: Application,scope:CoroutineScope):
     var offeredOpening=false
     val overBoard get()=Page.BOARD in pages || Page.END in pages
     private val pages=mutableListOf<Page>()
+    override val under get()=pages.lastOrNull()
     var guest by mutableStateOf(randomName())
     var sound by mutableStateOf(true)
     var haptics by mutableStateOf(true)
     var reduced by mutableStateOf(false)
     var left by mutableStateOf(false)
+    override val leftHanded get()=left
     var account by mutableStateOf(obj())
     var pitches by mutableStateOf(obj())
     var games by mutableStateOf(obj())
@@ -167,7 +169,8 @@ class Game(val context: Application,scope:CoroutineScope):
             revision++
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
-            if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
+            if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
+                if(page==Page.PICK)pages.removeLastOrNull() // the end card closes the emote tray
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
                     localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
