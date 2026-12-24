@@ -51,7 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
         onDispose {s.planning=false}
     }
     val hint:@Composable (Modifier)->Unit={m->
-        val words=if(!running && last.isNotBlank())tx.timing(last) else s.stepLabel(phase)
+        val words=if(!running && last.isNotBlank())tx.timing(last) else if(g.page==Page.PICK)tx("SEND ONE") else s.stepLabel(phase)
         Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
             .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}

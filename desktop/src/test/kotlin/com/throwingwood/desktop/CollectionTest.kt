@@ -15,6 +15,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
 import java.nio.file.Files
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.Density
 import kotlin.test.*
 
 class CollectionTest {
@@ -145,7 +148,21 @@ class CollectionTest {
             val pages=PitchSocial.pickerPages(g.known.map {it.str("id")},g.favorites,g.owned)
             assertEquals(listOf("wave-73"),pages.first())
             assertTrue("wave-1" in pages.last())
-            g.back()
+            // over the pitch, which goes on under it; a press beside it closes it and throws nothing
+            assertEquals(Page.BOARD,g.onScreen)
+            ImageComposeScene(1280,800,Density(1f)) {DesktopUI(g)}.let {scene->
+                var time=System.nanoTime()
+                fun render()=repeat(3) {time+=100_000_000;scene.render(time).close()}
+                render()
+                scene.render(time).use {java.io.File("build/review/emotes","${mode.id}.png").apply {parentFile.mkdirs();writeBytes(it.encodeToData()!!.bytes)}}
+                val throwing=g.session.stroke.phase
+                for(type in listOf(PointerEventType.Press,PointerEventType.Release))
+                    scene.sendPointerEvent(type,androidx.compose.ui.geometry.Offset(1160f,730f),type=PointerType.Mouse,button=PointerButton.Primary)
+                render()
+                assertEquals(Page.BOARD,g.page)
+                assertEquals(throwing,g.session.stroke.phase)
+                scene.close()
+            }
             g.sendEmote("wave-73")
             assertEquals("wave-73",g.bubble?.id)
             g.sendEmote("wave-1")

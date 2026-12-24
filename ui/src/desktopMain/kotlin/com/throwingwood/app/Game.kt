@@ -104,6 +104,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var padSeen by mutableStateOf(false)
     override var page by mutableStateOf(Page.PLAY)
     private val stack=mutableListOf<Page>()
+    override val under get()=stack.lastOrNull()
     val overBoard get() = Page.BOARD in stack || Page.END in stack
     var initialScene="day"
     var sceneSelected:(String)->Unit={}
@@ -135,7 +136,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             revision++
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
-            if(session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && page==Page.BOARD) {
+            if(session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
+                if(page==Page.PICK)stack.removeLastOrNull() // the end card closes the emote tray
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
                     localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END

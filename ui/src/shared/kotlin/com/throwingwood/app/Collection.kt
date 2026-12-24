@@ -14,6 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -21,12 +23,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import com.throwingwood.pitch.Catalogs
 import com.throwingwood.pitch.Gifts
 import com.throwingwood.pitch.PitchSocial
 
+/** The web's grass, under the emotes. */
+private val Grass=Color(0xff4f9a3b)
 internal val collectionPages=setOf(Page.LOCKER,Page.BADGES,Page.PICK,Page.EMOTE,Page.SHOP)
 data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
 val GameCore.catalog get()=lists.catalog
@@ -149,7 +152,6 @@ suspend fun Game.useHere() {
                 g.runTask { g.buy(id) }
             }
         }
-        Page.PICK -> Picker(g)
         else -> {
             var tier by remember {mutableStateOf("all")}
             CardBox {
@@ -239,8 +241,7 @@ suspend fun Game.useHere() {
             if(e==null)Spacer(Modifier.weight(1f)) else {
                 val id=e.str("id")
                 Column(Modifier.weight(1f).woodClick{
-                    if(g.page==Page.PICK) {g.back();g.sendEmote(id)}
-                    else {g.selected=e;g.push(Page.EMOTE)}
+                    g.selected=e;g.push(Page.EMOTE)
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
                     Text(tx(e.str("name")),fontFamily=Head,fontSize=15.sp,textAlign=TextAlign.Center)
@@ -250,12 +251,21 @@ suspend fun Game.useHere() {
         }
     }}
 }
+/** An emote as every list has it (the web's `.emote-art`): its bubble fills the tile, and what pops
+ *  out of it stops short of the next one's. */
+@Composable internal fun EmoteTile(g:Game,e:JSONObject,modifier:Modifier=Modifier)=
+    Box(modifier.aspectRatio(164/124f)) {
+        Emote(g,e,"collection",false,Modifier.fillMaxSize().graphicsLayer {
+            scaleX=1.15f;scaleY=1.15f;translationX=size.width*(.5f-.34146f)*1.15f
+        })
+    }
 /**
- * The emote picker (web 3.2.22, PROTOCOL.md section 12 item 20b): the quick eight first,
- * then every other emote owned, eight to a page, in the catalog's order. A sideways swipe,
- * ‹ and › under the grid, Page Up and Page Down, or a controller's LB and RB turn the page.
+ * The emote tray (the web's EmoteBar): the quick eight, four by two on grass over the pitch, then
+ * every other emote owned, eight to a page, in the catalog's order. A sideways swipe, the steps
+ * under the grid, Page Up and Page Down, or a controller's LB and RB turn the page. One press sends
+ * and closes it; a press beside it closes it and is no throw.
  */
-@Composable fun Picker(g:Game) {
+@Composable fun EmoteTray(g:Game,modifier:Modifier) {
     val tx=LocalPhrases.current
     val pages=PitchSocial.pickerPages(g.known.map { it.str("id") },g.favorites,g.owned)
     var page by remember { mutableIntStateOf(0) }
@@ -271,25 +281,50 @@ suspend fun Game.useHere() {
     }
     DisposableEffect(Unit) { g.pickTurn=::turn; onDispose { g.pickTurn=null } }
     val swipe=with(LocalDensity.current) { 36.dp.toPx() }
-    CardBox(Modifier.fillMaxWidth().pointerInput(pages.size) {
-        // sideways only, so the page still scrolls up and down
-        var dx=0f
-        detectHorizontalDragGestures(onDragStart={ dx=0f },onDragEnd={
-            if(kotlin.math.abs(dx)>=swipe) turn(dx<0)
-        }) { change,drag-> dx+=drag;change.consume() }
-    }) {
-        Title(if(at==0) tx("Quick eight") else tx("My emotes"))
-        Grid(g,pages[at].mapNotNull { id-> g.known.find { it.str("id")==id } })
-        if(pages.size>1) Line {
-            Act("‹",id="picker-back",Modifier,enabled=at>0) { turn(false) }
-            Row(Modifier.weight(1f).semantics(mergeDescendants=true) { contentDescription=tx("Page {0} of {1}",at+1,pages.size) },
-                Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
-                pages.indices.forEach { i-> Box(Modifier.size(8.dp).background(if(i==at) Ink else Ink.copy(.25f),CircleShape)) }
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onPress={ g.back() }) }.then(modifier)) {
+        // clear of the throw's controls: over them on a phone, across from them on a wide screen
+        val wide=maxWidth>maxHeight
+        val end=g.onScreen==Page.END
+        val place=when {
+            end -> Modifier.align(Alignment.Center)
+            wide -> Modifier.align(if(g.leftHanded)Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal=14.dp)
+            else -> Modifier.align(if(g.leftHanded)Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal=12.dp).padding(bottom=80.dp)
+        }
+        Column(place.widthIn(max=352.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }
+            .pointerInput(pages.size) {
+                var dx=0f
+                detectHorizontalDragGestures(onDragStart={ dx=0f },onDragEnd={
+                    if(kotlin.math.abs(dx)>=swipe) turn(dx<0)
+                }) { change,drag-> dx+=drag;change.consume() }
+            }.plateShadow(14,4).outline(Grass,14).padding(11.dp).semantics { paneTitle=tx("Emotes") },
+            Arrangement.spacedBy(6.dp)) {
+            // as tall as a full page, so a short last one moves nothing
+            for(r in 0..1) Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(4.dp)) { for(i in 0..3) {
+                val e=pages[at].getOrNull(r*4+i)?.let { id-> g.known.find { it.str("id")==id } }
+                if(e==null)Spacer(Modifier.weight(1f).aspectRatio(164/124f)) else {
+                    val name=tx(e.str("name"))
+                    key(e.str("id")) { EmoteTile(g,e,Modifier.weight(1f).press(id="emote-tile") {g.back();g.sendEmote(e.str("id"))}
+                        .clearAndSetSemantics { contentDescription=name;role=Role.Button;onClick {g.back();g.sendEmote(e.str("id"));true} }) }
+                }
+            } }
+            if(pages.size>1) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Step("‹",tx("Previous emotes"),"picker-back",at>0) { turn(false) }
+                Row(Modifier.weight(1f).semantics(mergeDescendants=true) { contentDescription=tx("Page {0} of {1}",at+1,pages.size) },
+                    Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+                    pages.indices.forEach { i-> Box(Modifier.size(7.dp).background(if(i==at) Ink else Color.Transparent,CircleShape).border(1.5.dp,Ink,CircleShape)) }
+                }
+                Step("›",tx("More emotes"),"picker-next",at<pages.lastIndex) { turn(true) }
             }
-            Act("›",id="picker-next",Modifier,enabled=at<pages.lastIndex) { turn(true) }
         }
     }
 }
+/** The web's small step under the tray, in a target a finger can hit. */
+@Composable private fun Step(mark:String,name:String,id:String,enabled:Boolean,step:()->Unit)=
+    Box(Modifier.size(48.dp,40.dp).press(enabled,id,step).clearAndSetSemantics {
+        contentDescription=name;role=Role.Button;if(enabled)onClick {step();true} else disabled()
+    },Alignment.Center) {
+        Box(Modifier.size(36.dp,28.dp).graphicsLayer { alpha=if(enabled)1f else .35f }.outline(Paper,8,2),Alignment.Center) { Title(mark,22) }
+    }
 /**
  * An emote over the pitch. A watcher's (`spectator`) plays at the crowd's place: in from the
  * screen edge its member's id picks (PitchSocial.crowdSide), the shell mirrored on the left,

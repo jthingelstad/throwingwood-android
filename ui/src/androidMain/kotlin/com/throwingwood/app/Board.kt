@@ -61,7 +61,7 @@ import kotlin.math.*
         g.drawing.displayFont=it.resources.getFont(R.font.londrina)
         BoardView(it,s,g.drawing)
     },Modifier.fillMaxSize().kingShake { if(still)1f else kingTime },onRelease={it.dispose()}) { board->
-        board.running=active && revision>=0 && g.page==Page.BOARD
+        board.running=active && revision>=0 && g.onScreen==Page.BOARD
         board.error=g::problem
         board.progress={arm=it}
         board.sound=g.sound
@@ -89,7 +89,7 @@ import kotlin.math.*
         val throwNow=s.ready && s.mode!=Session.Mode.REPLAY
         val rail=minOf(236.dp,maxWidth*.32f)
         val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
-        val header=if(g.page==Page.END && wide && maxWidth>=700.dp)
+        val header=if(g.onScreen==Page.END && wide && maxWidth>=700.dp)
             Modifier.widthIn(max=maxWidth-minOf(390.dp,maxWidth*.49f)-14.dp).align(Alignment.TopStart)
             else if(wide) Modifier.widthIn(max=maxWidth-rail-8.dp).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
@@ -107,7 +107,7 @@ import kotlin.math.*
         var headerHeight by remember { mutableIntStateOf(0) }
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())
         // who is watching, just under the header, while nothing covers the pitch
-        if(g.page==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
+        if(g.onScreen==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
             Modifier.align(if(wide && g.left) Alignment.TopEnd else Alignment.TopStart)
                 .padding(top=with(LocalDensity.current) { headerHeight.toDp() }+6.dp))
         if (opened.isNotEmpty()) {
@@ -181,7 +181,7 @@ import kotlin.math.*
             }
             if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,opened,{opened=it},::press)
         }
-        if(g.page==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
+        if(g.onScreen==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
             Row(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
                 .padding(bottom=if(wide)6.dp else 74.dp),gap) {
                 Act(tx("Skip"),id="skip",Modifier.width(108.dp)){g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
@@ -226,12 +226,12 @@ import kotlin.math.*
         }
         val showKing by remember {derivedStateOf {kingTime<1f}}
         if(showKing)KingWord(still){kingTime}
-        if(g.page==Page.BOARD && !throwNow && g.showEmotes) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},tx("Emotes"))
+        if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},tx("Emotes"))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
         })
-        if (g.page==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
+        if (g.onScreen==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
         // back in a race against the computer: it waits until the player is ready for it
         if (g.page==Page.BOARD && s.raceHeld) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },Alignment.Center) {
             CardBox(Modifier.widthIn(max=320.dp).padding(24.dp)) {

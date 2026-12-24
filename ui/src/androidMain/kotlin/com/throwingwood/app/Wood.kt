@@ -154,9 +154,14 @@ fun android.content.Context.share(t:String) {
         val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
         if(page==Page.PLAY)HomeScenery(g.homeMode,Modifier.fillMaxSize().then(soft))
         if(g.page==Page.LOBBY) CardBackdrop(g,g.lobbyFallback)
-        if(g.page==Page.BOARD || g.page==Page.END) {
-            Board(g)
-            if(g.page==Page.END) EndCard(g)
+        if(g.onScreen==Page.BOARD || g.onScreen==Page.END) {
+            Behind(g.page==Page.PICK,Modifier) {
+                Box(Modifier.fillMaxSize()) {
+                    Board(g)
+                    if(g.onScreen==Page.END) EndCard(g)
+                }
+            }
+            if(g.page==Page.PICK)EmoteTray(g,Modifier.safeDrawingPadding())
         } else if(g.page in cardPages) {
             key(g.page){PaperScreen(g)}
         } else Behind(page!=g.page,soft) { Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -187,7 +192,7 @@ fun android.content.Context.share(t:String) {
                     when(g.page) {
                         Page.MODE_GAMES -> ModeGames(g)
                         Page.PITCHES,Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.GAMES,Page.DISPLAY -> Online(g)
-                        Page.LOCKER,Page.BADGES,Page.SHOP,Page.EMOTE,Page.PICK -> Collection(g)
+                        Page.LOCKER,Page.BADGES,Page.SHOP,Page.EMOTE -> Collection(g)
                         else -> Account(g)
                     }
                     Spacer(Modifier.height(12.dp))
