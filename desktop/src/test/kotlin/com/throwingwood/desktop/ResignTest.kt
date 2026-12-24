@@ -30,6 +30,8 @@ class ResignTest {
         val members=JSONArray()
         val sent=ConcurrentLinkedQueue<JSONObject>()
         @Volatile var refuse=""
+        /** How many times a line has come in. */
+        @Volatile var joins=0
         private var doc=if(race)obj("variant" to "speed","settings" to obj("scene" to "speedway")) else obj()
         private var host=""
         private var serial=0
@@ -69,6 +71,7 @@ class ResignTest {
                     serial++
                     for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to entry,"s" to serial).toString())
                     sockets[webSocket]=from
+                    joins++
                     webSocket.send(whole("joined").put("you",from).toString())
                     log(webSocket)
                 }
@@ -385,9 +388,10 @@ class ResignTest {
         val racer=games.last()
         until("racing") {racer.session.ready}
         racer.push(Page.MENU)
+        // the first try may come at once: the relay counts it, a look at `connected` could miss it
+        val joins=relay.joins
         relay.cut(racer.pitch!!.you)
-        until("dropped") {!racer.pitch!!.connected}
-        until("back") {racer.pitch!!.canWrite && racer.pitch!!.shown}
+        until("back") {relay.joins>joins && racer.pitch!!.canWrite && racer.pitch!!.shown}
         assertEquals(Page.MENU,racer.page)
     }
     /** A new player whose first game came by a friend's link: Home has the way back to it, and the
