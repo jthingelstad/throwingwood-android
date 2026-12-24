@@ -1,0 +1,26 @@
+// The few things the desktop app asks of Steam, in our own words. steam_sdk.cpp answers
+// them with the Steamworks SDK, steam_stub.c with a script for the tests (docs/STEAM.md).
+// steam_jni.c is the only caller, so what CI tests against the stub is what ships.
+// Every call comes from one thread at a time: main, then the UI thread.
+#ifndef TW_STEAM_PORT_H
+#define TW_STEAM_PORT_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// True once connected to a running Steam client. Otherwise `why` says what is missing.
+int tw_steam_start(char *why, int size);
+void tw_steam_stop(void);
+// True when Steam is starting the game again itself, so that this copy must leave.
+int tw_steam_restart(uint32_t app);
+// Lets Steam do its work and hands over what it has finished. Call it often.
+void tw_steam_pump(void);
+
+uint64_t tw_steam_user(void);
+const char *tw_steam_name(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

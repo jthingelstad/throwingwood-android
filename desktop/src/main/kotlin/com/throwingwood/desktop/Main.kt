@@ -34,11 +34,17 @@ internal fun appData(): File {
 fun main(args:Array<String>) {
     // A packaged image's smoke test (SelfCheck.kt): no window, one line, an exit status.
     if ("--self-check" in args) kotlin.system.exitProcess(selfCheck())
-    play(args)
+    val bridge=SteamBridge.load()
+    if(Steam.relaunches(bridge))return
+    play(args,Steam.open(bridge))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun play(args:Array<String>) = application {
+private fun play(args:Array<String>,steam:Steam?) = application {
+    if(steam!=null) {
+        DisposableEffect(steam) { onDispose { steam.close() } }
+        LaunchedEffect(steam) { while(true) { steam.pump();delay(50) } }
+    }
     // A loopback-only ticket double for testing the app before the SDK is available.
     val simulated="--local-steam" in args
     val accounts="--local-accounts" in args

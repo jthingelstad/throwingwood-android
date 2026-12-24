@@ -1,0 +1,24 @@
+#include <jni.h>
+#include <string.h>
+#include "steam_port.h"
+
+#define JNI(name) Java_com_throwingwood_desktop_SteamBridge_##name
+
+// Text goes over as UTF-8 bytes: JNI's own strings cannot hold a name with an emoji.
+static jbyteArray text(JNIEnv *env, const char *s) {
+    jsize n = s ? (jsize)strlen(s) : 0;
+    jbyteArray out = (*env)->NewByteArray(env, n);
+    if (out && n) (*env)->SetByteArrayRegion(env, out, 0, n, (const jbyte *)s);
+    return out;
+}
+
+// Null when connected, otherwise the reason.
+JNIEXPORT jbyteArray JNICALL JNI(start)(JNIEnv *env, jobject self) {
+    char why[1024] = "";
+    return tw_steam_start(why, sizeof why) ? NULL : text(env, why);
+}
+JNIEXPORT void JNICALL JNI(stop)(JNIEnv *env, jobject self) { tw_steam_stop(); }
+JNIEXPORT jboolean JNICALL JNI(restart)(JNIEnv *env, jobject self, jint app) { return tw_steam_restart((uint32_t)app) != 0; }
+JNIEXPORT void JNICALL JNI(pump)(JNIEnv *env, jobject self) { tw_steam_pump(); }
+JNIEXPORT jlong JNICALL JNI(user)(JNIEnv *env, jobject self) { return (jlong)tw_steam_user(); }
+JNIEXPORT jbyteArray JNICALL JNI(name)(JNIEnv *env, jobject self) { return text(env, tw_steam_name()); }
