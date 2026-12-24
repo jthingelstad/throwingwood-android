@@ -177,3 +177,13 @@ import org.json.JSONObject
     else if(g.modeAccess(mode))Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
     else Copy(tx(ModePitch.PAUSED))
 }
+
+/** PLAY AGAIN and LOBBY after a shared Kubb match are every player's (engine 1.13.1): AGAIN asks the
+ *  host to start the next one at once, as on the web and the iPhone. */
+@Composable internal fun KubbRematch(g:Game,r:Pitch) {
+    val tx=LocalPhrases.current
+    if(r.observer) {Copy(tx("The players start the next game."));return}
+    fun back()=obj("n" to r.n,"win" to g.session.winner)
+    Act(tx("Play again"),"play-again",color=Gold) {r.edit("backToLobby",back().put("again",true))}
+    Act(tx("Lobby"),"lobby") {r.edit("backToLobby",back())}
+}

@@ -89,7 +89,7 @@ import kotlin.math.*
         val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
         val header=if(g.page==Page.END && wide && maxWidth>=700.dp)
             Modifier.widthIn(max=maxWidth-minOf(390.dp,maxWidth*.49f)-14.dp).align(Alignment.TopStart)
-            else if(wide) Modifier.widthIn(max=maxWidth-rail).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
+            else if(wide) Modifier.widthIn(max=maxWidth-rail-8.dp).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
         var opened by remember(throwNow,s.kind,s.scene) { mutableStateOf("") }
         LaunchedEffect(s.verdict,s.busy) {

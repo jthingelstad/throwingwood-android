@@ -111,14 +111,7 @@ fun EndCard(g:Game) {
                 } else if(pitch.modePitch) {
                     BaseballRematch(g)
                 } else {
-                    // PLAY AGAIN and LOBBY are every player's (engine 1.13.1): AGAIN asks the
-                    // host to start the next match at once, as on the web and the iPhone
-                    if(!pitch.observer) {
-                        Act(tx("Play again"),id="play-again",color=Gold) {
-                            pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner,"again" to true))
-                        }
-                        Act(tx("Lobby"),id="lobby") { pitch.edit("backToLobby",obj("n" to pitch.n,"win" to winner)) }
-                    } else Copy(tx("The players start the next game."))
+                    KubbRematch(g,pitch)
                     Act(tx("Share game"),id="share-game") {ctx.share("https://play.throwingwood.com/p/${pitch.code}#${pitch.n}")}
                 }
                 OtherGames(g)
