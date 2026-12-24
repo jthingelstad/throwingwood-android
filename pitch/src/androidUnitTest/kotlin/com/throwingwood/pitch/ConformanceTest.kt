@@ -311,6 +311,18 @@ class ConformanceTest {
     private fun act(s: Int,seq: Int,from: String,x: Int)=
         """{"t":"act","m":"$from","s":$s,"id":"r$seq","n":1,"seq":$seq,"a":${a(x)},"h":"h$x"}"""
 
+    /** Between matches the pitch still gives whoever joins the last match and its log, as the
+     *  dev server did on 2026-12-24: the lobby opens, and the next match starts. */
+    @Test fun aPitchBetweenMatchesOpensInItsLobby() {
+        val rig=Rig(emptyList())
+        rig.get("""{"t":"joined","s":6,"v":2,"host":"alice","members":$members,"doc":{"started":false,"match":null},""" +
+            """"match":{"n":1,"seq":1,"h":"h1","over":true,"full":true,"snap":"s1","log":1}}""")
+        rig.get("""{"t":"log","n":1,"i":0,"of":1,"start":{"snap":"s0","h0":"h0","meta":{"engine":"3.2"},"hosts":["alice"]},"acts":[${act(5,1,"alice",1)}]}""")
+        assertEquals(null,rig.pitch.ended?.toString())
+        assertEquals(0,rig.pitch.n)
+        assertTrue(rig.pitch.live)
+    }
+
     /** While a player is away the host throws for them. The one away comes back and hosts
      *  again, and a throw made just before that arrives just after: the pitch kept it, so it
      *  counts here too. Later, the same throw is refused as any other. */
