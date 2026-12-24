@@ -244,7 +244,8 @@ abstract class GameCore(
         }
     }
     private var gamesOf=""
-    /** Somebody signed in on a new device has played before: their games say so, once an account. */
+    /** Somebody signed in on a new device has played before: their games say so, once an account.
+     *  Kubb's list holds no mode's matches (API.md "Its matches"), so each is asked until one has some. */
     protected fun findGames() {
         val progress=localGames?.progress ?: return
         val owner=accountId
@@ -252,8 +253,11 @@ abstract class GameCore(
         gamesOf=owner
         scope.launch {
             try {
-                val games=api.send("account/games").items("games")
-                if(accountId==owner && games.isNotEmpty())progress.played()
+                for(id in KubbMode.entries.map {it.variant}.distinct()) {
+                    val games=api.send("account/games"+id?.let {"?variant=$it"}.orEmpty()).items("games")
+                    if(accountId!=owner || progress.returning)return@launch
+                    if(games.isNotEmpty())return@launch progress.played()
+                }
             } catch(e:CancellationException) { throw e }
             catch(_:Exception) { if(gamesOf==owner)gamesOf="" }
         }

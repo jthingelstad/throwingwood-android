@@ -2,9 +2,10 @@ package com.throwingwood.app
 
 import android.app.Application
 import androidx.test.platform.app.InstrumentationRegistry
-import com.throwingwood.pitch.Vault
-import com.throwingwood.pitch.sha
+import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -109,6 +110,52 @@ class OfflineLaunchTest {
             before.forEach { (k,v)-> vault.put(k,v) }
             app.getSharedPreferences("vault",0).edit().commit()
             files.listFiles().orEmpty().filter { it.isFile && it.name !in old }.forEach { it.delete() }
+        }
+    }
+
+    /** Signed out, no signal and the api never heard from: every mode starts a game. Then an answer
+     *  that names a mode this app does not know still pauses the one it does. */
+    @Test fun aFirstRunOffersEveryModeAndAPauseIsKept() = runBlocking(Dispatchers.Main) {
+        val vault=Vault(app)
+        val before=listOf("account","owner").associateWith(vault::read)
+        val files=app.noBackupFilesDir
+        val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
+        val names=setOf("public-modes-4","hand-taught","power-4","speed-4","baseball-4","many-4")
+        val old=files.listFiles().orEmpty().filter { it.isFile }.associate { it.name to it.readBytes() }
+        var game:Game?=null
+        suspend fun launch()=Game(app,scope).also { game=it;withTimeout(20000) { while(!it.loaded) delay(50) } }
+        suspend fun start(g:Game,mode:KubbMode) {
+            g.startMode(mode)
+            withTimeoutOrNull(20000) { while(g.busy || g.page!=Page.BOARD && g.error.isBlank()) delay(20) }
+        }
+        try {
+            vault.put("account",null);vault.put("owner",null)
+            names.forEach { Checkpoints(files,it).clear() }
+            Checkpoints(files,"hand-taught").save(obj("handTaught" to true))
+            val g=launch()
+            g.refreshModes()
+            assertFalse(g.signed)
+            for(mode in KubbMode.entries.drop(1)) {
+                assertTrue(mode.name,g.modeAccess(mode))
+                start(g,mode)
+                assertEquals(mode.name,"",g.error)
+                assertEquals(mode.name,Page.BOARD,g.page)
+                assertEquals(mode.id,g.session.variant.str("id"))
+                g.home()
+            }
+            g.close()
+            assertTrue(PublicModes(files).update(JSONObject("""{"engine":"4.1","public":["croquet"],"disabled":["croquet","power"],"beta":["croquet"]}""")))
+            val again=launch()
+            for(mode in KubbMode.entries)assertEquals(mode.name,mode!=KubbMode.POWER,again.modeAccess(mode))
+            start(again,KubbMode.POWER)
+            assertEquals(ModePitch.PAUSED,again.error)
+        } finally {
+            game?.close()
+            scope.cancel()
+            before.forEach { (k,v)-> vault.put(k,v) }
+            app.getSharedPreferences("vault",0).edit().commit()
+            files.listFiles().orEmpty().filter { it.isFile && it.name !in old }.forEach { it.delete() }
+            names.forEach { n-> old[n]?.let { File(files,n).writeBytes(it) } }
         }
     }
 
