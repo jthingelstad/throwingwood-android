@@ -149,6 +149,7 @@ internal fun controllers(game:Game,steam:SteamInput?,pads:Gamepads?) {
     val now=System.nanoTime()*1e-9
     steam?.poll(now,{ game.context(it,now) },game::press)
     game.controls.steamGlyphs=steam?.glyphs
+    game.controls.steamPlaying=steam?.playing
     // SDL's events are read either way: the language changes come with them.
     pads?.poll { if(steam?.active!=true)game.press(it) }
 }

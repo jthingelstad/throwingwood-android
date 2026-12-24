@@ -32,6 +32,9 @@ internal class SteamInput(private val bridge:SteamBridge) {
     /** The labels and pictures of the pad last used, in the set it is in. Null with no pad. */
     var glyphs:Glyphs?=null
         private set
+    /** The same for the pitch, whichever set is active: a menu page explains the throw with these. */
+    var playing:Glyphs?=null
+        private set
     /** Whether Steam Input reads the controllers. While it does, SDL's copy of them is left out:
      *  Steam shows the game a virtual pad as well, and a press must not count twice. */
     var active=false
@@ -44,6 +47,7 @@ internal class SteamInput(private val bridge:SteamBridge) {
         pads.keys.retainAll(handles.take(count).toSet())
         if(names==null) {
             glyphs=null
+            playing=null
             labels=null
             return
         }
@@ -110,6 +114,11 @@ internal class SteamInput(private val bridge:SteamBridge) {
         if(labels==id to set && now<labelled+1)return
         labels=id to set
         labelled=now
+        playing=glyphs(names,id,source,SteamActions.Set.GAME)
+        glyphs=if(set==SteamActions.Set.GAME) playing else glyphs(names,id,source,set)
+    }
+
+    private fun glyphs(names:Names,id:Long,source:Source,set:SteamActions.Set):Glyphs {
         val pictures=mutableMapOf<String,List<String>>()
         fun origins(set:SteamActions.Set,name:String):IntArray {
             val e=SteamActions.sets.getValue(set).first { it.name==name }
@@ -131,7 +140,8 @@ internal class SteamInput(private val bridge:SteamBridge) {
         val game=SteamActions.Set.GAME
         val menus=SteamActions.Set.MENUS
         val south=if(set==game) button(game,"throw",usual.south) else button(menus,"select",usual.south)
-        val trigger=button(game,"throw",if(origins(game,"throw").isEmpty()) usual.trigger else south,1)
+        // Blank when the player has put the throw on one button alone.
+        val trigger=button(game,"throw",if(origins(game,"throw").isEmpty()) usual.trigger else "",1)
         val pair=if(set==game) listOf("target_previous","target_next") else listOf("previous","next")
         val (left,right)=usual.shoulders.split(" ")
         val shoulders=button(set,pair[0],left)+" "+button(set,pair[1],right)
@@ -139,7 +149,7 @@ internal class SteamInput(private val bridge:SteamBridge) {
         // The hints write the sticks as L and R, which are the Switch's bumpers too.
         picture("L",origins(set,if(set==game) "aim" else "move").take(1))
         picture("R",origins(game,"stand").take(1))
-        glyphs=Glyphs(south,button(set,"back",usual.east),button(game,"view",usual.north),trigger,
+        return Glyphs(south,button(set,"back",usual.east),button(game,"view",usual.north),trigger,
             button(set,"menu",usual.menu),shoulders,pictures)
     }
 
