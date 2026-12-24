@@ -58,7 +58,8 @@ fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:
     // A paused mode makes no pitch. Going back to one is for the pitch server to answer: it
     // alone knows the seats of a match that began before the pause, another device's too.
     if(localGames==null || make && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
-    join(code,watch,pin,make,ModePitch(accountId,mode,innings))
+    val go={ join(code,watch,pin,make,ModePitch(accountId,mode,innings)) }
+    if(mode==KubbMode.KUBB)go() else withCard(go)
 }
 
 suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false,requireMode:KubbMode?=if(requireBaseball)KubbMode.BASEBALL else null) {
@@ -99,6 +100,7 @@ fun invitationCode(input:String):String? {
 internal fun Game.baseballLink(code:String):String {
     val mode=pitch?.mode ?: KubbMode.BASEBALL
     val base=if(api.endpoints.local)api.endpoints.site else "https://play.throwingwood.com"
+    if(mode==KubbMode.KUBB)return "$base/p/$code"
     return "$base/p/$code?variant=${mode.id}"+if(mode.race)"&game=kingrace" else ""
 }
 fun Game.baseballInvite(code:String)=

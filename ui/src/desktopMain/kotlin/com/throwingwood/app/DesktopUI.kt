@@ -46,16 +46,23 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     }
     // each page's screen count, as Android's (counted only by a production build)
     LaunchedEffect(g.page) { g.screen()?.let(g.counts::add) }
-    MaterialTheme(colorScheme=lightColorScheme(primary=skin.ink,onPrimary=skin.paper,surface=skin.paper,onSurface=skin.ink)) {
+    WoodTheme(skin) {
         CompositionLocalProvider(LocalPhrases provides tx,LocalSkin provides skin,LocalGame provides g,LocalControls provides c,
             LocalStill provides g.reduced,LocalContentColor provides skin.ink) {
             val s=g.session
             g.revision
             val menu=g.page!=Page.BOARD || !s.busy && !s.isCpu && !s.ready
             val confirm=g.confirmed
-            LaunchedEffect(g.page,menu,confirm,g.botMenu,g.check,g.error,c.source) {
-                if(c.source==Source.MOUSE || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
-                else if(menu && c.select==null) {
+            // Waiting for the other side there is nothing to choose, so nothing takes the focus by
+            // itself. It would be the menu's button, and Space would open the menu; when the turn
+            // comes the focus goes, so that Space is THROW again.
+            val waiting=g.page==Page.BOARD && !s.local
+            var before by remember { mutableStateOf(menu) }
+            LaunchedEffect(g.page,menu,waiting,confirm,g.botMenu,g.check,g.error,c.source) {
+                val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
+                before=menu
+                if(c.source==Source.MOUSE || turn || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
+                else if(menu && !waiting && c.select==null) {
                     withFrameNanos { }
                     if(c.select==null) c.move(Direction.FORWARD)
                 }
@@ -83,6 +90,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     }
                     g.page==Page.PLAY -> Home(g)
                     g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
+                    g.page==Page.EDIT && g.signed -> CenterCard { EditCard(g) }
                     g.page==Page.MAKE -> CenterCard { Join(g) }
                     g.page==Page.LOBBY -> CenterCard { Lobby(g) }
                     g.page==Page.BOARD -> DesktopBoard(g)
@@ -160,7 +168,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         Row(Modifier.align(Alignment.TopEnd).padding(16.dp),gap,Alignment.CenterVertically) {
             if(g.login!=null) Act(if(g.signed)tx("Account") else tx("Sign in"),mod=Modifier.width(150.dp)){g.push(Page.ACCOUNT)}
             Box(Modifier.size(52.dp).press(true,"settings"){g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
-                .semantics{contentDescription=tx("Settings")},Alignment.Center){Title("⚙",25)}
+                .semantics{contentDescription=tx("Settings")},Alignment.Center){Gear()}
         }
     }
 }

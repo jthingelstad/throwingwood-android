@@ -1,5 +1,8 @@
 package com.throwingwood.desktop
 
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
+import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.input.*
@@ -139,7 +142,11 @@ class ResignTest {
                 game("a").use {one -> game("b").use {two ->
                     val table=Table(listOf(one,two),relay)
                     with(table) {
-                        for(g in games)g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+                        for(g in games) {
+                            g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+                            // the first to arrive is the host
+                            until("arrive") {g.pitch?.connected==true}
+                        }
                         if(!race) {
                             until("join") {games.all {it.pitch?.canWrite==true && it.pitch!!.members.length()==2}}
                             for((side,g) in listOf("A" to one,"B" to two)) {
@@ -178,6 +185,26 @@ class ResignTest {
         until("sent") {resigned().isNotEmpty() && host.pitch!!.canWrite}
         assertEquals(listOf(host.pitch!!.playingSide),resigned())
         assertEquals("",host.toast)
+    }
+    /** Nothing had the focus while they waited, so Space throws and does not open the menu. */
+    @Test fun aKeyboardPlayerStandingInThrowsWithSpace()=match {
+        until("ready") {games.count {it.session.ready}==1}
+        val waiting=games.first {!it.session.ready}
+        waiting.controls.source=Source.KEYBOARD
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) {DesktopUI(waiting)}.use {scene ->
+            suspend fun draw()=repeat(20) {scene.render(System.nanoTime()).close();delay(20)}
+            draw()
+            assertNull(waiting.controls.select,"the menu's button took the focus")
+            // a player who went to a button themselves is given the throw back too
+            waiting.controls.move(Direction.FORWARD)
+            draw()
+            assertNotNull(waiting.controls.select)
+            standIn()
+            draw()
+            waiting.press(Press(Control.SPACE,Source.KEYBOARD,10.0))
+            assertEquals(Page.BOARD,waiting.page)
+            assertEquals(TimedThrow.Phase.POWER,waiting.session.stroke.phase)
+        }
     }
     /** The board goes back to the pitch's, the player is told, and Resign works again. */
     @Test fun aRefusedResignationSaysSo()=refusedWith("sender")

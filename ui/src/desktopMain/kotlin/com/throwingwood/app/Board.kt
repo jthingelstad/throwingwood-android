@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -25,6 +26,23 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
     val event=it.nativeEvent as? MouseEvent
     if(event?.button==MouseEvent.BUTTON1 && (g.check!=null || g.session.ready))
         g.press(mouse(event.`when`))
+}
+
+/** The mouse on the ARC or TILT plate: its left half and the wheel down take one step off, its right
+ *  half and the wheel up add one, as F and R or Q and E do. During a swing a press is the throw's. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.stepClick(g:Game,arc:Boolean)=
+    onPointerEvent(PointerEventType.Press) {
+        if((it.nativeEvent as? MouseEvent)?.button==MouseEvent.BUTTON1)
+            g.stepPlan(arc,if(it.changes.first().position.x<size.width/2)-1 else 1)
+    }.onPointerEvent(PointerEventType.Scroll) {
+        val y=it.changes.first().scrollDelta.y
+        if(y!=0f)g.stepPlan(arc,if(y>0)-1 else 1)
+    }
+
+private fun Game.stepPlan(arc:Boolean,step:Int) {
+    if(session.ready && session.stroke.phase==TimedThrow.Phase.THROW)
+        session.aim(if(arc)"stepArc" else "stepSide",obj("step" to step))
 }
 
 @Composable fun DesktopBoard(g:Game) {
@@ -105,7 +123,9 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
                         val v=s.control(key).value
                         val value=if(key=="spin")tx.decimal(v,2) else "${v.roundToInt()}°"
                         Column(Modifier.weight(1f).background(DarkPlate,Corners)
-                            .border(2.dp,if(keys!=null && c.row==i)Gold else Paper,Corners).padding(5.dp),
+                            .border(2.dp,if(keys!=null && c.row==i)Gold else Paper,Corners)
+                            .then(if(running)Modifier.pitchClick(g) else Modifier.stepClick(g,i==0))
+                            .then(if(c.source==Source.MOUSE && !running)Modifier.stepArrows() else Modifier).padding(5.dp),
                             horizontalAlignment=Alignment.CenterHorizontally) {
                             Title(tx(key),14,LocalSkin.current.plateText)
                             Title(value,20,LocalSkin.current.plateText)
@@ -162,6 +182,20 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
                     }
                 }
             }
+        }
+    }
+}
+
+/** A small arrow at each side of a plate: a click there steps it down or up. */
+@Composable private fun Modifier.stepArrows():Modifier {
+    val color=LocalSkin.current.plateText
+    return drawBehind {
+        for(side in listOf(-1,1)) {
+            val tip=if(side<0)8.dp.toPx() else size.width-8.dp.toPx()
+            val base=tip-side*7.dp.toPx()
+            drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(tip,center.y);lineTo(base,center.y-6.dp.toPx());lineTo(base,center.y+6.dp.toPx());close()
+            },color)
         }
     }
 }

@@ -1,0 +1,146 @@
+package com.throwingwood.desktop
+
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.Density
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.input.*
+import com.throwingwood.pitch.*
+import com.throwingwood.renderer.*
+import kotlinx.coroutines.*
+import okhttp3.mockwebserver.*
+import org.json.JSONObject
+import java.awt.Canvas
+import java.awt.event.KeyEvent
+import java.awt.event.MouseEvent
+import java.io.File
+import java.net.InetAddress
+import java.nio.file.Files
+import kotlin.test.*
+
+/** A new player signs in by email on the desktop, makes a card, and is let into a mode's pitch. */
+@OptIn(ExperimentalComposeUiApi::class,InternalComposeUiApi::class)
+class PlayerCardTest {
+    private val code="abcdefghjkmn"
+    @Volatile private var card:JSONObject?=null
+    @Volatile private var askedForCard=0
+    private fun account()=obj("id" to "new-player","tag" to "#K7QM3RXT","email" to "kim@example.test","card" to (card ?: JSONObject.NULL))
+
+    private inner class Site:okhttp3.mockwebserver.Dispatcher() {
+        override fun dispatch(request:RecordedRequest):MockResponse {
+            val reply=MockResponse()
+            val data=when(request.path) {
+                "/api/account/start" -> obj()
+                "/api/account/verify" -> {
+                    reply.addHeader("Set-Cookie","tw_session=new; Path=/; HttpOnly")
+                    obj("account" to account(),"made" to true)
+                }
+                "/api/account" -> obj("account" to account())
+                "/api/account/card" -> { card=JSONObject(request.body.readUtf8());obj("account" to account()) }
+                "/api/account/card-token" -> { askedForCard++;return reply.setResponseCode(409).setBody("""{"error":"no-card"}""") }
+                else -> return reply.setResponseCode(404).setBody("{}")
+            }
+            return reply.setBody(data.toString())
+        }
+    }
+
+    private fun local(test:suspend CoroutineScope.(Game)->Unit) {
+        val dir=Files.createTempDirectory("player-card").toFile()
+        val server=MockWebServer().apply { dispatcher=Site();start(InetAddress.getByName("127.0.0.1"),0) }
+        val url="http://127.0.0.1:${server.port}"
+        try {
+            runBlocking { withContext(Dispatchers.Main) {
+                Game(dir,Endpoints(url,url.replace("http","ws"),url,true),true).use { test(it) }
+            } }
+        } finally { server.shutdown(); dir.deleteRecursively() }
+    }
+
+    private suspend fun ImageComposeScene.until(ready:()->Boolean)=withTimeout(10000) {
+        while(!ready()) { render(System.nanoTime()).close();delay(20) }
+    }
+    private suspend fun ImageComposeScene.type(words:String) {
+        val canvas=Canvas()
+        for(c in words) {
+            val e=KeyEvent(canvas,KeyEvent.KEY_TYPED,System.currentTimeMillis(),0,KeyEvent.VK_UNDEFINED,c)
+            sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(Key(0),KeyEventType.Unknown,c.code,nativeEvent=e))
+            render(System.nanoTime()).close()
+            yield()
+        }
+        repeat(3) { render(System.nanoTime()).close();yield() }
+    }
+    private fun ImageComposeScene.click(x:Float,y:Float) {
+        val canvas=Canvas()
+        fun send(type:PointerEventType,id:Int)=sendPointerEvent(type,Offset(x,y),type=PointerType.Mouse,button=PointerButton.Primary,
+            nativeEvent=MouseEvent(canvas,id,System.currentTimeMillis(),MouseEvent.BUTTON1_DOWN_MASK,x.toInt(),y.toInt(),1,false,MouseEvent.BUTTON1))
+        send(PointerEventType.Press,MouseEvent.MOUSE_PRESSED)
+        send(PointerEventType.Release,MouseEvent.MOUSE_RELEASED)
+    }
+
+    @Test fun enterSendsWhatWasTypedAndANewPlayerIsAskedForACard()=local { g ->
+        g.controls.source=Source.KEYBOARD
+        g.push(Page.ACCOUNT)
+        // Tab, until the field has the focus
+        fun focused(there:()->Boolean)=there() || run { g.controls.move(Direction.FORWARD);there() }
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            scene.until { focused { g.submit!=null } }
+            scene.type("kim@example.test")
+            assertNotNull(g.submit)() // what Main runs for Enter
+            scene.until { !g.authenticating && g.submit==null }
+            scene.until { focused { g.submit!=null } }
+            scene.type("123456")
+            assertNotNull(g.submit)()
+            scene.until { g.signed }
+            assertEquals(Page.EDIT,g.page,"a new player has no card yet")
+            g.saveCard("Kind Kapok","beach-kubb")
+            scene.until { g.card.length()>0 }
+            assertEquals("Kind Kapok",g.name,"others see the card's name")
+            assertEquals("beach-kubb",g.face)
+            assertEquals(Page.ACCOUNT,g.page)
+        }
+    }
+
+    @Test fun aModesPitchWaitsForTheCard()=local { g ->
+        val record=obj("code" to code,"mode" to "invite","variant" to "baseball","scene" to "ballpark")
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("kim@example.test","123456"))
+        g.enterBaseball(record)
+        assertEquals(Page.EDIT,g.page,"asks for the card first")
+        assertNull(g.pitch)
+        g.back()
+        assertEquals(Page.PLAY,g.page,"backing out joins nothing")
+        g.saveCard("Kind Kapok","day-king")
+        withTimeout(10000) { while(g.card.length()==0)delay(20) }
+        assertNull(g.pitch)
+
+        g.home();card=null;g.setAccount(login.player())
+        g.enterBaseball(record)
+        g.saveCard("Kind Kapok","day-king")
+        withTimeout(10000) { while(g.pitch==null)delay(20) }
+        assertEquals(code,g.pitch?.code,"saving goes on to the pitch")
+        assertEquals(Page.LOBBY,g.page)
+    }
+
+    @Test fun theMouseStepsArcAndTiltWithoutThrowing()=local { g ->
+        g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",1))
+        g.page=Page.BOARD
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            scene.until { g.session.ready }
+            fun arc()=g.session.control("arc").value
+            fun tilt()=g.session.control("tilt").value
+            val from=arc() to tilt()
+            scene.click(1130f,765f) // the right half of ARC
+            assertTrue(arc()>from.first)
+            scene.click(1045f,765f)
+            assertEquals(from.first,arc())
+            scene.click(1250f,765f)
+            assertTrue(tilt()>from.second)
+            assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase,"no throw began")
+            scene.click(1150f,705f)
+            assertEquals(TimedThrow.Phase.POWER,g.session.stroke.phase)
+        }
+    }
+}

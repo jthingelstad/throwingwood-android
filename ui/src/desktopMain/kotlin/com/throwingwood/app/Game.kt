@@ -32,10 +32,11 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
     private val config=Preferences.of(if(settings.exists) settings.read() else obj())
-    override val name=config.guest.ifBlank {
-        engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
-    }
-    val face="day-king"
+    private val guest=config.guest.ifBlank(::randomName)
+    /** The card's name once there is one, as on the phones: others on a pitch see this. */
+    override val name get()=card.str("name",guest)
+    fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
+    val face get()=card.str("king","day-king").let { if('-' in it)it else "$it-king" }
     val accounts=localAccounts
     var player by mutableStateOf<JSONObject?>(null)
         private set
@@ -43,7 +44,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val accountId get()=player?.str("id").orEmpty()
     override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
     val friends=site!=null
-    val card get()=player?.child("card") ?: obj()
+    override val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
     val art by lazy { File(dir,"art").apply { mkdirs() } }
     private val catalogs by lazy { CatalogStore(api,art) }
@@ -158,9 +159,9 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     internal fun saveGuestLanguage()=persist()
     fun persist() {
-        settings.save(config.copy(backyard=backyard,guest=name,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest).json())
+        settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest).json())
     }
-    fun push(next:Page) {
+    override fun push(next:Page) {
         if(page==Page.BOARD)session.stroke.cancel()
         if(next==Page.ACCOUNT && signed)loadRewards()
         if(next in collectionPages) {
@@ -172,6 +173,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     fun back() {
         if(authenticating)return
+        afterCard=null
         when {
             botMenu!=null -> botMenu=null
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
@@ -189,6 +191,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         prize=obj()
         before=null
         busy=false
+        afterCard=null
         leavePitch()
         controls.reset()
         stack.clear()
@@ -264,7 +267,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             Action.MENU -> if(!overlay) controls.menu(this)
             Action.SELECT -> {
                 val selected=controls.select
-                if(selected==null)controls.move(Direction.FORWARD)
+                if(selected==null) { if(page!=Page.BOARD || session.local || overlay)controls.move(Direction.FORWARD) }
                 else {
                     if(page==Page.BOARD && session.ready)controls.clear?.invoke()
                     attempt(selected)
@@ -325,6 +328,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     override fun requestEnded(failure:Exception?)=refreshPlayer()
     override fun sameAccount():()->Boolean { val started=generation; return { started==generation } }
+    /** The same player with the card just saved: nothing else of theirs changes. */
+    internal fun cardSaved(account:JSONObject) { if(account.str("id")==accountId)player=account }
     fun refreshPlayer() {
         if(login?.hasSession==false && signed)setAccount(null)
     }

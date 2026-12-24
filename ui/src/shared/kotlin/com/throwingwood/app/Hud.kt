@@ -17,6 +17,7 @@ import org.json.JSONObject
 
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,6 +29,17 @@ import kotlin.math.*
 import androidx.compose.foundation.shape.CircleShape
 
 val Round=RoundedCornerShape(50)
+/** Settings' gear, drawn: the character came from the system's emoji font on a Mac, in grey. */
+@Composable internal fun Gear() {
+    val ink=Ink
+    Canvas(Modifier.size(24.dp)) {
+        val r=size.minDimension/2
+        for(i in 0 until 8) rotate(i*45f) {
+            drawRoundRect(ink,Offset(center.x-r*.2f,center.y-r),Size(r*.4f,r*.6f),CornerRadius(r*.1f))
+        }
+        drawCircle(ink,r*.56f,style=Stroke(r*.34f))
+    }
+}
 val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 @Composable fun HudWords(words:String, mod:Modifier) {
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }

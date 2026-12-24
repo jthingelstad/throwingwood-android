@@ -7,6 +7,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
@@ -146,8 +148,12 @@ internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
     }.drawWithContent {
         drawContent()
         if (focused && controls.source !in listOf(Source.TOUCH,Source.MOUSE)) {
-            drawRoundRect(Color.White,cornerRadius=CornerRadius(7.dp.toPx()),style=Stroke(12.dp.toPx()))
-            drawRoundRect(Color(0xff1462c4),cornerRadius=CornerRadius(7.dp.toPx()),style=Stroke(8.dp.toPx()))
+            // around the button, not over it: a text button is no bigger than its word
+            val out=4.dp.toPx()
+            val around=Size(size.width+2*out,size.height+2*out)
+            val corner=CornerRadius(9.dp.toPx())
+            drawRoundRect(Color.White,Offset(-out,-out),around,corner,Stroke(9.dp.toPx()))
+            drawRoundRect(Color(0xff1462c4),Offset(-out,-out),around,corner,Stroke(6.dp.toPx()))
         }
     }
 }

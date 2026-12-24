@@ -450,8 +450,10 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun edit(method: String,args: JSONObject) {
         if (!canWrite) return
         val next=call(method,args.put("doc",doc)) as? JSONObject ?: return
+        if(status==CHOOSE_SIDE)status="" // the sides are changing
         write(obj("t" to "set","base" to version,"doc" to next))
     }
+    private val CHOOSE_SIDE="Choose a side first."
     /** The host starts the next match: set by the app (it holds the clock). */
     var startAgain: () -> Unit = {}
     private var againFor=-1
@@ -479,7 +481,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
         val lua=engines.lua(mm)
         val lineup=callOn(lua,"lineup",obj("doc" to doc,"members" to members,"engine" to mm)) as? JSONObject
-            ?: return say("Choose a side first.")
+            ?: return say(CHOOSE_SIDE)
         val asPlayers=callOn(lua,"speakAs",obj("members" to members,"engine" to mm))
         val args=obj("doc" to doc,"players" to lineup.get("players"),"members" to asPlayers,"host" to member,"lenient" to false)
         val check=callOn(lua,"startCheck",args) as JSONObject
@@ -849,7 +851,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     sent=null; msg
                 } else f
                 version=f.optInt("v",version)
-                if (packet.has("doc")) doc=packet.getJSONObject("doc")
+                if (packet.has("doc")) { doc=packet.getJSONObject("doc");if(status==CHOOSE_SIDE)status="" }
                 if(!validRoom())return stop(ModePitch.UPDATE)
                 if (packet.str("t")!="start" && packet.str("t")!="act") checkAgain()
                 if (packet.str("t")=="set") lastWrite=obj("landed" to true)

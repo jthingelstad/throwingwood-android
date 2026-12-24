@@ -119,7 +119,7 @@ class TransferTest {
                         val g=Game(dir,endpoints,localCredentials=credentials)
                         games+=g
                         // a guest stays when the others go to a mode
-                        g.setAccount(if(!reverse && i==3)null else obj("id" to "actor-$i"))
+                        g.setAccount(if(!reverse && i==3)null else obj("id" to "actor-$i","card" to obj("name" to listOf("Rapid Redwood","Early Elder","Kind Kapok","Calm Cedar")[i])))
                         g.join(first,watch=i==2,invite=if(reverse)ModePitch(g.accountId,KubbMode.BASEBALL) else null)
                         waitUntil {g.pitch?.live==true}
                     }
