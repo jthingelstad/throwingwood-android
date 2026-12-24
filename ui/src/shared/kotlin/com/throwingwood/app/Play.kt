@@ -73,7 +73,7 @@ fun Game.sceneName(id:String)=phrases(scenes.find {it.str("id")==id}?.str("name"
                             drawRoundRect(Ink,androidx.compose.ui.geometry.Offset((x-.39f)*r,r),androidx.compose.ui.geometry.Size(.78f*r,.75f*r),androidx.compose.ui.geometry.CornerRadius(r*.3f))
                         } else for(j in listOf(.95f,.6f,.19f)) drawCircle(Ink,r*j,style=androidx.compose.ui.graphics.drawscope.Stroke(r*.17f))
                     }
-                    Text(if(i==0)tx("Play a friend") else tx("Practice"),fontFamily=Head,fontSize=21.sp)
+                    Text(if(i==0)tx("Play a friend") else tx("Practice"),fontFamily=Head,fontSize=21.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     Text(if(i==0)tx("Make a pitch, send the link") else tx("Throw at the King alone"),fontFamily=Body,fontSize=14.sp,lineHeight=17.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 }
         }
@@ -87,7 +87,7 @@ fun Game.sceneName(id:String)=phrases(scenes.find {it.str("id")==id}?.str("name"
         } else {
             backyard()
             OtherGames(g)
-            Line {if(g.friends)tile(0,Modifier.weight(1f));tile(1,Modifier.weight(1f))}
+            Row(Modifier.height(IntrinsicSize.Min),gap) {if(g.friends)tile(0,Modifier.weight(1f).fillMaxHeight());tile(1,Modifier.weight(1f).fillMaxHeight())}
         }
     }
     }
