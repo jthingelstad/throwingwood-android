@@ -14,7 +14,7 @@ class Phrases(language:String) {
     val language=LanguagePreference.resolve(listOf(language))
     companion object {
         private val slot=Regex("""\{([0-9]+)\}""")
-        private val phrases by lazy { webPhrases()+nativePhrases() }
+        private val phrases by lazy { webPhrases()+nativePhrases()+chipWords }
         private val folded by lazy { phrases.keys.associateBy { it.trim().lowercase() } }
         fun has(key:String)=key.trim().lowercase() in folded
     }
@@ -74,6 +74,15 @@ class Phrases(language:String) {
     fun count(n:Int)=NumberFormat.getIntegerInstance(locale).format(n)
     fun balance(n:Int)=if(n==1)invoke("1 chip") else invoke("{0} chips",count(n))
     fun chips(n:Int)="+"+balance(n)
+    /** A badge's level. The one of a badge with a single level is "Got it": had, not the "Got it" of
+     * a button, which the other languages say as "I understand" (the web's "earned.Got it"). */
+    fun level(level:String)=when {
+        level!="one" -> invoke(level.title())
+        language=="sv" -> "Erhållet"
+        language=="de" -> "Erhalten"
+        language=="es" -> "Conseguida"
+        else -> "Got it"
+    }
     fun games(n:Int)=if(n==1)invoke("1 game") else invoke("{0} games",count(n))
     fun bot(level:String)=invoke(level.title()+" Bot")
     fun botName(name:String,level:String):String {

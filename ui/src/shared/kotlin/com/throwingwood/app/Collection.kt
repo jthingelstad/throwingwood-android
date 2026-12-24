@@ -58,7 +58,7 @@ suspend fun Game.buy(id:String) {
             CardBox {
                 Line {
                     ChipIcon()
-                    Column {
+                    if(!chipsKnown(g.chips))Title(tx("Chips"),32) else Column {
                         Title(tx.balance(g.chips.optInt("balance")),32)
                         val t=g.chips.child("today")
                         Copy(tx("{0} of {1} games paid today",t.optInt("paid"),t.optInt("of")))
@@ -76,10 +76,16 @@ suspend fun Game.buy(id:String) {
             }
             CardBox {
                 Title(tx("Recent chips"))
-                if(g.chips.items("recent").isEmpty())Copy(tx("Play a game or earn a badge to collect chips."))
+                if(chipsKnown(g.chips) && g.chips.items("recent").isEmpty())Copy(tx("Play a game or earn a badge to collect chips."))
                 g.chips.items("recent").forEach {entry->
                     Line {
-                        Copy(listOf("kind","badge","level","emote","opponent").map{if(it=="opponent")entry.str(it) else tx(entry.str(it).title())}.filter{it.isNotEmpty()}.joinToString(" · "),Modifier.weight(1f))
+                        val (words,parts)=chipRow(entry,tx,
+                            {id->g.definitions.items("badges").find {it.str("id")==id}?.str("name")},
+                            {id->g.known.find {it.str("id")==id}?.str("name")})
+                        Column(Modifier.weight(1f)) {
+                            Copy(words)
+                            if(parts.isNotEmpty())Copy(parts,size=13)
+                        }
                         Gifts.amount(entry)?.let {Title(it,20)}
                     }
                 }
@@ -110,7 +116,7 @@ suspend fun Game.buy(id:String) {
                     }
                     Copy(tx("Used {0} times",g.emotes.child("used").optInt(id)))
                 } else {
-                    Copy(tx("Your balance · {0}",tx.balance(g.chips.optInt("balance"))))
+                    if(chipsKnown(g.chips))Copy(tx("Your balance · {0}",tx.balance(g.chips.optInt("balance"))))
                     Act(tx("Buy · {0}",tx.balance(price)),color=Gold,enabled=g.signed && !g.busy && price>0 && price<=g.chips.optInt("balance")){buy=true}
                 }
             }
@@ -183,7 +189,7 @@ suspend fun Game.buy(id:String) {
                     Column(Modifier.weight(1f).woodClick{picked=b},horizontalAlignment=Alignment.CenterHorizontally) {
                         BadgeImage(g,id,level.ifBlank{if(b.child("levels").has("one"))"one" else "beginner"},Modifier.fillMaxWidth().aspectRatio(1f))
                         Text(tx(b.str("name")),fontFamily=Head,fontSize=17.sp)
-                        Copy(tx(level.ifEmpty{"Locked"}.title()),size=12)
+                        Copy(if(level.isEmpty())tx("Locked") else tx.level(level),size=12)
                     }
                 }
             }}
@@ -198,7 +204,9 @@ suspend fun Game.buy(id:String) {
                 for(level in listOf("one")+ranks) if(b.child("levels").has(level)) {
                     Line {
                         BadgeImage(g,id,level)
-                        Copy(tx(level.title())+" · "+if(row.child("earned").has(level))tx("Earned") else "${row.optInt("count")} / ${b.child("levels").optInt(level)}")
+                        val had=row.child("earned").has(level)
+                        if(level=="one")Copy(if(had)tx.level(level) else tx("Not yet"))
+                        else Copy(tx.level(level)+" · "+if(had)tx("Earned") else "${row.optInt("count")} / ${b.child("levels").optInt(level)}")
                     }
                 }
             }
