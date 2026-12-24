@@ -173,7 +173,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
     }
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { registered(it) }
     fun failed(e:Throwable) {
-        g.toast=if(e is Refusal && e.status==400 && e.payload.str("error")=="too-many") PitchSocial.FOLLOW_TOO_MANY else PitchSocial.FOLLOW_FAILED
+        g.toast=PitchSocial.followRefused((e as? Refusal)?.payload?.str("error"))
     }
     val on=following==true
     Act(tx(if(on) PitchSocial.FOLLOWING else PitchSocial.FOLLOW),id="follow",Modifier,if(on) Gold else Paper,following!=null) {

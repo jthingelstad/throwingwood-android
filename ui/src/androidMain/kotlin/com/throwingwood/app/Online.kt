@@ -201,11 +201,17 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
             Act(tx("Watch"),id="watch",Modifier.weight(1f)){g.join(code,true,pin)}
         }
         Act(tx("Invite"),id="invite"){ctx.share("https://play.throwingwood.com/p/$code")}
-        if(g.signed) Act(if(follow)tx("Unfollow") else tx("Follow")){g.runTask{
-            g.api.send("account/watch/$code",if(follow)"DELETE" else "PUT");follow=!follow
-        }}
+        if(PitchSocial.cardFollowShown(g.signed,p)) {
+            // a PIN that has not let this player in: the api refuses the follow, so the card says why
+            if(!follow && (p.optBoolean("playersHidden") || players.optBoolean("hidden"))) Copy(tx(PitchSocial.FOLLOW_PIN))
+            else Act(if(follow)tx("Unfollow") else tx("Follow")){g.runTask{
+                try {g.api.send("account/watch/$code",if(follow)"DELETE" else "PUT");follow=!follow}
+                catch(e:Refusal) {if(e.status==401)throw e;g.toast=PitchSocial.followRefused(e.payload.str("error"))}
+            }}
+        }
         Act(tx("Who played here"),id="who-played-here"){g.runTask {players=g.api.send("pitch/$code/players?sort=games")}}
-        if(players.has("total")) Copy(tx(if(players.optInt("total")==1)"1 player" else "{0} players",players.optInt("total")))
+        if(players.optBoolean("hidden")) Copy(tx(PitchSocial.PLAYED_HIDDEN))
+        else if(players.has("total")) Copy(tx(if(players.optInt("total")==1)"1 player" else "{0} players",players.optInt("total")))
         players.items("players").forEach {u->Act(u.label(tx)+" · "+u.optInt("games"),enabled=u.str("tag").isNotBlank()){g.byTag(u.str("tag"))}}
         if(p.optInt("games")>0) Act(tx("Watch last game"),id="watch-last-game"){g.fetchReplay(code)}
         if(owner) {
