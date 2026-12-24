@@ -13,6 +13,7 @@ import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
 import okhttp3.mockwebserver.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.awt.Canvas
 import java.awt.event.KeyEvent
@@ -28,17 +29,22 @@ class PlayerCardTest {
     private val code="abcdefghjkmn"
     @Volatile private var card:JSONObject?=null
     @Volatile private var askedForCard=0
+    private val asked=java.util.concurrent.ConcurrentLinkedQueue<String>()
     private fun account()=obj("id" to "new-player","tag" to "#K7QM3RXT","email" to "kim@example.test","card" to (card ?: JSONObject.NULL))
 
     private inner class Site:okhttp3.mockwebserver.Dispatcher() {
         override fun dispatch(request:RecordedRequest):MockResponse {
             val reply=MockResponse()
+            asked.add(request.path!!)
             val data=when(request.path) {
                 "/api/account/start" -> obj()
                 "/api/account/verify" -> {
                     reply.addHeader("Set-Cookie","tw_session=new; Path=/; HttpOnly")
                     obj("account" to account(),"made" to true)
                 }
+                "/api/account/pitches" -> obj("pitches" to JSONArray(listOf(obj("code" to code,"name" to "Quiet Quince"),
+                    obj("code" to "mnpqrstuvwxy","name" to "A mode's","variant" to "power"))))
+                "/api/pitch/$code?variant=any" -> obj("pitch" to obj("code" to code,"name" to "Quiet Quince"))
                 "/api/account" -> obj("account" to account())
                 "/api/account/card" -> { card=JSONObject(request.body.readUtf8());obj("account" to account()) }
                 "/api/account/card-token" -> { askedForCard++;return reply.setResponseCode(409).setBody("""{"error":"no-card"}""") }
@@ -126,6 +132,25 @@ class PlayerCardTest {
         withTimeout(10000) { while(g.pitch==null)delay(20) }
         assertEquals(code,g.pitch?.code,"saving goes on to the pitch")
         assertEquals(Page.LOBBY,g.page)
+    }
+
+    /** A match keeps for a week, and an app that was closed has not kept the code. */
+    @Test fun aSignedInPlayerFindsTheirPitchesAgain()=local { g ->
+        card=obj("name" to "Kind Kapok","king" to "day-king")
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("kim@example.test","123456"))
+        g.push(Page.MAKE)
+        ImageComposeScene(1280,720,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            suspend fun settle()=repeat(5) { scene.render(System.nanoTime()).close();delay(20) }
+            settle()
+            scene.click(490f,343f)
+            scene.until { "/api/account/pitches" in asked && !g.busy }
+            settle()
+            // the one under it, Kubb's: a mode's pitch is on the mode's own page
+            scene.click(640f,372f)
+            scene.until { g.pitch!=null }
+            assertEquals(code,g.pitch?.code)
+        }
     }
 
     @Test fun theMouseStepsArcAndTiltWithoutThrowing()=local { g ->
