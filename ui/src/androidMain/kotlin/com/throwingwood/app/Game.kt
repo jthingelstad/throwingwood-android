@@ -112,9 +112,8 @@ class Game(val context: Application,scope:CoroutineScope):
     override val client = "android"
     private val claims by lazy { GuestClaims(api.vault) }
     /** Gifts the api gave and this player has not seen (API.md "Gifts"), for the card over the home. */
-    var gifts by mutableStateOf<List<JSONObject>>(emptyList())
-    var giftBalance by mutableStateOf<Int?>(null)
-    private val giftAsks=GiftAsks { android.os.SystemClock.elapsedRealtime() }
+    override fun awakeMs()=android.os.SystemClock.elapsedRealtime()
+    override fun openLocker()=tab(Page.LOCKER)
     override val signed get() = account.has("id")
     /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
     override val accountId get() = account.str("id").ifEmpty { api.owner }
@@ -374,7 +373,6 @@ class Game(val context: Application,scope:CoroutineScope):
         if(pitch?.modePitch==true)home()
         forgetRewards()
         account=obj(); language.load(null); games=obj(); pitches=obj()
-        gifts=emptyList(); giftBalance=null; giftAsks.forget()
         api.vault.put("push",null)
     }
     /** Signed in on this phone, but the account could not be read: the app was opened with no
@@ -395,52 +393,6 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     /** The app is in front again: what a return asks for. */
     fun cameBack() { findAccount(); loadNews(); if(signed)retryResults() }
-    /** Asks for gifts not yet seen (it pays any that are due), signed in: as the account is
-     *  heard, and when the player comes back to the app or the home ([GiftAsks]). Not while a
-     *  card waits or shows. A failed call shows nothing and never holds up the home. */
-    private fun loadNews() {
-        if (!signed || !enabled("badges")) return
-        if (Gifts.needsCatalog(gifts)) refreshLists()
-        val whose=accountId
-        if (giftView()!=null || !giftAsks.begin(whose)) return
-        runTask(false) {
-            var answered=false
-            try {
-                val answer=api.send("account/news")
-                answered=true
-                if (accountId!=whose) return@runTask
-                val list=Gifts.of(answer)
-                giftBalance=if(answer.opt("balance") is Number) answer.optInt("balance") else null
-                gifts=list
-                if (list.isEmpty()) return@runTask
-                if (Gifts.needsCatalog(list)) refreshLists()
-                loadRewards()
-            } finally { giftAsks.end(whose,answered) }
-        }
-    }
-    /** What the gift card shows now, or null. A gift with an emote waits for the catalog. */
-    fun giftView()=Gifts.view(gifts,catalog.has("emotes"),{ id-> known.any { it.str("id")==id } },
-        shop=enabled("emotes") && (enabled("chips") || chips.optBoolean("preview")),locker=enabled("emotes"))
-    /** Either button or back: every gift the card showed is seen, on every device. */
-    fun giftChosen(view:Gifts.View,go:Gifts.Go?) {
-        // one held back for its emote stays, to show when it can
-        gifts=gifts.filterNot { it.str("id") in view.ids }
-        runTask(false) { api.send("account/news/seen","POST",obj("ids" to JSONArray(view.ids))) }
-        when (go) {
-            Gifts.Go.SHOP -> { tab(Page.LOCKER); push(Page.SHOP) }
-            Gifts.Go.LOCKER -> {
-                // the Locker on the emote's own page: it plays, owned; back leaves the Locker.
-                // It stars nothing: every player starts with the free eight as the favorites.
-                val id=view.items.first().emote ?: return
-                tab(Page.LOCKER)
-                runTask {
-                    emotes=api.send("account/emotes")
-                    if (page==Page.LOCKER) known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
-                }
-            }
-            else -> Unit
-        }
-    }
     fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
         runTask {
             val result=api.send("pitches/list?filter=$filter&q=${Uri.encode(q)}$location"+if(cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}")

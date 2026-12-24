@@ -58,7 +58,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             // comes the focus goes, so that Space is THROW again.
             val waiting=g.page==Page.BOARD && !s.local
             var before by remember { mutableStateOf(menu) }
-            LaunchedEffect(g.page,menu,waiting,confirm,g.botMenu,g.check,g.error,c.source) {
+            LaunchedEffect(g.page,menu,waiting,confirm,g.gift!=null,g.botMenu,g.check,g.error,c.source) {
                 val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
                 before=menu
                 if(g.submit!=null) return@LaunchedEffect // a field being typed in keeps the focus
@@ -88,6 +88,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         Copy(confirm.detail)
                         Act(tx("Cancel"),color=Gold) { g.back() }
                         Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
+                    }
+                    g.gift!=null -> Box(Modifier.fillMaxSize(),Alignment.Center) {
+                        CardBackdrop(g)
+                        GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
                     }
                     g.page==Page.PLAY -> Home(g)
                     g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
