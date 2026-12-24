@@ -57,7 +57,11 @@ import com.throwingwood.renderer.stamp
         return
     }
     Heading(tx(LobbyWords.QUICK))
-    Strong(r.code.uppercase())
+    Line {
+        Strong(r.code.uppercase())
+        // a friend who came by the link and has not sat yet is in no team below
+        if(r.connected && !r.elsewhere)Copy(tx("{0} · {1} here",g.sceneName(r.sceneOf("day")),r.members.length()))
+    }
     if(r.status.isNotBlank())Copy(tx(r.status))
     if(r.elsewhere) {
         Copy(tx(ACTIVE_LINE))
