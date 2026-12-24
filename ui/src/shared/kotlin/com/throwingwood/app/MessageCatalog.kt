@@ -23,7 +23,7 @@ internal val messageCatalog=mapOf(
     "language.account" to mapOf(
         "de" to mapOf("other" to "Wird in deinem Konto gespeichert."),
         "en" to mapOf("other" to "Saved to your account."),
-        "es" to mapOf("other" to "Se guardó en tu cuenta."),
+        "es" to mapOf("other" to "Se guarda en tu cuenta."),
         "sv" to mapOf("other" to "Sparas på ditt konto."),
     ),
     "language.automatic" to mapOf(
@@ -59,7 +59,7 @@ internal val messageCatalog=mapOf(
     "language.guest" to mapOf(
         "de" to mapOf("other" to "Wird auf diesem Gerät gespeichert."),
         "en" to mapOf("other" to "Saved on this device."),
-        "es" to mapOf("other" to "Se guardó en este dispositivo."),
+        "es" to mapOf("other" to "Se guarda en este dispositivo."),
         "sv" to mapOf("other" to "Sparas på den här enheten."),
     ),
     "language.saving" to mapOf(
@@ -150,7 +150,7 @@ internal val messageCatalog=mapOf(
         "de" to mapOf("other" to "PIN mit diesem Link überspringen"),
         "en" to mapOf("other" to "Let the link skip the PIN"),
         "es" to mapOf("other" to "Permitir el acceso sin PIN con este enlace"),
-        "sv" to mapOf("other" to "Låt länken gå förbi PIN-koden"),
+        "sv" to mapOf("other" to "Släpp in alla med länken utan PIN-kod"),
     ),
     "sharePitch.skipOff" to mapOf(
         "de" to mapOf("other" to "Sie brauchen die PIN von dir."),
@@ -198,7 +198,7 @@ internal val messageCatalog=mapOf(
         "de" to mapOf("other" to "Gefallenes Holz gestreift. Geh einen Schritt zur Seite."),
         "en" to mapOf("other" to "Clipped fallen wood. Step sideways."),
         "es" to mapOf("other" to "Rozaste una pieza caída. Da un paso al lado."),
-        "sv" to mapOf("other" to "Du träffade en liggande pjäs. Ta ett steg åt sidan."),
+        "sv" to mapOf("other" to "Du snuddade vid trä på marken. Ta ett steg åt sidan."),
     ),
     "timedHand.field" to mapOf(
         "de" to mapOf("other" to "Feld · 4,25 m"),

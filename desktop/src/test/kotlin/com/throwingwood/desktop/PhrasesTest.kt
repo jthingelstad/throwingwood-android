@@ -42,7 +42,7 @@ class PhrasesTest {
         assertEquals("VIENTO 4 M/S",es.wind("WIND 4 M/S"))
         assertEquals("1 DERRIBADO",es.verdict("1 DOWN"))
         assertEquals("2 DERRIBADOS",es.verdict("2 DOWN"))
-        assertEquals("1 KUBB DE PENALIZACIÓN",es.verdict("1 PUNISHMENT KUBBS"))
+        assertEquals("1 KUBB DE CASTIGO",es.verdict("1 PUNISHMENT KUBBS"))
         assertEquals("17 MS TARDE",es.timing("17 MS LATE"))
         assertEquals("2,50",es.decimal(2.5,2))
         assertEquals("1.ª",es.inning(1))
