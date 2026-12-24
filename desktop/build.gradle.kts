@@ -77,6 +77,8 @@ tasks.named<JavaExec>("run") {
     nativeLibraries()
 }
 tasks.test {
+    // Test classes side by side, a core left for the machine: two forks on CI's Macs, three elsewhere.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
     // ApiExchangesTest reads every module's main sources for the api routes the app sends
     inputs.files(listOf("pitch", "ui", "desktop", "app").map { m ->
         rootProject.fileTree(m) { include("src/*/kotlin/**/*.kt"); exclude("src/*Test/**", "src/test/**") }

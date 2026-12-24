@@ -26,7 +26,7 @@ abstract class GoldenSuite {
     abstract fun text(file: String): String
     abstract fun catalog(): EngineCatalog
     /** The engines this suite plays: every carried one, or a share of them (the JVM runs
-     *  the newest's and the older ones' in two forks side by side, for CI's five minutes). */
+     *  each in a fork of its own side by side, for CI's five minutes). */
     open fun minors(catalog: EngineCatalog) = catalog.carries
 
     private fun eachEngine(test: (Engine, String) -> Unit) = catalog().use { catalog ->
