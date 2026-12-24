@@ -22,14 +22,14 @@ TAG = "v4.1.1"
 OLDER = ["v3.3.4", "v3.2.2"]
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
-FIXTURE_WEB = "ac1be7e5c890509f1038e308d6838598de8af9a0"
+FIXTURE_WEB = "2e461448e80bb76bb13f5b642764b256f83a4473"
 FIXTURES = ("baseball-hand.json", "baseball-hand-4.1.json")
 TEST_ROOT = "desktop/src/test/resources"
 TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "ac1be7e5c890509f1038e308d6838598de8af9a0"
+WEB = "2e461448e80bb76bb13f5b642764b256f83a4473"
 # The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
 CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
 CHIP_FILES = {"counter.png": "chip.png", "counter-144.png": "chip-144.png", "counter-288.png": "chip-288.png"}
