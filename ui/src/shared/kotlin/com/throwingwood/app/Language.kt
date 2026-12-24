@@ -19,7 +19,7 @@ class LanguagePreference(
     private val requestFailed:(Exception)->Unit
 ) {
     companion object {
-        val choices=listOf("en","sv","de","es")
+        val choices=listOf("en","sv","de","es")+Drafts.codes
         fun supported(value:String?)=value?.takeIf { it in choices }
         fun desktopLanguages()=listOf(Locale.getDefault(Locale.Category.DISPLAY),Locale.getDefault())
             .map { it.toLanguageTag() }

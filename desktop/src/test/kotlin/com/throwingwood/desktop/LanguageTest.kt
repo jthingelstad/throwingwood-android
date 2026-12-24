@@ -39,6 +39,13 @@ class LanguageTest {
         assertEquals("Spiel mit mir Kubb auf {name}.",Messages("de")("sharePitch.message","name" to "{name}"))
     }
 
+    /** Danish, French and Dutch are written and not offered: no ordinary build has them. */
+    @Test fun aDraftLanguageIsInNoOrdinaryBuild() {
+        assertEquals(listOf("en","sv","de","es"),LanguagePreference.choices)
+        assertEquals("sv",LanguagePreference.resolve(listOf("da-DK","sv-SE")))
+        assertEquals("Settings",Phrases("da")("Settings"))
+    }
+
     @Test fun desktopPreferenceBridgeReturnsSupportedFallback() = SwingUtilities.invokeAndWait {
         Gamepads().use { pads ->
             val locales=pads.preferredLanguages()?.toList().orEmpty()
