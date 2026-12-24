@@ -61,6 +61,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** Another device's action, applied here: the engine's result and the action. */
     var onMove: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var controlChanged: ()->Unit = {}
+    /** The pitch did not take this player's resignation: the match goes on. */
+    var resignRefused: ()->Unit = {}
     /** An emote another member sent: its id, the place (`spectator` for a watcher's, else
      *  `opponent`) and the member who sent it. */
     var onEmote: (String, String, String) -> Unit = { _,_,_ -> }
@@ -357,6 +359,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
     }
     private var joinAgain: () -> Unit = {}
+    private fun resignation()=sent?.str("t")=="act" && sent?.child("a")?.str("type")=="resign"
     private fun resync() {
         if (resyncing) return
         // the engine here may hold an action the pitch refused: a join before the state's
@@ -885,8 +888,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 // back to the head, and the whole pitch again (the web's onRefused)
                 if (sent?.str("id")!=f.str("id")) return
                 refused=obj("id" to f.str("id"),"why" to f.str("why"))
+                // a match that ended meanwhile needs no word: its end is what the player sees
+                val resigned=resignation() && f.str("why") !in listOf("over","match","no-match")
                 sent=null
-                return resync()
+                resync()
+                if(resigned)resignRefused()
+                return
             }
             // a match this build does not carry: its actions are counted, never applied
             "act" -> if (oldMatch) seq=f.optInt("seq") else if (!applyAct(f)) return
@@ -949,9 +956,15 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     "full" -> return stop("This pitch is full")
                 }
                 if (sent?.str("t")=="set") lastWrite=obj("landed" to false,"error" to f.str("code"))
+                val resigned=resignation() && f.str("re")=="act"
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))
                     return stop(f.str("code"),f.str("why"))
+                if(resigned) {
+                    // the board here has already given up: back to the pitch's, as for a refusal
+                    resync()
+                    return resignRefused()
+                }
                 status=f.str("code")
             }
         }

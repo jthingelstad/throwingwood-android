@@ -428,7 +428,7 @@ class BaseballPitchTest {
                     val actor=games.single {it.session.local}
                     picture(actor,"batting")
                     assertTrue(actor.session.usesHand)
-                    actor.session.act(obj("type" to "resign","side" to actor.pitch!!.playingSide))
+                    actor.resign()
                     until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
                     agree()
                     picture(fan,"final")

@@ -81,7 +81,7 @@ import org.json.JSONObject
         Quiet(if(online)tx("Leave pitch") else tx("Home")){g.home()}
     }
     if(resign) Confirm(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{resign=false}){
-        g.back();g.counts.add(Event.RESIGN);g.runTask{s.act(obj("type" to "resign","side" to if(online)g.pitch?.playingSide else "A"))}
+        g.back();g.counts.add(Event.RESIGN);g.resign()
     }
 }
 

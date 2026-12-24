@@ -10,6 +10,9 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+/** How long a resignation waits for the board to be still and the pitch to listen. */
+private const val RESIGN_WAIT_MS=15_000L
+
 /**
  * The game's platform-neutral state and logic, one copy for Android and the desktop. Each
  * platform's `Game` extends it and gives it what only that platform has: the engines it
@@ -484,12 +487,41 @@ abstract class GameCore(
         r.onMove={ result,action ->
             if(r.race)session.refresh() else {session.stroke.cancel();session.remote(result,action)}
         }
+        r.resignRefused={ if(pitch===r)toast=FAILED }
         r.startAgain={ startAgain(r) }
         r.onEmote=::showEmote
         counts.add(when{ make->Counts.Event.CREATED; watch->Counts.Event.WATCHED; else->Counts.Event.JOINED })
         joined(r,watch,make)
         showPage(Page.LOBBY)
         r.connect()
+    }
+    private var resigning:Job?=null
+    /**
+     * Resign, from the menu. On a pitch it is always this player's own side, whoever's turn it is:
+     * a host standing in for somebody away never gives up their side. Confirmed while a throw is
+     * still being shown, or an answer is on its way, it goes in after them (the web's resignNext).
+     */
+    fun resign() {
+        if(resigning?.isActive==true)return
+        val room=pitch
+        val match=room?.n
+        val opened=session.matchKey()
+        // not another match, nor one the player has left meanwhile; a pitch may open its match again
+        fun current()=pitch===room && room?.n==match && (room!=null || session.matchKey()==opened) &&
+            page in listOf(Page.BOARD,Page.MENU) && session.kind!="over"
+        resigning=scope.launch(start=CoroutineStart.UNDISPATCHED) {
+            try {
+                val ready=withTimeoutOrNull(RESIGN_WAIT_MS) {
+                    while(current() && (session.busy || room?.canWrite==false))delay(20)
+                    true
+                }==true
+                if(!current())return@launch
+                val side=if(room==null)"A" else room.playingSide ?: return@launch
+                if(ready)session.act(obj("type" to "resign","side" to side)) else toast=FAILED
+            }
+            catch(e:CancellationException) { throw e }
+            catch(e:Exception) { report(e);toast=FAILED }
+        }
     }
     /**
      * A match this device plays a seat in runs: the pitch keeps the seat's throw (server 40),

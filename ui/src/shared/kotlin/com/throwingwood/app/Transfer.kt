@@ -12,7 +12,7 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
 internal const val OTHERS_LEFT="The others went to play something else"
-private const val FAILED="That did not work. Try again in a moment."
+internal const val FAILED="That did not work. Try again in a moment."
 private const val SLOW="You have made a lot of games just now. Try again in a while."
 
 /** One pitch has one game mode for life. A transfer creates a different
