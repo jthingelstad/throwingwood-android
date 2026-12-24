@@ -69,6 +69,7 @@ class BaseballPitchTest {
             assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
         val started=listOf("options","variant").map {assertNotNull(ModePitch.startRefused(it))}
         assertNull(ModePitch.startRefused("away"))
+        assertTrue(started.first().startsWith("Update the app")) // an app has nothing to reload
         for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE,ModePitch.CLOSED)+started)for(language in LanguagePreference.choices.filter {it!="en"})
             assertNotEquals(key,Phrases(language)(key))
     }

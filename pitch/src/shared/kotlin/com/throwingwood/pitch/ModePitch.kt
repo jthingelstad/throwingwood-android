@@ -71,7 +71,7 @@ data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
         const val UPDATE="This pitch needs a compatible version of the game."
         /** The account does not have the pitch's mode: joining it again changes nothing. */
         const val CLOSED="This pitch plays a game mode your account does not have yet. Play Kubb with everyone at play.throwingwood.com."
-        private const val START_OPTIONS="Reload to get the newest version, then start: this game has an option yours does not know."
+        private const val START_OPTIONS="Update the app to get the newest version, then start: this game has an option yours does not know."
         private const val START_VARIANT="A player here no longer has this game mode, so another game cannot start."
         /** Why the pitch server started nothing, by its code (PROTOCOL.md 4e); null for one with no words here. */
         fun startRefused(code:String)=when(code) {
