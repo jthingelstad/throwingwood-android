@@ -34,16 +34,9 @@ fun hudSide(need:JSONObject)=need.child("setup").str("side").ifEmpty {need.str("
 
 val Round=RoundedCornerShape(50)
 /** Settings' gear, drawn: the character came from the system's emoji font on a Mac, in grey. */
-@Composable internal fun Gear() {
-    val ink=Ink
-    Canvas(Modifier.size(24.dp)) {
-        val r=size.minDimension/2
-        for(i in 0 until 8) rotate(i*45f) {
-            drawRoundRect(ink,Offset(center.x-r*.2f,center.y-r),Size(r*.4f,r*.6f),CornerRadius(r*.1f))
-        }
-        drawCircle(ink,r*.56f,style=Stroke(r*.34f))
-    }
-}
+@Composable internal fun Gear()=Drawing(listOf(
+    "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
+    "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"),22.dp,weight=2.25f)
 val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 @Composable fun HudWords(words:String, mod:Modifier) {
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }

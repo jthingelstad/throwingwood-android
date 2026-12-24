@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.TimeZone
 import java.util.UUID
@@ -147,8 +148,8 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         if (!json && file.exists() && (digest.isBlank() || file.readBytes().sha()==digest)) return@withContext file
         val req=request(endpoints.site+"/"+path)
         if (json && file.exists() && tag.exists() && runCatching { validate(JSONObject(file.readText())) }.getOrDefault(false)) req.header("If-None-Match",tag.readText())
-        http.newCall(req.build()).execute().use { response ->
-            if (response.code==304 && file.exists()) return@withContext file
+        fun load():File=http.newCall(req.build()).execute().use { response ->
+            if (response.code==304 && file.exists()) return@use file
             check(response.isSuccessful)
             val source=response.body!!.source()
             check(!source.request(8L*1024*1024+1))
@@ -163,5 +164,10 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
             }
             file
         }
+        // a picture or a sound whose line drops, before it answers or halfway, is asked for
+        // again: its page asks only once
+        for(pause in if(json)emptyList() else listOf(150L,600L)) try { return@withContext load() }
+            catch(_:IOException) { delay(pause) }
+        load()
     }
 }
