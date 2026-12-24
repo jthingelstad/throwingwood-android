@@ -3,8 +3,10 @@ package com.throwingwood.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -89,7 +91,9 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
-        Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
+        var header by remember {mutableIntStateOf(0)}
+        Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
+        HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {header.toDp()}+20.dp)) {arm}
         if(s.mode==Session.Mode.REPLAY) {
             Column(Modifier.align(Alignment.TopEnd).padding(18.dp).width(180.dp),gap) {
                 if(!s.replayDone)Act(tx(if(s.paused)"Play" else "Pause")){s.paused=!s.paused;g.revision++}
@@ -103,7 +107,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         val phase=s.stroke.phase
         val running=phase!=TimedThrow.Phase.THROW
         if(s.ready) {
-            Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
+            if(!s.usesHand)Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
                 TimedThrow.Phase.entries.forEachIndexed { index,step ->
                     Box(Modifier.outline(if(step==phase)Gold else Paper.copy(.75f),20).padding(9.dp,6.dp)) {
                         Title("${index+1} ${s.stepLabel(step)}",16,if(step==phase) LocalSkin.current.onGold else Ink)
@@ -112,7 +116,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
             if(s.usesHand) {
                 ThrowHand(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
-                    .width(rail).height((maxHeight-220.dp).coerceIn(0.dp,330.dp))) { arm }
+                    .width(392.dp).height((maxHeight-220.dp).coerceIn(0.dp,392.dp))) { arm }
             } else if(running) {
                 val dist=s.state.child("aim").child("plan").num("dist").roundToInt().coerceAtLeast(1)
                 Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
@@ -125,9 +129,15 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                     else -> ""
                 }
                 if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
-                Box(Modifier.fillMaxWidth().height(54.dp).plateShadow().outline(Gold)
-                    .pitchClick(g),Alignment.Center){Title(button+s.stepLabel(phase),24,LocalSkin.current.onGold)}
-                Row(Modifier.fillMaxWidth(),gap) {
+                Box(Modifier.fillMaxWidth().then(if(s.usesHand)Modifier.height(48.dp).clip(Round)
+                        .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase)
+                    else Modifier.height(54.dp).plateShadow().outline(Gold)).pitchClick(g),Alignment.Center) {
+                    Title(button+s.stepLabel(phase),24,if(!s.usesHand || phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
+                        else if(phase==TimedThrow.Phase.POWER)Color(0xff17140f) else Ink)
+                }
+                // the web shows neither while the hand swings, nor in the lesson
+                if(s.usesHand && (running || s.lesson))Spacer(Modifier.height(48.dp))
+                else Row(Modifier.fillMaxWidth(),gap) {
                     val side=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
                     listOf("arc",side).forEachIndexed { i,key ->
                         val v=s.control(key).value
@@ -146,9 +156,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             // clear of the throw on the right, whatever the language
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp).widthIn(max=this@BoxWithConstraints.maxWidth-rail-42.dp)
             when {
-                s.lesson && keys!=null -> Hints(position,keys.throws to tx("Throw"))
-                s.lesson && keyboard -> Hints(position,tx("Space   ").trim() to tx("Throw"))
-                s.lesson -> Plate(tx("Click the pitch to throw"),position)
+                s.lesson -> LessonActions(g,true,position)
                 keys!=null -> Hints(position,"L" to tx("Aim"),keys.shoulders to tx("Target"),"R" to tx("Stand"),
                     "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),

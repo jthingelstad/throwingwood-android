@@ -106,7 +106,8 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
 
 /** Launch a new game only after the live field shot lands, or Skip. The first hit
  * and the live repeat use independent practice fields. No match action is consumed. */
-@Composable internal fun LessonActions(g:Game) {
+/** The lesson's way out, small at the bottom left as the web's; a second miss offers the guided throw again. */
+@Composable internal fun LessonActions(g:Game,wide:Boolean,modifier:Modifier=Modifier) {
     val stage=g.localGames ?: return
     val s=g.session
     val m=messages()
@@ -122,11 +123,21 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
             }
         }
     }
-    if(s.ready && s.stroke.phase==com.throwingwood.renderer.TimedThrow.Phase.THROW) {
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(lesson==LocalGames.Lesson.LIVE)
-                Act(m("timedHand.again"),"hand-again",Modifier){stage.field(g,LocalGames.Lesson.GUIDED)}
-            Act(m("timedHand.skip"),"hand-skip",Modifier){stage.finishLesson(g,skip=true)}
-        }
+    val swinging=s.stroke.phase!=com.throwingwood.renderer.TimedThrow.Phase.THROW
+    var swung by remember(lesson) {mutableStateOf(false)}
+    var misses by remember(lesson) {mutableIntStateOf(0)}
+    LaunchedEffect(swinging,lesson) {
+        if(swung && !swinging && s.stroke.hand.miss!=null)misses++
+        swung=swinging
     }
+    if(!s.ready)return
+    val small:@Composable (String,String,()->Unit)->Unit={words,id,tap->
+        Box(Modifier.heightIn(min=44.dp).press(id=id,onClick=tap).outline(Paper,22,2).padding(14.dp,6.dp),Alignment.Center) {Strong(words,size=15)}
+    }
+    val both:@Composable ()->Unit={
+        if(lesson==LocalGames.Lesson.LIVE && misses>=2)
+            small(m("timedHand.again"),"hand-again") {stage.field(g,LocalGames.Lesson.GUIDED)}
+        small(m("timedHand.skip"),"hand-skip") {stage.finishLesson(g,skip=true)}
+    }
+    if(wide)Row(modifier,Arrangement.spacedBy(6.dp)) {both()} else Column(modifier,Arrangement.spacedBy(6.dp)) {both()}
 }

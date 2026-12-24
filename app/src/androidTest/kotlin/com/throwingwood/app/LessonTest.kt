@@ -45,6 +45,11 @@ class LessonTest {
             assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
             rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width*.3f,height*.35f)) }
             rule.waitUntil(5000) { g.session.stroke.phase!=TimedThrow.Phase.THROW }
+            // the web's lesson: its line, Skip beside the swing, and no numbered steps
+            val m=Messages("en")
+            rule.onNodeWithText("Practice · "+m("timedHand.guided").uppercase()).assertIsDisplayed()
+            rule.onNodeWithText(m("timedHand.skip")).assertIsDisplayed()
+            rule.onAllNodesWithText("2").assertCountEquals(0)
             rule.runOnUiThread { g.session.stroke.cancel() }
             rule.runOnUiThread {
                 rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { ThrowHand(g.session,Modifier.size(300.dp)) { 0.0 } } }

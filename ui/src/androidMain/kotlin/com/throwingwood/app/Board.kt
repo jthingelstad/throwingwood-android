@@ -109,7 +109,9 @@ import kotlin.math.*
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { press(SystemClock.uptimeMillis()/1000.0) } })
         var headerHeight by remember { mutableIntStateOf(0) }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
-        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())
+        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty())HandCue(s) {arm}}
+        if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
+            .padding(top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp)) {arm}
         // who is watching, just under the header, while nothing covers the pitch
         if(g.onScreen==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
             Modifier.align(if(wide && g.left) Alignment.TopEnd else Alignment.TopStart)
@@ -159,7 +161,7 @@ import kotlin.math.*
                 demo=when{at<.65->0.0;at<power->-(at-.65)*descent;at<release->-back+(at-power)*sweep;else->stop}
             } while(!g.reduced)
         }
-        if(throwNow && wide && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
+        if(throwNow && wide && !s.usesHand && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ FixedType {
                 TimedThrow.Phase.entries.forEachIndexed{i,x->
                     Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${s.stepLabel(x)}",15,if(x==phase)LocalSkin.current.onGold else Ink)}
@@ -170,8 +172,8 @@ import kotlin.math.*
             val watching=!throwNow
             val distance=tx("{0} M",max(1,s.state.child("aim").child("plan").num("dist").roundToInt()))
             if(throwNow && s.usesHand) {
-                val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(rail)
-                    .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,330.dp))
+                val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(minOf(392.dp,maxWidth*.42f))
+                    .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,392.dp))
                 else Modifier.align(Alignment.BottomCenter).padding(bottom=72.dp)
                     .widthIn(max=365.dp).fillMaxWidth().height((maxHeight*.46f).coerceAtMost(390.dp))
                 if(opened.isEmpty())ThrowHand(s,panel) { arm }
@@ -235,6 +237,8 @@ import kotlin.math.*
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
         })
+        // over the swing's own surface: Skip is Skip, not a press of the throw
+        if(s.lesson && g.page==Page.BOARD)LessonActions(g,wide,Modifier.align(Alignment.BottomStart).padding(bottom=8.dp))
         if (g.onScreen==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
         // back in a race against the computer: it waits until the player is ready for it
         if (g.page==Page.BOARD && s.raceHeld) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },Alignment.Center) {

@@ -69,7 +69,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         else -> tx("{0} {1}S FOR THEM.",actor.uppercase(),act)
     }
 }
-@Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean) {
+@Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean,cue:@Composable ()->Unit={}) {
     val tx=LocalPhrases.current
     val skin=LocalSkin.current
     val Ink=Ink
@@ -87,7 +87,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
     fun side(k:String,fallback:String)=if(watch)tx(names.str(k,fallback)) else shownSide(names.str(k,fallback),level,tx)
-    val first=if(solo)tx("You") else side("A",tx("Team A"))
+    val first=if(solo)g.name.ifBlank {tx("You")} else side("A",tx("Team A"))
     val other=if(solo && s.power)tx.bot(opponent) else side("B",tx("Team B"))
     val online=g.pitch?.match?.child("players")
     val a=online?.items("A")?.firstOrNull()
@@ -106,26 +106,29 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val me=if(s.baseball)g.baseballName(n.str("side",setup.str("side")),tx)
         else if(!watch && thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(hudSide(n)=="B")other else first
+    // a throw level other than Standard is said, as the web's header does
+    val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
     val label=when {
+        s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
         s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,
             tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),
             tx(if(!s.variant.optBoolean("unlimited") && s.variant.optInt("batonsLeft")==1)"Baton" else "Batons"))
         s.baseball && s.kind=="throw" -> tx("{0} · {1} {2}/{3}",me,tx("Kubb"),setup.optInt("n"),setup.optInt("of"))
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
-        s.kind=="togo" -> tx("{0} · Throw for first",me)
-        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))
+        s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
+        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+swing
         else -> "$me · ${tx(s.kind)}"
     }
     Column(mod,Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
             if(wide && s.kind!="over" && !watch) MapView(map,true,s.scene)
-            Row(Modifier.weight(1f).plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
+            // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
+            Row(Modifier.weight(1f,fill=!wide || s.gameMode.race || s.baseball).then(if(wide)Modifier.width(330.dp) else Modifier)
+                .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(s.lesson) {
-                    Column(Modifier.weight(1f)) {
-                        Title(if(s.guided)messages()("timedHand.guided") else tx("Practice"),20)
-                        Copy(messages()("timedHand.field"),size=14)
-                    }
+                    Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
+                    Heading(tx("Practice"),16,Modifier.weight(1f))
                 } else if(s.gameMode.race) RaceScore(g)
                 else if(s.baseball) BaseballScore(g)
                 else if(practice) {
@@ -169,12 +172,14 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
             WeekChoice(g,room)
         }
-        if(s.lesson) LessonActions(g)
         if(s.power)PowerBar(g)
-        if(!s.gameMode.race && !practice && !(s.baseball && s.kind in listOf("variant","togo")))Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(!s.gameMode.race && (!practice || s.lesson) && !(s.baseball && s.kind in listOf("variant","togo")))Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             if(watch)Box(Modifier.background(Gold,Round).padding(11.dp,4.dp)) { Title(tx("WATCH"),15,skin.onGold) }
             Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
-            Title(label,15,if(skin.dark)Paper else skin.plateText)
+            // the name as it is written, the rest in capitals
+            val name=label.substringBefore(" · ")
+            val said=if(name==label)label.uppercase() else name+label.removePrefix(name).uppercase()
+            Text(said,fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
         } }
         if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
             Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
@@ -192,9 +197,10 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
                         }
                     }
                 }
+                if(!wide)Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.TopCenter) {cue()}
                 val verdict=s.verdict
                 if(verdict!=null) ThrowResult(verdict,s,wide)
-                if(aiming && !wide && verdict==null) FixedType {
+                if(aiming && !wide && !s.usesHand && verdict==null) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
