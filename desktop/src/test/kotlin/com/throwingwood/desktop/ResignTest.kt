@@ -286,6 +286,15 @@ class ResignTest {
         }
     }
     private fun Table.two()=games.last()
+    /** Both throw from A's end of a pitch of their own, so both see it alike. */
+    @Test fun bothRacersLookDownTheirOwnPitch()=match(race=true) {
+        until("racing") {games.all {it.session.ready}}
+        assertEquals(setOf("A","B"),games.map {it.pitch!!.playingSide}.toSet())
+        val (one,two)=games.map {it.session.state.child("camera")}
+        assertTrue(one.length()>0)
+        assertEquals(one.toString(),two.toString())
+        assertEquals(games[0].session.state.child("minimap").toString(),games[1].session.state.child("minimap").toString())
+    }
     /** Each racer gives up their own lane, a refused one is told, and the race goes on until then. */
     @Test fun aRacerGivesUpTheirOwnLane()=match(race=true) {
         val racer=games.last()
