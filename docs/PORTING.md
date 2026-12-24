@@ -192,6 +192,7 @@ To import the pinned sources from sibling repositories run
 and every vendored file hash. The power test CSV is from the same Apple
 renderer fixtures. The chip pictures are the web's public/art/emotes/chips at the
 `CHIPS` commit, at 72, 144 and 288 px: `Chip` draws the smallest that covers its size.
+Desktop packs the same files (`processResources` in `desktop/build.gradle.kts`).
 The landing stills and emote button are from the web repo at 06791586 under
 public/landing and public/art/emotes.
 
