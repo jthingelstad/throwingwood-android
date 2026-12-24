@@ -54,13 +54,20 @@ import org.json.JSONObject
     BaseballEntry(g,mode,code!=null) {watch->
         if(code!=null)g.runTask { g.openInvitation(code,watch,requireMode=mode) }
     }
-    var history by remember(g.accountId){mutableStateOf<List<JSONObject>?>(null)}
+    YourPitches(g,mode)
+}
+
+/** The way back to a running match without its code: the account's own pitches in [mode], asked for on a press. */
+@Composable internal fun YourPitches(g:Game,mode:KubbMode) {
+    val tx=LocalPhrases.current
+    var history by remember(g.accountId,mode){mutableStateOf<List<JSONObject>?>(null)}
     val owner=g.accountId
+    val kubb=mode==KubbMode.KUBB
     Quiet(tx("Your pitches"),"baseball-history",enabled=!g.busy) {
         g.runTask {
-            val entries=g.api.send("account/pitches?variant=${mode.id}").items("pitches")
+            val entries=g.api.send("account/pitches"+if(kubb)"" else "?variant=${mode.id}").items("pitches")
             if(g.accountId==owner) history=entries.filter {
-                mode.validRecord(it) && Transport.validCode(it.str("code"))
+                (if(kubb)it.isNull("variant") else mode.validRecord(it)) && Transport.validCode(it.str("code"))
             }
         }
     }
@@ -69,7 +76,7 @@ import org.json.JSONObject
         entries.forEach { p ->
             val code=p.str("code")
             Act(p.str("name").ifBlank {code.uppercase()},"baseball-resume",enabled=!g.busy) {
-                g.runTask {g.openInvitation(code,requireMode=mode)}
+                g.runTask {if(kubb)g.openInvitation(code) else g.openInvitation(code,requireMode=mode)}
             }
         }
     }
