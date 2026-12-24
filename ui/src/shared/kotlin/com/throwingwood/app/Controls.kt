@@ -71,7 +71,8 @@ class Controls(initial:Source) {
         val dir=event.direction
         when(event.action) {
             Action.THROW -> g.pressed(event.seconds)
-            Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY) s.skip()
+            // bots being watched keep their own pace, as no Skip shows there
+            Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH) s.skip()
             Action.MENU -> menu(g)
             Action.BACK -> g.back()
             Action.VIEW -> if (s.ready && s.stroke.phase==TimedThrow.Phase.THROW) {
