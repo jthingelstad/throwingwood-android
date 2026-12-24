@@ -10,6 +10,7 @@ import java.awt.event.MouseEvent
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
+import com.throwingwood.renderer.stamp
 import kotlinx.coroutines.*
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
