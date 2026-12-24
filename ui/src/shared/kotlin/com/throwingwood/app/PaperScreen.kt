@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES,Page.ABOUT)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -95,7 +95,10 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         }
                         Page.MENU -> GamePages(g)
                         Page.SHEET -> if(g.session.gameMode.race) {RaceFinal(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {BaseballFinal(g);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
-                        Page.SETTINGS -> Account(g)
+                        Page.SETTINGS -> {
+                            Account(g)
+                            MenuRow(tx("About"),id="about"){g.push(Page.ABOUT)}
+                        }
                         Page.SETUP -> Setup(g)
                         Page.MODES -> ModePicker(g)
                         Page.MOVES -> PowerMoves(g)
@@ -104,17 +107,18 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
-                                Heading(when(page){Page.FEEDBACK->tx("Feedback");Page.NOTICES->tx(NOTICES);else->tx("How to throw")},30,Modifier.weight(1f))
+                                Heading(when(page){Page.FEEDBACK->tx("Feedback");Page.NOTICES->tx(NOTICES);Page.ABOUT->tx("About");else->tx("How to throw")},30,Modifier.weight(1f))
                                 Quiet(tx("Back"),id="back"){g.back()}
                             }
                             when(page) {
                                 Page.FEEDBACK -> Account(g)
                                 Page.NOTICES -> NoticeList(notices())
+                                Page.ABOUT -> About(g)
                                 else -> GamePages(g)
                             }
                         }
                     }
-                    if(compact && (page==Page.MENU || page==Page.SETTINGS))Version(g)
+                    if(compact && page==Page.MENU)Version(g)
                 }
                 if(scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
@@ -123,10 +127,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                 Page.BASEBALL -> StartGame(g)
                 Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
-                Page.SETTINGS -> {
-                    if(!compact)Version(g)
-                    Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
-                }
+                Page.SETTINGS -> Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
                 Page.GUIDE -> if(g.localGames!=null && g.pitch==null)
                     Act(messages()("timedHand.guided"),"teach-hand",color=Gold) {
                         g.startLocal(LocalGames.Target.PRACTICE,scene="day",teach=true)

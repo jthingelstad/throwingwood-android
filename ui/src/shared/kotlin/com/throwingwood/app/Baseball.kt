@@ -21,7 +21,6 @@ import org.json.JSONObject
     }
     if(g.friends && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
         Act(tx("Play a friend"),id="baseball-friend"){g.push(Page.BASEBALL_PITCH)}
-    Copy(tx("Baseball Kubb was created by Andy Terveer."),color=Muted,size=14)
     if(stage.hasBaseball) {
         Copy(tx("Your Baseball game is saved on this device."))
         return
