@@ -344,3 +344,6 @@ data class BotOptions(val remove:Boolean,val choose:(String?)->Unit)
         g.botMenu=BotOptions(remove,choose)
     }
 }
+
+/** The score sheet of the match on the board: the page asks the engine itself. */
+internal fun Game.openSheet()=push(Page.SHEET)
