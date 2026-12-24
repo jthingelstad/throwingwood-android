@@ -52,8 +52,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
     var frame by remember { mutableLongStateOf(0L) }
     var arm by remember { mutableDoubleStateOf(0.0) }
     g.revision
-    LaunchedEffect(g.active,g.error) {
-        if(!g.active || g.error.isNotEmpty())return@LaunchedEffect
+    LaunchedEffect(g.hidden,g.error) {
+        if(g.hidden || g.error.isNotEmpty())return@LaunchedEffect
         var previous=now()
         while(true) {
             withFrameNanos { }

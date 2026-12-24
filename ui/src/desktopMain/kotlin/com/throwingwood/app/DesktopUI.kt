@@ -89,6 +89,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         Act(tx("Cancel"),color=Gold) { g.back() }
                         Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
                     }
+                    g.held -> CenterCard {
+                        Heading(tx("Paused"))
+                        Act(tx("Go on"),color=Gold) { s.goOn() }
+                    }
                     g.gift!=null -> Box(Modifier.fillMaxSize(),Alignment.Center) {
                         CardBackdrop(g)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))

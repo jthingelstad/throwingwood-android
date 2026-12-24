@@ -606,6 +606,9 @@ abstract class GameCore(
         r.problem=::report
         var lastMatch=0
         r.installed={
+            // the same match again, after a blip in the line: the menu, or whatever else is
+            // open over the board, stays (a race is always made again whole)
+            val stays=lastMatch==r.n && page !in listOf(Page.BOARD,Page.LOBBY,Page.END,Page.PLAY)
             if(lastMatch!=r.n) {
                 lastMatch=r.n
                 matchEnd.clear()
@@ -622,7 +625,7 @@ abstract class GameCore(
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
-            showPage(if(session.kind=="over") Page.END else Page.BOARD)
+            if(session.kind=="over")showPage(Page.END) else if(!stays)showPage(Page.BOARD)
             if(page==Page.END) pitchPayment(r,arrived=true)
         }
         r.controlChanged={
@@ -641,6 +644,12 @@ abstract class GameCore(
         joined(r,watch,make)
         showPage(Page.LOBBY)
         r.connect()
+    }
+    /** A match this player is in is not over: closing the app asks first (the web's leave-guard). */
+    val inPlay get()=page in listOf(Page.BOARD,Page.MENU) && session.kind!="over" && when(session.mode) {
+        Session.Mode.BACKYARD -> true
+        Session.Mode.ONLINE -> pitch?.playingSide!=null
+        else -> false
     }
     private var resigning:Job?=null
     /**

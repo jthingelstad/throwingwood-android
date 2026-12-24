@@ -75,7 +75,7 @@ private fun play(args:Array<String>,steam:Steam?) = application {
     LaunchedEffect(game.fullscreen) {
         state.placement=if(game.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
     }
-    Window(onCloseRequest=::exitApplication,title="Kubb: Throwing Wood",state=state) {
+    Window(onCloseRequest={if(game.mayClose(::exitApplication))exitApplication()},title="Kubb: Throwing Wood",state=state) {
         DisposableEffect(window) {
             window.minimumSize=Dimension(880,600)
             val listener=object:WindowAdapter() {
@@ -90,6 +90,8 @@ private fun play(args:Array<String>,steam:Steam?) = application {
                     game.active=true
                     game.cameBack()
                 }
+                override fun windowIconified(event:WindowEvent) { game.hidden=true;game.session.holdRace() }
+                override fun windowDeiconified(event:WindowEvent) { game.hidden=false }
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
@@ -110,9 +112,11 @@ private fun play(args:Array<String>,steam:Steam?) = application {
             }
             manager.addKeyEventDispatcher(dispatcher)
             window.addWindowFocusListener(listener)
+            window.addWindowListener(listener)
             onDispose {
                 manager.removeKeyEventDispatcher(dispatcher)
                 window.removeWindowFocusListener(listener)
+                window.removeWindowListener(listener)
                 game.close()
             }
         }

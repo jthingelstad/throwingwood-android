@@ -125,6 +125,8 @@ class ResignTest {
             val gone=members.objects().find {it.str("id")==id}?.put("connected",false) ?: return
             tell(obj("t" to "member","member" to gone))
         }
+        /** The line of [id] drops. */
+        @Synchronized fun cut(id:String) { sockets.entries.first {it.value==id}.key.close(1001,"cut") }
         /** One that left is a member no more. */
         @Synchronized private fun forget(ws:WebSocket) { sockets.remove(ws)?.let(::drop) }
         @Synchronized fun drop(id:String) {
@@ -168,6 +170,7 @@ class ResignTest {
                 @Synchronized override fun read(key:String)=values[key]
                 @Synchronized override fun put(key:String,value:String?){values[key]=value}
             }
+            Checkpoints(dir.resolve(id),"hand-taught").save(obj("handTaught" to true))
             return Game(dir.resolve(id),local,localCredentials=credentials).apply {if(race)setAccount(obj("id" to id))}
         }
         try {
@@ -333,6 +336,90 @@ class ResignTest {
     }
     private fun Table.back(g:Game,race:Boolean=false) =
         g.join("abcdefgh",invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+    /** The clock and the pieces go on while an answer is due; only this player's own actions wait. */
+    @Test fun aRaceIsDrawnWhileAnAnswerIsDue()=match(race=true) {
+        val racer=games.last()
+        until("racing") {racer.session.ready}
+        val s=racer.session
+        val sent=relay.sent.size
+        var drawn=0
+        val was=s.changed
+        s.changed={drawn++;was()}
+        s.gate={false}
+        repeat(12) {s.tick(.05);delay(50)}
+        assertTrue(drawn>2,"the clock stood still ($drawn)")
+        s.tap(System.nanoTime()/1e9)
+        assertEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+        assertEquals(sent,relay.sent.size)
+    }
+    /** Another window in front stops no match, and takes no input; a minimized one draws nothing. */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @Test fun aMatchGoesOnBehindAnotherWindow()=match(race=true) {
+        val racer=games.last()
+        until("racing") {racer.session.ready}
+        var drawn=0
+        val was=racer.session.changed
+        racer.session.changed={drawn++;was()}
+        val scene=androidx.compose.ui.ImageComposeScene(1280,800,androidx.compose.ui.unit.Density(1f)) {DesktopUI(racer)}
+        try {
+            suspend fun frames():Int {
+                scene.render(System.nanoTime());drawn=0
+                repeat(20) {scene.render(System.nanoTime());delay(40)}
+                return drawn
+            }
+            racer.active=false
+            assertTrue(frames()>2,"behind another window")
+            racer.hidden=true
+            frames()
+            assertEquals(0,frames(),"minimized")
+        } finally {scene.close()}
+    }
+    /** A race is made again whole after a blip in the line: the menu stays open over it. */
+    @Test fun aBlipLeavesTheMenuOpen()=match(race=true) {
+        val racer=games.last()
+        until("racing") {racer.session.ready}
+        racer.push(Page.MENU)
+        relay.cut(racer.pitch!!.you)
+        until("dropped") {!racer.pitch!!.connected}
+        until("back") {racer.pitch!!.canWrite && racer.pitch!!.shown}
+        assertEquals(Page.MENU,racer.page)
+    }
+    /** A race against the computer waits after the window was minimized, until GO ON. */
+    @Test fun aSoloRaceWaitsForThePlayer()=match {
+        val g=games.first()
+        g.home()
+        g.startMode(KubbMode.SPEED)
+        until("racing") {g.session.racing && g.session.ready}
+        g.session.holdRace()
+        assertTrue(g.held)
+        assertFalse(g.session.ready)
+        assertEquals(Context.MENU,g.context(Source.KEYBOARD,1.0))
+        val at=g.session.raceTime
+        g.session.tick(1.0)
+        assertEquals(at,g.session.raceTime)
+        g.session.goOn()
+        assertFalse(g.held)
+        g.session.tick(1.0)
+        assertTrue(g.session.raceTime>at)
+    }
+    /** Closing the window in a match asks once. */
+    @Test fun closingInAMatchAsks()=match {
+        val g=games.first()
+        until("ready") {games.any {it.session.ready}}
+        var closed=false
+        assertFalse(g.mayClose {closed=true})
+        assertEquals("Close the game?",g.confirmed!!.title)
+        g.back()
+        assertNull(g.confirmed)
+        assertFalse(g.mayClose {closed=true})
+        g.confirmed!!.yes()
+        assertTrue(closed)
+        assertTrue(g.mayClose {},"asked already")
+        g.confirmed=null
+        g.resign()
+        until("over") {g.page==Page.END}
+        assertTrue(g.mayClose {})
+    }
     /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
     @Test fun goingHomeKeepsTheSeat()=match {
         for(g in games) {

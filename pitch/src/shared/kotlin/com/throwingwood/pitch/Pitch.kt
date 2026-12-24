@@ -385,6 +385,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     }
                 }
                 override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?)=dropped(epoch)
+                /** The pitch closes the line (a deploy): answered, or [onClosed] never comes. */
+                override fun onClosing(webSocket: WebSocket,code: Int,reason: String) { webSocket.close(1000,null) }
                 override fun onClosed(webSocket: WebSocket,code: Int,reason: String)=dropped(epoch)
             })
         }
