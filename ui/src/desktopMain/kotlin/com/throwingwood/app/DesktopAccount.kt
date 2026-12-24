@@ -28,6 +28,8 @@ import org.json.JSONObject
         linkCandidate=if(email)player.getString("id") else null
         sent=false; address=""; code=""; choice=null; unlinked=false
         g.setAccount(player)
+        // as the web and the phones: a new player has no name until the card is saved
+        if(g.card.length()==0)g.push(Page.EDIT)
     }
     fun request(action:suspend ()->Unit) {
         if(g.authenticating)return
@@ -78,6 +80,7 @@ import org.json.JSONObject
         Heading(tx("Account"))
         Copy(listOf(player.child("card").str("name",tx("Signed in")),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
+        Act(tx("Edit player card"),enabled=!busy){g.push(Page.EDIT)}
         if(g.enabled("emotes")) Act(tx("Locker · ")+com.throwingwood.pitch.Gifts.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
         if(g.enabled("badges")) Act(tx("Badges"),enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
@@ -127,13 +130,13 @@ import org.json.JSONObject
             Copy(tx("Use your Throwing Wood email to keep your existing player."))
             val canSend=!busy && '@' in address
             fun send() { if(canSend) request { login.start(address,g.language.effective); sent=true } }
-            Field(tx("Email"),address,modifier=Modifier.submits(g,::send)) { if(!busy)address=it.take(254) }
+            Field(tx("Email"),address,modifier=Modifier.submits(g) { send() }) { if(!busy)address=it.take(254) }
             Act(tx("Send code"),color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {
             Copy(tx("Enter the six-digit code sent to {0}.",address))
             val canVerify=!busy && code.length==6
             fun verify() { if(canVerify) request { accepted(login.verify(address,code),true) } }
-            Field(tx("Code"),code,modifier=Modifier.submits(g,::verify)) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
+            Field(tx("Code"),code,modifier=Modifier.submits(g) { verify() }) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
             Act(tx("Verify"),color=Gold,enabled=canVerify) { verify() }
             Act(tx("Change email"),enabled=!busy) { sent=false; code=""; message="" }
         }
@@ -144,7 +147,8 @@ import org.json.JSONObject
 
 /**
  * Enter in this field calls [go], as the web's account forms send on Enter (its `submit` key).
- * Main's key dispatcher runs [Game.submit] while the field has focus.
+ * Main's key dispatcher runs [Game.submit] while the field has focus. Pass a lambda, not a local
+ * function's reference: those compare equal whatever they captured, so the first stays for good.
  */
 @Composable private fun Modifier.submits(g:Game, go:()->Unit):Modifier {
     val current by rememberUpdatedState(go)

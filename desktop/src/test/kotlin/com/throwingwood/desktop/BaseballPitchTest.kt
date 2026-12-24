@@ -129,7 +129,7 @@ class BaseballPitchTest {
         try {
             runBlocking(Dispatchers.Main) {
                 Game(dir,Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true),carried=EngineCatalog()).use {g->
-                    g.setAccount(obj("id" to "a"))
+                    g.setAccount(obj("id" to "a","card" to obj("name" to "Rapid Redwood")))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
                     assertTrue("Power Kubb · Beta" in g.baseballInvite("abcdefgh"),g.baseballInvite("abcdefgh"))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.SPEED))
@@ -168,7 +168,7 @@ class BaseballPitchTest {
         try {
             runBlocking(Dispatchers.Main) {
                 Game(dir,Endpoints(http,http.replace("http","ws"),http,true),carried=EngineCatalog(),localCredentials=credentials).use {g->
-                    g.setAccount(obj("id" to "a"))
+                    g.setAccount(obj("id" to "a","card" to obj("name" to "Rapid Redwood")))
                     // paused: no new pitch, and a link still asks the pitch server, which knows the seats
                     val record=obj("code" to "abcdefgh","variant" to "power","scene" to "forge","mode" to "invite")
                     g.enterBaseball(record,make=true,mode=KubbMode.POWER)
@@ -274,7 +274,7 @@ class BaseballPitchTest {
             }
             return Game(dir.resolve(id),endpoints,carried=EngineCatalog(),
                 localCredentials=credentials).apply {
-                setAccount(obj("id" to id))
+                setAccount(obj("id" to id,"card" to obj("name" to mapOf("a" to "Rapid Redwood","b" to "Early Elder").getOrDefault(id,"Kind Kapok"))))
             }
         }
         try {
@@ -301,7 +301,7 @@ class BaseballPitchTest {
                     paused.set("baseball")
                     a.refreshModes()
                     until("paused") {!a.modeAccess(KubbMode.BASEBALL)}
-                    for((account,words) in listOf(null to ModePitch.SIGN_IN,obj("id" to "a") to ModePitch.PAUSED)) {
+                    for((account,words) in listOf(null to ModePitch.SIGN_IN,obj("id" to "a","card" to obj("name" to "Rapid Redwood")) to ModePitch.PAUSED)) {
                         a.setAccount(account)
                         a.createBaseballPitch(9)
                         assertEquals(words,a.error)
@@ -372,9 +372,9 @@ class BaseballPitchTest {
                         assertEquals(1,hello.optInt("emotes"))
                         assertEquals("baseball",hello.str("variant"))
                         assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                        assertEquals("4.1.0+engines",hello.child("me").str("engine"))
+                        assertEquals("4.1.1+engines",hello.child("me").str("engine"))
                     }
-                    assertEquals("4.1.0",starts.single().child("meta").str("version"))
+                    assertEquals("4.1.1",starts.single().child("meta").str("version"))
                     agree()
                     picture(a,"opening")
                     picture(b,"second")

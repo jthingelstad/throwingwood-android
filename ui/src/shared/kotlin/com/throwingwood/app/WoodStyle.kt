@@ -163,3 +163,8 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         drawIntoCanvas {game.drawing.preview(drawingCanvas(it,size),size.width,size.height,scene,seconds=elapsed())}
     }
 }
+
+/** Material's own pieces (fields, switches, dialogs) in the scene's paper and ink. */
+@Composable internal fun WoodTheme(skin:Skin,content:@Composable ()->Unit)=MaterialTheme(
+    colorScheme=lightColorScheme(primary=skin.ink,onPrimary=skin.paper,surface=skin.paper,onSurface=skin.ink,
+        surfaceContainerHigh=skin.paper),content=content)

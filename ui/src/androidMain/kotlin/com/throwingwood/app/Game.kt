@@ -118,7 +118,7 @@ class Game(val context: Application,scope:CoroutineScope):
     /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
     override val accountId get() = account.str("id").ifEmpty { api.owner }
     override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
-    val card get() = account.child("card")
+    override val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
@@ -268,7 +268,7 @@ class Game(val context: Application,scope:CoroutineScope):
         android.util.Log.w("ThrowingWood",e.javaClass.simpleName+" "+ErrorReport.frames(e).take(3).joinToString(" "))
         report(e)
     }
-    fun push(next:Page) {
+    override fun push(next:Page) {
         if(page==Page.BOARD && session.usesHand)session.stroke.cancel()
         if(next in collectionPages)refreshLists()
         if(next==Page.MAKE) {
@@ -285,7 +285,7 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     fun back() {
-        error=""
+        error="";afterCard=null
         when (page) {
             Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             Page.LOBBY,Page.END -> home()
@@ -299,7 +299,7 @@ class Game(val context: Application,scope:CoroutineScope):
     fun home() {
         localGames?.abandon()
         controls.reset()
-        leavePitch(); display=false
+        leavePitch(); display=false;afterCard=null
         tab(Page.PLAY)
     }
     var initialScene="day"

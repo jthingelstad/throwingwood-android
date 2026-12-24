@@ -87,9 +87,9 @@ fun android.content.Context.share(t:String) {
             .isAppearanceLightStatusBars=!darkSky
     }
     CompositionLocalProvider(LocalPhrases provides g.phrases,LocalControls provides g.controls,LocalSkin provides skin,LocalGame provides g,LocalStill provides still,
-        LocalContentColor provides skin.ink) {
+        LocalContentColor provides skin.ink) { WoodTheme(skin) {
         if(opening) Opening {opening=false} else Screens(g)
-    }
+    } }
 }
 @Composable private fun Screens(g:Game) {
     val tx=LocalPhrases.current
@@ -172,7 +172,7 @@ fun android.content.Context.share(t:String) {
                     else Row(Modifier.outline(Paper,24).woodClick{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
                         Chip(32.dp);Title(tx.count(g.chips.optInt("balance")),19)
                     }
-                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription=tx("Settings")},Alignment.Center){Title("⚙",25)}
+                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription=tx("Settings")},Alignment.Center){Gear()}
                 }
             }
             if(root && g.page in listOf(Page.LOCKER,Page.BADGES,Page.YOU))PopTitle(tx(g.page.name.lowercase().title()),42,Modifier.widthIn(max=740.dp).padding(horizontal=16.dp))

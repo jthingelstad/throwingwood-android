@@ -44,6 +44,18 @@ abstract class GameCore(
         protected set
     /** The player's name on a pitch. */
     abstract val name:String
+    /** The signed-in player's saved card, empty until there is one. */
+    abstract val card:JSONObject
+    abstract fun push(next:Page)
+    /** What waits for the card (Page.EDIT): saving goes on with it, leaving the page drops it. */
+    internal var afterCard:(()->Unit)?=null
+    /** A mode's pitch takes a player by their card, so a new player makes one on the way in, as
+     *  at the web's door (its src/modes/door.js). */
+    internal fun withCard(go:()->Unit) {
+        if(!signed || card.length()>0) { go();return }
+        push(Page.EDIT)
+        afterCard=go
+    }
     var revision by mutableIntStateOf(0)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")

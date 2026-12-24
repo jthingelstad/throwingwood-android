@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
@@ -21,20 +22,28 @@ import com.throwingwood.renderer.stamp
     Copy(tx(LobbyWords.QUICK)+" · "+(if(g.signed)tx("signed in") else tx("guest")))
     Act(if(g.busy)tx("Connecting…") else tx("Make a pitch"),color=Gold,enabled=!g.busy){g.make()}
     Label(tx("Join by code"))
-    Strong(code.uppercase().ifEmpty { tx("Enter a pitch code") })
-    for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8)) Line {
-        for(key in row) Act(key.toString(),mod=Modifier.weight(1f),enabled=!g.busy) {
-            if(code.length<24)code+=key
+    // a keyboard types or pastes the code or the whole link; a controller has the letters
+    val letters=g.controls.glyphs!=null
+    if(letters) {
+        Strong(code.uppercase().ifEmpty { tx("Enter a pitch code") })
+        for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8)) Line {
+            for(key in row) Act(key.toString(),mod=Modifier.weight(1f),enabled=!g.busy) {
+                if(code.length<24)code+=key
+            }
         }
+    } else {
+        var input by remember { mutableStateOf(code) }
+        Field(tx("Pitch code or link"),input) { input=it.take(200);code=invitationCode(input).orEmpty() }
     }
     Line {
         Quiet(tx("Back")){g.back()}
-        Quiet(tx("Delete")){code=code.dropLast(1)}
+        if(letters)Quiet(tx("Delete")){code=code.dropLast(1)}
         Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code,watch=true)}}
         Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code)}}
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable internal fun ColumnScope.Lobby(g:Game) {
     val tx=LocalPhrases.current
     g.revision
@@ -67,6 +76,13 @@ import com.throwingwood.renderer.stamp
                     g.attempt { r.edit("joinTeam",obj("id" to r.you,"side" to side)) }
                 }
             }
+        }
+        // the link the friend opens, as a mode's lobby gives it
+        val clipboard=LocalClipboardManager.current
+        var copied by remember(r) { mutableStateOf(false) }
+        if(!r.observer) Act(if(copied)tx("Copied the link.") else tx("Copy link")) {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
+            copied=true
         }
         // a newer setting this game cannot play, and why (docs/ENGINES.md)
         NewerOff(r)

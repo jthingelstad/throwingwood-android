@@ -43,7 +43,8 @@ private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
  * ModePitch opts into the separate two-seat automatic start. */
 private fun GameCore.transferJoin(owner:String,mode:KubbMode,code:String,observer:Boolean) {
     val invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode)
-    join(code,watch=observer,make=!observer,invite=invite,moved=true)
+    val go={ join(code,watch=observer,make=!observer,invite=invite,moved=true) }
+    if(mode==KubbMode.KUBB)go() else withCard(go)
 }
 
 /** The host waits for the exact unsequenced move acknowledgement before
@@ -112,7 +113,10 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
                 }
                 Act(title,"take-${target.id}") {
                     pick=false
-                    if(g.pitch===r)g.runTask(false) {g.moveEveryone(target)}
+                    if(g.pitch===r) {
+                        if(g.signed && g.card.length()==0)g.withCard { r.connect() } // joins again, with the card
+                        else g.runTask(false) {g.moveEveryone(target)}
+                    }
                 }
             }
         }

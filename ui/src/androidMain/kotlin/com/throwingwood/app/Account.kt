@@ -145,7 +145,9 @@ import kotlinx.coroutines.withContext
         Act(tx("Save card"),id="save-card",color=Gold,enabled=name.isNotBlank() && !g.busy){
             g.runTask {
                 val data=obj("name" to name.trim(),"king" to avatar,"city" to if(city.has("name")) city else JSONObject.NULL)
-                g.account=g.api.send("account/card","PUT",data).getJSONObject("account");g.back();g.loadRewards()
+                g.account=g.api.send("account/card","PUT",data).getJSONObject("account")
+                val go=g.afterCard
+                g.back();g.loadRewards();go?.invoke()
             }
         }
     }
@@ -206,13 +208,6 @@ import kotlinx.coroutines.withContext
     }
 }
 fun Game.tagLink(tag:String)="https://play.throwingwood.com/t/"+tag.removePrefix("#")
-/** The picker's order, the web's and the iPhone's: a scene's king, kubb and baton together,
- *  and Techno, the one scene with two kubbs, last so its kubbs stand side by side. */
-fun avatarChoices(all:List<JSONObject>):List<JSONObject> {
-    val four=all.filter{it.has("team")}.map{it.str("scene")}.toSet()
-    return all.filter{it.str("scene") !in four}+all.filter{it.str("scene") in four}
-}
-
 /** assets/third-party-notices.txt, which ThirdPartyNotices writes into every variant. */
 @Composable fun notices():String? {
     val ctx=LocalContext.current
