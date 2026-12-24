@@ -276,9 +276,10 @@ class Session(engine: Engine) {
         if (mode == Mode.ONLINE || mode == Mode.WATCH) runCatching { engine.call("snapshotWithHash").str("snap") }.getOrNull()?.let {
             reportTrail=obj("kind" to "match","start" to it,"actions" to JSONArray(),"now" to it)
         }
+        // a watcher's camera ends with the match it watched, whatever opens next
+        free.lens=null
+        engine.call("setWide",obj())
         if (mode != Mode.ONLINE) {
-            free.lens=null
-            engine.call("setWide",obj())
             engine.call("setView",if (mode==Mode.PRACTICE) obj() else obj("side" to "A","watch" to "tv".takeUnless { reduced }))
         }
         refresh()
