@@ -103,9 +103,13 @@ import org.json.JSONObject
                 val earned=ModeLedger.awards(paid,catalog ?: list ?: return,access)
                 if(earned.isNotEmpty()) {
                     Label(tx("New badge levels"))
-                    for((badge,level) in earned)Line {
-                        ModeCoin(g,badge,level)
-                        Copy(tx(badge.str("name"))+" · "+tx(if(level=="one")"Earned" else level.title()),Modifier.weight(1f))
+                    // many at once go two to a line
+                    for(line in earned.chunked(if(earned.size>3)2 else 1))Line {
+                        for((badge,level) in line)Row(Modifier.weight(1f),gap,Alignment.CenterVertically) {
+                            ModeCoin(g,badge,level)
+                            Copy(tx(badge.str("name"))+" · "+tx(if(level=="one")"Earned" else level.title()),Modifier.weight(1f))
+                        }
+                        if(line.size==1 && earned.size>3)Spacer(Modifier.weight(1f))
                     }
                 }
             }

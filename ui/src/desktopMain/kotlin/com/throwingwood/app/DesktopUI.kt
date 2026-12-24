@@ -272,36 +272,40 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val n=g.session.need
     val winner=g.session.winner
     val won=winner==(if(g.pitch==null)"A" else g.pitch?.playingSide)
+    val pitch=g.pitch
     CenterCard {
-        Heading(when {
-            won -> tx("You won!")
-            g.session.gameMode.race && winner.isNotEmpty() -> tx("{0} wins",g.racerName(winner,tx))
-            (g.session.baseball || g.session.power) && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
-            else -> tx("Game over")
-        })
-        val pitch=g.pitch
-        if(g.session.variant.has("id") && !g.session.baseball)Copy(g.title(g.session.gameMode))
-        if(g.session.gameMode.race)RaceFinal(g) else if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
-            if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
-            else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
-        })
-        if(g.session.variant.has("id"))ModePayment(g)
-        else if(g.prize.optInt("amount")>0 &&
-            com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
-        if(!g.session.variant.has("id") && g.newBadges.isNotEmpty()) {
-            Copy(tx("New badge levels · {0}",g.newBadges.size))
-            Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
-                for(badge in g.newBadges)Column(Modifier.width(84.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    BadgeImage(g,badge.id,badge.level,Modifier.size(46.dp))
-                    Text(tx(badge.name),fontFamily=Body,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                    Copy(tx.level(badge.level),size=13)
+        // a first game can earn many badges: they scroll, and the way on stays on the card
+        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
+            Heading(when {
+                won -> tx("You won!")
+                g.session.gameMode.race && winner.isNotEmpty() -> tx("{0} wins",g.racerName(winner,tx))
+                (g.session.baseball || g.session.power) && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
+                else -> tx("Game over")
+            })
+            if(g.session.variant.has("id") && !g.session.baseball)Copy(g.title(g.session.gameMode))
+            if(g.session.gameMode.race)RaceFinal(g) else if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+                if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
+                else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
+            })
+            if(g.session.variant.has("id"))ModePayment(g)
+            else if(g.prize.optInt("amount")>0 &&
+                com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
+            if(!g.session.variant.has("id") && g.newBadges.isNotEmpty()) {
+                Copy(tx("New badge levels · {0}",g.newBadges.size))
+                Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
+                    for(badge in g.newBadges)Column(Modifier.width(84.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        BadgeImage(g,badge.id,badge.level,Modifier.size(46.dp))
+                        Text(tx(badge.name),fontFamily=Body,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Copy(tx.level(badge.level),size=13)
+                    }
                 }
             }
+            GuestStrip(g)
         }
-        GuestStrip(g)
+        if(pitch==null) Act(tx("Play again"),color=Gold){g.again()}
+        else if(pitch.modePitch)BaseballRematch(g)
+        else KubbRematch(g,pitch)
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
-        if(g.pitch==null) Act(tx("Play again"),color=Gold){g.again()}
-        if(pitch?.modePitch==true)BaseballRematch(g)
         if(pitch==null)Act(tx("Replay")){g.runTask {g.replayLocal(g.session.track)}}
         OtherGames(g)
         Act(tx("Score sheet")){g.push(Page.SHEET)}

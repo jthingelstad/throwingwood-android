@@ -286,14 +286,30 @@ class ResignTest {
         }
     }
     private fun Table.two()=games.last()
+    /** The end card's first button plays the two of them again, on a window as small as the desktop's gets. */
+    @Test fun aSharedMatchIsPlayedAgainFromTheEndCard()=match {
+        until("ready") {games.count {it.session.ready}==1}
+        val loser=games.first {it.session.ready}
+        loser.resign()
+        until("over") {games.all {it.page==Page.END}}
+        val winner=games.first {it!==loser}
+        winner.controls.source=Source.KEYBOARD
+        ImageComposeScene(880,600,Density(1f),Dispatchers.Main) {DesktopUI(winner)}.use {scene ->
+            repeat(20) {scene.render(System.nanoTime()).close();delay(20)}
+            assertNotNull(winner.controls.select)()
+            until("again") {games.all {it.pitch?.n==2 && it.page==Page.BOARD}}
+        }
+    }
     /** Both throw from A's end of a pitch of their own, so both see it alike. */
     @Test fun bothRacersLookDownTheirOwnPitch()=match(race=true) {
         until("racing") {games.all {it.session.ready}}
         assertEquals(setOf("A","B"),games.map {it.pitch!!.playingSide}.toSet())
-        val (one,two)=games.map {it.session.state.child("camera")}
-        assertTrue(one.length()>0)
-        assertEquals(one.toString(),two.toString())
-        assertEquals(games[0].session.state.child("minimap").toString(),games[1].session.state.child("minimap").toString())
+        // the kubb to throw at is at the far end, eight metres away, for both
+        until("aim") {games.all {it.session.state.child("aim").child("marker").has("y")}}
+        for(g in games) {
+            assertEquals("A",g.session.state.str("view"))
+            assertEquals(8.0,g.session.state.child("aim").child("marker").num("y"),.01)
+        }
     }
     /** Each racer gives up their own lane, a refused one is told, and the race goes on until then. */
     @Test fun aRacerGivesUpTheirOwnLane()=match(race=true) {
