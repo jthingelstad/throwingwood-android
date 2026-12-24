@@ -258,6 +258,30 @@ class ModesTest {
             assertEquals(packet.str("h"),live.call("hash").str("hash"))
         }
     }
+    /** Before the throw for first is decided, the one who has not thrown can be ended too. */
+    @Test fun aWeekWithoutTheThrowForFirst() {
+        fun claim(side:String)=assertNotNull(TurnClaim.offered(KubbMode.BASEBALL,false,side,3,7,obj("n" to 3,"seq" to 7,"claim" to 1000)))
+        EngineCatalog().use {catalog->
+            val live=catalog.engine()
+            live.call("new",modeOptions(live,KubbMode.BASEBALL,"Happy Hazel","easy","club").put("seed",57).put("togo",true).put("togoBlind",true))
+            val need=live.call("need")
+            assertEquals("togo",need.str("kind"))
+            val hash=live.call("hash").str("hash")
+            assertNull(claim("A").packet(catalog,live,999,"desktop"))
+            val packet=assertNotNull(claim("A").packet(catalog,live,1000,"desktop"))
+            val a=packet.getJSONObject("a")
+            assertEquals("B",a.str("side"))
+            assertTrue(a.optBoolean("now") && packet.optBoolean("over"))
+            assertEquals(hash,live.call("hash").str("hash"))
+            assertTrue(live.call("apply",a).optBoolean("ok"))
+            assertEquals("over",live.call("need").str("kind"))
+            assertEquals(packet.str("h"),live.call("hash").str("hash"))
+            // a side that has thrown is not the one waited for
+            val thrown=obj("kind" to "togo","thrown" to obj("B" to true))
+            assertFalse(claim("A").due(1000,thrown))
+            assertTrue(claim("B").due(1000,thrown))
+        }
+    }
     @Test fun disabledResumeCannotStart()=temp {root->
         val modes=PublicModes(root)
         modes.update(config())

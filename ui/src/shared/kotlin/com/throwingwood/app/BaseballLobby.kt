@@ -132,7 +132,8 @@ import org.json.JSONObject
     } else if(!r.connected) {
         if(r.status==ModePitch.PIN) PinAgain(g,r)
         else if(r.stopped)Act(tx("Reconnect")){r.connect()}
-    } else if(r.n==0) {
+    } else if(r.settingOut)Copy(tx("Setting out the pitch..."))
+    else if(r.n==0) {
         val count=r.doc.child("variantOptions").optInt("innings",6)
         val waiting=listOf("A","B").any {ModePitch.seats(r.doc,it).isBlank()}
         val canHost=r.mine && r.canWrite && g.modeAccess(mode)

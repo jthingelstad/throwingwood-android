@@ -268,7 +268,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     if(!r.connected) { Act(tx("Reconnect"),id="reconnect"){r.connect()};return }
 
     AgainWaits(r)
-    val play=r.canWrite
+    val play=r.canWrite && !r.settingOut
     CardBox {
         Line {
             Copy(tx("{0} · {1} here",g.sceneName(scene),r.here),Modifier.weight(1f))
@@ -310,7 +310,8 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     // a newer setting this game cannot play, and why (docs/ENGINES.md)
     NewerOff(r)
     NewerSettings(r)
-    if(r.mine) {
+    if(r.settingOut) Strong(tx("Setting out the pitch..."),Modifier.outline(Paper,20).padding(12.dp))
+    else if(r.mine) {
         Act(tx("Play"),id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
         val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
         CardBox {

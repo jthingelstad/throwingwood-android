@@ -41,6 +41,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private val offered get()=if(modePitch) listOf(Supported.NEWEST) else engines.carries
     private val compatible get()=Supported.NEWEST in engines.carries
     val live get()=connected && !rebuilding && !resyncing && sent==null
+    /** A match is running here and is being put together from its log: a long one takes a while. */
+    val settingOut get()=connected && n>0 && rebuilding
     /** A pitch for a build that carries one engine (the tests' stand-in). */
     constructor(api: Transport, engine: Lua, scope: CoroutineScope, code: String, observer: Boolean, name: String,
                 level: String, pin: String, make: Boolean) : this(api, OneEngine(engine), scope, code, observer, name, level, pin, make)

@@ -70,6 +70,7 @@ import com.throwingwood.renderer.stamp
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask { r.useHere() }}
     } else if(r.status==ModePitch.PIN) PinAgain(g,r)
     else if(!r.connected) Act(tx("Reconnect")){r.connect()}
+    else if(r.settingOut) Copy(tx("Setting out the pitch..."))
     else {
         Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
             for(side in listOf("A","B")) {
