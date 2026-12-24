@@ -79,7 +79,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         this.scene=scene
         target=which
         if(!resume && !game.mayStart(which.mode)) {
-            game.error="This mode is currently unavailable."
+            game.error=ModePitch.PAUSED
             return
         }
         if(!resume && (teach || !taught.exists)) field(game,Lesson.GUIDED)
@@ -104,7 +104,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         }
         if(!game.mayStart(target.mode)) {
             game.home()
-            game.error="This mode is currently unavailable."
+            game.error=ModePitch.PAUSED
             return
         }
         open(game,false)
@@ -197,7 +197,8 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
  * and resumptions never detour to a lesson while a peer may be waiting. */
 internal fun Game.beforeHosting(mode:KubbMode=KubbMode.KUBB,create:()->Unit) {
     onlineRefusal()?.let {error=it;return}
-    if(mode!=KubbMode.KUBB && (!signed || !modeAccess(mode))) {error=ModePitch.ACCESS;return}
+    if(mode!=KubbMode.KUBB && !signed) {error=ModePitch.SIGN_IN;return}
+    if(mode!=KubbMode.KUBB && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     val stage=localGames
     if(stage==null || !stage.needsLesson)return create()
     val owner=accountId

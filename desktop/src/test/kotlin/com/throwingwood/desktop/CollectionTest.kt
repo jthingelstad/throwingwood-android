@@ -113,7 +113,7 @@ class CollectionTest {
         site.bought=true
         site.favorite=true
         val player=assertNotNull(g.login).verify("player@example.test","123456")
-        g.setAccount(player.put("modes",JSONArray(listOf("baseball","speed","power"))))
+        g.setAccount(player)
         until {g.showEmotes && "wave-73" in g.favorites && g.known.size==73}
         for(mode in KubbMode.entries.drop(1)) {
             g.startMode(mode)

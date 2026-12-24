@@ -117,7 +117,7 @@ class Game(val context: Application,scope:CoroutineScope):
     override val signed get() = account.has("id")
     /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
     override val accountId get() = account.str("id").ifEmpty { api.owner }
-    override fun modeAccess(mode:KubbMode)=friends && localGames?.public?.disabled(mode)==false && mode.enabled(account)
+    override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
     val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
@@ -389,6 +389,7 @@ class Game(val context: Application,scope:CoroutineScope):
         runTask(false) {
             account=api.send("account").child("account")
             language.load(account,read)
+            findGames()
             retryResults(); loadRewards(); loadNews()
             api.vault.read("claim")?.let { saved->
                 val claim=JSONObject(saved)

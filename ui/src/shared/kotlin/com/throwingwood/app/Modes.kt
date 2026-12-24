@@ -75,10 +75,10 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
         }
     }
     if(mode!=KubbMode.MANY && g.friends && !g.signed) {
-        Copy(tx("Sign in to play with a friend."))
+        Copy(tx(ModePitch.SIGN_IN))
         if(g.accounts)Quiet(tx("Sign in")) {g.push(Page.ACCOUNT)}
     }
-    if(!g.mayStart(mode))Copy(tx("This mode is currently unavailable."))
+    if(!g.mayStart(mode))Copy(tx(ModePitch.PAUSED))
     ModeHistory(g,mode)
     ModeBook(g,mode)
 }
@@ -88,7 +88,8 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
     val owner=g.accountId
     val recent=remember(mode,owner,g.localGames?.revision) {g.localGames?.recent(mode,owner).orEmpty()}
     val access=g.badgeAccess()
-    val online=g.signed && g.modeAccess(mode)
+    // a paused mode's matches too: one being played is finished from here
+    val online=g.signed && g.friends
     var loaded by remember(mode,owner,online){mutableStateOf<List<JSONObject>?>(null)}
     var badges by remember(mode,owner,access){mutableStateOf(obj())}
     var show by remember(mode,owner,online){mutableStateOf(false)}
@@ -97,7 +98,7 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
         show=!show
         if(show && online)g.runTask(false) {
             val linked=g.api.send("account/games?variant=${mode.id}").items("games").filter {ModeLedger.belongs(it,mode)}
-            if(owner!=g.accountId || !g.modeAccess(mode))return@runTask
+            if(owner!=g.accountId)return@runTask
             loaded=linked
             if(mode.id in access && linked.any {it.items("badges").isNotEmpty()}) {
                 val list=g.api.send("account/badges?variant=any")

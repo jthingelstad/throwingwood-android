@@ -6,12 +6,15 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 /** A mode's invitation, opened by a player who is not signed in. */
 class InvitationTest {
@@ -57,11 +60,50 @@ class InvitationTest {
         rule.runOnIdle { assertEquals(Page.ACCOUNT,g.page) }
         // what the sign-in card does once the api has answered
         rule.runOnUiThread {
-            g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"),"modes" to JSONArray(listOf("power")))
+            g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
             g.back()
         }
         shown("Join")
         shown("Watch")
+    }
+
+    /** The sign-in email is written in the language the app is in (API.md "account/start"). */
+    @Test fun theSignInEmailIsAskedForInTheAppsLanguage() = with { g->
+        // the debug build's api, unless this device's port is taken by a real local one
+        val server=runCatching { ServerSocket(8798,8,InetAddress.getByName("127.0.0.1")) }.getOrNull()
+        assumeNotNull(server)
+        val asked=java.util.concurrent.LinkedBlockingQueue<JSONObject>()
+        server!!.use {
+            thread(isDaemon=true) {
+                while(true) runCatching {
+                    server.accept().use { s->
+                        val input=s.getInputStream().bufferedReader()
+                        val path=input.readLine().split(' ')[1]
+                        var length=0
+                        while(true) {
+                            val line=input.readLine()
+                            if(line.isNullOrEmpty())break
+                            if(line.startsWith("content-length:",ignoreCase=true))length=line.substringAfter(':').trim().toInt()
+                        }
+                        val body=CharArray(length)
+                        var n=0
+                        while(n<length)n+=input.read(body,n,length-n).also { check(it>0) }
+                        if(path=="/api/account/start")asked.add(JSONObject(String(body)))
+                        s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".encodeToByteArray())
+                    }
+                }.onFailure { if(server.isClosed)return@thread }
+            }
+            rule.runOnUiThread {
+                g.language.deviceChanged(listOf("sv"))
+                rule.activity.setContent { SignIn(g) }
+            }
+            // outside the app's own words the card is in English: the request alone follows the language
+            rule.waitUntil(10000) { rule.onNode(hasSetTextAction()).isDisplayed() }
+            rule.onNode(hasSetTextAction()).performTextInput("player@example.com")
+            rule.onNodeWithText("Email a code",ignoreCase=true).performClick()
+            val sent=asked.poll(10,java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals("sv",sent?.str("language"))
+        }
     }
 
     @Test fun foundByItsTagItSaysAnInvitationIsNeeded() = with { g->

@@ -25,7 +25,7 @@ import org.json.JSONObject
         Quiet(tx("Back")){g.back()}
     }
     if(!g.signed || !g.friends) {
-        Copy(tx(ModePitch.ACCESS))
+        Copy(tx(ModePitch.SIGN_IN))
         return
     }
     val last=remember(g.accountId,mode) { g.lastMode(mode) }
@@ -35,7 +35,7 @@ import org.json.JSONObject
         }
     }
     if(!g.modeAccess(mode)) {
-        Copy(tx(ModePitch.ACCESS))
+        Copy(tx(ModePitch.PAUSED))
         return
     }
     if(!mode.race)ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
@@ -79,7 +79,7 @@ import org.json.JSONObject
     val tx=LocalPhrases.current
     Line {
         Act(tx("Join"),"baseball-join",Modifier.weight(1f),Gold,enabled=valid && !g.busy){go(false)}
-        Act(tx("Watch"),"baseball-watch",Modifier.weight(1f),enabled=valid && !g.busy && g.modeAccess(mode)){go(true)}
+        Act(tx("Watch"),"baseball-watch",Modifier.weight(1f),enabled=valid && !g.busy){go(true)}
     }
 }
 
@@ -109,6 +109,7 @@ import org.json.JSONObject
     Heading(g.title(mode),30)
     Strong(r.code.uppercase())
     if(r.status.isNotBlank())Copy(tx(r.status))
+    if(r.status==ModePitch.NO_CARD)Copy(tx("Check your connection, then try again."))
     if(r.elsewhere) {
         Copy(tx(ACTIVE_LINE))
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask {r.useHere()}}
@@ -167,5 +168,5 @@ import org.json.JSONObject
     if(r.status.isNotEmpty())Copy(tx(r.status))
     if(r.playingSide==null)Copy(tx("The players start the next game."))
     else if(g.modeAccess(mode))Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
-    else Copy(tx(ModePitch.ACCESS))
+    else Copy(tx(ModePitch.PAUSED))
 }

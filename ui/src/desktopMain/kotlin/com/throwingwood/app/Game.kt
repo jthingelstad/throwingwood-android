@@ -41,7 +41,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         private set
     override val signed get()=player!=null
     override val accountId get()=player?.str("id").orEmpty()
-    override fun modeAccess(mode:KubbMode)=friends && localGames?.public?.disabled(mode)==false && mode.enabled(player)
+    override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
     val friends=site!=null
     val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
@@ -298,6 +298,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
         refreshLists()
         retryResults()
+        findGames()
         loadRewards()
     }
     fun runTask(show:Boolean=true,work:suspend ()->Unit) {

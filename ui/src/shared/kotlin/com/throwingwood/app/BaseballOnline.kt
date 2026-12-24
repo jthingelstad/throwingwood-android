@@ -39,7 +39,8 @@ suspend fun Game.createBaseballPitch(innings:Int)=createPitch(KubbMode.BASEBALL,
 
 suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
     onlineRefusal()?.let {error=it;return}
-    if(mode==KubbMode.MANY || !modeAccess(mode) || !signed) {error=ModePitch.ACCESS;return}
+    if(!signed) {error=ModePitch.SIGN_IN;return}
+    if(mode==KubbMode.MANY || !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     val owner=accountId
     val from=page
     require(innings in 6..9)
@@ -53,13 +54,10 @@ suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
 fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6,mode:KubbMode=KubbMode.BASEBALL) {
     val code=record.str("code")
     if(!Transport.validCode(code) || if(mode==KubbMode.KUBB)!record.isNull("variant") else !mode.validRecord(record)) {error=ModePitch.UPDATE;return}
-    // Only the pitch server knows the original seats, including another device's.
-    // A seat may finish a game after access changes. New seats, starts and
-    // observers always require the flag.
-    if(!signed || localGames==null || !modeAccess(mode) && (watch || make || record.str("state")!="playing" && !record.optBoolean("played") &&
-            api.vault.read("${mode.id}.$accountId.pitch.$code.player.key")==null)) {
-        error=ModePitch.ACCESS;return
-    }
+    if(!signed) {error=ModePitch.SIGN_IN;return}
+    // A paused mode makes no pitch. Going back to one is for the pitch server to answer: it
+    // alone knows the seats of a match that began before the pause, another device's too.
+    if(localGames==null || make && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     join(code,watch,pin,make,ModePitch(accountId,mode,innings))
 }
 
