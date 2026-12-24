@@ -100,5 +100,5 @@ import com.throwingwood.renderer.stamp
         if(r.mine) Act(tx("Play"),color=Gold,enabled=r.canWrite){g.attempt {r.start(stamp())}}
         else Copy(tx(LobbyWords.HOST_STARTS))
     }
-    Quiet(tx("Leave pitch")){g.home()}
+    Quiet(tx(if(r.observer)"Leave pitch" else "Home")){g.home()}
 }

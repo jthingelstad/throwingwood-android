@@ -415,10 +415,14 @@ class ResignTest {
         g.back()
         assertNull(g.confirmed)
         assertFalse(g.mayClose {closed=true})
+        g.back()
+        g.push(Page.MENU);g.push(Page.SETTINGS)
+        assertTrue(!g.mayClose {closed=true},"with a page open over the match")
         g.confirmed!!.yes()
         assertTrue(closed)
         assertTrue(g.mayClose {},"asked already")
         g.confirmed=null
+        g.back();g.back()
         g.resign()
         until("over") {g.page==Page.END}
         assertTrue(g.mayClose {})

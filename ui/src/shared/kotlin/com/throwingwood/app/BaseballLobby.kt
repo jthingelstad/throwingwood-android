@@ -174,7 +174,8 @@ import org.json.JSONObject
         } else if(canHost) Act(tx("Play"),color=Gold){g.runTask {r.start(stamp())}}
     }
     TransferPicker(g,r)
-    Quiet(tx("Leave pitch")){g.home()}
+    // a player keeps their seat: only a watcher leaves
+    Quiet(tx(if(r.observer)"Leave pitch" else "Home")){g.home()}
 }
 
 @Composable internal fun BaseballRematch(g:Game) {

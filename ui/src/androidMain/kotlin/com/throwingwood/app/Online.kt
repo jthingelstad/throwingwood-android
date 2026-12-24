@@ -331,7 +331,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
         }
     } else Strong(tx(LobbyWords.HOST_STARTS),Modifier.outline(Paper,20).padding(12.dp))
     TransferPicker(g,r)
-    Act(tx("Leave pitch"),id="leave-pitch"){g.home()}
+    Act(tx(if(r.observer)"Leave pitch" else "Home"),id="leave-pitch"){g.home()}
 }
 @Composable fun Lookup(g:Game) {
     val tx=LocalPhrases.current

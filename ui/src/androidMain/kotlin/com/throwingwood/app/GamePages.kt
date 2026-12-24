@@ -82,7 +82,7 @@ import org.json.JSONObject
         if(!end && (s.mode==Session.Mode.BACKYARD || online && g.pitch?.playingSide!=null && g.pitch?.canWrite==true))Quiet(tx("Resign"),id="resign",enabled=!s.busy){resign=true}
         if(practice && !s.lesson)Quiet(tx("Reset"),id="reset"){g.practice(s.scene)}
         Spacer(Modifier.weight(1f))
-        Quiet(if(online)tx("Leave pitch") else tx("Home")){g.home()}
+        Quiet(if(online && g.pitch?.observer==true)tx("Leave pitch") else tx("Home")){g.home()}
     }
     if(resign) Confirm(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{resign=false}){
         g.back();g.counts.add(Event.RESIGN);g.resign()
