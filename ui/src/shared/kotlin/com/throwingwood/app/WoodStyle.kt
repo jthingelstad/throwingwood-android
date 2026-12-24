@@ -63,6 +63,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
 }
 /** A button. `id` names it in code for an error report's breadcrumb (the web's data-test), never its words. */
 @Composable internal fun Modifier.press(enabled:Boolean=true,id:String?=null,onClick:()->Unit):Modifier {
+    if(LocalInert.current)return this
     val source=remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val down=pressed && !LocalStill.current
@@ -172,4 +173,6 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
 /** Material's own pieces (fields, switches, dialogs) in the scene's paper and ink. */
 @Composable internal fun WoodTheme(skin:Skin,content:@Composable ()->Unit)=MaterialTheme(
     colorScheme=lightColorScheme(primary=skin.ink,onPrimary=skin.paper,surface=skin.paper,onSurface=skin.ink,
-        surfaceContainerHigh=skin.paper),content=content)
+        surfaceContainerHigh=skin.paper),typography=letters,content=content)
+/** Material spaces its letters out; the web's type is set as it is. */
+private val letters=Typography().run { copy(bodyLarge=bodyLarge.copy(letterSpacing=0.sp)) }

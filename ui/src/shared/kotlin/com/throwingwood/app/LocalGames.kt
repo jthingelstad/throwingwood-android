@@ -35,7 +35,30 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         private set
     val hasBaseball get()=saved(KubbMode.BASEBALL)
     fun saved(mode:KubbMode):Boolean { revision; return file(mode).exists }
-    var innings by mutableIntStateOf(6)
+    // What Home remembers: the mode it was left on, and in each game the computer's level and
+    // the innings picked last (the web's `mode`, `modeLevels` and `modeOptions`).
+    private val choices=Checkpoints(root,"home-modes")
+    private val chosen=if(choices.exists)runCatching {choices.read()}.getOrNull() ?: obj() else obj()
+    private fun choose(key:String,value:Any) {choices.save(chosen.put(key,value))}
+    var home by mutableStateOf(HomeMode.entries.find {it.id==chosen.str("mode")} ?: HomeMode.KUBB)
+        private set
+    /** [keep] is for one the player may open: a locked one is only looked at. */
+    fun show(mode:HomeMode,keep:Boolean) {
+        home=mode
+        if(keep && chosen.str("mode")!=mode.id)choose("mode",mode.id)
+    }
+    private val levels=mutableStateMapOf<KubbMode,String>().apply {
+        val kept=chosen.child("levels")
+        for(mode in KubbMode.entries)kept.str(mode.name).takeIf {it in ranks}?.let {put(mode,it)}
+    }
+    fun level(mode:KubbMode)=levels[mode] ?: "beginner"
+    fun setLevel(mode:KubbMode,level:String) {
+        require(level in ranks)
+        levels[mode]=level
+        choose("levels",obj(*levels.map {(m,l)->m.name to l}.toTypedArray()))
+    }
+    var innings by mutableIntStateOf(chosen.optInt("innings",6).coerceIn(6,9))
+    fun pickInnings(n:Int) {innings=n;choose("innings",n)}
     var bot by mutableStateOf("beginner")
     var target by mutableStateOf(Target.KUBB)
         private set

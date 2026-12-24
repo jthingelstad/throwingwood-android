@@ -31,6 +31,8 @@ class Controls(initial:Source) {
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
     var focus: ((FocusDirection) -> Boolean)? = null
+    /** What left and right do on a focused control that has a use for them (Home's modes). */
+    var sideways: ((Int) -> Unit)? = null
     var clear: (() -> Unit)? = null
     var scrollPage: ((Boolean) -> Boolean)? = null
     /** The text field with the focus, or null: a key typed there is a letter, not a control. */
@@ -47,6 +49,11 @@ class Controls(initial:Source) {
     fun move(direction:Direction) {
         if ((direction==Direction.DOWN || direction==Direction.UP) &&
             scrollPage?.invoke(direction==Direction.DOWN)==true) return
+        val turn=sideways
+        if (turn!=null && (direction==Direction.LEFT || direction==Direction.RIGHT)) {
+            turn(if(direction==Direction.LEFT)-1 else 1)
+            return
+        }
         val dir = when(direction) {
             Direction.LEFT -> FocusDirection.Left
             Direction.RIGHT -> FocusDirection.Right
@@ -89,7 +96,7 @@ class Controls(initial:Source) {
      *  Start again closes it. Elsewhere it does nothing (Back leaves). */
     fun menu(g:Game) {
         when(g.page) {
-            Page.PLAY,Page.PITCHES,Page.LOCKER,Page.BADGES,Page.YOU,Page.LOBBY -> g.push(Page.SETTINGS)
+            Page.PLAY,Page.PITCHES,Page.LOCKER,Page.BADGES,Page.YOU,Page.MODE_GAMES,Page.LOBBY -> g.push(Page.SETTINGS)
             Page.BOARD,Page.MENU -> g.back()
             Page.END -> g.push(Page.MENU)
             else -> Unit
@@ -152,4 +159,4 @@ internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
         }
     }
 }
-@Composable internal fun Modifier.woodClick(onClick:()->Unit) = ring(onClick).clickable(onClick=onClick)
+@Composable internal fun Modifier.woodClick(onClick:()->Unit) = if(LocalInert.current)this else ring(onClick).clickable(onClick=onClick)

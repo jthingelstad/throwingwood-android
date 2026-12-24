@@ -224,91 +224,39 @@ class ModesTest {
     @Test fun aLockedModeStartsNothing()=SwingUtilities.invokeAndWait {temp {root->
         Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
         Game(root).use {g->
-            for((w,h) in listOf(1280 to 800,880 to 600))for(language in listOf("en","de","fr")) {
-                g.language.restoreGuest(language)
-                val scene=ImageComposeScene(w,h,Density(1f)) {DesktopUI(g)}
-                var time=System.nanoTime()
-                fun render(name:String?=null)=repeat(if(name==null)1 else 4) {i->
-                    time+=100_000_000
-                    scene.render(time).use {
-                        if(i==3 && name!=null)File("build/review/locked/$w-$language-$name.png").apply {parentFile.mkdirs()}
-                            .writeBytes(it.encodeToData()!!.bytes)
-                    }
+            val (w,h)=1280 to 800
+            val scene=ImageComposeScene(w,h,Density(1f)) {DesktopUI(g)}
+            var time=System.nanoTime()
+            fun render()=repeat(2) {time+=100_000_000;scene.render(time).close()}
+            /** Every page and mode a press anywhere in the picker leads to. */
+            fun reached():Pair<Set<Page>,Set<HomeMode>> {
+                val pages=mutableSetOf<Page>()
+                val modes=mutableSetOf<HomeMode>()
+                fun open() {g.home();g.pick(HomeMode.KUBB);g.push(Page.MODES);render()}
+                fun look() {render();pages+=g.page;modes+=g.homeMode;if(g.page!=Page.MODES)open()}
+                open()
+                for(y in 30 until h step 45)for(x in 80 until w step 160) {
+                    val at=Offset(x.toFloat(),y.toFloat())
+                    scene.sendPointerEvent(PointerEventType.Press,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                    scene.sendPointerEvent(PointerEventType.Release,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                    look()
                 }
-                /** Every page a press anywhere in the picker leads to. */
-                fun reached():Set<Page> {
-                    val pages=mutableSetOf<Page>()
-                    fun look() {render();pages+=g.page;if(g.page!=Page.MODES) {g.home();g.push(Page.MODES);render()}}
-                    g.home();g.push(Page.MODES);render()
-                    for(y in 30 until h step 45) {
-                        val at=Offset(w/2f,y.toFloat())
-                        scene.sendPointerEvent(PointerEventType.Press,at,type=PointerType.Mouse,button=PointerButton.Primary)
-                        scene.sendPointerEvent(PointerEventType.Release,at,type=PointerType.Mouse,button=PointerButton.Primary)
+                for((next,go,source) in listOf(Triple(Control.DPAD,Control.SOUTH,Source.XBOX),Triple(Control.TAB,Control.ENTER,Source.KEYBOARD)))
+                    for(steps in 1..6) {
+                        open()
+                        repeat(steps) {g.press(Press(next,source,time/1e9,if(next==Control.DPAD)Direction.RIGHT else Direction.FORWARD));render()}
+                        g.press(Press(go,source,time/1e9))
                         look()
                     }
-                    for((next,go,source) in listOf(Triple(Control.DPAD,Control.SOUTH,Source.XBOX),Triple(Control.TAB,Control.ENTER,Source.KEYBOARD)))
-                        for(steps in 1..7) {
-                            repeat(steps) {g.press(Press(next,source,time/1e9,Direction.DOWN));render()}
-                            g.press(Press(go,source,time/1e9))
-                            look()
-                        }
-                    return pages
-                }
-                g.home();render("home")
-                g.push(Page.MODES);render("picker")
-                if(language=="en" && w==1280)assertEquals(setOf(Page.MODES,Page.PLAY),reached()) // Kubb and Back go home
-                assertFalse(g.session.mode==Session.Mode.BACKYARD)
-                scene.close()
+                return pages to modes
             }
-            g.language.restoreGuest("en")
-            val scene=ImageComposeScene(1280,800,Density(1f)) {DesktopUI(g)}
-            var time=System.nanoTime()
-            fun render(name:String)=repeat(if(name=="opened")5 else 2) {time+=100_000_000;scene.render(time).use {
-                File("build/review/locked/$name.png").writeBytes(it.encodeToData()!!.bytes)}}
+            // Kubb and beside the grid go home, and nothing changes the mode
+            assertEquals(setOf(Page.MODES,Page.PLAY) to setOf(HomeMode.KUBB),reached())
+            assertFalse(g.session.mode==Session.Mode.BACKYARD)
             finishKubb(g)
-            g.push(Page.MODES);render("opened")
             assertTrue(g.offers().all {it.second==Offer.OPEN} && g.offers().size==4)
-            var opened=false
-            for(y in 30 until 800 step 45) {
-                val at=Offset(640f,y.toFloat())
-                scene.sendPointerEvent(PointerEventType.Press,at,type=PointerType.Mouse,button=PointerButton.Primary)
-                scene.sendPointerEvent(PointerEventType.Release,at,type=PointerType.Mouse,button=PointerButton.Primary)
-                render("after")
-                opened=opened || g.page==Page.BASEBALL
-                if(g.page!=Page.MODES) {g.home();g.push(Page.MODES);render("after")}
-            }
-            assertTrue(opened,"an open mode is reached by the same press")
+            assertEquals(HomeMode.entries.toSet(),reached().second,"open ones are reached by the same presses")
             scene.close()
-        }
-    }}
-    /** A phone's width at the largest text: the pictures show the list from top to end. */
-    @Test fun lockedModesFitAPhoneAtTheLargestText()=SwingUtilities.invokeAndWait {temp {root->
-        Game(root).use {g->
-            for(language in listOf("de","nl","fr")) {
-                g.language.restoreGuest(language)
-                g.home();g.push(Page.MODES)
-                g.controls.source=Source.TOUCH
-                val scene=ImageComposeScene(822,1830,Density(2f,2f)) {DesktopUI(g)}
-                var time=System.nanoTime()
-                fun render(name:String):Int {
-                    var picture=0
-                    repeat(6) {time+=100_000_000;scene.render(time).use {
-                        val bytes=it.encodeToData()!!.bytes
-                        // the paper alone: clouds move behind it
-                        val paper=javax.imageio.ImageIO.read(bytes.inputStream())
-                        picture=paper.getRGB(70,180,640,1540,null,0,640).contentHashCode()
-                        File("build/review/locked/large-$language-$name.png").apply {parentFile.mkdirs()}.writeBytes(bytes)}}
-                    return picture
-                }
-                val seen=mutableListOf(render("0"))
-                for(i in 1..12) {
-                    scene.sendPointerEvent(PointerEventType.Scroll,Offset(411f,900f),scrollDelta=Offset(0f,20f),type=PointerType.Mouse)
-                    seen+=render("$i")
-                }
-                assertTrue(seen.distinct().size>2,"$language scrolls")
-                assertEquals(seen[11],seen[12],"$language ends")
-                scene.close()
-            }
         }
     }}
     /** A new device, and an account that has played before. */

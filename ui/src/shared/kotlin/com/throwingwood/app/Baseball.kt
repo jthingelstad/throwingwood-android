@@ -12,31 +12,6 @@ import com.throwingwood.pitch.KubbMode
 import com.throwingwood.renderer.Session
 import org.json.JSONObject
 
-@Composable internal fun BaseballSetup(g:Game) {
-    val stage=checkNotNull(g.localGames)
-    val tx=LocalPhrases.current
-    Line {
-        Heading(g.title(KubbMode.BASEBALL),30,Modifier.weight(1f))
-        Quiet(tx("Back"),id="baseball-back"){g.back()}
-    }
-    if(g.friends && g.signed && (g.baseballAccess || g.lastBaseballCode()!=null))
-        Act(tx("Play a friend"),id="baseball-friend"){g.push(Page.BASEBALL_PITCH)}
-    if(stage.hasBaseball) {
-        Copy(tx("Your Baseball game is saved on this device."))
-        return
-    }
-    Copy(tx("Away bats in the top of each inning, home in the bottom."))
-    Label(tx("Ballpark"))
-    Label(tx("Innings"))
-    Segments((6..9).map {it.toString()},stage.innings.toString(),Modifier.fillMaxWidth()){stage.innings=it.toInt()}
-    Label(tx("Play a bot"))
-    Segments(ranks,stage.bot,Modifier.fillMaxWidth()){stage.bot=it}
-    ThrowRow(g.backyard.level) { g.backyard=g.backyard.copy(level=it);g.persist() }
-    Copy(tx("The closest throw to the king gets to choose who bats first."),color=Muted,size=14)
-    Copy(tx("Six to nine innings. Every base kubb is a run."),color=Muted,size=14)
-    Copy(tx("The last inning never runs dry: batons keep coming until three strikes."),color=Muted,size=14)
-}
-
 @Composable internal fun BaseballGuide() {
     val tx=LocalPhrases.current
     Heading(tx("How Baseball Kubb plays"),23)
@@ -46,14 +21,6 @@ import org.json.JSONObject
     Copy(tx("Once your targets are down, even on a rebound: a run, a king, the pitch stands again and your half goes on."))
     Copy(tx("Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."))
     Copy(tx("The last inning never runs dry: batons keep coming until three strikes."))
-}
-
-@Composable internal fun BaseballAction(g:Game) {
-    val stage=checkNotNull(g.localGames)
-    val tx=LocalPhrases.current
-    Act(if(stage.hasBaseball)tx("Resume") else tx("Play"),id="baseball-play",color=Gold){
-        g.startBaseball(stage.hasBaseball)
-    }
 }
 
 @Composable internal fun BaseballChoice(s:Session,first:Modifier=Modifier) {

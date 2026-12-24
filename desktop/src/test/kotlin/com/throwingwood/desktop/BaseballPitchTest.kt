@@ -272,6 +272,8 @@ class BaseballPitchTest {
                 @Synchronized override fun read(key:String)=values[key]
                 @Synchronized override fun put(key:String,value:String?){values[key]=value}
             }
+            // they have finished a game, so the modes are open
+            Checkpoints(dir.resolve(id),"hand-progress").save(obj("returning" to true))
             return Game(dir.resolve(id),endpoints,carried=EngineCatalog(),
                 localCredentials=credentials).apply {
                 setAccount(obj("id" to id,"card" to obj("name" to mapOf("a" to "Rapid Redwood","b" to "Early Elder").getOrDefault(id,"Kind Kapok"))))
@@ -311,9 +313,9 @@ class BaseballPitchTest {
                     paused.set(null)
                     a.refreshModes()
                     until("open again") {a.modeAccess(KubbMode.BASEBALL)}
-                    a.push(Page.BASEBALL)
-                    // At 1120x760, click Play a friend, nine innings and Invite.
-                    picture(a,"solo-and-friend",listOf(Offset(560f,116f)))
+                    a.pick(HomeMode.BASEBALL)
+                    // At 1120x760, click Home's Play a friend, nine innings and Invite.
+                    picture(a,"solo-and-friend",listOf(Offset(900f,620f)))
                     assertEquals(Page.BASEBALL_PITCH,a.page)
                     picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
                     assertEquals(Page.BOARD,a.page)

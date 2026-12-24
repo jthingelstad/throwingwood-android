@@ -141,6 +141,7 @@ the gold mark. A held throw button cannot supply a second tap.
 | Menu on Home, the lobby, the end card | (Esc is Back) | Start/Menu |
 | View | V | Y |
 | Move focus | Tab or arrows | D-pad or left stick |
+| Another mode, on Home's picture | Left/right arrows | D-pad or left stick, left/right |
 | Select | Enter or Space | A |
 | Send the Email or Code field | Enter | |
 | Next / previous | Page Down / Page Up | RB / LB |

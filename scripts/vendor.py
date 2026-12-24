@@ -37,6 +37,12 @@ ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
 SUPPORTED = "engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt"
+# The web's mode pictures and the scenery behind its Home, as it has them. scripts/mode-art.py
+# draws from them the ones the apps ship.
+MODE_ART = "art/modes"
+MODE_SOURCES = {"kubb.svg": "src/ui/look/kubb-mode.svg", "kubb-home.svg": "src/ui/look/kubb-home-background.svg",
+                **{f"{m}.svg": f"src/modes/{m}/art.svg" for m in ("baseball", "power", "speed")},
+                **{f"{m}-home.svg": f"src/modes/{m}/home-background.svg" for m in ("baseball", "power", "speed")}}
 CPP = "engine/src/main/cpp"
 ART = "renderer/src/main/assets"
 APP = "app/src/main"
@@ -124,6 +130,8 @@ def sync():
     apple("LICENSE",ART+"/LICENSE-ios")
     for src, dest in CHIP_FILES.items():
         install("throwingwood-web",CHIPS,"public/art/emotes/chips/"+src,APP+"/assets/"+dest)
+    for name, src in MODE_SOURCES.items():
+        install("throwingwood-web",WEB,src,MODE_ART+"/"+name)
     shutil.rmtree(ROOT/WEB_TESTS, ignore_errors=True)
     install("throwingwood-web",WEB,"contract/platforms.json",WEB_TESTS+"/platforms.json")
     install("throwingwood-web",WEB,"contract/words.json",WEB_TESTS+"/words.json")
@@ -146,9 +154,18 @@ def check_web():
         assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest, f"{path}: not the bytes platforms.json names"
     print(len(named), "web contract files verified")
 
+def check_art():
+    """Every mode picture the apps ship was drawn from the SVG that is here."""
+    drawn=json.loads((ROOT/MODE_ART/"drawn.json").read_text())
+    for name in MODE_SOURCES:
+        digest=hashlib.sha256((ROOT/MODE_ART/name).read_bytes()).hexdigest()
+        assert drawn.get(name)==digest, f"{name} changed: run scripts/mode-art.py"
+        assert (ROOT/APP/"assets/modes"/(Path(name).stem+".webp")).is_file(), f"no picture of {name}"
+    print(len(drawn), "mode pictures verified")
+
 def inventory():
     files={}
-    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values())]:
+    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values()), *(MODE_ART+"/"+f for f in MODE_SOURCES)]:
         root=ROOT/name
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
@@ -192,11 +209,15 @@ def check():
             assert path.name in named, f"{path.relative_to(ROOT)} is unnamed (run sync)"
     assert (ROOT/SUPPORTED).read_text()==supported(), f"{SUPPORTED} differs from OLDER (run sync)"
     check_web()
+    check_art()
 
 lock=ROOT/"scripts/vendor.json"
 if sys.argv[1:]==["sync"]:
     sync()
     lock.write_text(json.dumps(inventory(),indent=2,sort_keys=True)+"\n")
+    drawn=ROOT/MODE_ART/"drawn.json"
+    if not drawn.is_file() or json.loads(drawn.read_text())!={n: hashlib.sha256((ROOT/MODE_ART/n).read_bytes()).hexdigest() for n in MODE_SOURCES}:
+        sys.exit("The web's mode pictures changed: run scripts/mode-art.py, then vendor.py check")
 elif sys.argv[1:]!=["check"]:
     sys.exit("vendor.py sync|check")
 check()

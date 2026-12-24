@@ -36,6 +36,7 @@ import org.json.JSONObject
     }
     if(!g.signed || !g.friends) {
         Copy(tx(ModePitch.SIGN_IN))
+        if(g.friends && g.accounts)Act(tx("Sign in"),"friend-sign-in",color=Gold) {g.push(Page.ACCOUNT)}
         return
     }
     val last=remember(g.accountId,mode) { g.lastMode(mode) }

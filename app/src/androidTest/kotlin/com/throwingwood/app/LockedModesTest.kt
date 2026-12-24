@@ -37,10 +37,10 @@ class LockedModesTest {
             rule.waitUntil(20000) { g.loaded }
             rule.runOnUiThread {
                 g.push(Page.MODES)
-                rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { if(g.page==Page.MODES)PaperScreen(g) } }
+                rule.activity.setContent { Wood(g) }
             }
             val locked=hasContentDescription("Finish a game of Kubb to open this mode.",substring=true)
-            for(name in listOf("Baseball Kubb","Power Kubb · Beta","Speed Kubb")) {
+            for(name in listOf("Baseball Kubb","Power Kubb","Speed Kubb")) {
                 // one item: the name, that it is locked, and why; no picture or text of its own beside it
                 val card=rule.onNode(hasContentDescription("$name. Locked. Finish a game of Kubb to open this mode.",substring=true))
                 card.onChildren().assertCountEquals(0)
@@ -59,9 +59,16 @@ class LockedModesTest {
             rule.runOnUiThread { g.session.act(obj("type" to "resign","side" to "A")) }
             rule.waitUntil(20000) { rule.runOnUiThread { g.session.tick(5.0) };g.page==Page.END }
             rule.runOnUiThread { g.home();g.push(Page.MODES) }
-            rule.waitUntil(10000) { rule.onAllNodesWithText("Baseball Kubb",substring=true,ignoreCase=true).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10000) { rule.onAllNodesWithContentDescription("Baseball Kubb.",substring=true).fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodes(locked).assertCountEquals(0)
-            rule.onNodeWithText("Baseball Kubb",substring=true,ignoreCase=true).assertIsEnabled().performClick()
+            // open: the picker picks it, a swipe on Home goes on, and PLAY opens its setup
+            rule.onNode(hasContentDescription("Baseball Kubb.",substring=true) and isEnabled()).performScrollTo().performClick()
+            rule.waitUntil(10000) { g.page==Page.PLAY && g.homeMode==HomeMode.BASEBALL }
+            rule.onNodeWithContentDescription("Baseball Kubb. Show all modes").performTouchInput { swipeLeft() }
+            rule.waitUntil(10000) { g.homeMode==HomeMode.POWER }
+            rule.onNodeWithContentDescription("Previous mode: Baseball Kubb").performClick()
+            rule.waitUntil(10000) { g.homeMode==HomeMode.BASEBALL }
+            rule.onNodeWithText("PLAY BALL").performScrollTo().performClick()
             rule.waitUntil(10000) { g.page==Page.BASEBALL }
         } finally {
             rule.runOnUiThread { game?.close();scope.cancel() }
