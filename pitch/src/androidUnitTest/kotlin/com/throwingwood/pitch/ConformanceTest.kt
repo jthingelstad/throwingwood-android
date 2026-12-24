@@ -109,6 +109,23 @@ class ConformanceTest {
         assertTrue("no resume from a match never installed: $join",!join.has("n") && !join.has("seq"))
     }
 
+    /** The kept throw to go is sent again after every join: an engine error there ends this
+     *  match with its words, never the app. (The stand-in has no plain `apply`, so it throws.) */
+    @Test fun anErrorWhileRevealingStopsThePitchNotTheApp() {
+        val rig=Rig(listOf(a(1) to "h1"))
+        val problems=mutableListOf<Throwable>()
+        rig.pitch.problem={ problems+=it }
+        rig.engine.need=JSONObject().put("kind","togo").put("round",1)
+        rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
+        rig.get(started)
+        rig.pitch.remember(JSONObject().put("type","togoReveal").put("side","B").put("round",1).put("salt","ab").put("baton","{}"))
+        rig.get("""{"t":"act","m":"alice","n":1,"seq":1,"h":"h1","a":${a(1)}}""")
+        rig.scheduler.advanceTimeBy(1000); rig.scheduler.runCurrent()
+        assertEquals(listOf("the stand-in engine has no apply"),problems.map { it.message })
+        assertTrue(rig.pitch.stopped)
+        assertEquals("This match is out of step.",rig.pitch.status)
+    }
+
     @Test fun aRefusedActionThenADropAsksForTheWholeMatch() {
         val rig=Rig(emptyList())
         rig.get("""{"t":"joined","s":2,"v":0,"host":"alice","members":$members}""")
@@ -401,13 +418,14 @@ class ConformanceTest {
         var lastCtx: JSONObject?=null
         /** A member whose actions stand only while it is host (the engine's senderMay). */
         var hostActs: String?=null
+        var need=JSONObject().put("kind","throw")
         override fun call(method: String, argument: JSONObject?): JSONObject {
             val value: Any? = when (method) {
                 "pitch.announce" -> JSONObject()
                 "pitch.mayAct" -> true
                 "pitch.controlFor" -> JSONObject().put("sides",JSONArray()).put("cpu",false)
                 "pitch.lobbyOf" -> JSONObject()
-                "need" -> return JSONObject().put("kind","throw")
+                "need" -> return need
                 "hash" -> return JSONObject().put("hash",hash)
                 "names.check" -> return JSONObject().put("allowed",true).put("names",JSONArray())
                 "applyFrom" -> {
