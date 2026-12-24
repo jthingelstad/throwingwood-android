@@ -486,7 +486,7 @@ abstract class GameCore(
             session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.commit=r::act; session.held=r::remember
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
-            session.open(Session.Mode.ONLINE,level=seatThrow(r) ?: backyard.level,viewerSide=r.playingSide)
+            session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
             showPage(if(session.kind=="over") Page.END else Page.BOARD)
             if(page==Page.END) pitchPayment(r)
         }
@@ -621,8 +621,3 @@ class ResultQueue(private val dir:File,private val prefix:String="",private val 
         const val DAY=86_400_000L
     }
 }
-
-/** The throw the match header keeps for this member's seat (none = Standard), or null with no seat. */
-fun seatThrow(r:Pitch):String? = listOf("A","B").firstNotNullOfOrNull { side->
-    r.match.child("players").items(side).find { it.str("id")==r.you }
-}?.let { it.str("throw").ifBlank { "standard" } }

@@ -275,6 +275,11 @@ class Session(engine: Engine) {
         state=engine.call("view")
         picture=state
         cursor=need.optJSONObject("cursor")
+        // The bands are the current thrower's (the web's activeThrowLevel), so the arm's speed is too.
+        // A player with no `throw` throws Standard, whatever this device is set to.
+        val thrower=need.child("setup").child("thrower")
+        if(mode==Mode.ONLINE && !isCpu && !thrower.optBoolean("cpu") && thrower.length()>0 && stroke.phase==TimedThrow.Phase.THROW)
+            stroke.level=thrower.str("throw").ifBlank { "standard" }
         if (kind=="over" && !completed && mode==Mode.BACKYARD && !track.optBoolean("done")) {
             completed=true
             track.put("winner",winner).put("done",true)
