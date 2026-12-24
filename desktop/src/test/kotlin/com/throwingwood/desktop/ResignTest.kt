@@ -34,6 +34,8 @@ class ResignTest {
         private var host=""
         private var serial=0
         private var seq=0
+        private var n=1
+        val left=ConcurrentLinkedQueue<String>()
         private var start=obj()
         private var lanes=obj()
         private val counts=obj("A" to 0,"B" to 0)
@@ -42,7 +44,7 @@ class ResignTest {
         private var at=0L
         private fun whole(type:String)=obj("t" to type,"host" to host,"s" to serial,"v" to serial,"members" to members,
             "doc" to doc,"ts" to System.currentTimeMillis()).apply {
-            if(start.length()>0)put("match",obj("n" to 1,"seq" to seq,"h" to if(race)JSONObject.NULL else hash,"full" to true,
+            if(start.length()>0 && doc.child("match").has("n") )put("match",obj("n" to n,"seq" to seq,"h" to if(race)JSONObject.NULL else hash,"full" to true,
                 "log" to 1,"at" to at,"lanes" to lanes,"k" to counts))
         }
         @Synchronized fun away(id:String,next:String) {
@@ -59,16 +61,24 @@ class ResignTest {
                     if(sockets.isEmpty())host=from
                     // an app that has only the older engine
                     if(only!=null)p.child("me").put("engine",only).put("engines",JSONArray(listOf(only)))
-                    val entry=obj("id" to from,"me" to p.child("me"),"connected" to true,"role" to "player")
-                    members.put(entry)
+                    val known=members.objects().find {it.str("id")==from}
+                    val entry=known?.put("connected",true) ?: obj("id" to from,"me" to p.child("me"),"connected" to true,"role" to "player").also {members.put(it)}
                     serial++
                     for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to entry,"s" to serial).toString())
                     sockets[webSocket]=from
                     webSocket.send(whole("joined").put("you",from).toString())
+                    log(webSocket)
                 }
+                "leave" -> { left.add(from);forget(webSocket) }
                 "resync" -> {
                     webSocket.send(whole("state").toString())
-                    if(start.length()>0)webSocket.send(obj("t" to "log","n" to 1,"i" to 0,"of" to 1,"start" to start,"acts" to acts).toString())
+                    log(webSocket)
+                }
+                // a finished race is closed by whoever reports it first
+                "end" -> {
+                    serial++
+                    webSocket.send(obj("t" to "ok","id" to p.str("id"),"s" to serial).toString())
+                    for(ws in sockets.keys)if(ws!==webSocket)ws.send(obj("t" to "end","n" to n,"seq" to p.opt("seq"),"h" to p.opt("h"),"s" to serial).toString())
                 }
                 "start","set","act" -> {
                     if(type=="act") {
@@ -84,6 +94,7 @@ class ResignTest {
                     val now=System.currentTimeMillis()
                     if(p.has("doc"))doc=p.getJSONObject("doc")
                     if(type=="start") {
+                        n=p.optInt("n",1);seq=0;while(acts.length()>0)acts.remove(0)
                         at=now;lanes=p.child("lanes");hash=p.str("h")
                         start=obj("snap" to p.str("snap"),"h0" to p.str("h"),"meta" to p.child("meta"),"at" to at,"hosts" to JSONArray(listOf(host)))
                     }
@@ -103,7 +114,27 @@ class ResignTest {
                 }
             }
         }
-        override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
+        override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { closed(webSocket);webSocket.close(1000,null) }
+        /** The match's log, as the pitch sends it after a whole state, from the lobby too. */
+        private fun log(ws:WebSocket) {
+            if(start.length()>0)ws.send(obj("t" to "log","n" to n,"i" to 0,"of" to 1,"start" to start,"acts" to acts).toString())
+        }
+        /** A closed socket's member stays, away. */
+        @Synchronized private fun closed(ws:WebSocket) {
+            val id=sockets.remove(ws) ?: return
+            val gone=members.objects().find {it.str("id")==id}?.put("connected",false) ?: return
+            tell(obj("t" to "member","member" to gone))
+        }
+        /** One that left is a member no more. */
+        @Synchronized private fun forget(ws:WebSocket) { sockets.remove(ws)?.let(::drop) }
+        @Synchronized fun drop(id:String) {
+            members.remove(members.objects().indexOfFirst {it.str("id")==id})
+            tell(obj("t" to "left","id" to id))
+        }
+        private fun tell(frame:JSONObject) {
+            serial++
+            for(ws in sockets.keys)ws.send(frame.put("host",host).put("s",serial).toString())
+        }
     }
 
     private class Table(val games:List<Game>,val relay:Relay) {
@@ -299,6 +330,56 @@ class ResignTest {
             assertNotNull(winner.controls.select)()
             until("again") {games.all {it.pitch?.n==2 && it.page==Page.BOARD}}
         }
+    }
+    private fun Table.back(g:Game,race:Boolean=false) =
+        g.join("abcdefgh",invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+    /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
+    @Test fun goingHomeKeepsTheSeat()=match {
+        for(g in games) {
+            val side=g.pitch!!.playingSide
+            val you=g.pitch!!.you
+            g.home()
+            until("away") {relay.members.objects().any {it.str("id")==you && !it.optBoolean("connected")}}
+            back(g)
+            until("back") {g.page==Page.BOARD && g.pitch!!.playingSide==side}
+        }
+        assertEquals(emptyList(),relay.left.toList())
+    }
+    /** Play again is for the same two: it waits for one who has gone, and says for whom. */
+    @Test fun playAgainWaitsForWhoeverHasGone()=match { playedAgainOnceBack() }
+    @Test fun aRaceIsRunAgainOnceBothAreBack()=match(race=true) { playedAgainOnceBack(true) }
+    private suspend fun Table.playedAgainOnceBack(race:Boolean=false) {
+        val (host,friend)=games
+        until("ready") {games.any {it.session.ready}}
+        host.resign()
+        until("over") {games.all {it.page==Page.END && it.pitch!!.canWrite}}
+        val name=friend.name
+        friend.home()
+        until("away") {host.pitch!!.members.objects().any {!it.optBoolean("connected")}}
+        host.pitch!!.edit("backToLobby",obj("n" to host.pitch!!.n,"win" to host.session.winner,"again" to true))
+        until("waiting") {host.page==Page.LOBBY && host.pitch!!.waitingFor!=null}
+        if(!race)assertEquals(name,host.pitch!!.waitingFor)
+        delay(300)
+        assertEquals(0,host.pitch!!.n,"nothing starts without them")
+        back(friend,race)
+        until("again") {games.all {it.pitch?.n==2 && it.page==Page.BOARD}}
+        assertNull(host.pitch!!.waitingFor)
+    }
+    /** Somebody who left for good takes their name off the team: the computer never gets the seat. */
+    @Test fun aSeatLeftForGoodIsFreeAgain()=match(race=true) {
+        val (host,friend)=games
+        until("ready") {games.any {it.session.ready}}
+        host.resign()
+        until("over") {games.all {it.page==Page.END && it.pitch!!.canWrite}}
+        val gone=friend.pitch!!.you
+        friend.home()
+        relay.drop(gone)
+        host.pitch!!.edit("backToLobby",obj("n" to host.pitch!!.n,"win" to host.session.winner,"again" to true))
+        // backing out of the match can come first, so the pitch hears of the leaver again
+        until("lobby") {host.page==Page.LOBBY && host.pitch!!.canWrite}
+        until("free") {listOf("A","B").count {ModePitch.seats(host.pitch!!.doc,it).isBlank()}==1}
+        delay(300)
+        assertEquals(0,host.pitch!!.n)
     }
     /** Both throw from A's end of a pitch of their own, so both see it alike. */
     @Test fun bothRacersLookDownTheirOwnPitch()=match(race=true) {

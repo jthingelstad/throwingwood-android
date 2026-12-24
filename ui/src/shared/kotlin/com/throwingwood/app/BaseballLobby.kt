@@ -147,9 +147,15 @@ import org.json.JSONObject
                 Copy(name.ifBlank {tx("Waiting for a friend")},Modifier.weight(1f))
             }
         }
+        // a race starts with both there: who is missing, and the link to send them again
+        val away=r.waitingFor
+        if(away!=null) {
+            Copy(tx("Waiting for {0}",away))
+            Copy(tx("The race starts when you are both here."))
+        }
         if(r.observer)Copy(tx("Watching"))
-        else if(waiting && g.modeAccess(mode)) {
-            Copy(m("sharePitch.modeTitle"))
+        else if((waiting || away!=null) && g.modeAccess(mode)) {
+            if(waiting)Copy(m("sharePitch.modeTitle"))
             val clipboard=LocalClipboardManager.current
             var copied by remember(r){mutableStateOf(false)}
             Act(if(share!=null)m("sharePitch.modeShare") else tx("Copy link"),"baseball-invite",color=Gold,
@@ -160,7 +166,7 @@ import org.json.JSONObject
                 }
             }
             if(copied)Copy(m("sharePitch.copied"))
-            Copy(tx("The game starts when both players join."))
+            if(waiting)Copy(tx("The game starts when both players join."))
         } else if(canHost) Act(tx("Play"),color=Gold){g.runTask {r.start(stamp())}}
     }
     TransferPicker(g,r)
@@ -180,6 +186,12 @@ import org.json.JSONObject
 
 /** PLAY AGAIN and LOBBY after a shared Kubb match are every player's (engine 1.13.1): AGAIN asks the
  *  host to start the next one at once, as on the web and the iPhone. */
+/** The lobby's line while Play again waits for somebody who has gone. */
+@Composable internal fun AgainWaits(r:Pitch) {
+    r.waitingFor?.let { Copy(LocalPhrases.current("Waiting for {0}. The next match starts when they are back.",it)) }
+}
+/** How many are on the pitch now, not away. */
+internal val Pitch.here get()=members.objects().count { it.optBoolean("connected") }
 @Composable internal fun KubbRematch(g:Game,r:Pitch) {
     val tx=LocalPhrases.current
     if(r.observer) {Copy(tx("The players start the next game."));return}

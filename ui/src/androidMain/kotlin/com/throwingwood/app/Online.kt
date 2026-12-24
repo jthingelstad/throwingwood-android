@@ -260,10 +260,11 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     if(r.status.isNotBlank()) Copy(tx(r.status))
     if(!r.connected) { Act(tx("Reconnect"),id="reconnect"){r.connect()};return }
 
+    AgainWaits(r)
     val play=r.canWrite
     CardBox {
         Line {
-            Copy(tx("{0} · {1} here",g.sceneName(scene),people.size),Modifier.weight(1f))
+            Copy(tx("{0} · {1} here",g.sceneName(scene),r.here),Modifier.weight(1f))
             Act(tx("Invite"),id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
         }
         if(!r.observer) LobbyWords.tapSeat(r.you,teams.strings("A")+teams.strings("B"))?.let { Copy(tx(it)) }

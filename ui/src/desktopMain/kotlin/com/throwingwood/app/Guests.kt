@@ -60,9 +60,10 @@ import com.throwingwood.renderer.stamp
     Line {
         Strong(r.code.uppercase())
         // a friend who came by the link and has not sat yet is in no team below
-        if(r.connected && !r.elsewhere)Copy(tx("{0} · {1} here",g.sceneName(r.sceneOf("day")),r.members.length()))
+        if(r.connected && !r.elsewhere)Copy(tx("{0} · {1} here",g.sceneName(r.sceneOf("day")),r.here))
     }
     if(r.status.isNotBlank())Copy(tx(r.status))
+    AgainWaits(r)
     if(r.elsewhere) {
         Copy(tx(ACTIVE_LINE))
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask { r.useHere() }}
