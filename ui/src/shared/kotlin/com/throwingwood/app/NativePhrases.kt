@@ -37,6 +37,13 @@ internal fun nativePhrases()=buildMap<String,Translation> {
     this["Choose a spot on your half"]=Translation("Välj en plats på din planhalva","Wähle eine Stelle auf deiner Hälfte","Elige un punto en tu mitad del campo")
     this["Kubb {0} from the left"]=Translation("Kubb {0} från vänster","Kubb {0} von links","Kubb {0} desde la izquierda")
     this["No games yet."]=Translation("Inga spel ännu.","Noch keine Spiele.","Aún no hay partidas.")
+    // The web's own sentences (its src/game/sentences.json), which its contract does not carry.
+    this["{0} IS AWAY."]=Translation("{0} ÄR BORTA.","{0} IST WEG.","{0} ESTÁ AUSENTE.")
+    this["YOU {0} FOR THEM."]=Translation("DU TAR ÖVER: {0}.","DU ÜBERNIMMST: {0}.","TOMAS EL RELEVO: {0}.")
+    this["{0} {1}S FOR THEM."]=Translation("{0} TAR ÖVER: {1}.","{0} ÜBERNIMMT: {1}.","{0} TOMA EL RELEVO: {1}.")
+    this["{0} is away. It is their turn: it keeps for a week."]=Translation("{0} är borta. Turen väntar i en vecka.","{0} ist weg. Der Zug bleibt eine Woche offen.","{0} está ausente. Tiene una semana para jugar su turno.")
+    this["YOU RESIGNED. THE GAME ENDS ON YOUR TURN."]=Translation("DU GAV UPP. SPELET SLUTAR NÄR DET ÄR DIN TUR.","DU HAST AUFGEGEBEN. DAS SPIEL ENDET, WENN DU DRAN BIST.","TE RENDISTE. LA PARTIDA TERMINA EN TU TURNO.")
+    this["{0} RESIGNED. THE GAME ENDS ON THEIR TURN."]=Translation("{0} GAV UPP. SPELET SLUTAR NÄR DET ÄR DERAS TUR.","{0} HAT AUFGEGEBEN. DAS SPIEL ENDET, WENN DIESE SEITE DRAN IST.","{0} SE RINDIÓ. LA PARTIDA TERMINA EN SU TURNO.")
     nativePart0()
     nativePart1()
     nativePart2()
