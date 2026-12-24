@@ -346,7 +346,8 @@ The plain JVM engine tests load the host JNI library. They run the Apple
 math probe, every carried engine's golden matches as Android does (4.1's 35
 matches), and a locale regression, and raise Lua errors through the bridge. Keep the
 expected results intact. These tests need no SDL. CI runs them on macOS,
-Linux and Windows; the hashes are the same on all three.
+Linux and Windows; the hashes are the same on all three. The Mac jobs mostly run after a
+pull request merges (docs/PORTING.md "The Macs run after the merge").
 
 `scripts/check-desktop-native` fails if `kubb` or `gamepads` imports the
 platform's maths (libSystem on macOS, libm on Linux, the UCRT on Windows):

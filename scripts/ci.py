@@ -11,6 +11,13 @@ FULL = {"android", "desktop", "golden", "package", "distribution", "emulator", "
 # The JVM goldens' shards by runner, sized for CI's five minutes (Windows is the slowest).
 SHARDS = {"ubuntu-latest": 3, "macos-latest": 2, "windows-latest": 3}
 DEVICE_SHARDS = 6
+MAC = "macos-latest"
+# GitHub gives the account five Macs at a time, for every repository. A pull request waits for
+# them only when it changes what is built differently there: the native libraries, SDL or the
+# app image. Otherwise the push that merges it runs them (after_pr).
+MACS = re.compile(r"(engine|input|desktop)/src/(.+/)?(cpp|c|native)/|(engine|input|desktop)/build\.gradle\.kts$|"
+                  r"scripts/(check-app-image|check-desktop-native|stage-desktop-natives)$|"
+                  r"(.+/)?CMakeLists\.txt$")
 # What the emulator's instrumented tests exercise: the app, its screens and their input.
 UI = re.compile(r"app/src/(main|androidTest)/|(ui|renderer)/src/(androidMain|shared|main)/|input/src/(androidMain|commonMain)/")
 
@@ -50,20 +57,34 @@ def plan(files):
     return jobs if files else FULL.copy()
 
 
-def outputs(selected):
-    """The workflow's flags and its two matrices."""
+def needs_macs(files):
+    """Whether a pull request with these files waits for the Macs."""
+    return any(MACS.match(path) for path in files)
+
+
+def outputs(selected, macs):
+    """The workflow's flags and its matrices: [selected] for Linux, Windows and the emulator,
+    [macs] for the Mac jobs. A Mac plays the goldens only when the engines' own files change."""
     goldens = [dict(os=os, shard=f"{k}/{n}") for os, n in SHARDS.items()
-               if "golden" in selected and (os != "macos-latest" or "native" in selected) for k in range(n)]
+               if ("golden" in selected if os != MAC else {"golden", "native"} <= macs) for k in range(n)]
+    engine = (["ubuntu-latest"] if "desktop" in selected else []) + ([MAC] if "desktop" in macs else [])
+    package = (["ubuntu-latest", "windows-latest"] if "package" in selected else []) + ([MAC] if "package" in macs else [])
     device = (["ui"] if "emulator" in selected else []) + \
         ([f"golden {k}/{DEVICE_SHARDS}" for k in range(DEVICE_SHARDS)] if "golden" in selected else [])
-    return {**{key: str(key in selected).lower() for key in sorted(FULL)},
+    flags = {**{key: key in selected for key in FULL - {"native", "emulator"}},
+             "golden": goldens, "engine": engine, "package": package, "phone": device}
+    return {**{key: str(bool(value)).lower() for key, value in sorted(flags.items())},
+            "engines": json.dumps(engine or ["none"]),
+            "packages": json.dumps(package or ["none"]),
             "goldens": json.dumps(dict(include=goldens) if goldens else dict(include=[dict(os="none", shard="none")])),
             "device": json.dumps(device or ["none"])}
 
 
-def after_pr(selected):
-    """A push the PR's run already checked: only the emulator, if the PR left it out."""
-    return {"emulator"} if "android" in selected and "emulator" not in selected else set()
+def after_pr(files):
+    """A push the PR's run already checked: the emulator and the Macs, if the PR left them out."""
+    selected = plan(files)
+    return ({"emulator"} if "android" in selected and "emulator" not in selected else set(),
+            set() if needs_macs(files) else selected)
 
 
 def tests():
@@ -79,12 +100,30 @@ def tests():
     assert plan(["engine/src/main/cpp/A.c", "README.md"]) == FULL
     assert plan(["engine/src/shared/kotlin/Engine.kt"]) == {"android", "desktop", "golden", "emulator"}
     assert plan(["input/src/androidMain/a.kt", "ui/src/desktopMain/b.kt"]) == {"android", "desktop", "package", "emulator"}
-    full = outputs(FULL)
+    full = outputs(FULL, FULL)
     assert len(json.loads(full["goldens"])["include"]) == 8 and json.loads(full["device"]) == ["ui", *(f"golden {k}/6" for k in range(6))]
-    kotlin = json.loads(outputs(plan(["engine/src/shared/kotlin/Engine.kt"]))["goldens"])["include"]
-    assert {g["os"] for g in kotlin} == {"ubuntu-latest", "windows-latest"}
-    assert outputs({"desktop"})["device"] == '["none"]' and "none" in outputs({"desktop"})["goldens"]
-    assert after_pr({"android", "desktop"}) == {"emulator"} and after_pr(FULL) == after_pr({"desktop"}) == set()
+    kotlin = plan(["engine/src/shared/kotlin/Engine.kt"])
+    assert {g["os"] for g in json.loads(outputs(kotlin, kotlin)["goldens"])["include"]} == {"ubuntu-latest", "windows-latest"}
+    desktop = outputs({"desktop"}, set())
+    assert desktop["device"] == '["none"]' and "none" in desktop["goldens"] and desktop["golden"] == desktop["phone"] == "false"
+    # a pull request leaves the Macs out, unless it changes what they build
+    assert MAC in full["goldens"] and MAC in full["engines"] and MAC in full["packages"]
+    assert MAC not in "".join(outputs(FULL, set()).values())
+    for path in ("engine/src/main/cpp/A.c", "engine/src/main/cpp/lua/lvm.c", "input/src/desktopMain/cpp/pads.c",
+                 "engine/build.gradle.kts", "scripts/check-app-image", "desktop/build.gradle.kts"):
+        assert needs_macs([path]), path
+    for path in ("engine/src/main/assets/Engine/session/api.lua", "ui/src/shared/kotlin/Home.kt",
+                 "gradle/wrapper/gradle-wrapper.properties", ".github/workflows/check.yml", "docs/PORTING.md"):
+        assert not needs_macs([path]), path
+    # and the push that merges it runs them, with nothing the pull request already ran
+    rest, macs = after_pr(["engine/src/main/assets/Engine/session/api.lua"])
+    merged = outputs(rest, macs)
+    assert (rest, macs) == (set(), FULL)
+    assert merged["engines"] == merged["packages"] == json.dumps([MAC])
+    assert {g["os"] for g in json.loads(merged["goldens"])["include"]} == {MAC}
+    assert merged["android"] == merged["desktop"] == merged["phone"] == "false"
+    assert after_pr(["engine/src/main/cpp/A.c"]) == (set(), set()) and after_pr(["docs/PORTING.md"]) == (set(), set())
+    assert after_pr(["pitch/src/shared/kotlin/Pitch.kt"]) == ({"emulator"}, {"android", "desktop"})
     assert plan(["pitch/src/androidUnitTest/resources/platforms.json"]) == {"android", "desktop"}
 
 
@@ -94,17 +133,19 @@ if __name__ == "__main__":
         print("selection tests passed")
         sys.exit()
     if sys.argv[1:] == ["--skip"]:
-        selected = set()
+        selected, macs = set(), set()
     elif sys.argv[1:2] == ["--after-pr"]:
         paths = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", *sys.argv[2:]])
-        selected = after_pr(plan([p for p in paths.decode().split("\0") if p]))
+        selected, macs = after_pr([p for p in paths.decode().split("\0") if p])
     elif sys.argv[1:] == ["--full"]:
-        selected = FULL
+        selected = macs = FULL
     else:
         paths = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", *sys.argv[1:]])
-        selected = plan([p for p in paths.decode().split("\0") if p])
-    print(json.dumps(sorted(selected)))
+        files = [p for p in paths.decode().split("\0") if p]
+        selected = plan(files)
+        macs = selected if needs_macs(files) else set()
+    print(json.dumps(dict(selected=sorted(selected), macs=sorted(macs))))
     if "GITHUB_OUTPUT" in os.environ:
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
-            for key, value in outputs(selected).items():
+            for key, value in outputs(selected, macs).items():
                 print(f"{key}={value}", file=out)

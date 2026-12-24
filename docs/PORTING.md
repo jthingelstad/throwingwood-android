@@ -167,12 +167,33 @@ the whole corpus. CI runs them side by side to stay near five minutes
 (`scripts/ci.py`):
 
 - the JVM goldens in three shards on Linux and Windows and two on macOS;
-- the release library's goldens on the x86_64 emulator in four shards;
-- macOS only when the native library or the engines' own files change;
+- the release library's goldens on the x86_64 emulator in six shards;
+- macOS goldens only when the native library or the engines' own files change;
 - the app's instrumented tests only when its screens, input or app code change,
   with main's push running them after a PR that left them out, and every nightly.
 
 The emulator boots from a cached AVD snapshot.
+
+**The Macs run after the merge.** GitHub gives the account five Macs at a time, for every
+repository, so a pull request does not wait for the four Mac jobs (`golden` twice, `engine`
+and `package`) unless it changes what is built differently there: the C sources, a CMake
+file, a module's build file or the app image's checks (`MACS` in `scripts/ci.py`). The push
+that merges it to `main` or an `integration/` branch runs the ones it left out, and the
+nightly run and `gh workflow run check.yml --ref <branch>` run all of them. So a break only
+on macOS shows on the branch after the merge: look at that run before naming a commit for a
+release. Before the merge, on an Apple silicon Mac:
+
+```bash
+./gradlew :engine:desktopTest :desktop:assemble :input:desktopTest :desktop:test && scripts/check-desktop-native
+```
+
+The first of those plays every golden through the macOS library, as the two Mac `golden`
+jobs do. Android's own arm64 library is not in any CI run: play its goldens on the release
+candidate with one arm64 emulator attached (docs/PREVIEW.md):
+
+```bash
+scripts/device-goldens
+```
 
 To import the pinned sources from sibling repositories run
 `python3 scripts/vendor.py sync`. The lock records the exact Apple revision

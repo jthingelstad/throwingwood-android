@@ -2,14 +2,15 @@ name: Android and Steam
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'integration/**']
   workflow_dispatch:
   schedule:
     - cron: "41 9 * * *"
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.event_name }}-${{ github.ref }}
+  # each push by itself: a waiting run would be dropped for the next push's, and the Macs with it
+  group: check-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
@@ -25,8 +26,10 @@ jobs:
       golden: ${{ steps.plan.outputs.golden }}
       distribution: ${{ steps.plan.outputs.distribution }}
       package: ${{ steps.plan.outputs.package }}
-      emulator: ${{ steps.plan.outputs.emulator }}
-      native: ${{ steps.plan.outputs.native }}
+      engine: ${{ steps.plan.outputs.engine }}
+      phone: ${{ steps.plan.outputs.phone }}
+      engines: ${{ steps.plan.outputs.engines }}
+      packages: ${{ steps.plan.outputs.packages }}
       goldens: ${{ steps.plan.outputs.goldens }}
       device: ${{ steps.plan.outputs.device }}
     steps:
@@ -49,8 +52,11 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             python3 scripts/ci.py HEAD^1 HEAD
           elif [[ $(python3 scripts/verified.py check.yml) == true ]]; then
-            # the PR's run covered this tree; only the emulator, if it left that out
-            python3 scripts/ci.py --after-pr HEAD^1 HEAD
+            # the PR's run covered this tree; only the emulator and the Macs, if it left them
+            # out. A rebase merge pushes every commit of the PR: from the branch before them all
+            before=$(jq -r .before "$GITHUB_EVENT_PATH")
+            git fetch --depth=1 origin "$before"
+            python3 scripts/ci.py --after-pr "$before" HEAD
           else
             python3 scripts/ci.py --full
           fi
@@ -120,7 +126,7 @@ jobs:
 
   device:
     needs: changes
-    if: needs.changes.outputs.emulator == 'true' || needs.changes.outputs.golden == 'true'
+    if: needs.changes.outputs.phone == 'true'
     # On an x86_64 emulator, beside the build: the app's instrumented tests when its
     # screens change ("ui"), and the release library's goldens in shards (scripts/ci.py). The
     # booted AVD is cached as a snapshot (saved by main's and the nightly's runs).
@@ -229,11 +235,12 @@ jobs:
 
   engine:
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
+    if: needs.changes.outputs.engine == 'true'
+    # Linux, and macOS where scripts/ci.py asks for it (MACS)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.engines) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -320,7 +327,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.packages) }}
     name: package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -423,9 +430,8 @@ jobs:
             .changes.result == "success" and
             .android.result == expected($plan.android) and
             .lint.result == expected($plan.android) and
-            .engine.result == expected($plan.desktop) and
+            .engine.result == expected($plan.engine) and
             .windows.result == expected($plan.desktop) and
             .package.result == expected($plan.package) and
             .golden.result == expected($plan.golden) and
-            .device.result == (if $plan.emulator == "true" or $plan.golden == "true"
-              then "success" else "skipped" end)'
+            .device.result == expected($plan.phone)'

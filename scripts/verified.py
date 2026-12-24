@@ -25,7 +25,7 @@ def verified(event, workflow):
     tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip()
     for pr in api(f"commits/{sha}/pulls"):
         if not (pr["merged_at"] and pr["merge_commit_sha"] == sha
-                and pr["base"]["ref"] == "main" and pr["base"]["sha"] == before
+                and pr["base"]["ref"] == os.environ["GITHUB_REF_NAME"] and pr["base"]["sha"] == before
                 and pr["head"]["repo"] and pr["head"]["repo"]["full_name"] == os.environ["GITHUB_REPOSITORY"]):
             continue
         head = pr["head"]["sha"]
