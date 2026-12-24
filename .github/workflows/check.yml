@@ -42,8 +42,6 @@ jobs:
         run: scripts/check-no-steamworks
       - name: Every engine call the app makes is in each carried engine's list
         run: python3 scripts/engine_calls.py
-      - name: Draft languages (a warning when one misses a line, never a failure)
-        run: python3 scripts/draft_words.py
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}

@@ -36,7 +36,7 @@ class PhrasesTest {
     @Test fun controlsUseTheSelectedLanguageAndKeepUnknownLabels() {
         assertEquals("AJUSTES",es("SETTINGS"))
         assertEquals("Raso",Phrases("es-MX")("Drive"))
-        assertEquals("LANZAMIENTO RASO",Phrases("es-ES")("DRIVE"))
+        assertEquals("RASO",Phrases("es-ES")("DRIVE"))
         assertEquals("INCL.",es("TILT"))
         assertEquals("Inclinación",es("Tilt"))
         assertEquals("VIENTO 4 M/S",es.wind("WIND 4 M/S"))

@@ -14,12 +14,11 @@ class Messages(
     private val tags=listOf(tag,tag.replace('_','-').substringBefore('-').lowercase(),"en").distinct()
 
     operator fun invoke(key:String,vararg values:Pair<String,Any>):String {
-        if(key.startsWith("language.") && key !in catalog)Drafts.name(key.substringAfter("."))?.let { return it }
         val translations=catalog.getValue(key)
         // Each supported language uses a singular for an integer total of one.
         val form=if(values.any { it.first=="count" && it.second==1 }) "one" else "other"
         val template=tags.firstNotNullOf {
-            translations[it]?.get(form) ?: translations[it]?.get("other") ?: Drafts.message(it,key,form)
+            translations[it]?.get(form) ?: translations[it]?.get("other")
         }
         if(values.isEmpty())return template
         // One pass keeps player-provided names literal, including braces.

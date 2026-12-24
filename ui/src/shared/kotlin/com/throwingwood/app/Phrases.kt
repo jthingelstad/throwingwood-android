@@ -6,7 +6,7 @@ import java.util.Locale
 
 internal val LocalPhrases=staticCompositionLocalOf { Phrases("en") }
 
-internal data class Translation(val sv:String,val de:String,val es:String)
+internal data class Translation(val sv:String,val de:String,val es:String,val da:String,val fr:String,val nl:String)
 
 /** Only look up authored labels. User input, player names and codes are arguments,
  * never lookup keys. A single replacement pass also keeps braces in names literal. */
@@ -38,7 +38,10 @@ class Phrases(language:String) {
             "sv" -> row.sv
             "de" -> row.de
             "es" -> row.es
-            else -> Drafts.phrase(language,found) ?: return source
+            "da" -> row.da
+            "fr" -> row.fr
+            "nl" -> row.nl
+            else -> return source
         }
         val shown=if(key==key.uppercase() && key.any { it.isLetter() })value.uppercase(locale) else value
         return if(exact!=null)shown else source.replaceFirst(key,shown.trim())
@@ -82,7 +85,10 @@ class Phrases(language:String) {
         language=="sv" -> "Erhållet"
         language=="de" -> "Erhalten"
         language=="es" -> "Conseguida"
-        else -> Drafts.phrase(language,"earned.Got it") ?: "Got it"
+        language=="da" -> "Opnået"
+        language=="fr" -> "Obtenu"
+        language=="nl" -> "Behaald"
+        else -> "Got it"
     }
     fun games(n:Int)=if(n==1)invoke("1 game") else invoke("{0} games",count(n))
     fun bot(level:String)=invoke(level.title()+" Bot")

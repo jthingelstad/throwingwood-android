@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, MODES, MOVES, BASEBALL, BASEBALL_PITCH, SCENES, BOARD, END, MENU,
-    GUIDE, SHEET, FEEDBACK, NOTICES, ABOUT, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, EMOTE, PICK, ALERTS, DISPLAY }
+    GUIDE, SHEET, FEEDBACK, TRANSLATION, NOTICES, ABOUT, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, EMOTE, PICK, ALERTS, DISPLAY }
 fun JSONArray.strings() = List(length()) { getString(it) }
 fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()
 fun JSONObject.label(tx:Phrases=Phrases("en")) = str("name").ifBlank { str("tag").ifBlank { if (optBoolean("quick")) tx(com.throwingwood.pitch.LobbyWords.QUICK) else str("code",tx("Pitch")) } }

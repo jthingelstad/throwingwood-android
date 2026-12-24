@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.NOTICES,Page.ABOUT)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -107,11 +107,12 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
-                                Heading(when(page){Page.FEEDBACK->tx("Feedback");Page.NOTICES->tx(NOTICES);Page.ABOUT->tx("About");else->tx("How to throw")},30,Modifier.weight(1f))
+                                Heading(when(page){Page.FEEDBACK,Page.TRANSLATION->tx("Feedback");Page.NOTICES->tx(NOTICES);Page.ABOUT->tx("About");else->tx("How to throw")},30,Modifier.weight(1f))
                                 Quiet(tx("Back"),id="back"){g.back()}
                             }
                             when(page) {
                                 Page.FEEDBACK -> Account(g)
+                                Page.TRANSLATION -> TranslationReport(g)
                                 Page.NOTICES -> NoticeList(notices())
                                 Page.ABOUT -> About(g)
                                 else -> GamePages(g)
