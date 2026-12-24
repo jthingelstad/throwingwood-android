@@ -1,7 +1,7 @@
 {
   "apple": "3dcc2abaeab68d03707f241398526d4e6caf784c",
   "chips": "06cc3bed34366831a5fb0889556ee4bc73d0533a",
-  "engine": "v4.1.1",
+  "engine": "v4.1.2",
   "files": {
     "app/src/main/assets/chip-144.png": "c417bc61a113ecdf19b6ff441c494c0f10dbb5fecd05511543e886c02a40b9e6",
     "app/src/main/assets/chip-288.png": "07de8580a85b334dcd499c40bccd90e9bb194a84927adc0563116faf679e545b",
@@ -9,9 +9,11 @@
     "app/src/main/res/drawable-nodpi/king.png": "41ba7dc6ca712c756432be379a440d1c904bb0ce234fff93daeb5f5e01a75eb9",
     "app/src/main/res/font/inter.ttf": "936414a8d1a0e73a2e07b39ac7f1451f06984f40a96402b1d332dbf61634f014",
     "app/src/main/res/font/londrina.ttf": "8c63a15e3fa34e0b362abeb903944a2bd45e71b1efa122486c0a47e295eae06f",
-    "desktop/src/test/resources/baseball-hand-4.1.json": "edbc274e869d9f59e127b2b72a1e9649137b5b5f6b36d758436322610f8e2c99",
+    "desktop/src/test/resources/baseball-hand-4.1.json": "47649485a7a4cbce9b2e7de8a0b13ce2cb4f53448a7ee1b042a28493c1e939c0",
     "desktop/src/test/resources/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "desktop/src/test/resources/reference-engine/engine.json": "caa54897764017b7985b8d6b191a3b3b1c17d48ba3cabbf0f5a00868c33c17ef",
+    "desktop/src/test/resources/reference-engine/modes/speed/many.lua": "b0e060c45ef95bdb2545c55836b689f811661cd2b20064b41fcdd659bedffee5",
+    "desktop/src/test/resources/reference-engine/modes/speed/race.lua": "fd7eab512f1fa4ec49203aadfb4faf66f62dd68b930e711ddf01d5f42135c080",
     "desktop/src/test/resources/reference-engine/session/session.lua": "d3e7f70502265d742ca841d08da3da078b6bc15d459a898f52ac8cede24c8e19",
     "desktop/src/test/resources/reference-engine/tune/faithfulplan.lua": "93a1ee99f672a099af4cec8b6c99641ff37a1c2618f0da53ea779da8789adaef",
     "desktop/src/test/resources/reference-engine/version.lua": "32c46ba376de3ad2aa3213d3d5d149f3987eadda9312ee8e18dd4bd0a3d9ec34",
@@ -86,7 +88,7 @@
     "engine/src/main/assets/Engine/core/wind.lua": "5be8fbc824ab65f875570249012fe334c5327b93f5036d37e2679e8bef93a876",
     "engine/src/main/assets/Engine/core/wood.lua": "e374a509ac553568a41f6396f6b19d3efc6d2c77ce9963a16fd7ecb15abef701",
     "engine/src/main/assets/Engine/core/world.lua": "1c491b353cc6a83d7700ada744b99fcd3bed8c218ef80131b3bb0d8257119ac5",
-    "engine/src/main/assets/Engine/engine.json": "cd603d3fe2a263c1636c37256b388ba603367ee6c489e45a9a7611bdcc90b230",
+    "engine/src/main/assets/Engine/engine.json": "6f1157dc4e723747ca05b755f3f012f1812bea969bda29488745ae99f6f01f6f",
     "engine/src/main/assets/Engine/modes/baseball/mode.lua": "368d41d4cf73550e0020f56270557081722cbbdbae929abf83dfd62b01d6f39e",
     "engine/src/main/assets/Engine/modes/baseball/rules.lua": "90005bf022419c285c2bcf9d9ae87c3d9eab9560366bbd92601c9b55e56c1144",
     "engine/src/main/assets/Engine/modes/list.lua": "955cacb6a8c8babadf2e8368316ea49b33f3f476df5af92449c0bb51fa61546b",
@@ -94,9 +96,9 @@
     "engine/src/main/assets/Engine/modes/power/game.lua": "558eb5525ba61c703e330035d178f3009361f0ec14444558e36371e68f50f63a",
     "engine/src/main/assets/Engine/modes/power/mode.lua": "b2299939e31f30baaa3e85c359bc74c831630d5b8d484ed2ff685551597780d9",
     "engine/src/main/assets/Engine/modes/power/numbers.lua": "495221aaabae5db13b3fa686046bb498ef2e2f21e9d839579511c4780a2e440a",
-    "engine/src/main/assets/Engine/modes/speed/many.lua": "b0e060c45ef95bdb2545c55836b689f811661cd2b20064b41fcdd659bedffee5",
+    "engine/src/main/assets/Engine/modes/speed/many.lua": "1edd8c7b4c1ad9f01cc5b13fcc2c79a3179cb5c071dc35ee137a070fd82a2d78",
     "engine/src/main/assets/Engine/modes/speed/mode.lua": "dac95f476c1be6ec8a69540ac33bdbc31c5773f7d82217c721bb96af77137c52",
-    "engine/src/main/assets/Engine/modes/speed/race.lua": "fd7eab512f1fa4ec49203aadfb4faf66f62dd68b930e711ddf01d5f42135c080",
+    "engine/src/main/assets/Engine/modes/speed/race.lua": "831608616357355cd664ab3da0314f103725d4a8e2bf04a28636998ec8091a33",
     "engine/src/main/assets/Engine/pitch/api.lua": "1a87153abc6d552c834b4dd4b51e7d587f070f8fcd3311b4f7a32c65626c6070",
     "engine/src/main/assets/Engine/pitch/engines.lua": "752a5406beff7836096857c664501c4cb21df82f990c72514cb45e8364b9aa27",
     "engine/src/main/assets/Engine/pitch/js.lua": "4861032d59086e78c13d3a3e0628d28b0d147758d780bd659d25cf49d3e7d325",
@@ -118,7 +120,7 @@
     "engine/src/main/assets/Engine/session/record.lua": "550a23b2727d771704fc8aa48dfd57050f843992d3fc3aee6a271975c37db7f6",
     "engine/src/main/assets/Engine/session/recording.lua": "7c3042eb2ff585731b53d22618576c64ac4c263231d856f3f3538fd1e8cf520a",
     "engine/src/main/assets/Engine/session/replay.lua": "2e770b66d2a02f20b36441a598c614ef57d1aae73bd25c4a7c382ad10c8b5708",
-    "engine/src/main/assets/Engine/session/session.lua": "043dcda52f0d81d1eb49d109a79f1eddbecc1fa3e3692a3729f6ade1e95b7f2c",
+    "engine/src/main/assets/Engine/session/session.lua": "1f6f8f0ae02095f3bbfc38b89d5fcc6b7be060243ccd20d7e3a2a3e5e67cf229",
     "engine/src/main/assets/Engine/session/sha256.lua": "ae2c23ba7dd0897b138799f9c81a2798a94487723ec71be7c0c79e751568c2cf",
     "engine/src/main/assets/Engine/session/shape.lua": "c228bd5071eebf01b44adee9a3b7b5a4559b15cac8ede9ad8b48f4315af3ef6c",
     "engine/src/main/assets/Engine/session/slice.lua": "0ae934a4b1ed47084522e1eec9d83434f2283cb9947993ac92199bc28d2e3f8f",
@@ -134,7 +136,7 @@
     "engine/src/main/assets/Engine/tune/fieldaim.lua": "54c6279454367bc1971eb8f59579bdedbaf4c7c0d6e32d2a99002e14336679ba",
     "engine/src/main/assets/Engine/tune/pointer.lua": "d67f0524eb31724dc650bfd054df100b065f34e27a5a597162835dfd0abec59f",
     "engine/src/main/assets/Engine/tune/touch.lua": "9aba1340b7d6e09b2cbdcfba6dcf2ffa5e9e03211e8221151455431fccb35c0a",
-    "engine/src/main/assets/Engine/version.lua": "389008b068c61a725022a3e99854e019acd638abb9107f1c2f44d4cadd717644",
+    "engine/src/main/assets/Engine/version.lua": "6542ca2b28cbca892c61c8737c6081892219a8fbf14e8a6ab4ee9da0b1581ff0",
     "engine/src/main/assets/Engines/3.2/LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
     "engine/src/main/assets/Engines/3.2/core/autothrow.lua": "799174d9a4e77b2f40104d1aaa35c1a3f31115d338067baa58779ae6d3964c63",
     "engine/src/main/assets/Engines/3.2/core/bench.lua": "be07b63b07cc161b83f899b9e52dded28986ca93019570a76cfba75bdacf0d65",
@@ -598,11 +600,11 @@
     "renderer/src/main/assets/Sounds/knock-8.wav": "757b382f9561ec1e6da6820e1c28c61ec3d335fc01462c3615064de5b7b67c3d",
     "renderer/src/main/assets/Sounds/knock-9.wav": "c61615d7676cad5719cc74f4c25cd36fc587bbb4c07863bd2f777ba44ffc2bf0"
   },
-  "fixture_web": "2e461448e80bb76bb13f5b642764b256f83a4473",
+  "fixture_web": "90b58881b444dc5ea82a24be6bdec428383e88ec",
   "older": [
     "v3.3.4",
     "v3.2.2"
   ],
   "reference": "v4.0.18",
-  "web": "2e461448e80bb76bb13f5b642764b256f83a4473"
+  "web": "90b58881b444dc5ea82a24be6bdec428383e88ec"
 }
