@@ -239,7 +239,7 @@ suspend fun Game.buy(id:String) {
                     else {g.selected=e;g.push(Page.EMOTE)}
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                     Emote(g,e,"collection",false,Modifier.fillMaxWidth())
-                    Text(tx(e.str("name")),fontFamily=Head,fontSize=15.sp)
+                    Text(tx(e.str("name")),fontFamily=Head,fontSize=15.sp,textAlign=TextAlign.Center)
                     if(g.page==Page.SHOP)Copy(if(id in g.owned)tx("Owned") else tx.balance(g.price(e)),size=12)
                 }
             }
