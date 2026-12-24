@@ -64,6 +64,21 @@ abstract class GameCore(
     var shopElsewhere by mutableStateOf(false)
         internal set
     var selected by mutableStateOf(obj())
+    /** A small card over the page it was opened on (Shell.kt). */
+    var over by mutableStateOf<Over?>(null)
+    /** The bar's tab last stood on (Shell.kt). */
+    internal var lastTab by mutableStateOf(Page.PLAY)
+    /** The api's lists of each mode's games, by the mode Home names. */
+    val modeOnline=mutableStateMapOf<String,ModeOnline>()
+    /** The emotes bought since the app opened: the Locker marks them NEW. */
+    var freshEmotes by mutableStateOf(setOf<String>())
+    /** The favorites are being saved (Locker.kt). */
+    internal var starring=false
+    /** The account's games, and its pitches once the You page asked for them. */
+    var games by mutableStateOf(obj())
+    var yourPitches by mutableStateOf<List<JSONObject>?>(null)
+    /** The signed-in account as the api gives it, or empty. */
+    abstract val me:JSONObject
     /** The emote picker's page turn while it shows (Page Up and Down, LB and RB). */
     var pickTurn:((Boolean)->Boolean)?=null
 
@@ -224,6 +239,7 @@ abstract class GameCore(
         clearNewBadges();counted=emptyMap()
         rewardsJob?.cancel()
         chips=obj(); badges=obj(); emotes=obj(); prize=obj()
+        games=obj(); yourPitches=null; modeOnline.clear(); freshEmotes=emptySet(); over=null
         gifts=emptyList(); giftBalance=null; giftAsks.forget()
     }
     /** A link can arrive before the account has answered: signed in here, it is waited for a moment.
@@ -304,7 +320,7 @@ abstract class GameCore(
         when(go) {
             Gifts.Go.SHOP -> { openLocker(); push(Page.SHOP) }
             Gifts.Go.LOCKER -> {
-                // the Locker on the emote's own page: it plays, owned; back leaves the Locker.
+                // the Locker with the emote's own card open: it plays, owned; back closes it.
                 // It stars nothing: every player starts with the free eight as the favorites.
                 val id=view.items.first().emote ?: return
                 openLocker()
@@ -438,6 +454,10 @@ abstract class GameCore(
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
         val staged=localGames?.takeIf {session.engine.minor==Supported.NEWEST}
+        // the few words its mode's Games lists it by, in the language it was played in
+        if(session.variant.has("id"))t.put("brief",modeBrief(session.variant,
+            if(session.kind=="over")session.need.child("winner").str("winner") else null,phrases,Messages(language.effective)))
+            .put("rivals",(session.variant.child("lanes").length()-1).coerceAtLeast(1))
         if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",gameOwner)
         if(staged!=null) {
             if(!t.optBoolean("done")) {

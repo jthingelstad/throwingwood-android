@@ -61,6 +61,8 @@ val gap=Arrangement.spacedBy(10.dp)
     DisposableEffect(controls) { onDispose { if(controls?.typing===me)controls.typing=null } }
     val typed=Modifier.onFocusChanged { if(it.isFocused)controls?.typing=me else if(controls?.typing===me)controls.typing=null }
     OutlinedTextField(value,onChange,typed.then(modifier).fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners,
+        colors=androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor=LocalSkin.current.field,
+            unfocusedContainerColor=LocalSkin.current.field,focusedBorderColor=Ink,unfocusedBorderColor=Ink),
         keyboardOptions=KeyboardOptions(keyboardType=type,imeAction=if(done==null)ImeAction.Default else ImeAction.Go),
         keyboardActions=KeyboardActions(onGo=done?.let {go->{go()}}))
 }

@@ -53,18 +53,16 @@ suspend fun Game.disablePush() {
     if(!local && context.messagingReady()) FirebaseMessaging.getInstance().deleteToken()
     context.getSystemService(NotificationManager::class.java).cancelAll()
 }
-@Composable fun Alerts(g:Game) {
+/** This device's alerts and the account's "your turn" notes: what they are now, and [set] to change one. */
+private class AlertSwitch(val configured:Boolean,val on:Boolean,val turns:Boolean,val set:(turns:Boolean,to:Boolean)->Unit)
+@Composable private fun alertSwitch(g:Game):AlertSwitch {
     val tx=LocalPhrases.current
-    var watching by remember {mutableStateOf(obj())}
     val ctx=LocalContext.current
-    val configured=!g.local && ctx.messagingReady()
     // read again on coming back: the permission can be taken away in the system's settings
     var allowed by remember {mutableStateOf(ctx.allowed())}
     var on by remember {mutableStateOf(g.pushDevice.on(allowed))}
     fun look() {allowed=ctx.allowed();on=g.pushDevice.on(allowed)}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {look()}
-    fun reload(){g.runTask{watching=g.api.send("account/watch")}}
-    LaunchedEffect(g.signed){if(g.signed)reload()}
     fun switchTurns(to:Boolean) {
         val owner=g.accountId
         g.runTask {
@@ -79,24 +77,39 @@ suspend fun Game.disablePush() {
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if(!it)g.toast=tx("Alerts are off.") else if(forTurns)switchTurns(true) else enable()
     }
-    fun turnOn(turns:Boolean) {
-        forTurns=turns
-        if(!ctx.allowed())ask.launch(Manifest.permission.POST_NOTIFICATIONS) else if(turns)switchTurns(true) else enable()
+    return AlertSwitch(g.pushConfigured,on,on && g.account.optBoolean("turnNotices")) {turns,to->
+        when {
+            !to && turns -> switchTurns(false)
+            !to -> g.runTask {g.disablePush();look()}
+            !ctx.allowed() -> {forTurns=turns;ask.launch(Manifest.permission.POST_NOTIFICATIONS)}
+            turns -> switchTurns(true)
+            else -> enable()
+        }
     }
+}
+/** Under a mode's games, where this build can be told of a turn. */
+@Composable internal fun TurnNotices(g:Game) {
+    if(!g.signed || !g.pushConfigured || !g.account.has("turnNotices"))return
+    val tx=LocalPhrases.current
+    val alerts=alertSwitch(g)
+    NoticesRow(tx(if(alerts.turns)"You get a note when it is your turn." else "Get a note when it is your turn."),
+        tx(if(alerts.turns)"TURN OFF" else "TURN ON"),!g.busy) {alerts.set(true,!alerts.turns)}
+}
+@Composable fun Alerts(g:Game) {
+    val tx=LocalPhrases.current
+    var watching by remember {mutableStateOf(obj())}
+    val alerts=alertSwitch(g)
+    fun reload(){g.runTask{watching=g.api.send("account/watch")}}
+    LaunchedEffect(g.signed){if(g.signed)reload()}
     CardBox {
         Title(tx("Pitch alerts"))
         Copy(tx("Get a notification when people gather at a pitch you follow."))
-        if(!configured) Copy(tx("Notifications are unavailable in this build. You can still follow pitches."))
-        else Act(if(on)tx("Turn off") else tx("Turn on"),color=Gold,enabled=!g.busy){
-            if(on)g.runTask{g.disablePush();look()} else turnOn(false)
-        }
-        if(configured && g.signed && g.account.has("turnNotices")) {
-            val turns=on && g.account.optBoolean("turnNotices")
+        if(!alerts.configured) Copy(tx("Notifications are unavailable in this build. You can still follow pitches."))
+        else Act(if(alerts.on)tx("Turn off") else tx("Turn on"),color=Gold,enabled=!g.busy){alerts.set(false,!alerts.on)}
+        if(alerts.configured && g.signed && g.account.has("turnNotices")) {
             Title(tx("Your turn"))
-            Copy(tx(if(turns)"You get a note when it is your turn." else "Get a note when it is your turn."))
-            Act(tx(if(turns)"Turn off" else "Turn on"),id="turn-notices",enabled=!g.busy) {
-                if(turns)switchTurns(false) else turnOn(true)
-            }
+            Copy(tx(if(alerts.turns)"You get a note when it is your turn." else "Get a note when it is your turn."))
+            Act(tx(if(alerts.turns)"Turn off" else "Turn on"),id="turn-notices",enabled=!g.busy) {alerts.set(true,!alerts.turns)}
         }
         Title(tx("Following"))
         watching.items("watching").forEach {p->

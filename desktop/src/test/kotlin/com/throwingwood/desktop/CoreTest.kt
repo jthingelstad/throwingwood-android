@@ -25,6 +25,7 @@ class CoreTest {
         override var accountId="first"
         override val name="Player 1"
         override var card=obj("name" to "Brave Birch")
+        override val me get()=obj("id" to accountId,"card" to card)
         override fun push(next:Page) { page=next }
         var shown=mutableListOf<Page>()
         override fun showPage(p:Page) { shown+=p; page=p }

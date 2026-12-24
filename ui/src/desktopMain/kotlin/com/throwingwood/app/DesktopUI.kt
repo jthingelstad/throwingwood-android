@@ -61,7 +61,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             // comes the focus goes, so that Space is THROW again.
             val waiting=g.page==Page.BOARD && !s.local
             var before by remember { mutableStateOf(menu) }
-            LaunchedEffect(g.page,menu,waiting,confirm,g.gift!=null,g.botMenu,g.check,g.error,c.source) {
+            LaunchedEffect(g.page,g.overNow,menu,waiting,confirm,g.gift!=null,g.botMenu,g.check,g.error,c.source) {
                 val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
                 before=menu
                 if(c.typing!=null) return@LaunchedEffect // a field being typed in keeps the focus
@@ -100,7 +100,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         CardBackdrop(g)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
                     }
-                    g.page==Page.PLAY || g.page in homeOver -> Home(g)
+                    g.page in shellPages -> Home(g)
                     g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
                     g.page==Page.EDIT && g.signed -> CenterCard { EditCard(g) }
                     g.page==Page.MAKE -> CenterCard { Join(g) }
@@ -169,28 +169,15 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     }
 }
 
-@Composable private fun Home(g:Game) {
-    val tx=LocalPhrases.current
+@Composable private fun Home(g:Game)=WithOver(g) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen=DpSize(maxWidth,maxHeight)
         val over=g.page in homeOver
         val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
-        HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
-        CompositionLocalProvider(LocalInert provides over) { Box(if(over)Modifier.fillMaxSize().then(soft).clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-        HomePage(g,screen,Modifier.fillMaxSize().padding(top=76.dp))
-        Art("Opening.png",Modifier.align(Alignment.TopStart).padding(start=20.dp,top=12.dp).height(56.dp)
-            .aspectRatio(2f),"Throwing Wood")
-        // The account and the gear in the top-right corner, as the web's and the Apple
-        // apps' bars (Jamie, 2026-12-20); drawn after the cards so a pad's first focus is
-        // on Home itself. Settings holds the
-        // latency check; How to throw is in Practice's menu (GamePages).
-        Row(Modifier.align(Alignment.TopEnd).padding(16.dp),gap,Alignment.CenterVertically) {
-            if(g.modeWithGames!=null) Act(tx("Games"),"mode-games",Modifier.widthIn(min=110.dp)){g.push(Page.MODE_GAMES)}
-            if(g.login!=null) Act(if(g.signed)tx("Account") else tx("Sign in"),mod=Modifier.width(150.dp)){g.push(Page.ACCOUNT)}
-            Box(Modifier.size(52.dp).press(true,"settings"){g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
-                .semantics{contentDescription=tx("Settings")},Alignment.Center){Gear()}
+        if(over || g.page==Page.PLAY)HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
+        CompositionLocalProvider(LocalInert provides (over || LocalInert.current)) {
+            Box(if(over)Modifier.fillMaxSize().then(soft).clearAndSetSemantics {} else Modifier.fillMaxSize()) {Shell(g,screen)}
         }
-        } }
         if(over)HomeOver(g,screen)
     }
 }
@@ -207,6 +194,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     LaunchedEffect(Unit) { g.confirmed=Confirmation(question,detail,label,no,yes) }
 }
 
+@Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood $desktopVersion (${g.engine.version})",color=Muted,size=14)
 @Composable fun Version(g:Game) {
     val tx=LocalPhrases.current
     Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
@@ -221,6 +209,12 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     Act(tx("Latency check  ·  {0} ms",(g.correction*1000).roundToInt())){ g.calibrate() }
     Act(if(g.fullscreen)tx("Windowed") else tx("Fullscreen")){g.fullscreen=!g.fullscreen}
     MenuRow(tx(NOTICES)){g.push(Page.NOTICES)}
+}
+@Composable internal fun Player(g:Game) { g.login?.let { DesktopAccount(g,it) } }
+/** The desktop is told of no turn. */
+@Composable internal fun TurnNotices(g:Game) {}
+@Composable internal fun PitchesTab(g:Game,wide:Boolean)=TabPage(g,LocalPhrases.current("Pitches"),wide) {
+    Column(Modifier.widthIn(max=440.dp).fillMaxWidth(),gap) {Join(g,tab=true)}
 }
 @Composable fun GamePages(g:Game) {
     val tx=LocalPhrases.current

@@ -74,8 +74,8 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
             onClick()
         }
 }
-@Composable fun Heading(t:String,size:Int=32,modifier:Modifier=Modifier,color:Color=Ink) {
-    Text(t,modifier,fontFamily=Head,fontSize=size.sp,lineHeight=(size+3).sp,color=color)
+@Composable fun Heading(t:String,size:Int=32,modifier:Modifier=Modifier,color:Color=Ink,align:TextAlign?=null) {
+    Text(t,modifier,textAlign=align,fontFamily=Head,fontSize=size.sp,lineHeight=(size+3).sp,color=color)
 }
 @Composable fun Strong(t:String,modifier:Modifier=Modifier,size:Int=16,color:Color=Ink) {
     Text(t,modifier,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size+4).sp,color=color)

@@ -17,13 +17,13 @@ import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
 /** Deliberately loopback-only in this build. All code entry works on a D-pad. */
-@Composable internal fun ColumnScope.Join(g:Game) {
+@Composable internal fun ColumnScope.Join(g:Game,tab:Boolean=false) {
     val tx=LocalPhrases.current
     var code by remember { mutableStateOf("") }
-    Heading(tx("Play a friend"))
+    if(!tab)Heading(tx("Play a friend"))
     Copy(tx(LobbyWords.QUICK)+" · "+(if(g.signed)tx("signed in") else tx("guest")))
     Act(if(g.busy)tx("Connecting…") else tx("Make a pitch"),color=Gold,enabled=!g.busy){g.make()}
-    if(g.signed)Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(bottom=3.dp),gap) {YourPitches(g,KubbMode.KUBB)}
+    if(g.signed)Column(if(tab)Modifier else Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(bottom=3.dp),gap) {YourPitches(g,KubbMode.KUBB)}
     Label(tx("Join by code"))
     // a keyboard types or pastes the code or the whole link; a controller has the letters
     val letters=g.controls.glyphs!=null
@@ -39,7 +39,7 @@ import com.throwingwood.renderer.stamp
         Field(tx("Pitch code or link"),input) { input=it.take(200);code=invitationCode(input).orEmpty() }
     }
     Line {
-        Quiet(tx("Back")){g.back()}
+        if(!tab)Quiet(tx("Back")){g.back()}
         if(letters)Quiet(tx("Delete")){code=code.dropLast(1)}
         Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code,watch=true)}}
         Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code)}}

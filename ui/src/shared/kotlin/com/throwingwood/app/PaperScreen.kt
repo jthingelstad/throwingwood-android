@@ -44,8 +44,8 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             g.revision
             g.pitch?.sceneOf(lobbyFallback)
         }
-        g.page==Page.BASEBALL || g.page==Page.BASEBALL_PITCH || g.page==Page.MODE_GAMES -> {
-            HomeScenery(g.localGames?.selection?.takeIf {g.page!=Page.MODE_GAMES}?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
+        g.page==Page.BASEBALL || g.page==Page.BASEBALL_PITCH -> {
+            HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
             return
         }
         g.page==Page.END || g.overBoard -> {
@@ -94,10 +94,6 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll),
                     Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
                     when(page) {
-                        in collectionPages -> {
-                            Quiet(tx("Back"),id="back"){g.back()}
-                            Collection(g)
-                        }
                         Page.MENU -> GamePages(g)
                         Page.SHEET -> if(g.session.gameMode.race) {RaceFinal(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {BaseballFinal(g);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
                         Page.SETTINGS -> {
@@ -107,13 +103,6 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         Page.SETUP -> Setup(g)
                         Page.MOVES -> PowerMoves(g)
                         Page.BASEBALL -> BeforeGame(g)
-                        Page.MODE_GAMES -> {
-                            Line {
-                                Heading(tx("Games"),30,Modifier.weight(1f))
-                                Quiet(tx("Back"),id="back"){g.back()}
-                            }
-                            ModeGames(g)
-                        }
                         Page.BASEBALL_PITCH -> BaseballInvitations(g)
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
@@ -130,7 +119,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                             }
                         }
                     }
-                    if(compact && page==Page.MENU)Version(g)
+                    if(compact && page==Page.MENU)VersionLine(g)
                 }
                 if(scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
@@ -152,7 +141,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                         g.runTask { g.localGames?.finishLesson(g,skip=true) }
                     }
                     MenuFoot(g)
-                    if(!compact)Version(g)
+                    if(!compact)VersionLine(g)
                 }
                 else->Unit
             }

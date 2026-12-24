@@ -32,24 +32,10 @@ import kotlin.random.Random
 @Composable fun Online(g:Game) {
     val tx=LocalPhrases.current
     when(g.page) {
-        Page.PITCHES->Directory(g)
         Page.MAKE->Make(g)
         Page.PITCH->PitchPage(g,g.detail)
         Page.LOBBY->Lobby(g)
         Page.LOOKUP->Lookup(g)
-        Page.GAMES->{
-            CardBox {
-                Title(tx(GameLog.TITLE))
-                if(g.games.items("games").isEmpty()) Copy(tx(GameLog.EMPTY))
-                g.games.items("games").forEach {game->
-                    val tag=game.str("tag",game.str("gtag"))
-                    // "Won with Kai · vs Jo, Noor", "Watched · Ana vs Lukas" (no win or loss), then where
-                    Act(GameLog.rowWords(game){tx(it)}+" · "+GameLog.pitchTitle(game){tx(it)},enabled=tag.isNotEmpty()){g.byTag(tag)}
-                }
-                val next=g.games.str("next")
-                if(next.isNotEmpty()) Act(tx("More games"),id="more-games"){g.runTask{g.games=g.api.send("account/games?cursor="+Uri.encode(next))}}
-            }
-        }
         else->Unit
     }
 }
@@ -65,68 +51,106 @@ import kotlin.random.Random
     }
     Act(tx("Use approximate location"),id="use-approximate-location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
 }
-@Composable fun Directory(g:Game) {
+/** Pitches as the web has them: a field, three filters and MORE's card with the rest, and a card for each pitch. */
+@Composable internal fun PitchesTab(g:Game,wide:Boolean) {
     val tx=LocalPhrases.current
     var query by remember {mutableStateOf("")}
     var filter by remember {mutableStateOf("all")}
     var coords by remember {mutableStateOf("")}
-    val filters=listOf("all","playing","need")+(if(g.signed)listOf("yours","following","played") else emptyList())+listOf("near","new","house")
     fun load(cursor:String=""){g.listPitches(filter,query.trim(),cursor,if(filter=="near")coords else "")}
-    Line { PopTitle(tx("Pitches"),43,Modifier.weight(1f));Act(tx("New pitch"),id="new-pitch",Modifier){g.push(Page.MAKE)} }
-    CardBox {
-        Field(tx("Name, code or #tag"),query){query=it.take(40)}
-        Row(Modifier.horizontalScroll(rememberScrollState()),gap) {
-            filters.forEach { key->
-                val active=key==filter
-                val name=when(key){"need"->tx("Need players");"near"->tx("Near me");"playing"->tx("Playing now");else->tx(key.title())}
-                Box(Modifier.heightIn(min=42.dp).outline(if(active)Ink else Paper,24).woodClick {
-                    filter=key
-                    if(key!="near" || coords.isNotBlank() || g.card.has("city") && !g.card.isNull("city"))load()
-                }.padding(13.dp,6.dp),Alignment.Center){Copy(name,color=if(active)Paper else Ink)}
+    fun choose(key:String) {
+        filter=key
+        if(!g.signed && key in signedFilters)return
+        if(key!="near" || coords.isNotBlank() || g.card.has("city") && !g.card.isNull("city"))load()
+    }
+    TabPage(g,tx("Pitches"),wide,action={Act(tx("New pitch"),"new-pitch",Modifier,if(wide)Gold else LocalSkin.current.field) {g.push(Page.MAKE)}}) {
+        val find:@Composable (Modifier)->Unit={modifier->
+            Field(tx("Name, code or #tag"),query,modifier=modifier,done={g.findPitch(query,filter,if(filter=="near")coords else "")}) {query=it.take(40)}
+        }
+        val sort:@Composable (Modifier)->Unit={modifier->
+            Row(modifier,Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
+                Segments(listOf("all","playing","yours"),filter,Modifier.weight(1f)) {choose(it)}
+                val more=tx("More filters")
+                val on=moreFilters.any {it.first==filter}
+                Box(Modifier.heightIn(min=48.dp).press(id="more-filters") {
+                    g.show(more,more) {
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            for((key,name) in moreFilters)Box(Modifier.heightIn(min=48.dp).press(id="filter-$key") {g.over=null;choose(key)}
+                                .outline(if(key==filter)Ink else LocalSkin.current.field,24).padding(14.dp,8.dp),Alignment.Center) {
+                                Strong(tx(name),color=if(key==filter)Paper else Ink)
+                            }
+                        }
+                    }
+                }.outline(if(on)Ink else LocalSkin.current.field,6).padding(12.dp,8.dp),Alignment.Center) {
+                    Text(tx("More").uppercase(),fontFamily=Head,fontSize=17.sp,color=if(on)Paper else Ink)
+                }
             }
         }
+        if(wide)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {find(Modifier.weight(1f));sort(Modifier.weight(1f))}
+        else {find(Modifier);sort(Modifier.fillMaxWidth())}
+        val ask=!g.signed && filter in signedFilters
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
-        if(query.isNotBlank()) Act(tx("Find"),id="find",color=Gold) {
-            g.findPitch(query,filter,if(filter=="near")coords else "")
-        }
-        HorizontalDivider(thickness=3.dp,color=Ink)
-        if(filter=="all" && query.isEmpty()) PitchRow(g.backyard.scene,tx("Backyard"),g.sceneName(g.backyard.scene)+tx(" · you vs ")+tx.bot(g.backyard.b.first()),tx("PLAY")){g.play()}
-        val rows=g.pitches.items("pitches")
-        if(rows.isEmpty() && !g.busy) Copy(tx("No pitches found."))
-        rows.forEach {p->
-            val scene=p.str("scene","day")
-            val line=listOfNotNull(g.sceneName(scene),"PIN".takeIf{p.optBoolean("pin")},tx("House").takeIf{p.optBoolean("house")},
-                tx(p.str("level").title()).ifEmpty{null},if(p.optInt("players")>0)tx("{0} playing",p.optInt("players")) else tx(p.str("state"))).joinToString(" · ")
-            val code=p.str("code")
-            if (!Transport.validCode(code)) return@forEach
-            val action=directoryAction(p)
-            fun enter(watch:Boolean) {
-                g.detail=p
-                if(!p.isNull("variant")) {
-                    val mode=KubbMode.of(p.str("variant"),p.str("game"))
-                    if(mode==null)g.error=ModePitch.UPDATE else g.enterBaseball(p,watch,mode=mode)
-                } else g.join(code,watch)
+        val rows=if(ask)emptyList() else g.pitches.items("pitches").filter {Transport.validCode(it.str("code"))}
+        val cards=buildList<@Composable (Modifier)->Unit> {
+            if(filter=="all" && query.isEmpty())add {modifier->
+                PitchRow(g.backyard.scene,tx("Backyard"),g.sceneName(g.backyard.scene)+tx(" · you vs ")+tx.bot(g.backyard.b.first()),tx("PLAY"),wide,modifier) {g.play()}
             }
-            val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(code) }
-            val label=if(action==PitchList.OPEN && tx.language!="en") tx("Open pitch card").uppercase() else tx(action)
-            PitchRow(scene,p.label(tx),line,label,open) {
-                if(action==PitchList.OPEN) open() else enter(action=="WATCH")
+            for(p in rows)add {modifier->
+                val scene=p.str("scene","day")
+                val line=listOfNotNull(g.sceneName(scene),"PIN".takeIf{p.optBoolean("pin")},tx("House").takeIf{p.optBoolean("house")},
+                    tx(p.str("level").title()).ifEmpty{null},if(p.optInt("players")>0)tx("{0} playing",p.optInt("players")) else null).joinToString(" · ")
+                val action=directoryAction(p)
+                fun enter(watch:Boolean) {
+                    g.detail=p
+                    if(!p.isNull("variant")) {
+                        val mode=KubbMode.of(p.str("variant"),p.str("game"))
+                        if(mode==null)g.error=ModePitch.UPDATE else g.enterBaseball(p,watch,mode=mode)
+                    } else g.join(p.str("code"),watch)
+                }
+                val open={ if(p.optBoolean("house")) enter(false) else g.pitchCard(p.str("code")) }
+                PitchRow(scene,p.label(tx),line,if(action==PitchList.OPEN)null else tx(action),wide,modifier,open) {
+                    if(action==PitchList.OPEN) open() else enter(action=="WATCH")
+                }
             }
         }
-        if(g.pitches.str("next")!="") Act(tx("More"),id="more"){load(g.pitches.str("next"))}
-        Act(tx("Refresh"),id="refresh"){load()}
+        if(ask) {
+            Copy(tx(when(filter){"yours"->"Sign in to keep pitches.";"following"->"Sign in to follow pitches.";else->"Sign in to see where you played."}),size=17)
+            Act(tx("Sign in"),"sign-in",Modifier.widthIn(min=180.dp),Gold) {g.push(Page.ACCOUNT)}
+        } else if(rows.isEmpty() && !g.busy) Copy(tx("No pitches found."),color=Muted)
+        Cells(cards,if(wide)4 else 1,14.dp,10.dp,even=wide) {card,modifier->card(modifier)}
+        if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){load(g.pitches.str("next"))}
+        Row(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {
+            if(g.signed)Quiet(tx("Your games"),"your-games") {g.push(Page.GAMES)}
+            Quiet(tx("Refresh"),"refresh") {load()}
+            Spacer(Modifier.weight(1f))
+            VersionLine(g)
+        }
     }
 }
+private val signedFilters=setOf("yours","following","played")
+private val moreFilters=listOf("need" to "Need players","following" to "Following","played" to "Played on","house" to "House","near" to "Near me","new" to "New")
 // The iPhone directory separates the row (pitch card) from its live action.
 // A House is a socket lobby without a corresponding pitch card.
 fun directoryAction(p:JSONObject)=PitchList.action(p)
-@Composable fun PitchRow(scene:String,title:String,line:String,action:String,open:(()->Unit)?=null,tap:()->Unit) {
-    Row(Modifier.fillMaxWidth().woodClick(onClick=open ?: tap).padding(vertical=3.dp),gap,Alignment.CenterVertically) {
-        SceneArt(scene,Modifier.size(84.dp,51.dp).outline(Mint,6,2))
-        Column(Modifier.weight(1f)){Text(title,fontFamily=Head,fontSize=21.sp);Copy(line,size=13)}
-        Text(action,Modifier.woodClick(onClick=tap).padding(vertical=12.dp,horizontal=6.dp),fontFamily=Head,fontSize=17.sp,textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
+/** One pitch: its scene, its name and what is there, and the way in; [action] null opens its card, as the whole row does. */
+@Composable fun PitchRow(scene:String,title:String,line:String,action:String?,wide:Boolean=false,modifier:Modifier=Modifier,open:(()->Unit)?=null,tap:()->Unit) {
+    val go:@Composable ()->Unit={
+        if(action==null)Drawing(listOf("M9 18l6-6-6-6"),26.dp)
+        else Box(Modifier.heightIn(min=48.dp).woodClick(onClick=tap),Alignment.Center) {
+            Box(Modifier.outline(LocalSkin.current.header,6,2).padding(10.dp,7.dp)) {Text(action.uppercase(),fontFamily=Head,fontSize=17.sp,color=Ink)}
+        }
     }
-    HorizontalDivider(color=Gold)
+    val card=modifier.fillMaxWidth().woodClick(onClick=open ?: tap)
+    if(wide)Column(card.plateShadow(8,3).outline(LocalSkin.current.field,8,2).padding(10.dp),Arrangement.spacedBy(6.dp)) {
+        SceneArt(scene,Modifier.fillMaxWidth().aspectRatio(2f).outline(Mint,6,2))
+        Heading(title,20)
+        Copy(line,Modifier.weight(1f),size=14)
+        Box(Modifier.align(Alignment.End)) {go()}
+    } else Row(card.outline(LocalSkin.current.field,8,2).padding(10.dp,8.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
+        SceneArt(scene,Modifier.size(50.dp).outline(Mint,6,2))
+        Column(Modifier.weight(1f)){Heading(title,20);Copy(line,color=Muted,size=14)}
+        go()
+    }
 }
 @Composable fun Make(g:Game){
     val tx=LocalPhrases.current
