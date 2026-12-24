@@ -28,6 +28,15 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
         g.press(mouse(event.`when`))
 }
 
+/** The mouse on the pitch while a penalty kubb waits for this player: it goes where they click. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.placeClick(g:Game)=onPointerEvent(PointerEventType.Press) {
+    val s=g.session
+    if(it.button!=PointerButton.Primary || s.kind!="punish" || s.busy || !s.local || s.isCpu)return@onPointerEvent
+    val at=it.changes.first().position
+    g.drawing.spot(at.x,at.y)?.let {spot->s.place(spot.num("x"),spot.num("y"))}
+}
+
 /** The mouse on the ARC or TILT plate: its left half and the wheel down take one step off, its right
  *  half and the wheel up add one, as F and R or Q and E do. During a swing a press is the throw's. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -74,7 +83,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rail=236.dp
-        Canvas(Modifier.matchParentSize().pitchClick(g)) {
+        Canvas(Modifier.matchParentSize().pitchClick(g).placeClick(g)) {
             frame
             g.revision
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
