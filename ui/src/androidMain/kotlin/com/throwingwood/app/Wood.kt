@@ -170,7 +170,7 @@ fun android.content.Context.share(t:String) {
                     if(!compactBar)Spacer(Modifier.weight(1f))
                     if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act(tx("Sign in"),id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
                     else Row(Modifier.outline(Paper,24).woodClick{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
-                        Art("chip.png",Modifier.size(32.dp));Title(tx.count(g.chips.optInt("balance")),19)
+                        Chip(32.dp);Title(tx.count(g.chips.optInt("balance")),19)
                     }
                     Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription=tx("Settings")},Alignment.Center){Title("⚙",25)}
                 }
@@ -230,7 +230,6 @@ fun android.content.Context.share(t:String) {
                         val dim=if(p==Page.PLAY)70.dp else 35.dp
                         val path=when(p){
                             Page.PLAY->"Art/avatars/day-king-256.png"
-                            Page.LOCKER->"chip.png"
                             else->"Art/avatars/${g.face}-256.png"
                         }
                         if(p==Page.PITCHES) Canvas(Modifier.size(24.dp,35.dp).outline(Mint,3)){
@@ -238,6 +237,7 @@ fun android.content.Context.share(t:String) {
                             for(i in 1..5) for(y in listOf(.16f,.84f)) drawCircle(Ink,1.5.dp.toPx(),androidx.compose.ui.geometry.Offset(i*size.width/6,size.height*y))
                             drawCircle(Gold,2.dp.toPx(),center)
                         } else if(p==Page.BADGES) BadgeImage(g,"winner","club",Modifier.size(dim),tx(p.name))
+                        else if(p==Page.LOCKER) Chip(dim,tx(p.name))
                         else Art(path,Modifier.size(dim),tx(p.name))
                         if(p!=Page.PLAY) Text(tx(p.name.lowercase().title()),fontFamily=Head,fontSize=15.sp,color=if(selected)Ink else Paper)
                     }

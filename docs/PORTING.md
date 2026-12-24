@@ -172,8 +172,10 @@ The emulator boots from a cached AVD snapshot.
 To import the pinned sources from sibling repositories run
 `python3 scripts/vendor.py sync`. The lock records the exact Apple revision
 and every vendored file hash. The power test CSV is from the same Apple
-renderer fixtures. The landing stills, chip and emote button are from the
-web repo at 06791586 under public/landing and public/art/emotes.
+renderer fixtures. The chip pictures are the web's public/art/emotes/chips at the
+`CHIPS` commit, at 72, 144 and 288 px: `Chip` draws the smallest that covers its size.
+The landing stills and emote button are from the web repo at 06791586 under
+public/landing and public/art/emotes.
 
 ### The build
 

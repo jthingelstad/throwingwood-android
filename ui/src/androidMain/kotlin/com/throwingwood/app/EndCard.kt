@@ -83,7 +83,7 @@ fun EndCard(g:Game) {
             com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview")))) Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),
                     gap,Alignment.CenterVertically) {
                     val amount = g.prize.optInt("amount")
-                    Art("chip.png",Modifier.size(40.dp))
+                    Chip(40.dp)
                     Title(tx.chips(amount),21,Ink,Modifier.weight(1f))
                     Copy(tx.count(g.prize.optInt("balance")))
                 }

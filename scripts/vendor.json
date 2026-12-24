@@ -1,7 +1,11 @@
 {
   "apple": "3dcc2abaeab68d03707f241398526d4e6caf784c",
+  "chips": "06cc3bed34366831a5fb0889556ee4bc73d0533a",
   "engine": "v4.1.0",
   "files": {
+    "app/src/main/assets/chip-144.png": "c417bc61a113ecdf19b6ff441c494c0f10dbb5fecd05511543e886c02a40b9e6",
+    "app/src/main/assets/chip-288.png": "07de8580a85b334dcd499c40bccd90e9bb194a84927adc0563116faf679e545b",
+    "app/src/main/assets/chip.png": "25dc7720d5e6be60b25a5357853e4839504f6268c849d5fd56dd8e367fafdcda",
     "app/src/main/res/drawable-nodpi/king.png": "41ba7dc6ca712c756432be379a440d1c904bb0ce234fff93daeb5f5e01a75eb9",
     "app/src/main/res/font/inter.ttf": "936414a8d1a0e73a2e07b39ac7f1451f06984f40a96402b1d332dbf61634f014",
     "app/src/main/res/font/londrina.ttf": "8c63a15e3fa34e0b362abeb903944a2bd45e71b1efa122486c0a47e295eae06f",
