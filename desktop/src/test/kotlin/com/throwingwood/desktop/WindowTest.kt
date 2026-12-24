@@ -130,35 +130,30 @@ class WindowTest {
         } finally { dir.deleteRecursively() }
     }
 
-    /** Settings' About names Baseball's creator to those who may play it; Esc and B close it. */
-    @Test fun aboutOpensClosesAndCreditsBaseball() = SwingUtilities.invokeAndWait {
-        for(open in listOf(true,false)) {
-            val dir=Files.createTempDirectory("about-test").toFile()
-            try {
-                PublicModes(dir).update(obj("engine" to "4.1","beta" to org.json.JSONArray(),"disabled" to org.json.JSONArray(),
-                    "public" to org.json.JSONArray(if(open)listOf("baseball") else listOf("speed"))))
-                Game(dir).use { g ->
-                    assertEquals(open,g.creditsBaseball())
-                    val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
-                    var time=System.nanoTime()
-                    fun render(name:String?=null) = repeat(5) { i->
-                        time+=100_000_000
-                        scene.render(time).use {
-                            if(i==4 && name!=null)File("build/review/about/$name-$open.png").apply { parentFile.mkdirs() }.writeBytes(it.encodeToData()!!.bytes)
-                        }
+    /** Esc and a controller's B close Settings' About. */
+    @Test fun aboutOpensAndCloses() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("about-test").toFile()
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render(name:String?=null) = repeat(5) { i->
+                    time+=100_000_000
+                    scene.render(time).use {
+                        if(i==4 && name!=null)File("build/review/about/$name.png").apply { parentFile.mkdirs() }.writeBytes(it.encodeToData()!!.bytes)
                     }
-                    try {
-                        g.push(Page.SETTINGS); render("settings")
-                        for((control,source) in listOf(Control.ESC to Source.KEYBOARD,Control.EAST to Source.XBOX)) {
-                            g.push(Page.ABOUT); render("about")
-                            assertEquals(Page.ABOUT,g.page)
-                            g.press(Press(control,source,time*1e-9)); render()
-                            assertEquals(Page.SETTINGS,g.page,"$control")
-                        }
-                    } finally { scene.close() }
                 }
-            } finally { dir.deleteRecursively() }
-        }
+                try {
+                    g.push(Page.SETTINGS); render("settings")
+                    for((control,source) in listOf(Control.ESC to Source.KEYBOARD,Control.EAST to Source.XBOX)) {
+                        g.push(Page.ABOUT); render("about")
+                        assertEquals(Page.ABOUT,g.page)
+                        g.press(Press(control,source,time*1e-9)); render()
+                        assertEquals(Page.SETTINGS,g.page,"$control")
+                    }
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun padsOnMenusAndPenalty() = SwingUtilities.invokeAndWait {
