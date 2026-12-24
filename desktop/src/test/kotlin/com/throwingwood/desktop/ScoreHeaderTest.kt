@@ -13,6 +13,7 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 import org.jetbrains.skia.Bitmap
+import org.json.JSONObject
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ScoreHeaderTest {
@@ -23,6 +24,25 @@ class ScoreHeaderTest {
         assertEquals("Club Bot", shownSide("Computer","club"))
         assertEquals("Computer", shownSide("Computer",null))
         assertEquals("Peppy Cypress", shownSide("Peppy Cypress","club"))
+    }
+
+    /** Team A was named whenever a kubb was raised or placed, also on the other side's turn to. */
+    @Test fun `the header names the side that raises`() {
+        val named=mutableSetOf<String>()
+        com.throwingwood.engine.Engine().use { e ->
+            e.call("new",Backyard(togo=false).options("A",1).put("cpu","both"))
+            repeat(400) {
+                if(named.size==2)return@repeat
+                val n=e.call("view").getJSONObject("need")
+                when(n.getString("kind")) {
+                    "raise" -> { assertEquals(n.getString("side"),hudSide(n));named+=hudSide(n);e.call("apply",JSONObject().put("type","raise")) }
+                    "punish" -> e.call("apply",JSONObject().put("type","punish").put("x",n.getJSONObject("cursor").getDouble("x")).put("y",n.getJSONObject("cursor").getDouble("y")))
+                    "throw" -> { assertEquals(n.getJSONObject("setup").getString("side"),hudSide(n))
+                        for(j in 0..600)if(e.call("frame",JSONObject().put("dt",1/60.0)).has("action"))break }
+                }
+            }
+        }
+        assertEquals(setOf("A","B"),named)
     }
 
     /** On a small phone, or one with a larger Display size, each side's fifth kubb was cut off. */

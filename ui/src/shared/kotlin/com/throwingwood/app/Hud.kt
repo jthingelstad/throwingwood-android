@@ -29,6 +29,9 @@ import androidx.compose.ui.text.TextStyle
 import kotlin.math.*
 import androidx.compose.foundation.shape.CircleShape
 
+/** Whose turn the header names: the throw's side, or the side that raises or places a kubb (no throw is set up then). */
+fun hudSide(need:JSONObject)=need.child("setup").str("side").ifEmpty {need.str("side")}
+
 val Round=RoundedCornerShape(50)
 /** Settings' gear, drawn: the character came from the system's emoji font on a Mac, in grey. */
 @Composable internal fun Gear() {
@@ -107,7 +110,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val thrower=setup.optJSONObject("thrower")
     val me=if(s.baseball)g.baseballName(n.str("side",setup.str("side")),tx)
         else if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
-        else if(setup.str("side")=="B")other else first
+        else if(hudSide(n)=="B")other else first
     val label=when {
         s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,
             tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),
