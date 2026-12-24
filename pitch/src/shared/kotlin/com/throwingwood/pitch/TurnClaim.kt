@@ -16,11 +16,16 @@ data class TurnClaim(val n:Int,val seq:Int,val at:Long,val side:String) {
         }
     }
 
-    fun due(serverNow:Long,need:JSONObject)=serverNow>=at && need.str("side")==side &&
-        need.str("kind") in listOf("throw","variant")
+    /** Their throw or choice, or the throw for first while they have not thrown (the server gives
+     *  a time there only when it waits on them). */
+    fun due(serverNow:Long,need:JSONObject)=serverNow>=at && when(need.str("kind")) {
+        "togo" -> !need.child("thrown").optBoolean(side)
+        "throw","variant" -> need.str("side")==side
+        else -> false
+    }
 
     fun canEnd(need:JSONObject,serverNow:Long,snap:String)=due(serverNow,need) &&
-        JSONObject(snap).child("save").child("game").str("attacker")==side
+        (need.str("kind")=="togo" || JSONObject(snap).child("save").child("game").str("attacker")==side)
 
     /** Use an isolated engine. A socket refusal or a move that arrives first
      * must never show a win, retire a local match or grant a payment. */
@@ -33,6 +38,8 @@ data class TurnClaim(val n:Int,val seq:Int,val at:Long,val side:String) {
             val engine=copy.engine()
             engine.call("restore",obj("snap" to snap,"strict" to true))
             val action=obj("type" to "resign","side" to side)
+            // before the throw for first is decided only `now` ends the match at once
+            if(need.str("kind")=="togo")action.put("now",true)
             val result=engine.call("apply",action)
             if(!result.optBoolean("ok") || engine.call("need").str("kind")!="over")return null
             val final=engine.call("snapshotWithHash")
