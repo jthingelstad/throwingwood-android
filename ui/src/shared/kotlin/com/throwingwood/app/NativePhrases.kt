@@ -4,6 +4,7 @@ package com.throwingwood.app
 internal fun nativePhrases()=buildMap<String,Translation> {
     // The Android tray has 58 dp per control. Its spoken label uses the full web "DRIVE".
     this["Drive"]=Translation("Lågt","Flach","Raso")
+    this["About"]=Translation("Om","Über","Acerca de")
     this["Mode badges"]=Translation("Märken för spellägen","Abzeichen für Spielmodi","Insignias de modos")
     this["Loading badges…"]=Translation("Läser in märken…","Abzeichen werden geladen…","Cargando insignias…")
     this["Counting your badges…"]=Translation("Räknar dina märken…","Abzeichen werden gezählt…","Contando tus insignias…")
