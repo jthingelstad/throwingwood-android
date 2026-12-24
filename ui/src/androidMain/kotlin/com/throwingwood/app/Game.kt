@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.throwingwood.engine.*
@@ -20,7 +21,9 @@ import java.io.File
 import java.util.UUID
 import kotlin.random.Random
 
-private val android.content.Context.preferences by preferencesDataStore(name="device")
+private val android.content.Context.preferences by preferencesDataStore(name="device",
+    // a damaged file would fail every read and write from then on: the settings start again
+    corruptionHandler=ReplaceFileCorruptionHandler { emptyPreferences() })
 /** Ties the [Game] to the activity's ViewModel: its scope, and its end when the activity is finished. */
 class GameModel(context: Application): AndroidViewModel(context) {
     val game=Game(context,viewModelScope)
@@ -123,6 +126,10 @@ class Game(val context: Application,scope:CoroutineScope):
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
+    private val settings=Saver(scope,::report) {
+        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest).json()
+        context.preferences.edit { it[configKey]=data.toString() }
+    }
     /**
      * Version 2's detail for an error report made now (ErrorDetail.kt): the device's moment,
      * the crumbs, and the game on the board with every name a placeholder. Reads; calls no Lua.
@@ -233,9 +240,8 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     fun persist() {
-        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest).json()
         session.reduced=reduced
-        scope.launch { context.preferences.edit { it[configKey]=data.toString() } }
+        settings.save()
     }
     override fun requestEnded(failure:Exception?) {
         if (failure is Refusal && failure.status==401 && !api.signedIn) clearAccount()
