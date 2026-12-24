@@ -110,6 +110,23 @@ class ModesTest {
         assertTrue(gates.update(config()))
         assertEquals(emptyList(),paused(PublicModes(root)))
     }
+    /** Signed out, no network and the api never heard from: every mode still starts a game. */
+    @Test fun aFirstRunOfflineOffersEveryMode() {
+        val nowhere=Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true)
+        for(mode in KubbMode.entries.drop(1))temp {root->
+            Checkpoints(root,"hand-taught").save(obj("handTaught" to true))
+            SwingUtilities.invokeAndWait {
+                Game(root,nowhere).use {g->
+                    g.refreshModes()
+                    assertFalse(g.signed)
+                    g.startMode(mode)
+                    assertEquals("",g.error,mode.name)
+                    assertEquals(Page.BOARD,g.page,mode.name)
+                    assertEquals(mode.id,g.session.variant.str("id"))
+                }
+            }
+        }
+    }
     /** Whatever the account says, and signed out with no network. */
     @Test fun anAccountsOwnListDecidesNothing()=temp {root->
         val nowhere=Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true)
@@ -146,15 +163,16 @@ class ModesTest {
     }
     /** A new device, and an account that has played before. */
     @Test fun gamesOnTheAccountOpenTheModes() {
-        for(played in listOf(false,true))temp {root->
+        val lists=listOf("","?variant=baseball","?variant=power","?variant=speed").map {"/api/account/games$it"}
+        for(played in lists+"")temp {root->
             val asked=java.util.concurrent.atomic.AtomicInteger()
             MockWebServer().use {server->
                 server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
                     override fun dispatch(request:okhttp3.mockwebserver.RecordedRequest)=when {
-                        request.path!="/api/account/games" -> MockResponse().setBody("{}")
+                        request.path !in lists -> MockResponse().setBody("{}")
                         // the first ask fails: the next return asks again, and an answer ends it
                         asked.incrementAndGet()==1 -> MockResponse().setResponseCode(503)
-                        else -> MockResponse().setBody(if(played)"""{"games":[{"tag":"PLAY2345"}]}""" else """{"games":[]}""")
+                        else -> MockResponse().setBody(if(request.path==played)"""{"games":[{"tag":"PLAY2345"}]}""" else """{"games":[]}""")
                     }
                 }
                 server.start(java.net.InetAddress.getByName("127.0.0.1"),0)
@@ -166,12 +184,14 @@ class ModesTest {
                         delay(200)
                         assertEquals(0,asked.get()) // a guest has no games to ask for
                         g.setAccount(obj("id" to "a"))
-                        withTimeout(10000) {while(asked.get()<2){g.refreshModes();delay(20)}}
+                        // Kubb's list first, then each mode's, until one has a game
+                        val asks=if(played.isEmpty())1+lists.size else 2+lists.indexOf(played)
+                        withTimeout(10000) {while(asked.get()<asks){g.refreshModes();delay(20)}}
                         delay(200)
                         g.refreshModes()
                         delay(200)
-                        assertEquals(2,asked.get())
-                        assertEquals(played,returning())
+                        assertEquals(asks,asked.get())
+                        assertEquals(played.isNotEmpty(),returning())
                     }
                 }
             }
