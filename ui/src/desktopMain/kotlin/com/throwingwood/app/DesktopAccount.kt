@@ -63,12 +63,10 @@ import org.json.JSONObject
     val player=g.player
     val pending=pair
     val create=choice
-    SideEffect { g.editingAccount=player==null && pending==null && create==null && !login.hasSession }
-    DisposableEffect(g) { onDispose { g.editingAccount=false } }
     if(pending!=null && steam!=null) {
         SteamPhone(pending,steam.name,busy,
             close={ pair=null; message=it },
-            cancel={ request { pending.cancel(); pair=null; message=tx("Request cancelled.") } },
+            cancel={ request { pending.drop(); pair=null; message=tx("Request cancelled.") } },
             finish={ tag -> request {
                 check(g.enabled("steamPair"))
                 unlinked=false
@@ -82,7 +80,7 @@ import org.json.JSONObject
         Copy(listOf(player.child("card").str("name",tx("Signed in")),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
         Act(tx("Edit player card"),enabled=!busy){g.push(Page.EDIT)}
-        if(g.enabled("emotes")) Act(tx("Locker · ")+tx.balance(g.chips.optInt("balance")),enabled=!busy){g.push(Page.LOCKER)}
+        if(g.enabled("emotes")) Act(lockerLabel(g.chips,tx),enabled=!busy){g.push(Page.LOCKER)}
         if(g.enabled("badges")) Act(tx("Badges"),enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
         if(steam!=null && g.linkCandidate==id && "steam" !in player.strings("linked")) {
@@ -145,6 +143,9 @@ import org.json.JSONObject
     if(message.isNotEmpty()) Copy(message)
     Act(tx("Back"),enabled=!busy) { g.back() }
 }
+
+/** The Locker's button, with the balance once it is known. */
+fun lockerLabel(chips:JSONObject,tx:Phrases)=if(chipsKnown(chips))tx("Locker · ")+tx.balance(chips.optInt("balance")) else tx("Locker")
 
 /** Ready to type in as it opens, unless a controller is in use or something else comes first. */
 @Composable private fun Modifier.typedFirst(g:Game, first:Boolean=true):Modifier {

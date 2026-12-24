@@ -44,7 +44,7 @@ class PlayerCardTest {
                 obj("id" to "test-chips","kind" to "gift","chips" to 1000,"title" to "A test gift","message" to "Enjoy."))))
             else if(gift && request.path=="/api/account/news/seen") { seen.add(request.body.readUtf8());obj() }
             else when(request.path) {
-                "/api/account/start" -> obj()
+                "/api/account/start","/api/account/signout" -> obj()
                 "/api/account/verify" -> {
                     reply.addHeader("Set-Cookie","tw_session=new; Path=/; HttpOnly")
                     obj("account" to account(),"made" to true)
@@ -179,6 +179,61 @@ class PlayerCardTest {
             scene.until { g.pitch!=null }
             assertEquals(code,g.pitch?.code)
         }
+    }
+
+    /** A friend's code has letters that play the game (W, A, S, D, R, F, Q, E): in the field they are letters. */
+    @Test fun aPitchCodeCanBeTyped()=local { g ->
+        val keyboard=Keyboard()
+        val canvas=Canvas()
+        g.push(Page.MAKE)
+        ImageComposeScene(1280,720,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            suspend fun settle()=repeat(5) { scene.render(System.nanoTime()).close();delay(20) }
+            /** As the window hands a key on: to the game's keys, then, if they leave it, to the page. */
+            suspend fun key(code:Int,letter:Char?=null) {
+                fun event(id:Int)=KeyEvent(canvas,id,System.currentTimeMillis(),0,code,letter ?: KeyEvent.CHAR_UNDEFINED)
+                g.keys(event(KeyEvent.KEY_PRESSED),keyboard)
+                if(letter!=null)scene.type("$letter")
+                g.keys(event(KeyEvent.KEY_RELEASED),keyboard)
+                settle()
+            }
+            settle()
+            g.controls.source=Source.MOUSE
+            scene.click(640f,436f) // the field
+            settle()
+            assertNotNull(g.controls.typing,"the field has the focus")
+            for(c in code)key(KeyEvent.getExtendedKeyCodeForChar(c.code),c)
+            assertEquals(Source.MOUSE,g.controls.source,"nothing was pressed in the game")
+            repeat(3) { key(KeyEvent.VK_TAB) } // Back, Watch, Join
+            key(KeyEvent.VK_ENTER)
+            scene.until { g.pitch!=null }
+            assertEquals(code,g.pitch?.code)
+        }
+    }
+
+    /** The balance is said once it is known: until then the button is the Locker's name alone. */
+    @Test fun theLockerWaitsForItsBalance() {
+        assertEquals("Locker",lockerLabel(obj(),Phrases("en")))
+        assertEquals("Locker · 0 chips",lockerLabel(obj("balance" to 0),Phrases("en")))
+    }
+
+    @Test fun aSignedInPlayerWithNoSignalIsNotAGuest()=local { g ->
+        gift=true // the site has accounts
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("kim@example.test","123456"))
+        withTimeout(10000) { while(!g.enabled("accounts"))delay(20) }
+        g.setAccount(null)
+        assertTrue(g.api.signedIn,"as after a start with no signal: the account is not heard")
+        assertFalse(g.asksGuest())
+        login.signOut()
+        assertTrue(g.asksGuest())
+    }
+
+    @Test fun signedOutWhileEditingTheCardIsHome()=local { g ->
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("kim@example.test","123456"))
+        g.push(Page.ACCOUNT);g.push(Page.EDIT)
+        g.setAccount(null)
+        assertEquals(Page.PLAY,g.page,"the card has nobody's to edit")
     }
 
     @Test fun theMouseStepsArcAndTiltWithoutThrowing()=local { g ->

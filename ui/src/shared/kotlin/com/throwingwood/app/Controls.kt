@@ -33,6 +33,8 @@ class Controls(initial:Source) {
     var focus: ((FocusDirection) -> Boolean)? = null
     var clear: (() -> Unit)? = null
     var scrollPage: ((Boolean) -> Boolean)? = null
+    /** The text field with the focus, or null: a key typed there is a letter, not a control. */
+    var typing:Any?=null
     fun reset() { wide=false; row=0; clear?.invoke() }
 
     fun context(g:Game):Context = when {

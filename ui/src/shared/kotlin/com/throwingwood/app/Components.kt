@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
@@ -55,7 +56,11 @@ val gap=Arrangement.spacedBy(10.dp)
 /** [type] is the keyboard a phone shows for it; [done] is its last key, and Enter. */
 @Composable fun Field(label:String,value:String,lines:Int=1,modifier:Modifier=Modifier,
                       type:KeyboardType=KeyboardType.Text,done:(()->Unit)?=null,onChange:(String)->Unit) {
-    OutlinedTextField(value,onChange,modifier.fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners,
+    val controls=LocalControls.current
+    val me=remember { Any() }
+    DisposableEffect(controls) { onDispose { if(controls?.typing===me)controls.typing=null } }
+    val typed=Modifier.onFocusChanged { if(it.isFocused)controls?.typing=me else if(controls?.typing===me)controls.typing=null }
+    OutlinedTextField(value,onChange,typed.then(modifier).fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners,
         keyboardOptions=KeyboardOptions(keyboardType=type,imeAction=if(done==null)ImeAction.Default else ImeAction.Go),
         keyboardActions=KeyboardActions(onGo=done?.let {go->{go()}}))
 }

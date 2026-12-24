@@ -67,6 +67,20 @@ private fun play(args:Array<String>,steam:Steam?) = application {
     key(game) { GameWindow(game,steam?.input) }
 }
 
+/** What a key does before the window's own controls see it. True: nothing else gets it. */
+internal fun Game.keys(event:KeyEvent,keyboard:Keyboard):Boolean {
+    // Enter sends the focused email or code field, as the web's forms do.
+    val submit=submit
+    if(submit!=null && Keyboard.submits(event.keyCode) && !event.isAltDown) {
+        if(event.id==KeyEvent.KEY_PRESSED)submit()
+        return true
+    }
+    // Normal text editing in any field, including letters bound to play.
+    val editing=controls.typing!=null && event.keyCode !in
+        listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
+    return !editing && keyboard.dispatch(event,::press) { fullscreen=!fullscreen }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable private fun ApplicationScope.GameWindow(game:Game,steam:SteamInput?) {
     LaunchedEffect(game) { if(game.friends) game.refreshModes() }
@@ -95,21 +109,7 @@ private fun play(args:Array<String>,steam:Steam?) = application {
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.
             val manager=KeyboardFocusManager.getCurrentKeyboardFocusManager()
-            val dispatcher=KeyEventDispatcher dispatch@{ event ->
-                // Enter sends the focused email or code field, as the web's forms do.
-                val submit=game.submit
-                if(manager.focusedWindow===window && game.page==Page.ACCOUNT && game.editingAccount && submit!=null &&
-                    Keyboard.submits(event.keyCode) && !event.isAltDown) {
-                    if(event.id==KeyEvent.KEY_PRESSED)submit()
-                    return@dispatch true
-                }
-                // Normal text editing on the email/code form, including letters bound to play.
-                val editing=game.page==Page.ACCOUNT && game.editingAccount && event.keyCode !in
-                    listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
-                manager.focusedWindow===window && !editing && keyboard.dispatch(event,game::press) {
-                    game.fullscreen=!game.fullscreen
-                }
-            }
+            val dispatcher=KeyEventDispatcher { event -> manager.focusedWindow===window && game.keys(event,keyboard) }
             manager.addKeyEventDispatcher(dispatcher)
             window.addWindowFocusListener(listener)
             window.addWindowListener(listener)

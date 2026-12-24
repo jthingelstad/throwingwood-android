@@ -1,13 +1,10 @@
 package com.throwingwood.app
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import kotlinx.coroutines.*
@@ -17,10 +14,6 @@ import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.FloatControl
 
 @Composable fun ChipIcon()=Chip(58.dp)
-/** The wood chip, [size] across. */
-@Composable internal fun Chip(size:Dp) {
-    Box(Modifier.size(size).background(Gold,CircleShape),Alignment.Center) { Title("TW",(size.value*.38f).toInt()) }
-}
 @Composable internal fun Still(g:Game,path:String,desc:String?) {
     remote(g,"art/emotes/$path")?.let { Image(it,desc,Modifier.fillMaxSize()) }
 }

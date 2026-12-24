@@ -34,10 +34,12 @@ class SteamWindowTest {
     @Volatile private var started=false
     @Volatile private var polled=false
     @Volatile private var cancelled=false
+    @Volatile private var offline=false
 
     private inner class Site:okhttp3.mockwebserver.Dispatcher() {
         override fun dispatch(request:RecordedRequest):MockResponse {
             val reply=MockResponse()
+            if(offline)return reply.setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
             val data=when(request.path) {
                 "/versions.json" -> obj("schema" to 1,"social" to obj("steamPair" to true,"badges" to true))
                 "/api/account/steam" -> if(!linked) {
@@ -112,6 +114,19 @@ class SteamWindowTest {
         SteamPlayers(root,endpoints.copy(socket="ws://127.0.0.1:1")).use { other ->
             other.select(first)
             assertFalse(other.game!!.api.signedIn)
+        }
+    }
+
+    /** Cancelled with no signal, nothing was linked and nothing can be: this computer has dropped the request. */
+    @Test fun aCancelledLinkIsCancelledWithNoSignal()=local { root,endpoints ->
+        Game(root,endpoints,true,first).use { g ->
+            val pair=assertNotNull(g.login).startPair()
+            offline=true
+            assertFalse(cancelled)
+            pair.drop()
+            assertFalse(cancelled,"nothing answered")
+            offline=false
+            assertFailsWith<Refusal>("the request is over here") { pair.poll() }
         }
     }
 
