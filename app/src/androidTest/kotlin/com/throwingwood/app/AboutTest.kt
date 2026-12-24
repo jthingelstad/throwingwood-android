@@ -12,14 +12,14 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** Settings' About: who made Baseball, for an account that has it. */
+/** Settings' About: the version, and who made Baseball. */
 class AboutTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     private val credit="Baseball Kubb was created by Andy Terveer."
     private fun count(text:String)=rule.onAllNodesWithText(text,ignoreCase=true).fetchSemanticsNodes().size
     private fun shown(text:String)=rule.waitUntil(10000) { count(text)>0 }
 
-    @Test fun itOpensFromSettingsAndCreditsBaseballToThoseWhoHaveIt() {
+    @Test fun itOpensFromSettingsAndCreditsBaseball() {
         val app=rule.activity.application
         val vault=Vault(app)
         val before=vault.read("account")
@@ -31,7 +31,6 @@ class AboutTest {
             val g=game!!
             rule.waitUntil(20000) { g.loaded }
             rule.runOnUiThread {
-                g.account=obj("id" to "test-account","modes" to JSONArray(listOf("baseball")))
                 g.push(Page.SETTINGS)
                 rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { if(g.page in cards)PaperScreen(g) } }
             }
@@ -43,8 +42,6 @@ class AboutTest {
             rule.onNodeWithText("Throwing Wood ",substring=true).assertExists()
             rule.onNodeWithText("Engine ",substring=true).assertExists()
 
-            rule.runOnUiThread { g.account=obj("id" to "test-account") }
-            rule.waitUntil(10000) { count(credit)==0 }
             rule.onNodeWithText("Back",ignoreCase=true).performClick()
             rule.waitUntil(10000) { g.page==Page.SETTINGS }
 
