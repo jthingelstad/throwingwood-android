@@ -54,7 +54,7 @@ suspend fun Game.buy(id:String) {
     // The buy answer already carries the new balance, even if the ledger refresh fails.
     if(emotes.has("balance"))chips=JSONObject(chips.toString()).put("balance",emotes.optInt("balance"))
     toast="Added to your Locker"
-    runTask(false) { chips=api.send("account/chips") }
+    runTask(false) { chips=readChips() }
 }
 
 @Composable fun Collection(g:Game) {
@@ -68,8 +68,14 @@ suspend fun Game.buy(id:String) {
                     if(!chipsKnown(g.chips))Title(tx("Chips"),32) else Column {
                         Title(tx.balance(g.chips.optInt("balance")),32)
                         val t=g.chips.child("today")
+                        val days=modeDays(g.chips)
+                        if(days.isNotEmpty())Label("Kubb")
                         Copy(tx("{0} of {1} games paid today",t.optInt("paid"),t.optInt("of")))
                         Copy(tx("Win streak · {0}",g.chips.optInt("streak")))
+                        for(day in days) {
+                            Label(day.name)
+                            Copy(tx("{0} of {1} games paid today",day.paid,day.of))
+                        }
                     }
                 }
                 if(g.enabled("emotes"))Act(tx("Emote shop"),id="emote-shop",color=Gold){g.push(Page.SHOP)}
@@ -83,8 +89,8 @@ suspend fun Game.buy(id:String) {
             }
             CardBox {
                 Title(tx("Recent chips"))
-                if(chipsKnown(g.chips) && g.chips.items("recent").isEmpty())Copy(tx("Play a game or earn a badge to collect chips."))
-                g.chips.items("recent").forEach {entry->
+                if(chipsKnown(g.chips) && chipPayments(g.chips).isEmpty() && g.chips.optInt("balance")==0)Copy(tx("Play a game or earn a badge to collect chips."))
+                chipPayments(g.chips).forEach {entry->
                     Line {
                         val (words,parts)=chipRow(entry,tx,
                             {id->g.definitions.items("badges").find {it.str("id")==id}?.str("name")},

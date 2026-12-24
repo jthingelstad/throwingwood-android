@@ -3,12 +3,25 @@ package com.throwingwood.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
+
+/** A guest at the end of a game: one wood strip, the web's and the iPhone's words. The game goes
+ *  with them when it is waiting here (GameCore.retryResults); else only the next ones count. */
+@Composable internal fun GuestStrip(g:Game) {
+    if(!g.accounts || !g.enabled("accounts") || g.signed || g.api.signedIn || g.pitch?.observer==true)return
+    val tx=LocalPhrases.current
+    val kept=g.pitch==null && g.session.mode==Session.Mode.BACKYARD && g.queued(g.session.track.str("uuid"))
+    Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
+        Copy(tx(if(kept)"Sign in to keep this game and earn badges." else "Sign in and games like this earn badges."),Modifier.weight(1f))
+        Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
+    }
+}
 
 /** Mode results are checked after play. A POST /game acknowledgment only
  * identifies the row to ask for; it is never itself a chip or badge grant. */

@@ -46,6 +46,20 @@ class ChipRowsTest {
         assertEquals("Club",Phrases("en").level("club"))
     }
 
+    @Test fun everyModesDayAndPaymentsStandWithKubbs() {
+        fun day(id:String,paid:Int,of:Any)=obj("variant" to id,"today" to obj("paid" to paid,"of" to of))
+        val chips=obj("balance" to 90,"recent" to org.json.JSONArray(listOf(obj("kind" to "gift"))),"modes" to org.json.JSONArray(listOf(day("baseball",2,2),day("speed",0,20),
+            day("power",1,org.json.JSONObject.NULL),day("chess",0,3))),
+            "payments" to org.json.JSONArray(listOf(obj("kind" to "match","variant" to "baseball","amount" to 40,"opponent" to "club","won" to true,
+                "parts" to obj("played" to 20,"won" to 20)),obj("kind" to "gift"))))
+        assertEquals(listOf(ModeDay("Baseball Kubb",2,2),ModeDay("Speed Kubb",0,20)),modeDays(chips))
+        assertEquals(2,chipPayments(chips).size)
+        assertEquals("Won against Club Bot" to "Baseball Kubb · 20 played + 20 win",row(chipPayments(chips).first()))
+        // an answer without the modes is Kubb's alone
+        assertEquals(1,chipPayments(obj("recent" to org.json.JSONArray(listOf(obj("kind" to "gift"))))).size)
+        assertTrue(modeDays(obj("balance" to 1)).isEmpty())
+    }
+
     @Test fun chipsNotLoadedYetAreNotZero() {
         assertFalse(chipsKnown(obj()))
         assertTrue(chipsKnown(obj("balance" to 0)))

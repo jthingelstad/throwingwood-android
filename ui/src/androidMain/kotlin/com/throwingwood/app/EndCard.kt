@@ -101,12 +101,7 @@ fun EndCard(g:Game) {
                         }
                     }
                 }
-                // a guest: one wood strip, the web's and the iPhone's words (EndWords.guest)
-                if(!g.signed && !g.api.signedIn && pitch?.observer!=true && g.enabled("accounts"))
-                    Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
-                        Copy(tx("Sign in and games like this earn badges."),Modifier.weight(1f))
-                        Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
-                    }
+                GuestStrip(g)
                 if (pitch==null) {
                     Act(tx("Play again"),id="play-again",color=Gold) {g.again()}
                     Line {

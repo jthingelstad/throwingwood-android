@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.*
 import org.json.JSONObject
 
 /** The web's sentences for chips (its src/ui/chips.js, translated in src/game/sentences.json
@@ -21,6 +22,23 @@ internal val chipWords=mapOf(
 /** The account's chips have been read: until then there is no balance to show, not a balance of 0. */
 fun chipsKnown(chips:JSONObject)=chips.has("balance")
 
+/** A game mode's name by its variant, or null for Kubb and for one this app does not know. */
+internal fun modeName(variant:String)=when(variant) {
+    // its games are paid as one
+    KubbMode.SPEED.id -> "Speed Kubb"
+    else -> KubbMode.entries.find {it!=KubbMode.KUBB && it.id==variant}?.title
+}
+/** The newest payments, the modes' among Kubb's. */
+fun chipPayments(chips:JSONObject)=if(chips.has("payments"))chips.items("payments") else chips.items("recent")
+data class ModeDay(val name:String,val paid:Int,val of:Int)
+/** Each mode's paid games today, for the modes this app knows that have a limit. */
+fun modeDays(chips:JSONObject)=chips.items("modes").mapNotNull {
+    val today=it.child("today")
+    val name=modeName(it.str("variant"))
+    if(name==null || today.optInt("of")<=0)null
+    else ModeDay(name,today.optInt("paid").coerceIn(0,today.optInt("of")),today.optInt("of"))
+}
+
 /** A row of the Locker's recent chips: what it was for, and a second line ("" for none). */
 fun chipRow(entry:JSONObject,tx:Phrases,badge:(String)->String?,emote:(String)->String?):Pair<String,String> {
     fun emoteName()=tx(emote(entry.str("emote")) ?: "an emote")
@@ -28,7 +46,8 @@ fun chipRow(entry:JSONObject,tx:Phrases,badge:(String)->String?,emote:(String)->
         "match" -> {
             val opponent=entry.str("opponent")
             val who=if(opponent=="person")tx("a player") else tx.bot(opponent.takeIf { it in ranks } ?: "beginner")
-            tx(if(entry.optBoolean("won"))"Won against {0}" else "Played {0}",who) to chipParts(entry.child("parts"),tx)
+            tx(if(entry.optBoolean("won"))"Won against {0}" else "Played {0}",who) to
+                listOfNotNull(modeName(entry.str("variant")),chipParts(entry.child("parts"),tx).ifEmpty {null}).joinToString(" · ")
         }
         "emote" -> tx("Bought {0}",emoteName()) to ""
         "gift" -> tx("A gift") to if(entry.str("emote").isEmpty())"" else tx("With {0}",emoteName())

@@ -18,18 +18,22 @@ import java.nio.file.Files
 import kotlin.test.*
 
 class CollectionTest {
+    private companion object { val GAME="a1".repeat(16) }
     private class Site:okhttp3.mockwebserver.Dispatcher() {
         @Volatile var count=72
         @Volatile var soundCount=72
         @Volatile var offline=false
+        lateinit var dir:java.io.File
         @Volatile var broken=false
         @Volatile var spent=false
+        @Volatile var oldApi=false
         @Volatile var badges=JSONArray()
         @Volatile var owner="first"
         @Volatile var bought=false
         @Volatile var favorite=false
         @Volatile var leakedCookie=false
         @Volatile var result:JSONObject?=null
+        val results=CopyOnWriteArrayList<JSONObject>()
         val frames=CopyOnWriteArrayList<JSONObject>()
         private fun inventory(mine:Boolean):JSONObject {
             val owns=mine && bought
@@ -75,6 +79,8 @@ class CollectionTest {
                     obj("account" to obj("id" to owner))
                 }
                 "/api/account/signout" -> obj()
+                "/api/account/chips?variant=any" -> if(oldApi)return res.setResponseCode(400).setBody(obj("error" to "bad-variant").toString())
+                    else obj("balance" to inventory(mine).optInt("balance"),"modes" to JSONArray(),"payments" to JSONArray())
                 "/api/account/chips" -> obj("balance" to inventory(mine).optInt("balance"))
                 "/api/account/badges" -> obj("badges" to badges)
                 "/api/account/emotes" -> inventory(mine)
@@ -89,7 +95,8 @@ class CollectionTest {
                 }
                 "/api/game" -> {
                     result=JSONObject(request.body.readUtf8())
-                    obj("reward" to obj("amount" to 4))
+                    results+=checkNotNull(result)
+                    obj("id" to GAME,"reward" to obj("amount" to 4))
                 }
                 else -> return res.setResponseCode(404)
             }
@@ -98,8 +105,9 @@ class CollectionTest {
     }
     private fun local(taught:Boolean=false,test:suspend (Site,Game)->Unit) {
         val dir=Files.createTempDirectory("locker").toFile()
+        val folder=dir
         if(taught)Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
-        val site=Site()
+        val site=Site().apply { this.dir=folder }
         val server=MockWebServer().apply { dispatcher=site;start(InetAddress.getByName("127.0.0.1"),0) }
         try {
             val http="http://127.0.0.1:${server.port}"
@@ -196,6 +204,34 @@ class CollectionTest {
         assertEquals(Page.END,g.page)
     }
 
+    @Test fun aGuestsModeGameGoesToTheAccountThatSignsIn()=local(taught=true) { site,g->
+        g.startMode(KubbMode.POWER)
+        g.session.act(obj("type" to "resign","side" to g.session.need.str("side")))
+        until { g.session.tick(5.0);g.page==Page.END }
+        val uuid=g.session.track.str("uuid")
+        assertTrue(g.queued(uuid),"the end card says it can be kept")
+        assertTrue(site.results.isEmpty())
+        val login=assertNotNull(g.login)
+        g.setAccount(login.verify("player@example.test","123456"))
+        until { site.results.isNotEmpty() && !g.queued(uuid) }
+        assertEquals("first",site.results.single().str("forAccount"))
+        assertEquals(Page.END,g.page)
+        // theirs on this device too, so the card can follow what it pays, and no longer the guest's
+        fun history(owner:String):List<JSONObject> {
+            val key=java.security.MessageDigest.getInstance("SHA-256").digest(owner.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+            return Checkpoints(site.dir,"history-POWER-$key").read().items("games")
+        }
+        assertEquals("first",g.session.track.str("owner"))
+        assertEquals(GAME,history("first").single().str("modeGameId"))
+        assertTrue(history("").isEmpty())
+        // once, whoever signs in next
+        login.signOut();g.setAccount(null)
+        site.owner="second"
+        g.setAccount(login.verify("second@example.test","123456"))
+        delay(300)
+        assertEquals(1,site.results.size)
+    }
+
     /** A match the computer gives up on its first turn: a win. */
     private suspend fun Game.win() {
         backyard=backyard.copy(togo=false)
@@ -240,6 +276,16 @@ class CollectionTest {
         until { g.badges.has("badges") }
         delay(500)
         assertTrue(g.newBadges.isEmpty())
+    }
+
+    @Test fun anApiThatDoesNotKnowTheModesStillSaysTheBalance() {
+        for(old in listOf(false,true))local { site,g->
+            site.oldApi=old
+            g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+            until { chipsKnown(g.chips) }
+            assertEquals(20,g.chips.optInt("balance"))
+            assertEquals(!old,g.chips.has("payments"))
+        }
     }
 
     @Test fun aBuyWithChipsSpentElsewhereSaysSo()=local { site,g->
