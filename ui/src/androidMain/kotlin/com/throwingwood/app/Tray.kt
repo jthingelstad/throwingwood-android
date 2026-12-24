@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.Path
@@ -52,11 +51,12 @@ import androidx.compose.foundation.shape.CircleShape
     }
     val hint:@Composable (Modifier)->Unit={m->
         val words=if(!running && last.isNotBlank())tx.timing(last) else if(g.page==Page.PICK)tx("SEND ONE") else s.stepLabel(phase)
-        Box(m.heightIn(min=44.dp).background(if(running)Gold else Paper,Round)
+        Box(m.heightIn(min=44.dp).background(if(running && !(s.usesHand && phase==TimedThrow.Phase.POWER))Gold else Paper,Round).clip(Round)
+            .then(if(s.usesHand)Modifier.handFace(phase) else Modifier)
             .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
             .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {open("");press(it.eventTime/1000.0)};true },Alignment.Center){
-            Title(words,if(words.length>9)15 else if(wide)19 else 18,if(running)skin.onGold else Ink)
+            Title(words,if(words.length>9)15 else if(wide)19 else 18,if(s.usesHand && phase==TimedThrow.Phase.POWER)Color(0xff17140f) else if(running)skin.onGold else Ink)
         }
     }
     fun label(id:String)=if(id=="arc" && s.control(id).drive)tx("Drive") else tx(id.uppercase())
@@ -115,10 +115,10 @@ import androidx.compose.foundation.shape.CircleShape
       Column(Modifier.align(Alignment.BottomCenter),verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         if(wide) hint(Modifier.fillMaxWidth())
         if(s.lesson) {
-            if(wide) Spacer(Modifier.height(48.dp)) else hint(Modifier.fillMaxWidth())
+            if(wide) Spacer(Modifier.height(48.dp)) else hint(Modifier.offset(x=34.dp).width(170.dp))
             return@Column
         }
-        Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().alpha(if(wide && running && s.usesHand)0f else 1f),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
             if(g.left) {social();if(!wide) hint(Modifier.weight(1f))}
             plates()
             if(!g.left) {if(!wide)hint(Modifier.weight(1f));social()}
