@@ -255,6 +255,8 @@ private fun MutableMap<String,Translation>.nativePart2() {
     this["Throwing Wood news"]=Translation("Nyheter om Throwing Wood","Throwing Wood-News","Novedades de Throwing Wood")
     this["Throwing Wood {0}  ·  Engine"]=Translation("Throwing Wood {0} · Spelmotor","Throwing Wood {0} · Spiel-Engine","Throwing Wood {0}  ·  Motor")
     this["Uneven taps. Try game mode on your display."]=Translation("Ojämna tryck. Prova skärmens spelläge.","Unregelmäßige Eingaben. Probiere den Spielmodus deines Bildschirms.","Los toques fueron irregulares. Prueba el modo de juego de tu pantalla.")
+    // the web's START_REFUSED "options" says to reload; an app is updated
+    this["Update the app to get the newest version, then start: this game has an option yours does not know."]=Translation("Uppdatera appen för att få den senaste versionen och starta sedan. Spelet har ett alternativ som din version inte känner till.","Aktualisiere die App, um die neueste Version zu erhalten, und starte dann. Dieses Spiel hat eine Option, die deine Version nicht kennt.","Actualiza la aplicación para obtener la última versión y luego inicia la partida. Tiene una opción que tu versión no reconoce.")
     this["Update to play online."]=Translation("Uppdatera för att spela online.","Aktualisiere das Spiel, um online zu spielen.","Actualiza el juego para jugar en línea.")
     this["Use another email"]=Translation("Använd annan e-postadress","Andere E-Mail-Adresse","Usar otro correo")
     this["Use approximate location"]=Translation("Använd ungefärlig plats","Ungefähren Standort verwenden","Usar ubicación aproximada")
