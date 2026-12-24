@@ -38,12 +38,40 @@ fun ProcessForkOptions.nativeLibraries() {
     val key = environment.keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
     environment(key, libraries.asPath + File.pathSeparator + (environment[key] ?: ""))
 }
+// The Steam bridge (docs/STEAM.md "Build the bridge"): the tests' stub always builds, the
+// real one only where -PsteamworksSdk or STEAMWORKS_SDK names the unpacked SDK.
+val steamworksSdk = providers.gradleProperty("steamworksSdk").orElse(providers.environmentVariable("STEAMWORKS_SDK"))
+    .orNull?.takeIf { it.isNotBlank() }
+val steamAppId = providers.gradleProperty("steamAppId").orNull
+val steamBuild = layout.buildDirectory.dir("steam").get().asFile
+val steamBridge = File(steamBuild, "native")
+val configureSteam = tasks.register<Exec>("configureSteam") {
+    commandLine("cmake", "-S", "src/main/cpp", "-B", steamBuild, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++", "-DSTEAMWORKS_SDK=" + steamworksSdk.orEmpty().replace('\\', '/'))
+}
+val buildSteamStub = tasks.register<Exec>("buildSteamStub") {
+    dependsOn(configureSteam)
+    inputs.dir("src/main/cpp")
+    inputs.dir("src/test/cpp")
+    outputs.file(File(steamBuild, "stub/" + System.mapLibraryName("steamstub")))
+    commandLine("cmake", "--build", steamBuild, "--target", "steamstub")
+}
+val buildSteamBridge = if (steamworksSdk == null) null else tasks.register<Exec>("buildSteamBridge") {
+    dependsOn(configureSteam)
+    mustRunAfter(buildSteamStub)
+    inputs.dir("src/main/cpp")
+    inputs.property("sdk", steamworksSdk)
+    outputs.dir(steamBridge)
+    commandLine("cmake", "--build", steamBuild, "--target", "steambridge")
+}
 tasks.assemble {
+    buildSteamBridge?.let { dependsOn(it) }
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
 }
 tasks.named<JavaExec>("run") {
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
-    systemProperty("java.library.path", libraries.asPath)
+    buildSteamBridge?.let { dependsOn(it) }
+    systemProperty("java.library.path", libraries.asPath + if (buildSteamBridge != null) File.pathSeparator + steamBridge else "")
     nativeLibraries()
 }
 tasks.test {
@@ -56,7 +84,10 @@ tasks.test {
     for (lib in listOf("gamepads","virtualpad"))
         inputs.file(project(":input").layout.buildDirectory.file("desktop/"+System.mapLibraryName(lib)))
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
-    systemProperty("java.library.path", libraries.asPath)
+    // The stub alone, never the real bridge: no test reaches a Steam client.
+    dependsOn(buildSteamStub)
+    inputs.files(buildSteamStub.map { it.outputs.files })
+    systemProperty("java.library.path", libraries.asPath + File.pathSeparator + File(steamBuild, "stub"))
     // Games under test keep keys in their temporary folders, never in the player's store.
     systemProperty("throwingwood.keyring", "off")
     nativeLibraries()
@@ -124,6 +155,12 @@ val stageNatives = tasks.register<Exec>("stageNatives") {
     outputs.dirs(out, licenses)
     commandLine(if (os == "windows") "python" else "python3", rootProject.file("scripts/stage-desktop-natives"),
         out.get().asFile, licenses.get().asFile)
+    // Valve's library beside ours, in an image built with the SDK only.
+    if (buildSteamBridge != null) {
+        dependsOn(buildSteamBridge)
+        inputs.dir(steamBridge)
+        args(steamBridge)
+    }
 }
 
 val packageInput = tasks.register<Sync>("packageInput") {
@@ -159,6 +196,10 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
         "--add-modules", runtimeModules.joinToString(","),
         "--java-options", "-Djava.library.path=\$APPDIR/native",
         "--icon", appIcon.get().outputs.files.singleFile)
+    if (steamAppId != null) {
+        require(steamAppId.toIntOrNull()?.let { it > 0 } == true) { "steamAppId is a number, not $steamAppId" }
+        args("--java-options", "-Dthrowingwood.steam.app=$steamAppId")
+    }
     if (os == "macos") args("--mac-package-identifier", "com.throwingwood.desktop")
     // The actions below read only these, never the script (configuration cache).
     val jdepsTool = jdkTool("jdeps")

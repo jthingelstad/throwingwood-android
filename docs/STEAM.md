@@ -19,6 +19,41 @@ sets (call 9), and Steam Input as the only rebinding (call 8).
 - **The app images.** `./gradlew :desktop:packageAppImage` builds what a depot holds,
   one per OS, and CI builds and self-checks all three ([DESKTOP.md](DESKTOP.md#the-packaged-app)).
 
+## The bridge
+
+`desktop/src/main/cpp` is the native side. `steam_port.h` lists the few things the game
+asks of Steam, in our own words; `steam_sdk.cpp` answers them with the SDK's flat C API and
+`desktop/src/test/cpp/steam_stub.c` with a script. `steam_jni.c` sits on top of either, so
+CI tests the same JNI and Kotlin code that ships, without the SDK. `Steam.kt` is the Kotlin side.
+
+The app looks for `steambridge` on its library path at start. With none (CI's images and any
+build made without the SDK), with no Steam client running, or with a bridge that will not
+load, it says so once at most on standard error and is the plain desktop game.
+
+### Build the bridge
+
+Get the Steamworks SDK from the partner site and unpack it outside this repository. Then
+name the folder that holds `public/` and `redistributable_bin/`:
+
+```sh
+./gradlew :desktop:run -PsteamworksSdk=/path/to/sdk
+./gradlew :desktop:packageAppImage -PsteamworksSdk=/path/to/sdk -PsteamAppId=<App ID>
+```
+
+`STEAMWORKS_SDK` in the environment or `steamworksSdk=` in `~/.gradle/gradle.properties`
+does the same. The image then holds `steambridge` and Valve's `steam_api` library beside the
+other native libraries, and `scripts/check-app-image` says `Steam bridge for app <App ID>`.
+`steamAppId` goes in a depot's image only: with it, a copy opened outside Steam asks Steam
+to start the game instead (`SteamAPI_RestartAppIfNecessary`) and leaves.
+
+The bridge is written for SDK 1.65. The flat API carries versions in its accessors' names
+(`SteamAPI_SteamUser_v023`), so a newer SDK may need those names changed in `steam_sdk.cpp`.
+
+**Nothing of the SDK may enter this repository**, not a header, a library or a pasted
+declaration: it is public and Valve's license forbids it. `scripts/check-no-steamworks`
+fails CI if git tracks any. An image built with the SDK is for a depot, never for a public
+release or a CI artifact.
+
 ## One player
 
 Email and Steam use the same account ID, normal app session and active-device rules.
@@ -62,7 +97,7 @@ players on the same machine. For a local ticket double use
 `./gradlew :desktop:run --args=--local-steam` with a loopback account server
 accepting simulated tickets and a local versions file enabling steamPair.
 It uses the debug endpoints only. Never point a test at a live provider.
-The native Steamworks bridge and private beta still require the SDK and App ID.
+The private beta still requires the App ID.
 
 ## The depots
 
@@ -90,15 +125,11 @@ them (DESKTOP.md "Before Steam").
 
 ## What needs the SDK and the App ID
 
-Nothing in the game reads Steam until the Steamworks SDK and the App ID exist. With them:
+The bridge connects to Steam but nothing in the game reads it yet. Left to do:
 
-1. **The Steamworks layer.** A small native bridge to `steam_api` (the flat C API), built
-   by the same CMake as the engine and the pads, and loaded only when Steam started the
-   game. Without Steam (CI, a plain desktop build) the game runs on SDL3 alone.
-   `SteamAPI_RestartAppIfNecessary` sends a copy started outside Steam back through it.
-   Valve's redistributables (`steam_api64.dll`, `libsteam_api.so`, `libsteam_api.dylib`)
-   ship in the depot, never in this repository: the SDK's license does not allow them in
-   a public one. CI builds and tests the bridge against a stub with the same symbols.
+1. **The Steamworks layer** is built (above). With the App ID, package the depots'
+   images with `-PsteamAppId`. Its SDK half has been compiled and loaded on macOS only:
+   build it on Windows and Linux before their depots.
 2. **Steam Input.** Init, activate `game` or `menus` as the screen's context changes
    (`SteamActions.setFor`), and read the actions each frame into `SteamActions.press`.
    While Steam Input is on, SDL3 leaves the pads alone. Glyphs come from Steam

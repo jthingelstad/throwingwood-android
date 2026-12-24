@@ -30,3 +30,10 @@ play-service-account*.json
 firebase.local.properties
 
 scripts/__pycache__/
+
+# The Steamworks SDK: Valve's license keeps every file of it out of a public repository
+# (scripts/check-no-steamworks; docs/STEAM.md)
+steamworks-sdk/
+*steam_api*
+*sdkencryptedappticket*
+steam_appid.txt

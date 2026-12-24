@@ -94,6 +94,8 @@ which are compiled into `kubb`, the engine's and this repository's, and
   `$ORIGIN` alone; on Windows `SDL3.dll` sits beside `gamepads.dll` and
   `Gamepads` loads it first, since Windows does not look beside a DLL for
   its imports.
+* **Steam.** A build given the Steamworks SDK also holds the Steam bridge and Valve's
+  library ([STEAM.md](STEAM.md#build-the-bridge)). CI's images have neither.
 * **Version and icon.** The version is Android's `versionName`; the icon is
   the Android launcher art (`king.png`) as `.icns`, `.ico` or `.png`.
 
