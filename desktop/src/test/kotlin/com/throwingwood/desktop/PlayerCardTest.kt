@@ -99,13 +99,13 @@ class PlayerCardTest {
         g.controls.source=source
         g.push(Page.ACCOUNT)
         ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
-            scene.until { g.submit!=null } // the email is ready to type as the page opens, and so is the code
+            scene.until { g.controls.submit!=null } // the email is ready to type as the page opens, and so is the code
             scene.type("kim@example.test")
-            val email=assertNotNull(g.submit)
+            val email=assertNotNull(g.controls.submit)
             email() // what Main runs for Enter
-            scene.until { !g.authenticating && g.submit!=null && g.submit!==email }
+            scene.until { !g.authenticating && g.controls.submit!=null && g.controls.submit!==email }
             scene.type("123456")
-            assertNotNull(g.submit)()
+            assertNotNull(g.controls.submit)()
             scene.until { g.signed }
             assertEquals(Page.EDIT,g.page,"a new player has no card yet")
             g.saveCard("Kind Kapok","beach-kubb")
