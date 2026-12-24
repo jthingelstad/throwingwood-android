@@ -6,6 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.Counts
+import com.throwingwood.pitch.KubbMode
+import com.throwingwood.pitch.feedback
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,7 +22,7 @@ class LanguagePreference(
     private val requestFailed:(Exception)->Unit
 ) {
     companion object {
-        val choices=listOf("en","sv","de","es")+Drafts.codes
+        val choices=listOf("en","sv","de","es","da","fr","nl")
         fun supported(value:String?)=value?.takeIf { it in choices }
         fun desktopLanguages()=listOf(Locale.getDefault(Locale.Category.DISPLAY),Locale.getDefault())
             .map { it.toLanguageTag() }
@@ -169,4 +172,23 @@ class LanguagePreference(
     }
     Copy(say("language.$note"),Modifier.semantics { liveRegion=LiveRegionMode.Polite },
         color=if(state.failed)Red else Muted,size=14)
+    // English is what the game is written in: nothing is translated there
+    if(state.effective!="en")MenuRow(LocalPhrases.current("Does a translation sound wrong? Tell us."),id="translation-wrong") { g.push(Page.TRANSLATION) }
+}
+
+/** Feedback on the words themselves, from Settings, so it goes without a game (the web's report card). */
+@Composable internal fun TranslationReport(g:Game) {
+    val tx=LocalPhrases.current
+    var text by remember { mutableStateOf("") }
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Copy(tx("Which words are wrong, and what would you say instead?"))
+        Field(tx("Feedback"),text,5) { text=it.take(1000) }
+        Copy(tx("This sends what you typed, your language and the game's version. It is kept privately and not published."),color=Muted,size=14)
+        Act(tx("Send"),id="send",color=Gold,enabled=text.isNotBlank() && !g.busy) {
+            g.runTask {
+                g.api.send("report","POST",feedback(text,"settings",KubbMode.KUBB,g.engine.version,g.api.client,g.language.effective))
+                g.counts.add(Counts.Event.SENT);g.back();g.toast=tx("Thanks for the feedback!")
+            }
+        }
+    }
 }

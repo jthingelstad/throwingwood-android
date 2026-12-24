@@ -29,7 +29,7 @@ class HandWindowTest {
         val sv=Messages("sv-SE")
         assertEquals("Tryck på KASTA. Följ spetsen.",sv("timedHand.ready"))
         assertEquals("Slutresultat, 0 mot 5",sv("baseball.final","a" to 0,"b" to 5))
-        assertEquals("RELEASE",Messages("nl-NL")("timedHand.release"))
+        assertEquals("RELEASE",Messages("fi-FI")("timedHand.release"))
         assertEquals("0 runs",Messages("en")("baseball.runs","count" to 0))
         assertEquals("1 run",Messages("en")("baseball.runs","count" to 1))
         val de=Messages("de-AT")

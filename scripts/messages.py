@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "ui/src/shared/kotlin/com/throwingwood/app/MessageCatalog.kt"
-LANGUAGES = ("sv", "de", "es")
+LANGUAGES = ("sv", "de", "es", "da", "fr", "nl")
 
 
 def checked(key, language, source, value):

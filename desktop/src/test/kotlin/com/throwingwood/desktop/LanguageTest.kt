@@ -24,26 +24,28 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class,ExperimentalComposeUiApi::class)
 class LanguageTest {
     @Test fun orderedDeviceListAndFallbacks() {
-        assertEquals("es",LanguagePreference.resolve(listOf("fr","es-MX","de")))
+        assertEquals("es",LanguagePreference.resolve(listOf("it","es-MX","de")))
         assertEquals("es",LanguagePreference.resolve(listOf("es-ES")))
         assertEquals("es",LanguagePreference.resolve(listOf("ES_419","en-GB")))
         assertEquals("es",Preferences.of(obj("guestLanguage" to "es")).guestLanguage)
         for(language in LanguagePreference.choices)assertEquals("Español",Messages(language)("language.es"))
-        assertEquals("sv",LanguagePreference.resolve(listOf("fr-CA","sv-FI","de")))
+        assertEquals("sv",LanguagePreference.resolve(listOf("it-CH","sv-FI","de")))
         assertEquals("de",LanguagePreference.resolve(listOf("DE_at","sv-SE")))
         assertEquals("en",LanguagePreference.resolve(listOf("en-AU","de")))
-        assertEquals("en",LanguagePreference.resolve(listOf("nl","fr")))
+        assertEquals("en",LanguagePreference.resolve(listOf("fi","it")))
         assertEquals("en",LanguagePreference.resolve(emptyList()))
         assertNull(Preferences.of(obj("guestLanguage" to "xx")).guestLanguage)
         assertFalse(Preferences().json().has("guestLanguage"))
         assertEquals("Spiel mit mir Kubb auf {name}.",Messages("de")("sharePitch.message","name" to "{name}"))
     }
 
-    /** Danish, French and Dutch are written and not offered: no ordinary build has them. */
-    @Test fun aDraftLanguageIsInNoOrdinaryBuild() {
-        assertEquals(listOf("en","sv","de","es"),LanguagePreference.choices)
-        assertEquals("sv",LanguagePreference.resolve(listOf("da-DK","sv-SE")))
-        assertEquals("Settings",Phrases("da")("Settings"))
+    @Test fun danishFrenchAndDutchAreSpoken() {
+        assertEquals(listOf("en","sv","de","es","da","fr","nl"),LanguagePreference.choices)
+        assertEquals("da",LanguagePreference.resolve(listOf("da-DK","sv-SE")))
+        assertEquals("fr",LanguagePreference.resolve(listOf("fr-CA")))
+        assertEquals("nl",LanguagePreference.resolve(listOf("nl-BE")))
+        assertEquals(listOf("Indstillinger","Réglages","Instellingen"),listOf("da","fr","nl").map { Phrases(it)("Settings") })
+        assertEquals("Nederlands",Messages("da")("language.nl"))
     }
 
     @Test fun desktopPreferenceBridgeReturnsSupportedFallback() = SwingUtilities.invokeAndWait {
@@ -113,6 +115,19 @@ class LanguageTest {
                     picture("spanish-play")
                     g.push(Page.GUIDE)
                     picture("spanish-guide")
+                    for(code in listOf("da","fr","nl")) {
+                        g.language.choose(code,g::persist)
+                        g.home()
+                        picture("$code-play")
+                        g.push(Page.SETTINGS)
+                        val phone=ImageComposeScene(360,1500,Density(1f)) { DesktopUI(g) }
+                        try { picture("$code-settings",phone) } finally { phone.close() }
+                        g.push(Page.TRANSLATION)
+                        picture("$code-wrong")
+                        g.home()
+                        g.practice()
+                        picture("$code-practice")
+                    }
                     g.home()
                     g.language.choose(null,g::persist)
                 } finally { scene.close() }
@@ -215,7 +230,7 @@ class LanguageTest {
         p.load(obj("id" to "a","deviceLanguage" to "de"))
         assertNull(p.choice)
         assertEquals("de",p.effective)
-        p.deviceChanged(listOf("fr","en-GB"))
+        p.deviceChanged(listOf("it","en-GB"))
         advanceUntilIdle()
         assertEquals("a",requests.single().str("account"))
         assertEquals("en",requests.single().str("deviceLanguage"))

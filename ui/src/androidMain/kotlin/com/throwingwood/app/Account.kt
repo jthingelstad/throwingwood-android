@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
                     val mode=if(g.pitch!=null)"pitch" else if(g.session.mode==Session.Mode.PRACTICE)"practice" else "solo"
                     val played=g.pitch?.mode ?: if(g.overBoard)g.session.gameMode else KubbMode.KUBB
                     g.runTask {
-                        g.api.send("report","POST",feedback(msg,mode,played,g.engine.version,"android"))
+                        g.api.send("report","POST",feedback(msg,mode,played,g.engine.version,"android",g.language.effective))
                         g.counts.add(Event.SENT);g.back();g.toast=tx("Thanks for the feedback!")
                     }
                 }

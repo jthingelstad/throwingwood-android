@@ -12,16 +12,16 @@ import org.json.JSONObject
 /** The web's sentences for chips (its src/ui/chips.js, translated in src/game/sentences.json
  *  and game-words.json), which contract/words.json does not carry. */
 internal val chipWords=mapOf(
-    "Won against {0}" to Translation("Vann mot {0}","Gegen {0} gewonnen","Victoria contra {0}"),
-    "Played {0}" to Translation("Spelade mot {0}","Gespielt gegen {0}","Partida contra {0}"),
-    "{0} badge, {1}" to Translation("Märke: {0}, {1}","Abzeichen {0}, {1}","Insignia {0}, {1}"),
-    "Bought {0}" to Translation("Köpte {0}","{0} gekauft","Compraste {0}"),
-    "With {0}" to Translation("Med {0}","Mit {0}","Con {0}"),
-    "{0} played" to Translation("{0} för matchen","{0} fürs Spielen","{0} por jugar"),
-    "{0} win" to Translation("{0} för vinst","{0} für den Sieg","{0} por ganar"),
-    "{0} standing" to Translation("{0} för stående kubbar","{0} für stehende Kubbs","{0} por los kubbs en pie"),
-    "{0} streak" to Translation("{0} för segersviten","{0} für die Siegesserie","{0} por la racha"),
-    "{0} beta bonus" to Translation("{0} betabonus","{0} Betabonus","{0} por la beta"),
+    "Won against {0}" to Translation("Vann mot {0}","Gegen {0} gewonnen","Victoria contra {0}","Vandt over {0}","Victoire contre {0}","Gewonnen van {0}"),
+    "Played {0}" to Translation("Spelade mot {0}","Gespielt gegen {0}","Partida contra {0}","Spillede mod {0}","Partie contre {0}","Gespeeld tegen {0}"),
+    "{0} badge, {1}" to Translation("Märke: {0}, {1}","Abzeichen {0}, {1}","Insignia {0}, {1}","Mærke: {0}, {1}","Badge {0}, {1}","Badge {0}, {1}"),
+    "Bought {0}" to Translation("Köpte {0}","{0} gekauft","Compraste {0}","Købte {0}","Achat : {0}","{0} gekocht"),
+    "With {0}" to Translation("Med {0}","Mit {0}","Con {0}","Med {0}","Avec {0}","Met {0}"),
+    "{0} played" to Translation("{0} för matchen","{0} fürs Spielen","{0} por jugar","{0} for kampen","{0} pour la partie","{0} voor spelen"),
+    "{0} win" to Translation("{0} för vinst","{0} für den Sieg","{0} por ganar","{0} for sejren","{0} pour la victoire","{0} voor winst"),
+    "{0} standing" to Translation("{0} för stående kubbar","{0} für stehende Kubbs","{0} por los kubbs en pie","{0} for stående kubber","{0} pour les kubbs debout","{0} voor staande kubbs"),
+    "{0} streak" to Translation("{0} för segersviten","{0} für die Siegesserie","{0} por la racha","{0} for sejrsrækken","{0} pour la série","{0} voor je reeks"),
+    "{0} beta bonus" to Translation("{0} betabonus","{0} Betabonus","{0} por la beta","{0} i betabonus","{0} de bonus bêta","{0} bètabonus"),
 )
 
 /** The account's chips have been read: until then there is no balance to show, not a balance of 0. */

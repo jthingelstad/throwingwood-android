@@ -162,16 +162,17 @@ class ApiExchangesTest {
 
     /** What the app's feedback says of its match is what the web's says. */
     @Test fun feedbackNamesTheModeAndItsGame() {
-        fun sent(mode: KubbMode) = feedback(" One more race, please. ", "solo", mode, "4.1.0", "android").getJSONObject("r")
+        fun sent(mode: KubbMode) = feedback(" One more race, please. ", "solo", mode, "4.1.0", "android", "da").getJSONObject("r")
         val web = exchanges.single { it.str("id") == "report-feedback-mode" }.getJSONObject("request").getJSONObject("body").getJSONObject("r")
         val race = sent(KubbMode.SPEED)
         for (key in web.keys()) assertEquals(web.get(key), race.get(key), key)
         assertEquals("many", sent(KubbMode.MANY).str("game"))
+        assertEquals("da", race.str("language"))
         for ((mode, variant) in listOf(KubbMode.BASEBALL to "baseball", KubbMode.POWER to "power")) {
             assertEquals(variant, sent(mode).str("variant"))
             assertFalse(sent(mode).has("game"))
         }
-        assertEquals(setOf("kind", "mode", "text", "engine", "client"), sent(KubbMode.KUBB).keySet())
+        assertEquals(setOf("kind", "mode", "text", "engine", "client", "language"), sent(KubbMode.KUBB).keySet())
     }
 
     @Test fun everyExchangeOfACalledRoute() {

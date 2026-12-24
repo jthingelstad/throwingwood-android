@@ -25,6 +25,7 @@ class WordsContractTest {
         "follow" to PitchSocial.FOLLOW, "following" to PitchSocial.FOLLOWING, "followOn" to PitchSocial.FOLLOW_ON,
 "followQuiet" to PitchSocial.FOLLOW_QUIET,
         "unfollowed" to PitchSocial.UNFOLLOWED, "followTooMany" to PitchSocial.FOLLOW_TOO_MANY,
+        "followPin" to PitchSocial.FOLLOW_PIN, "followOff" to PitchSocial.FOLLOW_OFF,
         "followFailed" to PitchSocial.FOLLOW_FAILED, "newerValue" to LobbyWords.NEWER_VALUE,
     )
     /** Web words the Android and desktop lobby does not show yet, and why. */

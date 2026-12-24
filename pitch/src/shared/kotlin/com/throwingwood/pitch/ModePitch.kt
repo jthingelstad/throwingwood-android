@@ -53,9 +53,10 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
 }
 
 /** What Send Feedback posts to `report`. A game mode's match names the mode, and which of
- *  its games where it has several; Kubb's names neither (API.md "report"). */
-fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String)=obj("r" to
-    obj("kind" to "feedback","mode" to where,"text" to text.trim(),"engine" to engine,"client" to client).apply {
+ *  its games where it has several; Kubb's names neither (API.md "report"). [language] is the one
+ *  the words were in: a wrong translation is looked up by it. */
+fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String,language:String)=obj("r" to
+    obj("kind" to "feedback","mode" to where,"text" to text.trim(),"engine" to engine,"client" to client,"language" to language).apply {
         mode.variant?.let {put("variant",it)}
         mode.game?.let {put("game",it)}
     })

@@ -23,7 +23,7 @@ class GameTest {
         assertFalse(busy)
     }
     @Test fun spanishDeviceListAndCompactThrowControls() {
-        val locales=android.os.LocaleList.forLanguageTags("fr-FR,es-MX,de-DE")
+        val locales=android.os.LocaleList.forLanguageTags("it-IT,es-MX,de-DE")
         val language=LanguagePreference.resolve(locales.toLanguageTags().split(','))
         assertEquals("es",language)
         val tx=Phrases(language)

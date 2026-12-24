@@ -52,9 +52,9 @@ whole contract: nothing here needs the retired `docs/ROOMS.md`.
 ### report
 
 `r` as the clients build it (`src/net/report.js`): `kind` (`"throw"`, the default, or
-`"feedback"`), `mode` (`practice`, `solo`, `watch`, `pitch`), `happened` and `should`
+`"feedback"`), `mode` (`practice`, `solo`, `watch`, `pitch`, or `settings` for feedback sent from Settings with no game open), `happened` and `should`
 (throw: text, 1000 characters each, at least one not blank) or `text` (feedback: 2000
-characters after trimming), optional `pitch` (a code), `client`, `engine`, optional `paint`, and the game
+characters after trimming), optional `pitch` (a code), `client`, `engine`, `language` (two letters, the one the game was in), optional `paint`, and the game
 as it stood. At most 64 KB. A game mode's match adds `variant`, the mode, and `game`, which
 of its games where it has several ("Modes"); both are kept as sent, and absent for Kubb.
 
@@ -208,7 +208,9 @@ false`), so there is no R8 mapping to keep; one is kept with the build if that c
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
 optional `hashes` (one an action), `file`, `client`, `engine`, and `final`, the match's
 last snapshot once it is over (web 3.2.9 on; a signed-in match that has it is paid at once
-and checked after, "Badges"), and `positions` (below). At most 256 KB without `positions`; the web drops `final` first when a match
+and checked after, "Badges"), and `positions` (below). Nothing in it nests more than 16 deep
+(`gameDepth`; a client's own is 3), and the start's seed is a whole number that can be read
+exactly (a client's is under 2^31): else `400 bad-message`. At most 256 KB without `positions`; the web drops `final` first when a match
 is over it. Answer
 `{ "ok": true }` (and `tag`, the match's, when a signed-in match was kept for badges: "Tags"). Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
@@ -317,6 +319,34 @@ card), and a match the web could not send stays on the device as any failed send
 never disturbing play. A counter that cannot be written lets the record in (and logs
 `error`): a lost record is worse than one over the count.
 
+### Shares of the day's games
+
+So that the day stays open to everyone, no one sender may use all of it. Each of these
+may use a part of both `GamesPerDay` and `GameBytesPerDay` (`LIMITS.gameShares` in
+`checks.mjs`; at the default caps):
+
+| Who                                       | Part | Games | Bytes   |
+| ----------------------------------------- | ---- | ----- | ------- |
+| one signed-in account                     | 1/8  | 625   | 32 MiB  |
+| the guests of one network                 | 1/4  | 1250  | 64 MiB  |
+| everyone on one network, signed in or not | 1/2  | 2500  | 128 MiB |
+| all guests together                       | 1/2  | 2500  | 128 MiB |
+
+At about 40 KB a match that is some 800 a day for one player and 3000 for a school or a
+club on one network, so the count is what they would meet first. Past a share the answer is
+the day's own, `429 too-many`, until the next UTC day; clients need nothing new. A player
+sees the match end as always, without its chips and badges, as for a day that is full. The
+narrowest share is counted first, and a game refused further on is taken off the shares that
+had counted it, so what is refused uses up nobody's.
+Counted on `games#<day> | share#<who>`, by hashes alone; a network is an IPv4 address's /24
+or an IPv6 address's /48 (`wideNetworkOf`). A game mode's match from Home counts the same
+way, once, when it is first kept.
+
+One account may send 100 matches an hour (`accountGamesPerHour`), since each may be played
+again to check it: a match every 36 seconds, or a week's play sent at once when a phone is
+next online. Past it the answer is the same `429 too-many`, until the next hour. A guest's
+matches are not checked, so they have no such limit.
+
 ### replay
 
 A successful read for a well formed code answers 200:
@@ -405,8 +435,15 @@ teams and that the match is over, and nothing from the snapshot. A shared match
   replay as a share is checked (from its setup, or from a start snapshot only when it is exactly a new match's, `checkStart`; every action taken in order, the hashes the log carries,
   the computer's throws its own, each person's throw one the dial could make, every
   name one the engine allows), requires the match over at its last action and its own
-  final snapshot to be the kept one, and answers `{ ok: true }` or `{ ok: false, why,
+  final snapshot to be the kept one, every action whose log entry has `by` (who sent it:
+  pitch server 65, its PROTOCOL.md "Who sent it") to be its sender's to send by the
+  engine's own rule, a host standing in only for a side whose people were away
+  (`step: "sender"`, `backend/reels/senders.mjs`), and answers `{ ok: true }` or `{ ok: false, why,
 step }`. It reads and writes nothing.
+- A match the host took a player off during (`removed: true` in its `keep` and its kept
+  replay; pitch server 65, its PROTOCOL.md "kick") is refused without asking (`verify`
+  says `removed`): no winner is shown, no facts, badges or chips are kept, and a game
+  mode's line has `won: null`, `how: null` and `chips: 0`.
 - The verdict `checked: { v, ok }` (`v` the kept replay's) goes on `game#<n>` and, when
   it holds the same match, `replay`; the match's line in `games` gets `checked: ok`. A
   match on an engine the reel function does not carry is refused without asking
@@ -714,7 +751,7 @@ the vendored engine's `core/scenes.lua` by a test). A body is at most 4 KB.
 ### Language
 
 Private account responses and the export can include `language` and
-`deviceLanguage`. Each is a supported base code (`en`, `sv`, `de` or `es`). With no
+`deviceLanguage`. Each is a supported base code (`en`, `sv`, `de`, `es`, `da`, `fr` or `nl`). With no
 `language`, Automatic follows each device's preferred languages in order,
 matching regional tags to supported base codes and falling back to English.
 Use the player's choice only while signed in. Keep guest choices local.
@@ -761,7 +798,10 @@ out `Origin` is something a script can do too, so an app's start is held only by
 limits below (per address, per network, mail a day); the apps need no change for
 `enforce`. Then
 the limits ("Limits", `429 slow-down`), and the mail. The answer is the same `202 {
-sent: true }` whether the address has an account or not.
+sent: true }` whether the address has an account or not. That holds when the day's mail for
+addresses with no player is used up ("Limits"): such an address is answered `202` and gets
+no mail (`outcome: "day-full"` in the log), and one with a player gets its mail. A code sent
+to it earlier still works.
 
 The mail (from the stack's sender, play@ on throwingwood.com, through its configuration
 set, which does not send to an address that bounced or complained) is plain text with an
@@ -837,7 +877,8 @@ Pitchside has its own slot the same way (Jamie, 2026-12-12): `account/verify` wi
 earlier Pitchside session, and the others leave it. Any other `app` is `400 bad-message`,
 before anything is counted or used; leaving it out is a phone's or browser's. A single
 update to the account's `active` row replaces the TV or Pitchside session key. Signing out
-everywhere ends every session in one write: it clears the three slots and moves `gen` on
+everywhere ends every device's notifications (`account/device`: each registers again at its
+next sign-in) and any TV code already confirmed ("Signing in a TV"), and ends every session in one write: it clears the three slots and moves `gen` on
 (no session made before it has the new one), then deletes the session rows (one a delete
 misses expires by TTL), and forgets the device in use. A phone's or browser's session from
 before 2026-12-19 (named by the `active` row's `primary`, or from before the slots) stays
@@ -1130,7 +1171,8 @@ account's card: "Sign in the Apple TV as <name>?".
 `account/tv/poll` `{ code, poll }` answers `200 { waiting: true }` until the code is
 confirmed, then, once, `200 { account, made: false }` with a new session's cookie, as
 `account/verify` does; the code is gone after. A wrong secret, an unknown or used code is
-`404 expired`. The TV's session is like any other: 14 days from its last use, 90 at
+`404 expired`, and so is one confirmed before the account signed out everywhere (`gen` on the
+code's row: the sign-out generation it was confirmed in). The TV's session is like any other: 14 days from its last use, 90 at
 most, ended by SIGN OUT EVERYWHERE, by the account's next TV sign-in and by deleting the
 account.
 
@@ -1212,7 +1254,9 @@ From the game modes on ("Modes") the payload carries `m`, the modes the account 
 
 `account/newsletter` `{ on: true | false }` adds the address to the Throwing Wood list on
 Buttondown or marks it unsubscribed there, then answers the account; a list that does not
-answer is `503 unavailable` and changes nothing. `account/export` is everything kept
+answer is `503 unavailable` and changes nothing. `account/export` and `DELETE account` are for
+the player's own phone or browser: a TV's session and Pitchside's are answered `403
+other-device`, and stay signed in. `account/export` is everything kept
 about the account (the account and its sessions' times, never a hash), as a download.
 `DELETE account` deletes every row of the account, its address row and any login in
 flight, ends every session, and asks Buttondown to remove the address when this account
@@ -1247,7 +1291,9 @@ that cannot be written lets the request in.
 | ---------------------------------------------------------------------------------------------------- | ------------ |
 | sign-in mails to one address                                                                         | 5 an hour    |
 | sign-in mails asked for from one network                                                             | 20 an hour   |
+| sign-in and recovery mails asked for from one wider network (an IPv6 address's /48)                  | 200 a day    |
 | sign-in mails, every address together                                                                | 2000 a day   |
+| of them, to addresses with no player: the rest is kept for players                                   | 1500 a day   |
 | links and codes tried from one network (`link`, `verify`, and Apple's `verify`, `create` and `link`) | 60 an hour   |
 | Apple challenges asked for from one network                                                          | 600 an hour  |
 | Apple challenges cancelled from one network                                                          | 600 an hour  |
@@ -1268,7 +1314,8 @@ The apps ask for an Apple challenge whenever the sign-in card opens, so a challe
 its cancel have limits of their own: one venue's network cannot use up the tries that
 email codes need by opening the card.
 
-A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
+A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash
+(for what is counted over a day, an IPv6 address's /48: `wideNetworkOf`).
 The device's address is CloudFront's `CloudFront-Viewer-Address` when the origin request
 policy passes it, else the last `X-Forwarded-For` entry that is not CloudFront's own (the
 entries before it are the viewer's to write and are not believed): `viewerIp` in
@@ -1326,7 +1373,7 @@ counted as any other. The flag's row keeps the time (`ended`) until the mode is 
 and the `account` answer lists such modes as `modesEnded` (absent for none, `turnNotices` with
 it): for a page to let its player back into a running match, never to offer the mode. The card's
 `m` leaves them out: the pitch knows by its own seats who is in the match. A match from Home is
-taken when it began before that time, for 30 days after it; "Your turn" goes on for a match that
+taken when it began before that time, for 7 days after it; "Your turn" goes on for a match that
 began before; and `account/chips` asks again for those modes' checks too. Everything else
 answers as for an account that never had the mode.
 
@@ -1479,6 +1526,17 @@ earns nothing; a win by a resignation (the facts' `how` is "resigned", or every 
 run of wins are the mode's own (`mode-chips#<variant>`): no mode uses up another's day, nor
 Kubb's. All pay into the one `balance`, so `account/chips` shows it there, and its
 `today`, `streak` and `recent` stay Kubb's alone.
+
+`GET account/chips?variant=any` is that same answer with every mode's beside it, for an account
+with no mode too:
+
+- `modes`: `[{ variant, today: { paid, of, until }, streak }]`, one for each mode the account has.
+- `payments`: the newest 20 payments of Kubb and the modes together, newest first. Kubb's are as
+  in `recent`. A mode's is `{ at, kind: "match", variant, game?, amount, parts, opponent, won,
+standing: null, pitch?, n? }`: `at` is when the match ended (a match from Home, when it was
+  sent), `game` which of a mode's games, `opponent` as Kubb's, and a tie is `won: false`. They are
+  read from the newest 20 matches of each mode by when each began, those of a mode since taken
+  away too.
 
 `GET account/chips?variant=<id>` (`403 variant` for an account without the mode) is
 `{ variant, balance, today: { paid, of, until }, streak, zone }`: that mode's day, `of` null
@@ -1634,7 +1692,7 @@ the engine says what they are worth.
 - **A device match.** A signed-in `game` ("game") keeps the person's seat as
   `match#device#<id>`, the engine run with `where: "device"`: such a match earns
   Throws and Matches only. `<id>` comes from what was played (`game-id.mjs`): 32 hex
-  of a SHA-256 of the start's seed, its game mode and game, and the computer's first throw
+  of a SHA-256 (a null field counts as absent) of the start's seed, its game mode and game, and the computer's first throw
   (not a race's), never the names, the date, the engine's patch or a field no engine reads.
   So the same match sent twice is kept, and earns, once. It is paid to one account: the
   mark `first#game#<id>` is written with the row and given up if the match is taken back,
@@ -1670,14 +1728,26 @@ tries } }`) to check it: the push function reads the recording back from `record
     the checked record (`differs`; an honest device never sees it);
   - refuses the match (it does not replay, or names no person's seat): the row, its
     ledger entry, its pay (the balance may go below zero), the run of wins, its place in
-    the day's five and its season's counts are taken back (`refused`). Only a refusal
-    takes anything back, and never from a match that has passed its check. The match's tag and its line in "Your games" stay.
+    the day's five and its season's counts are taken back (`refused`). Only a refusal, or a
+    match the engine alone cannot play (below), takes anything back, and never from a match that has passed its check. The match's tag and its line in "Your games" stay.
+  - is asked for once: the ask is claimed on the row (`checkAsked`), and a match sent again
+    asks again only when an hour has passed with no verdict. A match the account has already,
+    or that another was paid for, is never played again for being sent again; one that has
+    passed its check has the account's badges counted again, in case that had failed.
   - cannot run (the reel function busy, an engine it does not carry, its own error, the
     engine throwing rather than answering, `engine-error`, logged as an `error` line
     `badges start`, `badges facts` or `badges job` with its message; the recording not
     there yet): asked again in a fresh invocation, `VERIFY_TRIES` (10) in
-    all, then given up with the pay as it was (`gave-up`). Anything else throws, and
-    Lambda tries the invocation twice more.
+    all, then given up (`gave-up`) with the pay as it was. Anything else throws, and Lambda
+    tries the invocation twice more.
+  - fails in the engine itself on the tenth try too: a fault of ours fails every match, so
+    nothing is taken back until the checker is shown to be well. Three more runs follow,
+    each asked for by the one before (the job's `proof`): the last match that passed its
+    check on that engine (`list#checked`), this match again, and that good match again. Only
+    when the good one passes both times and this one fails between them are its row and its
+    pay taken back as a refusal's are (`reversed`, `amount`). Otherwise the pay stands
+    (`known` says how the good match did: `failed`, `busy`, or `none` when there is none to
+    ask), and the match can be asked again.
   - An ask that fails makes the check in the request instead. A `game` without `final`
     (the 3.2 apps, a `final` the reel function cannot read) is played again in the request
     as before. Every step is logged ("Logs": `badges` `device-fast`, `device-check`,
@@ -1789,6 +1859,15 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
   turns, so the match's turn count stands in for it. `chipsFields` marks such a seat
   record `earlyResign: true` when it is kept, and the fast pay and its check compare it
   (`PAY_FIELDS`). Matches kept before 2026-12-18 are not paid again.
+- **An account that earns none** (Jamie, 2026-12-23; badges 2026-12-24). The owner may stop
+  an account earning chips from matches and badge levels, in every mode, on a pitch or from Home: its row `chips-stop`, written
+  only by the operator's `./tw chips` (`backend/api/chips-stop.mjs`), never by a call or by
+  itself. Its matches end as they do past the day's paid matches: kept and counted, the run
+  of wins going on, `paid` 0, and none of the day's five used. Its badges are earned and kept
+  as before, but a level reached pays nothing: it joins the chips row's `badges` with no
+  payment row. Allowed again, the account earns from then on, and nothing of the time
+  between is paid later. Gifts and the balance stay as they are. A mark that cannot be
+  read pays as normal.
 - **A side with nobody on it that resigned.** The match was played, and nobody won it: it
   stays in "Your games" with no winner (`won` null), pays nothing, leaves the run of wins
   and the day's count alone, and counts toward no badge and no season. `whoResigned` keeps
@@ -2168,6 +2247,18 @@ bad-cursor` for a cursor this call did not give. A code with no record is `404 n
 2.0 app made itself, which keeps today's 30-day room. A pitch's games are the `replay`
 call's (`?pitch=<code>`, then `&n=`), as before.
 
+`last` is told only on the session's own row and on those of people it has shared a game
+with (`with#`), and is null on any other; `sort=last` puts the rows without one after the
+others, by games.
+
+**Pitches with a PIN.** Who plays on a pitch with a PIN is told only to its maker and to
+the signed-in players it let in (`pitch-door.mjs`): those who finished a match there, who
+followed it after being let in, or whom a `lobby` push named in the last day. For anyone
+else `pitch/<code>` and `tag/<TAG>` have `playersHidden: true`, `players` empty and
+`maker` null, and `pitch/<code>/players` is `{ players: [], total: 0, next: null,
+hidden: true }`. The PIN is only ever tried at the pitch server: this api takes none.
+Someone the host took off (the `removed` push) is not let in, whatever they did before.
+
 **Making one.** The api makes the code: 12 of the code alphabet, one with no record, no
 `open` item and no state, so a code is never used again (records are never deleted).
 `name` is absent or null, or for a lasting pitch while typed names are on a name its maker
@@ -2285,8 +2376,8 @@ pitches, pitchList, pitchesTotal, withYou? } }`, what the card already shows the
   `pitches` are each pitch's typed name, else its tag; the signed card (`card.mjs`
   `pitchesOf`) takes only names the game makes until the pitch server takes these too.
   The 3.0 polish (2026-12-11) adds, beside the fields the 3.0 apps read unchanged:
-  `city` `{ name, region }`, whenever the player's card has one, including a city set
-  before this release; saving the card with `city` null removes it; `earned`, `{ <badge id>: ms }`,
+  `city` `{ name, region }`, whenever the player's card has one, to anyone (the
+  owner, 2026-12-23: a city is optional, and seen by everyone in the game); saving the card with `city` null removes it; `earned`, `{ <badge id>: ms }`,
   when each badge reached the level `badges` shows; `pitchList`, the same Open and Open
   nearby pitches whole, `{ tag, name, scene, games, made, code }` (`games` the player's
   there, `made` true for one they made), their most games first, at most 3, never one
@@ -2377,8 +2468,10 @@ can claim it again from a new account with the same proof.
 or when the browser already allows it), rounded to 0.01 degree, used for the search and
 not kept. Without them the session's card's city is the point; with neither,
 `400 bad-place`. A faded pitch is left out. `near` is `{ code, name, scene, km, regulars, games, last }`, listed
-pitches only, nearest first, at most 50; `km` whole kilometres, at least 1 (a point is
-kept to about 1 km). A pitch's place never says its town or its point to anyone but its
+pitches only, nearest first, at most 50; `km` is rough: the caller's
+point and the pitch's are each moved to a grid of 0.1 degree (about 10 km) and the
+distance between them told in tens of kilometres, at least 10, so everyone in one town is
+told the same. A pitch's place never says its town or its point to anyone but its
 maker. The map is in cells of whole degrees (an area is
 `<floor lat>:<floor lon>`, "44:-94"): a listed pitch has one row in its point's cell, and
 a search reads the cell of the point and the eight around it, so it finds every listed
@@ -2435,7 +2528,7 @@ mine, followed, played, playedAt?, why }`:
   Another pitch's `level` is the level of its bots now, or null.
 - `friends`: up to 3 `{ name, tag }`, the accounts on the pitch now that the viewer has
   shared a game with (`with#`); empty for a guest.
-- `km`, under `near` only: whole kilometres, at least 1.
+- `km`, under `near` only: tens of kilometres, at least 10, as `pitches/near` tells it.
 - `faded` is false (a faded pitch is not listed); `fadesAt` when it will fade, null for a
   house.
 - `why` says where the row is ranked: `friends`, `yours`, `following`, `need`, `house`,
@@ -2496,6 +2589,11 @@ not counted against the 50, and no lobby push goes to them (only the export list
 with `auto`). A tap on one makes it a follow. `DELETE account/watch/<code>` still leaves
 an `unwatched#<code>` row; `PUT` takes it away. An account follows at most 50 pitches
 (`400 too-many`); following one again changes nothing.
+
+A pitch with a PIN is followed only by someone it let in ("Pitches with a PIN"), else
+`403 pin`; a follow made before that rule is told nothing until the pitch lets them in.
+Someone the host took off the pitch loses their follow and cannot follow it again
+(`403 taken-off`). An app that knows neither code says it could not and to try again.
 
 **Devices.** One call for every platform, `platform` one of (`400 bad-platform`):
 
@@ -2739,13 +2837,15 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `mode-game#<variant>#<started>#<code>#<made>#<n>`      | `{ variant, game?, pitch, made, n, started, side, seats, over, at?, winner?, how?, actions?, asked?, asks?, checked?, facts?, rev?, engine?, paid?, parts?, badges? }`: a game mode's match the account has a seat in, from its start ("Modes")                         |
 | `acct#<id>`           | `mode-game#<variant>#<started>#home#<id>`              | The same for a match from Home, written whole once it is sent: `pitch` and `n` null, `home` its id and `record` its recording ("Modes", "Games from Home")                                                                                                              |
 | `acct#<id>`           | `mode-chips#<variant>`                                 | `{ streak, n, ends, rev }`: a game mode's own day of paid games and run of wins; the balance is the `chips` row's ("Modes")                                                                                                                                             |
+| `acct#<id>`           | `chips-stop`                                           | `{ at, reason }`: this account earns no chips from matches or badge levels ("Chips", "An account that earns none"); `reason` is the operator's, and no call answers it                                                                                                  |
 | `acct#<id>`           | `mode-badge#<id>`                                      | `{ id, count, level?, earned, told?, changed, rev }`: a game mode's badge the account has begun, apart from Kubb's `badge#` rows ("Mode badges")                                                                                                                        |
+| `list#checked`        | `engine#<minor>`                                       | `{ record, at }`: the last match from Home to pass its check on that engine, by its recording's key alone ("Paid at once, checked after"); it names nobody                                                                                                              |
 | `first#game#<id>`     | `paid`                                                 | `{ at }`: a match on one device, Kubb's or a game mode's, that has been paid for ("A device match"); it names no account                                                                                                                                                |
 | `modes`               | `acct#<id>`                                            | `{ at }`: a flagged account, for the operator's list ("Modes")                                                                                                                                                                                                          |
 | `first#<badge>`       | `line`                                                 | `{ n }`: how many have a first-N badge, never past its `n`                                                                                                                                                                                                              |
 | `acct#<id>`           | `channel#<channel>`                                    | `{ at }`: when an app of that build channel (`testflight`) first said so                                                                                                                                                                                                |
 | `acct#<id>`           | `badges`                                               | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                      |
-| `acct#<id>`           | `chips`                                                | `{ balance, streak, n, ends, badges, tz, rev }`: the balance, the wins in a row, the running day's paid matches and its end (ms), the badge levels paid, the player's zone ("Chips")                                                                                    |
+| `acct#<id>`           | `chips`                                                | `{ balance, streak, n, ends, badges, tz, rev }`: the balance, the wins in a row, the running day's paid matches and its end (ms), the badge levels paid (or passed over while stopped), the player's zone ("Chips")                                                     |
 | `acct#<id>`           | `chips#<at>#m#<match>`, `chips#<at>#b#<badge>.<level>` | `{ at, kind, amount, ... }`: a payment, `at` 13 digits (ms), `<match>` the kept match row's key after `match#` ("Chips")                                                                                                                                                |
 | `acct#<id>`           | `chips#<at>#e#<emote>`                                 | `{ at, kind: "emote", amount, emote }`: an emote bought, `amount` negative ("Emotes")                                                                                                                                                                                   |
 | `acct#<id>`           | `chips#<at>#g#<gift>`                                  | `{ at, kind: "gift", amount, gift, emote? }`: a gift received ("Gifts")                                                                                                                                                                                                 |
@@ -2793,7 +2893,7 @@ The account calls add `bad-email`, `turnstile`, `bad-code`, `bad-name`,
 and `not-yet` 409 and `badges-off` 503 ("Badges"). The pitch record adds `bad-mode` and `bad-pin` 400,
 `not-owner` 403, `no-pitch` 404 and `fixed` 409 ("The pitch record"). Tags add `no-tag`
 404 ("Tags"). Emotes add `bad-emote` and `bad-fav` 400, `chips-off` 403 and `chips` 409
-("Emotes").
+("Emotes"). Following adds `pin` and `taken-off` 403 ("Watch a pitch").
 The message is for a person; clients branch on `error`.
 
 Through CloudFront these arrive as the function wrote them: the distribution's error
@@ -2873,7 +2973,8 @@ The pitch server's contract (PROTOCOL.md "Pushes to AWS"): `POST` with
 - `idempotency-key: <pitch>:<made>:<k>`;
 - the body `{ "v": 1, "pitch", "made", "k", "topic", "sent", "body" }`, `topic` one of
   `start` (`k` `start:<n>`), `act` (`act:<n>:<seq>`), `keep` (`keep:<n>`), `open`
-  (`k` `open`), `lobby` (`k` `lobby:<time>`), `record` (`k` `record:<time>`), `tally`
+  (`k` `open`), `lobby` (`k` `lobby:<time>`), `record` (`k` `record:<time>`), `removed`
+  (`k` `removed:<time>`), `tally`
   (`k` `tally:<time>`) and `turn` (`k` `turn:<n>:<seq>`).
 
 The function checks the signature over the raw bytes, in constant time, before it
@@ -2937,9 +3038,15 @@ it):
   sends it again. The answer is `200 { ok: true }`, or `kept: false, why: "off"` where
   nothing counts (no Watch a pitch). This function must take `tally` before a pitch server
   that sends it (server 36) is deployed: a refused push is given up, its counts with it.
+- `removed` (`k` `removed:<time>`: `{ pitch, account }`): the host took a signed-in player
+  off the pitch. Their follow goes and `acct#<id>` / `off#<code>` is kept ("Watch a
+  pitch"). Sent again it changes nothing; a table that fails fails the push (`500
+failed`), and the pitch sends it again. This function must take `removed` before a
+  pitch server that sends it is deployed;
 - `lobby` (players came to the lobby: `{ pitch, people, accounts? }`, `people` 1 to 64,
   `accounts` up to 64 account ids, the signed-in players connected, from their cards,
-  revision 3): nothing is kept of it; the
+  revision 3): nothing is kept of it but, on a
+  pitch with a PIN, that those accounts were let in, for a day; the
   watchers are pushed ("Watch a pitch"). It is sent once and never retried, so nothing
   in it fails the push. This function must take `lobby` before a pitch server with
   `WATCH_PUSH` on is deployed.
@@ -3039,12 +3146,12 @@ per request. A panel built on `platform.report` covers the Lambda functions only
 | `request`      | every call, once, as it is answered                                                    | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `push`         | every push that was signed and read                                                    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`; a `tally` push `kept`, `senders` (the accounts whose counts it wrote) and `place` (whether it wrote the pitch's), or `why: "off"`; a `turn` push `kept`, `pushed` (accounts told), `devices`, `web`, `gone`, or `why: "off"`                                                                                                                                                                                                                                                                                                              |
 | `product`      | a thing a player did that we count                                                     | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `verify`       | a finished match's result checked ("Verified results")                                 | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `verify`       | a finished match's result checked ("Verified results")                                 | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `removed`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `sections`     | a finished game that has its positions was checked in sections ("Checked in sections") | `sections` (`ok`, or `whole`: the whole check is made after it), `step` for `whole` (the step that failed, `busy`, `error`, `time`), `count` (how many), `ms`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `badges`       | an account's badges kept something ("Badges")                                          | `badges` (what: `kept`, `played` (another account was paid for it), `none`, `kid`, `engine`, `facts-<why>`, `failed`, `first-won`, `first-closed`, `claimed`, `claim-pending`), `kind` for a match: `pitch`, `device` (played again in the request) or `device-fast` (paid from `final`, with `ms`, the keep's time; `final-<why>` when the reel function could not read it, and the match is then played again: a `device` line follows)                                                                                                                                                                                                                                                                                                               |
 | `mode-game`    | a game mode's match from Home was sent ("Games from Home")                             | `variant`, `kept` (`kept`, `had`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `mode-check`   | one was checked                                                                        | `variant`, `check` (`ok`, `refused`, `had`, `busy`: asked again, `gave-up`, `engine`: no verdict, `no-record`, `unavailable`), `step`, `engine`, `actions`, `tries`, `ageMs`, `ms`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `device-check` | a device match paid at once was checked ("Paid at once, checked after")                | `check` (`ok`, `differs`, `refused`, `kept`, `had`, `played` (another account was paid for it), `busy`: asked again, `gave-up`, `failed`, `bad-job`, `skip`), `why` (the refusal or what could not run: `does-not-replay`, `engine-error`, `engine`, `shape`, `busy`, `no-record`, ...), `reversed` and `amount` (the chips taken back) when it took anything back, `engine`, `actions`, `tries`, `ageMs` since the match was submitted when known, `inline` when it ran in the request, `ms`                                                                                                                                                                                                                                                           |
+| `device-check` | a device match paid at once was checked ("Paid at once, checked after")                | `check` (`ok`, `differs`, `refused`, `kept`, `had`, `played` (another account was paid for it), `busy`: asked again, `gave-up`, `failed`, `bad-job`, `skip`), `why` (the refusal or what could not run: `does-not-replay`, `engine-error`, `engine`, `shape`, `busy`, `no-record`, ...), `reversed` and `amount` (the chips taken back) when it took anything back, `known` (how the known good match did, on the runs after the tenth try), `engine`, `actions`, `tries`, `ageMs` since the match was submitted when known, `inline` when it ran in the request, `ms`                                                                                                                                                                                  |
 | `chips`        | chips moved                                                                            | `chips` (`match`, `match-unpaid`, `badges` with `levels`, `emote`, `gift`, `reversed` with `amount`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `name-check`   | a typed name was judged ("Typed names")                                                | `kind` (`player`, `pitch`), `name` (the clean text), `verdict` (`ok`, `refused`, `words`, `error`), `reason` (Haiku's few words, the word the list found, or the error's name). Never who asked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `error`        | something of ours failed (level ERROR)                                                 | `error` (where: the call's part, or `unhandled`, `verify job`, `device-check job`, the reel function's `badges start`, `badges facts`, `badges job`, `unhandled rejection`, `uncaught exception`), `name`, `message`, `stack` (the first 8 frames, at most 1,500 characters); an email address in any of its text is written `<address>` (`logLine`)                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -3054,7 +3161,7 @@ per request. A panel built on `platform.report` covers the Lambda functions only
 
 None of the `badges`, `device-check`, `mode-game`, `mode-check` or `chips` lines names the account, a pitch or a
 player. A `device-check` of `refused` or `differs` is a device that sent a match the
-engine does not agree with; `gave-up` is a check that never ran, with the pay standing:
+engine does not agree with; `gave-up` is a check that never ran, with the pay standing unless it says `reversed`:
 both are worth a panel.
 
 A push's `lag` is the milliseconds from the pitch server's send to this function (the
@@ -3082,7 +3189,7 @@ list. Adding a field is a decision made there.
 | `share`          | a match against the computer was shared, or not     | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                                                               |
 | `reel`           | an app asked for a highlight reel (retired)         | `outcome` (`none` only since web 3.0.24), `why` (`unavailable`)                                                                                                  |
 | `replay`         | a kept replay was asked for                         | `outcome` (`found`, `expired`: past its 28 days, `none`)                                                                                                         |
-| `account-start`  | a sign-in mail was asked for (`account/start`)      | `turnstile` (`pass`, `fail`, `missing`, `error`, `app`: from an app, which sends none), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`)                   |
+| `account-start`  | a sign-in mail was asked for (`account/start`)      | `turnstile` (`pass`, `fail`, `missing`, `error`, `app`: from an app, which sends none), `outcome` (`sent`, `turnstile`, `slow-down`, `day-full`, `failed`)       |
 | `account-verify` | a sign-in link or code was used                     | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                                                             |
 | `account-delete` | an account was deleted                              | none                                                                                                                                                             |
 | `account-device` | a TV's code was asked for, confirmed or used        | `step` (`start`, `confirm`, `signed-in`), `outcome` (`ok`, `expired`)                                                                                            |
