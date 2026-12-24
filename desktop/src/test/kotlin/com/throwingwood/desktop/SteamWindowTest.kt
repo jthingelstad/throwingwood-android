@@ -65,7 +65,7 @@ class SteamWindowTest {
                 }
                 "/api/account" -> if(request.getHeader("Cookie")=="tw_session=first") obj("account" to account)
                     else return reply.setResponseCode(401).setBody("""{"error":"signed-out"}""")
-                "/api/account/chips" -> obj("balance" to 37)
+                "/api/account/chips?variant=any" -> obj("balance" to 37)
                 else -> return reply.setResponseCode(404)
             }
             return reply.setBody(data.toString())

@@ -84,7 +84,7 @@ class ModeLedgerTest {
         }
     }
 
-    @Test fun guestStaysPrivateAndSignedSoloWaitsForTheServer() {
+    @Test fun aGuestsGameWaitsForASignInAndSoloWaitsForTheServer() {
         val root=Files.createTempDirectory("mode-ledger").toFile()
         val server=MockWebServer()
         val calls=CopyOnWriteArrayList<String>()
@@ -154,9 +154,13 @@ class ModeLedgerTest {
                             writeBytes(frame.encodeToData()!!.bytes)
                         }}
                     } finally {scene.close()}
-                    assertEquals("tester",uploads.single().str("forAccount"))
+                    // the guest's went with the sign-in (web 4.0), then the player's own: each once
+                    assertEquals(listOf("tester","tester"),uploads.map {it.str("forAccount")})
+                    assertEquals(2,uploads.map {it.child("g").str("start")}.toSet().size)
                     val saved=Checkpoints(root,"history-SPEED-"+"tester".encodeToByteArray().sha()).read()
-                    assertEquals(id,saved.items("games").single().str("modeGameId"))
+                    assertEquals(listOf(id,id),saved.items("games").map {it.str("modeGameId")})
+                    val guests=Checkpoints(root,"history-SPEED-"+"".encodeToByteArray().sha()).read()
+                    assertTrue(guests.items("games").isEmpty())
                     assertTrue(calls.contains("/api/account/games?variant=speed"))
                 }
             }

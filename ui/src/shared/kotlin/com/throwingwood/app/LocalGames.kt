@@ -48,6 +48,16 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         return if(h.exists)runCatching {h.read().items("games")}.getOrDefault(emptyList()) else emptyList()
     }
 
+    /** A guest's finished game goes with the account that signed in, out of the guest's list. */
+    fun adopt(mode:KubbMode,owner:String,uuid:String) {
+        if(owner.isBlank())return
+        val guests=recent(mode,"")
+        val game=guests.find {it.str("uuid")==uuid} ?: return
+        history(mode,owner).save(obj("games" to JSONArray((listOf(game.put("owner",owner))+recent(mode,owner)).take(6))))
+        history(mode,"").save(obj("games" to JSONArray(guests-game)))
+        revision++
+    }
+
     // Link a finished local replay to its personal server row in the local
     // envelope, outside the engine snapshot and recorded action list.
     fun submitted(mode:KubbMode,owner:String,uuid:String,id:String?) {

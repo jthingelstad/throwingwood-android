@@ -298,6 +298,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                 }
             }
         }
+        GuestStrip(g)
         if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
         if(g.pitch==null) Act(tx("Play again"),color=Gold){g.again()}
         if(pitch?.modePitch==true)BaseballRematch(g)

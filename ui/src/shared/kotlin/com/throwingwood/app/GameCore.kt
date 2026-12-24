@@ -226,6 +226,10 @@ abstract class GameCore(
         catch(e:Exception) { failure=e }
         finally { requestEnded(failure) }
     }
+    /** The balance and Kubb's day, with every mode's day (`modes`) and payments (`payments`):
+     *  from an api older than 4.0, which refuses to say those, Kubb's alone. */
+    internal suspend fun readChips():JSONObject=try { api.send("account/chips?variant=any") }
+        catch(e:Refusal) { if(e.status==400)api.send("account/chips") else throw e }
     /** The chips, badges and emotes (the emotes behind their own switch); the newest ask wins. */
     fun loadRewards() {
         if(!signed) return
@@ -233,7 +237,7 @@ abstract class GameCore(
         rewardsJob=scope.launch {
             beforeRewards()
             if(!enabled("badges")) return@launch
-            launch { account { chips=api.send("account/chips") } }
+            launch { account { chips=readChips() } }
             launch { account { badges=api.send("account/badges") } }
             if(enabled("emotes"))launch { account { emotes=api.send("account/emotes") } }
         }
@@ -329,13 +333,13 @@ abstract class GameCore(
     @Volatile protected var keptGame:Pair<String,String>?=null
     private val submitting=mutableStateMapOf<String,Boolean>()
     internal fun sending(uuid:String)=uuid in submitting
-    internal fun queued(uuid:String)=results.contains(uuid)
+    fun queued(uuid:String)=results.contains(uuid)
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
         val staged=localGames?.takeIf {session.engine.minor==Supported.NEWEST}
         if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
         if(staged!=null) {
-            if(!t.optBoolean("done") || t.str("owner").isBlank()) {
+            if(!t.optBoolean("done")) {
                 staged.save(t,session.stroke.level)
                 saveExists=checkpoints.exists
                 return
@@ -355,7 +359,8 @@ abstract class GameCore(
             earnBadges(t.str("engine"),obj("start" to t.str("start"),"h0" to t.str("h0").ifEmpty { null },
                 "log" to JSONArray(t.optJSONArray("log")?.objects().orEmpty())),"device")
         staged?.target?.mode?.takeIf {it!=KubbMode.KUBB}?.let {entry.put("mode",it.name)}
-        try { results.add(t.str("uuid"),entry) }
+        // a guest's waits for whoever signs in here; one too long to send could never be theirs
+        if(t.str("owner").isNotEmpty() || SoloGame.fits(g))try { results.add(t.str("uuid"),entry) }
         catch(e:Exception) { t.remove("submitted"); throw e }
         if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
         saveExists=checkpoints.exists
@@ -371,7 +376,11 @@ abstract class GameCore(
             if(uuid in submitting) continue
             if(owner.isEmpty()) continue
             val entry=results.read(uuid) ?: continue
-            if(entry.str("owner").isEmpty()) runCatching { results.add(uuid,entry.put("owner",owner)) }
+            if(entry.str("owner").isEmpty()) {
+                runCatching { results.add(uuid,entry.put("owner",owner)) }
+                KubbMode.entries.find {it.name==entry.str("mode")}?.let {localGames?.adopt(it,owner,uuid)}
+                if(session.track.str("uuid")==uuid)session.track.put("owner",owner)
+            }
             if(entry.str("owner")!=owner) continue
             submitting[uuid]=true
             scope.launch {
