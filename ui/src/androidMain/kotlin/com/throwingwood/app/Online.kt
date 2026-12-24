@@ -258,6 +258,7 @@ fun directoryAction(p:JSONObject)=PitchList.action(p)
     }
     if(PitchSocial.followShown(g.signed,info,r.code)) FollowButton(g,r.code)
     if(r.status.isNotBlank()) Copy(tx(r.status))
+    if(r.status==ModePitch.PIN) return CardBox { PinAgain(g,r) }
     if(!r.connected) { Act(tx("Reconnect"),id="reconnect"){r.connect()};return }
 
     AgainWaits(r)
