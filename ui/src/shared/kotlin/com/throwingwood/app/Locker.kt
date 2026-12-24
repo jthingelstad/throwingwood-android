@@ -83,7 +83,6 @@ fun Game.star(id:String) {
         } else {
             ChipsCard(g,false)
             OwnEmotes(g,4,3)
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Ink.copy(.2f)))
             ChipsDay(g)
         }
         MostUsed(g)
@@ -112,7 +111,11 @@ fun Game.star(id:String) {
     val streak=g.chips.optInt("streak")
     val days=modeDays(g.chips)
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        PartHead(tx("Chips"),if(streak>=2)tx("{0} wins in a row",streak) else "",22)
+        Box(Modifier.fillMaxWidth().height(2.dp).background(WoodFill))
+        Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
+            Strong(tx("Chips"),Modifier.semantics {heading()},15,Muted)
+            if(streak>=2)Copy(tx("{0} wins in a row",streak),color=Muted)
+        }
         if(days.isNotEmpty())Strong("Kubb")
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.height(24.dp).semantics {contentDescription=tx("{0} of {1} kubbs standing",left,of)},Arrangement.spacedBy(5.dp),Alignment.Bottom) {

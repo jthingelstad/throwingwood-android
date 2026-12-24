@@ -2,6 +2,7 @@ package com.throwingwood.pitch
 
 import com.throwingwood.engine.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -138,6 +139,10 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                 res.header("ETag").orEmpty())
         }
     }
+    /** Six pictures or sounds at a time, as a browser asks one site: the Shop has ninety. */
+    private val art=Semaphore(6)
+    /** Never a connection kept from before, which the server may have closed since. */
+    private val fresh=http.newBuilder().connectionPool(ConnectionPool(0,1,TimeUnit.SECONDS)).build()
     /** Only served artwork and configuration. No cookies, redirects or arbitrary origins. */
     suspend fun file(dir: File, path: String, digest: String="", expected: Long=0, validate:(JSONObject)->Boolean={true}): File = withContext(Dispatchers.IO) {
         require(path.matches(Regex("[A-Za-z0-9_./-]{1,250}")) && ".." !in path && !path.startsWith('/'))
@@ -148,7 +153,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         if (!json && file.exists() && (digest.isBlank() || file.readBytes().sha()==digest)) return@withContext file
         val req=request(endpoints.site+"/"+path)
         if (json && file.exists() && tag.exists() && runCatching { validate(JSONObject(file.readText())) }.getOrDefault(false)) req.header("If-None-Match",tag.readText())
-        fun load():File=http.newCall(req.build()).execute().use { response ->
+        fun load(line:OkHttpClient=http):File=line.newCall(req.build()).execute().use { response ->
             if (response.code==304 && file.exists()) return@use file
             check(response.isSuccessful)
             val source=response.body!!.source()
@@ -164,10 +169,11 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
             }
             file
         }
+        if(json)return@withContext load()
         // a picture or a sound whose line drops, before it answers or halfway, is asked for
-        // again: its page asks only once
-        for(pause in if(json)emptyList() else listOf(150L,600L)) try { return@withContext load() }
-            catch(_:IOException) { delay(pause) }
-        load()
+        // again on a new line: its page asks only once
+        try { return@withContext art.withPermit { load() } } catch(_:IOException) { delay(150) }
+        try { return@withContext art.withPermit { load(fresh) } } catch(_:IOException) { delay(600) }
+        art.withPermit { load(fresh) }
     }
 }
