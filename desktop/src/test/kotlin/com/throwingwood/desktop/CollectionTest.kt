@@ -441,7 +441,16 @@ class CollectionTest {
         assertEquals(8,g.price(g.known.last()))
         g.buy("wave-73")
         g.buy("wave-73")
-        g.saveFavorites(listOf("wave-73"))
+        // a tap puts an emote in the favorites or takes it out: eight at most, one at least
+        g.star("wave-73")
+        assertEquals(8,g.favorites.size)
+        assertEquals("You have eight favorites. Take one off first.",g.toast)
+        g.star("wave-1");g.star("wave-73")
+        assertEquals("wave-73",g.favorites.last(),"shown before it is saved")
+        for(i in 2..8)g.star("wave-$i")
+        g.star("wave-73")
+        assertEquals("Keep at least one favorite.",g.toast)
+        until { site.favorite }
         assertEquals(12,g.chips.optInt("balance"))
         assertEquals(listOf("wave-73"),g.favorites)
         g.practice()

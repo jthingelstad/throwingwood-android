@@ -44,7 +44,7 @@ internal fun Game.tabs():List<Page> = buildList {
 /** The tab a page belongs to: the Shop is the Locker's, Settings the player's own. */
 internal val Page.tab get()=when(this) {
     in homeOver -> Page.PLAY
-    Page.SHOP,Page.EMOTE -> Page.LOCKER
+    Page.SHOP -> Page.LOCKER
     else -> this
 }
 /** The tab that is lit: Settings and Your games keep the one they were opened from. */
@@ -334,7 +334,7 @@ internal fun GameCore.choose(title:String,options:List<Pair<String,String>>,now:
 }
 
 /** The pages the bars stand round. A match or a pitch's lobby under one leaves no way out but back. */
-internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER,Page.SHOP,Page.BADGES,Page.EMOTE,Page.YOU,Page.GAMES)+homeOver
+internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER,Page.SHOP,Page.BADGES,Page.YOU,Page.GAMES)+homeOver
 @Composable internal fun Shell(g:Game,screen:DpSize,modifier:Modifier=Modifier) {
     val page=if(g.page in homeOver)Page.PLAY else g.page
     SideEffect { if(g.page.tab in g.tabs())g.lastTab=g.page.tab }
@@ -353,12 +353,10 @@ internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER
                 Page.PITCHES -> PitchesTab(g,wide)
                 Page.MODE_GAMES -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp,10.dp,16.dp,34.dp),Alignment.TopCenter) {ModeGames(g)}
                 Page.GAMES -> YourGames(g,wide)
-                else -> {
-                    val tx=LocalPhrases.current
-                    TabPage(g,tx(if(page==Page.SHOP)"Emote shop" else if(page==Page.EMOTE)"Emote" else page.name.lowercase().title()),wide,back=page!=page.tab) {
-                        if(page==Page.YOU)Player(g) else Collection(g)
-                    }
-                }
+                Page.LOCKER -> LockerPage(g,wide)
+                Page.SHOP -> ShopPage(g,wide)
+                Page.BADGES -> BadgesPage(g,wide)
+                else -> TabPage(g,LocalPhrases.current("You"),wide) {Player(g)}
             }
         } }
         Box { if(bars && !wide && !short)GameBar(g) }

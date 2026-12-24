@@ -330,7 +330,7 @@ abstract class GameCore(
                 openLocker()
                 scope.launch { account {
                     emotes=api.send("account/emotes")
-                    if(page==Page.LOCKER) known.find { it.str("id")==id }?.let { selected=it; push(Page.EMOTE) }
+                    if(page==Page.LOCKER) known.find { it.str("id")==id }?.let(::offerEmote)
                 } }
             }
             else -> Unit
