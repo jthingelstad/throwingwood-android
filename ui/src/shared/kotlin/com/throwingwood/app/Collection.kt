@@ -90,10 +90,10 @@ suspend fun Game.useHere() {
 }
 /** An emote as every list has it (the web's `.emote-art`): its bubble fills the tile, and what pops
  *  out of it stops short of the next one's. */
-@Composable internal fun EmoteTile(g:Game,e:JSONObject,modifier:Modifier=Modifier)=
+@Composable internal fun EmoteTile(g:Game,e:JSONObject,modifier:Modifier=Modifier,scale:Float=1.15f)=
     Box(modifier.aspectRatio(164/124f)) {
         Emote(g,e,"collection",false,Modifier.fillMaxSize().graphicsLayer {
-            scaleX=1.15f;scaleY=1.15f;translationX=size.width*(.5f-.34146f)*1.15f
+            scaleX=scale;scaleY=scale;translationX=size.width*(.5f-.34146f)*scale
         })
     }
 /**

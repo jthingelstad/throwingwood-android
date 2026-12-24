@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +74,7 @@ fun Game.star(id:String) {
         if(shop && !wide)Act(tx("SHOP"),"emote-shop",Modifier,Gold) {g.push(Page.SHOP)}
     }) {
         if(wide)Row(horizontalArrangement=Arrangement.spacedBy(28.dp)) {
-            Column(Modifier.width(340.dp).outline(LocalSkin.current.field,14).padding(16.dp),Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.width(340.dp).plateShadow(14,5).outline(LocalSkin.current.field,14).padding(16.dp),Arrangement.spacedBy(16.dp)) {
                 ChipsCard(g,true)
                 ChipsDay(g)
                 if(shop)Act(tx("SHOP"),"emote-shop",color=Gold) {g.push(Page.SHOP)}
@@ -152,18 +153,20 @@ fun Game.star(id:String) {
     val byId=g.known.associateBy {it.str("id")}
     val mine=fav.mapNotNull(byId::get)+g.known.filter {it.str("id") in g.owned && it.str("id") !in fav}
     PartHead(tx("Your emotes"),tx("{0} of {1}",mine.size,g.known.size))
-    Cells(mine,per,8.dp,8.dp) {e,cell->
+    Cells(mine,per,10.dp,10.dp) {e,cell->
         val id=e.str("id")
         val on=id in fav
         val name=tx(e.str("name"))
-        Box(cell.press(id="emote-star") {g.star(id)}.then(if(on)Modifier.plateShadow(12,3) else Modifier).outline(Grass,12,if(on)3 else 2)
+        Box(cell.press(id="emote-star") {g.star(id)}
             .clearAndSetSemantics {contentDescription=name;selected=on;role=Role.Checkbox;onClick {g.star(id);true}}) {
-            EmoteTile(g,e,Modifier.fillMaxWidth().padding(4.dp,10.dp,4.dp,4.dp))
+            Box((if(on)Modifier.plateShadow(10,3) else Modifier).fillMaxWidth().outline(LocalSkin.current.field,10,if(on)3 else 2).padding(6.dp)) {
+                EmoteTile(g,e,Modifier.fillMaxWidth())
+            }
             if(id in g.freshEmotes)FixedType {
                 Text(tx("NEW"),Modifier.padding(4.dp).background(Gold,RoundedCornerShape(6.dp)).border(2.dp,Ink,RoundedCornerShape(6.dp)).padding(5.dp,1.dp),
                     fontFamily=Head,fontSize=13.sp,lineHeight=15.sp,color=LocalSkin.current.onGold)
             }
-            if(on)Box(Modifier.align(Alignment.TopEnd).padding(3.dp)) {Star()}
+            if(on)Box(Modifier.align(Alignment.TopEnd).offset(9.dp,(-9).dp).size(24.dp).outline(Gold,12,2),Alignment.Center) {Star()}
         }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -172,10 +175,13 @@ fun Game.star(id:String) {
     if(g.enabled("emotes")) {
         PartHead(tx("New in the shop"))
         val new=g.known.withIndex().filter {it.value.str("id") !in g.owned}.sortedByDescending {it.value.optInt("n",it.index)}.take(newest).map {it.value}
-        if(new.isEmpty())Copy(tx("You have every emote. Nice!"),color=Muted) else ShopTiles(g,new,3)
+        if(new.isEmpty())Copy(tx("You have every emote. Nice!"),color=Muted) else BoxWithConstraints {
+            // a phone's three fill the row; a wide window's are the Shop's own size
+            ShopTiles(g,new,if(per>4)shopRow(maxWidth) else 3,if(per>4)16.dp else 10.dp)
+        }
     }
 }
-@Composable private fun Star()=Drawing(listOf("M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z"),20.dp,Gold,filled=true,edge=Ink)
+@Composable private fun Star()=Drawing(listOf("M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z"),14.dp,LocalSkin.current.onGold,filled=true)
 @Composable private fun MostUsed(g:Game) {
     val tx=LocalPhrases.current
     val used=g.emotes.child("used")
@@ -190,26 +196,30 @@ fun Game.star(id:String) {
         }
     }
 }
+/** How many tiles of at least 168 stand in a wide window's row. */
+private fun shopRow(room:Dp)=((room+16.dp)/184.dp).toInt().coerceAtLeast(3)
 /** Emotes to buy: each on grass with its price; one that costs more than the balance is paler. */
-@Composable private fun ShopTiles(g:Game,list:List<JSONObject>,per:Int) {
+@Composable private fun ShopTiles(g:Game,list:List<JSONObject>,per:Int,gap:Dp) {
     val tx=LocalPhrases.current
-    Cells(list,per,10.dp,10.dp) {e,cell->
+    Cells(list,per,gap,gap) {e,cell->
         val price=g.price(e)
         val short=price>g.chips.optInt("balance")
         val name=tx(e.str("name"))
         Column(cell.press(id="emote-shop-tile") {g.offerEmote(e)}.outline(LocalSkin.current.field,12,2)
             .clearAndSetSemantics {contentDescription=name+", "+tx.balance(price);role=Role.Button;onClick {g.offerEmote(e);true}},
             horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().background(Grass).padding(4.dp,12.dp,4.dp,4.dp)) {EmoteTile(g,e,Modifier.fillMaxWidth())}
+            BoxWithConstraints(Modifier.fillMaxWidth().background(Grass).clipToBounds().padding(4.dp,4.dp,4.dp,2.dp)) {
+                EmoteTile(g,e,Modifier.fillMaxWidth().padding(top=maxWidth*.1f),1.6f)
+            }
             Box(Modifier.fillMaxWidth().height(2.dp).background(Ink))
-            Price(price,15,Modifier.padding(6.dp),if(short)Muted else Ink)
+            Price(price,15,Modifier.padding(6.dp),if(short)Muted else Ink,if(short).45f else 1f)
         }
     }
 }
-@Composable private fun Price(n:Int,size:Int,modifier:Modifier=Modifier,color:Color=Ink) {
+@Composable private fun Price(n:Int,size:Int,modifier:Modifier=Modifier,color:Color=Ink,chip:Float=1f) {
     val tx=LocalPhrases.current
     Row(modifier.semantics(mergeDescendants=true) {contentDescription=tx.balance(n)},Arrangement.spacedBy(5.dp),Alignment.CenterVertically) {
-        Chip((size+3).dp)
+        Box(Modifier.alpha(chip)) {Chip((size+3).dp)}
         Text(tx.count(n),Modifier.clearAndSetSemantics {},fontFamily=if(size>20)Head else Body,fontWeight=FontWeight.Bold,fontSize=size.sp,color=color)
     }
 }
@@ -222,9 +232,9 @@ fun Game.star(id:String) {
             g.known.isEmpty() || !g.emotes.has("owned") -> Copy(tx("Loading..."),color=Muted)
             market.isEmpty() -> Copy(tx("You have every emote. Nice!"),color=Muted)
             else -> BoxWithConstraints {
-                val per=if(wide)((maxWidth+16.dp)/184.dp).toInt().coerceAtLeast(3) else 3
+                val per=if(wide)shopRow(maxWidth) else 3
                 Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    for((tier,list) in market) {PartHead(tx(tier.title()));ShopTiles(g,list,per)}
+                    for((tier,list) in market) {PartHead(tx(tier.title()));ShopTiles(g,list,per,if(wide)16.dp else 10.dp)}
                 }
             }
         }

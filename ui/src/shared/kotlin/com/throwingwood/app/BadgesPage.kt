@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -94,8 +96,8 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
 }
 
 /** A badge's coin; one not had yet is grey. */
-@Composable internal fun Coin(g:Game,b:BadgeRow,size:Dp,level:String=b.steps[max(0,b.level-1)],had:Boolean=b.level>0) {
-    val look=Modifier.size(size).then(if(had)Modifier else Modifier.toned(0f,.35f))
+@Composable internal fun Coin(g:Game,b:BadgeRow,size:Dp,level:String=b.steps[max(0,b.level-1)],had:Boolean=b.level>0,grey:Float=.35f) {
+    val look=Modifier.size(size).then(if(had)Modifier else Modifier.toned(0f,grey))
     if(b.source!=null)Box(look) {ModeCoin(g,b.source,level,size)} else BadgeImage(g,b.id,level,look,null)
 }
 
@@ -138,7 +140,11 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
     val next=b.next ?: return
     Row(Modifier.widthIn(max=420.dp).fillMaxWidth().plateShadow(12,3).outline(LocalSkin.current.field,12).padding(14.dp,12.dp),
         Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-        Coin(g,b,64.dp)
+        val had=b.level>0
+        val ink=Ink
+        Box(Modifier.drawBehind {
+            if(!had)drawCircle(ink,size.minDimension/2+2.5.dp.toPx(),style=Stroke(3.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx()))))
+        }) {Coin(g,b,64.dp,grey=.6f)}
         Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
             Heading(if(b.steps.size>1)tx("Next: {0} · {1}",tx(b.name),tx.level(next)) else tx("Next: {0}",tx(b.name)),20)
             if(b.steps.size>1) {
@@ -153,12 +159,13 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
 }
 @Composable private fun BadgeGrid(g:Game,rows:List<BadgeRow>,wide:Boolean) {
     val tx=LocalPhrases.current
-    Cells(rows,if(wide)6 else 3,if(wide)14.dp else 8.dp,if(wide)14.dp else 18.dp,even=true) {b,cell->
+    Cells(rows,if(wide)6 else 3,if(wide)12.dp else 10.dp,if(wide)12.dp else 16.dp,even=true) {b,cell->
         val name=tx(b.name)
         val said="$name, ${levelWord(b,tx)}"
         Column(cell.press(id="badge") {g.show(name) {BadgeDetail(b)}}.clearAndSetSemantics {
             contentDescription=said;role=Role.Button;onClick {g.show(name) {BadgeDetail(b)};true}
-        }.then(if(wide)Modifier.outline(LocalSkin.current.field,12,2).padding(8.dp,14.dp) else Modifier.padding(vertical=2.dp)),
+        }.then(if(wide)(if(b.level>0)Modifier.outline(LocalSkin.current.field,10,2)
+                else Modifier.border(2.dp,Ink.copy(.35f),RoundedCornerShape(10.dp))).padding(6.dp,12.dp) else Modifier.padding(vertical=2.dp)),
             Arrangement.spacedBy(4.dp),Alignment.CenterHorizontally) {
             Coin(g,b,84.dp)
             Heading(name,17,align=TextAlign.Center)
