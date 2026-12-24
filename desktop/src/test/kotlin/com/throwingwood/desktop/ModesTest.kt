@@ -281,6 +281,36 @@ class ModesTest {
             scene.close()
         }
     }}
+    /** A phone's width at the largest text: the pictures show the list from top to end. */
+    @Test fun lockedModesFitAPhoneAtTheLargestText()=SwingUtilities.invokeAndWait {temp {root->
+        Game(root).use {g->
+            for(language in listOf("de","nl","fr")) {
+                g.language.restoreGuest(language)
+                g.home();g.push(Page.MODES)
+                g.controls.source=Source.TOUCH
+                val scene=ImageComposeScene(822,1830,Density(2f,2f)) {DesktopUI(g)}
+                var time=System.nanoTime()
+                fun render(name:String):Int {
+                    var picture=0
+                    repeat(6) {time+=100_000_000;scene.render(time).use {
+                        val bytes=it.encodeToData()!!.bytes
+                        // the paper alone: clouds move behind it
+                        val paper=javax.imageio.ImageIO.read(bytes.inputStream())
+                        picture=paper.getRGB(70,180,640,1540,null,0,640).contentHashCode()
+                        File("build/review/locked/large-$language-$name.png").apply {parentFile.mkdirs()}.writeBytes(bytes)}}
+                    return picture
+                }
+                val seen=mutableListOf(render("0"))
+                for(i in 1..12) {
+                    scene.sendPointerEvent(PointerEventType.Scroll,Offset(411f,900f),scrollDelta=Offset(0f,20f),type=PointerType.Mouse)
+                    seen+=render("$i")
+                }
+                assertTrue(seen.distinct().size>2,"$language scrolls")
+                assertEquals(seen[11],seen[12],"$language ends")
+                scene.close()
+            }
+        }
+    }}
     /** A new device, and an account that has played before. */
     @Test fun gamesOnTheAccountOpenTheModes() {
         val lists=listOf("","?variant=baseball","?variant=power","?variant=speed").map {"/api/account/games$it"}

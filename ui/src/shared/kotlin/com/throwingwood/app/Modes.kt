@@ -86,22 +86,26 @@ fun Game.offers():List<Pair<KubbMode,Offer>> {
 @Composable private fun ModeTile(mode:KubbMode,title:String,locked:Boolean=false,onTap:()->Unit) {
     val tx=LocalPhrases.current
     val id="mode-${mode.name.lowercase()}"
+    val about=tx(when(mode) {
+        KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
+        KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
+        KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
+        else -> "Outlast seven bots. Three cracks and you’re out."
+    })
+    // a screen reader hears a locked card as one item: its name, that it is locked, and why
+    val spoken="$title. ${tx("Locked")}. ${tx(LOCKED)} $about"
+    val inside=if(locked)Modifier.clearAndSetSemantics {} else Modifier
     val tap=if(locked)Modifier.ring {}.clickable(remember {MutableInteractionSource()},null,role=Role.Button) {}
-        .semantics {disabled()} else Modifier.press(id=id,onClick=onTap)
+        .semantics {contentDescription=spoken;disabled()} else Modifier.press(id=id,onClick=onTap)
     Row(Modifier.fillMaxWidth().then(tap).plateShadow(6,3).outline(if(locked)LocalSkin.current.header else Paper,6)
         .padding(12.dp,10.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-        Box(contentAlignment=Alignment.Center) {
+        Box(inside,contentAlignment=Alignment.Center) {
             Art("modes/${mode.variant}.webp",Modifier.size(92.dp,69.dp).alpha(if(locked).45f else 1f))
             if(locked)Lock()
         }
-        Column(Modifier.weight(1f),Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f).then(inside),Arrangement.spacedBy(3.dp)) {
             Title(title,21)
-            Copy(tx(when(mode) {
-                KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
-                KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
-                KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
-                else -> "Outlast seven bots. Three cracks and you’re out."
-            }),color=Muted,size=14)
+            Copy(about,color=Muted,size=14)
             if(locked)Strong(tx(LOCKED),size=14)
         }
     }
