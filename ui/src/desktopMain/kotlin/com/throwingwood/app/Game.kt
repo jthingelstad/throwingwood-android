@@ -31,6 +31,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     val controls=Controls(Source.MOUSE)
     override val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
+    private val saver=Saver(scope,::report) { write() }
     private val config=Preferences.of(if(settings.exists) settings.read() else obj())
     private val guest=config.guest.ifBlank(::randomName)
     /** The card's name once there is one, as on the phones: others on a pitch see this. */
@@ -172,8 +173,10 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             finally { authenticating=false }
         }
     }
-    internal fun saveGuestLanguage()=persist()
-    fun persist() {
+    /** For the language picker, which says itself when its choice was not kept. */
+    internal fun saveGuestLanguage()=write()
+    fun persist()=saver.save()
+    private fun write() {
         settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest).json())
     }
     override fun push(next:Page) {
