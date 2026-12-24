@@ -372,9 +372,9 @@ class BaseballPitchTest {
                         assertEquals(1,hello.optInt("emotes"))
                         assertEquals("baseball",hello.str("variant"))
                         assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                        assertEquals("4.1.1+engines",hello.child("me").str("engine"))
+                        assertEquals("4.1.2+engines",hello.child("me").str("engine"))
                     }
-                    assertEquals("4.1.1",starts.single().child("meta").str("version"))
+                    assertEquals("4.1.2",starts.single().child("meta").str("version"))
                     agree()
                     picture(a,"opening")
                     picture(b,"second")
