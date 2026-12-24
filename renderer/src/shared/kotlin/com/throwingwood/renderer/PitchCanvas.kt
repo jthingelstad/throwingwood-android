@@ -497,9 +497,12 @@ class PitchCanvas(engine: Engine) {
     fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
-             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null) {
-        val camera = frame.optJSONObject("camera") ?: return
-        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming)
+             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null) {
+        val base = frame.optJSONObject("camera") ?: return
+        // the wide view fills the window itself, and a watcher may carry it round
+        val wide=free?.lens!=null
+        val camera=free?.camera(base) ?: base
+        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming,wide=wide)
         val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
         val pieces=frame.items("items")

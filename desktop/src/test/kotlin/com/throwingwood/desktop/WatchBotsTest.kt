@@ -23,6 +23,8 @@ class WatchBotsTest {
                 assertFalse(s.local)
                 val opening=s.need.optString("side")
                 picture(g,"board")
+                assertNotNull(s.free.lens,"the whole pitch, as the web opens it")
+                picture(g,"phone",390,844)
                 s.speed=4
                 var frames=0
                 while(s.kind!="over" && frames++<200_000) {
@@ -41,8 +43,8 @@ class WatchBotsTest {
             } }
         } finally { dir.deleteRecursively() }
     }
-    private fun picture(g:Game,name:String) {
-        val scene=ImageComposeScene(1280,800,Density(1f)) {DesktopUI(g)}
+    private fun picture(g:Game,name:String,w:Int=1280,h:Int=800) {
+        val scene=ImageComposeScene(w,h,Density(1f)) {DesktopUI(g)}
         try {
             var time=System.nanoTime()
             repeat(8) {time+=100_000_000;scene.render(time).close()}

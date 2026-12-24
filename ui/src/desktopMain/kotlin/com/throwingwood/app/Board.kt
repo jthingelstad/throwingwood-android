@@ -88,6 +88,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             g.revision
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
+        if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp),true,s.ready)
         if(s.mode==Session.Mode.REPLAY) {
             Column(Modifier.align(Alignment.TopEnd).padding(18.dp).width(180.dp),gap) {
@@ -95,7 +96,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 Act(tx("Home")){g.home()}
             }
         }
-        if(g.showEmotes && s.stroke.phase==TimedThrow.Phase.THROW)
+        if(g.showEmotes && s.mode!=Session.Mode.WATCH && s.stroke.phase==TimedThrow.Phase.THROW)
             Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).widthIn(min=116.dp)){g.push(Page.PICK)}
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
@@ -154,12 +155,11 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                     "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
                 else -> Plate(tx("Click the pitch to throw"),position)
             }
-        } else if((s.busy || s.isCpu) && g.pitch==null) {
+        } else if((s.busy || s.isCpu) && g.pitch==null && s.mode!=Session.Mode.WATCH) {
             Row(Modifier.align(Alignment.BottomStart).padding(14.dp),gap) {
                 Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
                     mod=Modifier.width(175.dp)){s.skip()}
                 if(s.isCpu && s.engine.minor==Supported.NEWEST)Speed(g)
-                if(s.mode==Session.Mode.WATCH)WatchView(g,true,Modifier)
             }
         } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
