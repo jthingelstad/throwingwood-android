@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.ui.text.input.KeyboardType
 import com.throwingwood.pitch.Counts.Event
 import com.throwingwood.pitch.KubbMode
 import com.throwingwood.pitch.feedback
@@ -92,25 +93,25 @@ import kotlinx.coroutines.withContext
         if(!g.enabled("accounts")) Copy(tx("Sign-in is temporarily unavailable."))
         else if(!sent) {
             Copy(tx("Use the same email on every device to keep your chips, badges and pitches together."))
-            Field(tx("Email"),email){email=it.trim()}
+            val ready='@' in email && !g.busy
+            fun ask() = g.runTask {g.api.send("account/start","POST",obj("email" to email,"newsletter" to news,"language" to g.language.effective));sent=true}
+            Field(tx("Email"),email,type=KeyboardType.Email,done={if(ready)ask()}){email=it.trim()}
             Toggle(tx("Send me Throwing Wood news"),news){news=it}
-            Act(tx("Email a code"),id="email-a-code",color=Gold,enabled='@' in email && !g.busy) {
-                g.runTask {g.api.send("account/start","POST",obj("email" to email,"newsletter" to news,"language" to g.language.effective));sent=true}
-            }
+            Act(tx("Email a code"),id="email-a-code",color=Gold,enabled=ready){ask()}
         } else {
             Copy(tx("Enter the code sent to {0}. Signing in ends your other session.",email))
-            Field(tx("Sign-in code"),code){code=it.trim()}
-            Act(tx("Sign in"),id="sign-in",color=Gold,enabled=code.isNotBlank() && !g.busy) {
-                g.runTask {
-                    val result=g.api.send("account/verify","POST",obj("email" to email,"code" to code))
-                    if(result.optBoolean("made"))g.counts.add(Event.ACCOUNT)
-                    g.account=result.getJSONObject("account")
-                    g.language.load(g.account)
-                    g.refreshAccount()
-                    g.back()
-                    if(g.card.length()==0) g.push(Page.EDIT)
-                }
+            val ready=code.isNotBlank() && !g.busy
+            fun enter() = g.runTask {
+                val result=g.api.send("account/verify","POST",obj("email" to email,"code" to code))
+                if(result.optBoolean("made"))g.counts.add(Event.ACCOUNT)
+                g.account=result.getJSONObject("account")
+                g.language.load(g.account)
+                g.refreshAccount()
+                g.back()
+                if(g.card.length()==0) g.push(Page.EDIT)
             }
+            Field(tx("Sign-in code"),code,type=KeyboardType.Number,done={if(ready)enter()}){code=it.trim()}
+            Act(tx("Sign in"),id="sign-in",color=Gold,enabled=ready){enter()}
             Act(tx("Request a new code"),id="request-a-new-code"){sent=false;code=""}
         }
     }

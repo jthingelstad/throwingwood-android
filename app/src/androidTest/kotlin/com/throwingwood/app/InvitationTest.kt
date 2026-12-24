@@ -100,7 +100,8 @@ class InvitationTest {
             // outside the app's own words the card is in English: the request alone follows the language
             rule.waitUntil(10000) { rule.onNode(hasSetTextAction()).isDisplayed() }
             rule.onNode(hasSetTextAction()).performTextInput("player@example.com")
-            rule.onNodeWithText("Email a code",ignoreCase=true).performClick()
+            // the keyboard's last key does what the button does
+            rule.onNode(hasSetTextAction()).performImeAction()
             val sent=asked.poll(10,java.util.concurrent.TimeUnit.SECONDS)
             assertEquals("sv",sent?.str("language"))
         }

@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -11,7 +12,7 @@ import com.throwingwood.renderer.stamp
 import org.json.JSONObject
 
 @Composable private fun PinField(pin:String,label:String="Four-digit PIN (optional)",change:(String)->Unit) {
-    Field(LocalPhrases.current(label),pin) { value ->
+    Field(LocalPhrases.current(label),pin,type=KeyboardType.NumberPassword) { value ->
         change(value.filter { it in '0'..'9' }.take(4))
     }
 }
