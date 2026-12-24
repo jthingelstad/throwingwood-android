@@ -65,11 +65,11 @@ private fun play(args:Array<String>,steam:Steam?) = application {
             else -> null
         },
         localAccounts=accounts) }
-    key(game) { GameWindow(game) }
+    key(game) { GameWindow(game,steam?.input) }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-@Composable private fun ApplicationScope.GameWindow(game:Game) {
+@Composable private fun ApplicationScope.GameWindow(game:Game,steam:SteamInput?) {
     LaunchedEffect(game) { if(game.friends) game.refreshModes() }
     val keyboard=remember { Keyboard() }
     val state=rememberWindowState(width=1280.dp,height=800.dp)
@@ -120,19 +120,20 @@ private fun play(args:Array<String>,steam:Steam?) = application {
             // Without SDL (missing library, no udev) the keyboard and mouse still play.
             val pads = runCatching { Gamepads() }.getOrElse {
                 System.err.println("Controllers are off: ${it.message}")
-                return@LaunchedEffect
+                if(steam==null)return@LaunchedEffect
+                null
             }
             pads.use {
                 fun readLanguages() {
-                    val ordered=pads.preferredLanguages()?.toList().orEmpty()
+                    val ordered=pads?.preferredLanguages()?.toList().orEmpty()
                     game.language.deviceChanged(ordered.ifEmpty { LanguagePreference.desktopLanguages() })
                 }
-                pads.localeChanged=::readLanguages
+                pads?.localeChanged=::readLanguages
                 var focused=false
                 while(true) {
                     if(game.active && !focused)readLanguages()
                     focused=game.active
-                    it.poll(game::press)
+                    controllers(game,steam,pads)
                     delay(if(game.active)4 else 100)
                 }
             }
@@ -141,4 +142,13 @@ private fun play(args:Array<String>,steam:Steam?) = application {
             game.controls.source=Source.MOUSE
         })
     }
+}
+
+/** One round of the controllers: Steam Input's where it has them, otherwise SDL's. */
+internal fun controllers(game:Game,steam:SteamInput?,pads:Gamepads?) {
+    val now=System.nanoTime()*1e-9
+    steam?.poll(now,{ game.context(it,now) },game::press)
+    game.controls.steamGlyphs=steam?.glyphs
+    // SDL's events are read either way: the language changes come with them.
+    pads?.poll { if(steam?.active!=true)game.press(it) }
 }

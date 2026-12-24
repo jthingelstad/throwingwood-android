@@ -12,8 +12,7 @@ package com.throwingwood.input
  * skips during playback and selects in a menu, whichever way a press arrives. The game set
  * holds playback too: Steam swaps sets only between the pitch and the menus.
  *
- * Nothing reads Steam Input yet: the Steamworks layer comes with the SDK and the App ID
- * (docs/STEAM.md). SteamActionsTest holds this table, the file and the controller map
+ * The desktop's SteamInput reads them (docs/STEAM.md). SteamActionsTest holds this table, the file and the controller map
  * together.
  */
 object SteamActions {

@@ -236,17 +236,19 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
 
     fun pressed(time:Double) = session.tap(time,correction)
+    /** What a control of [source] would do now: throw, skip or move around a menu. */
+    fun context(source:Source,seconds:Double)=when {
+        check!=null && !check!!.done(seconds) -> Context.PITCH
+        botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() -> Context.MENU
+        source==Source.KEYBOARD && controls.select!=null && page==Page.BOARD -> Context.MENU
+        else -> controls.context(this)
+    }
     fun press(p:Press) {
         if (!active) return
         if (p.source.glyphs!=null) padSeen=true
         if(controls.source!=p.source && page==Page.BOARD && session.ready) controls.clear?.invoke()
         controls.source=p.source
-        val context=when {
-            check!=null && !check!!.done(p.seconds) -> Context.PITCH
-            botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() -> Context.MENU
-            p.source==Source.KEYBOARD && controls.select!=null && page==Page.BOARD -> Context.MENU
-            else -> controls.context(this)
-        }
+        val context=context(p.source,p.seconds)
         val event=p.resolve(context) ?: return
         if(check!=null && context==Context.PITCH) {
             when(event.action) {
