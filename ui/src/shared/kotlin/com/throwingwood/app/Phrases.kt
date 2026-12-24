@@ -75,6 +75,15 @@ class Phrases(language:String) {
     }
 
     fun inning(n:Int)=if(language=="es")"$n.ª" else n.toString()
+    /** An inning's place in a sentence, "4th" (the web's languages/index.js `ordinal`). */
+    fun place(n:Int)=when(language) {
+        "en" -> "$n"+(if(n%100 in 11..13)"th" else when(n%10) {1->"st";2->"nd";3->"rd";else->"th"})
+        "sv" -> "$n"+(if(n%10 in 1..2 && n%100 !in 11..12)":a" else ":e")
+        "es" -> "$n.ª"
+        "fr" -> if(n>1)"${n}e" else "${n}re"
+        "nl" -> "${n}e"
+        else -> "$n."
+    }
     fun count(n:Int)=NumberFormat.getIntegerInstance(locale).format(n)
     fun balance(n:Int)=if(n==1)invoke("1 chip") else invoke("{0} chips",count(n))
     fun chips(n:Int)="+"+balance(n)

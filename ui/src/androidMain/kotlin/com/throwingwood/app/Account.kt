@@ -153,6 +153,7 @@ import kotlinx.coroutines.withContext
         }
     }
 }
+@Composable internal fun Player(g:Game)=Profile(g)
 @Composable fun Profile(g:Game) {
     val tx=LocalPhrases.current
     val ctx=LocalContext.current

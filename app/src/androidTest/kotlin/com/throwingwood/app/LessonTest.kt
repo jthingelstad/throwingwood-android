@@ -9,6 +9,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
+import com.throwingwood.renderer.TimedThrow
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -38,6 +39,13 @@ class LessonTest {
             rule.waitUntil(20000) { g.loaded }
             rule.runOnUiThread { g.play(false) }
             rule.waitUntil(20000) { g.session.lesson && !g.busy && g.page==Page.BOARD }
+            // the open pitch is the button, as on the web
+            rule.runOnUiThread { rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { Board(g) } } }
+            rule.waitForIdle()
+            assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
+            rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width*.3f,height*.35f)) }
+            rule.waitUntil(5000) { g.session.stroke.phase!=TimedThrow.Phase.THROW }
+            rule.runOnUiThread { g.session.stroke.cancel() }
             rule.runOnUiThread {
                 rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { ThrowHand(g.session,Modifier.size(300.dp)) { 0.0 } } }
             }

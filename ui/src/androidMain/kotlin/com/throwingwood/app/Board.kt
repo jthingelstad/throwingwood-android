@@ -104,6 +104,9 @@ import kotlin.math.*
             if(opened.isNotEmpty())s.dismissVerdict()
             if(s.usesHand && phase!=TimedThrow.Phase.THROW)opened=""
         }
+        // the lesson's whole pitch is its button, as on the web; once the swing runs, every game's is (below)
+        if(s.lesson && throwNow && phase==TimedThrow.Phase.THROW && g.page==Page.BOARD)
+            Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { press(SystemClock.uptimeMillis()/1000.0) } })
         var headerHeight by remember { mutableIntStateOf(0) }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())

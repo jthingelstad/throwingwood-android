@@ -97,21 +97,14 @@ fun android.content.Context.share(t:String) {
 @Composable private fun Screens(g:Game) {
     val tx=LocalPhrases.current
     LaunchedEffect(g.page){ g.screen()?.let(g.counts::add) }
-    val tabs=buildList {
-        // in a mode its Games stand where Pitches do
-        if(g.modeWithGames!=null)add(Page.MODE_GAMES) else if(g.enabled("pitches"))add(Page.PITCHES)
-        if(g.signed && g.enabled("badges") && (g.enabled("chips") || g.chips.optBoolean("preview")))add(Page.LOCKER)
-        add(Page.PLAY)
-        if(g.signed && g.enabled("badges"))add(Page.BADGES)
-        if(g.signed)add(Page.YOU)
-    }
+    val tabs=g.tabs()
     val focus=LocalFocusManager.current
     val inputMode=LocalInputModeManager.current
     val c=g.controls
     if(c.source.glyphs!=null) {
         g.revision
         val menu=c.context(g)==InputContext.MENU
-        LaunchedEffect(g.page,menu) {
+        LaunchedEffect(g.page,menu,g.overNow) {
             if(menu) {
                 inputMode.requestInputMode(InputMode.Keyboard)
                 withFrameNanos { }
@@ -126,16 +119,11 @@ fun android.content.Context.share(t:String) {
         g.controls.changePage={ forward ->
             val turn=g.pickTurn
             if(g.page==Page.PICK && turn!=null) turn(forward)
-            else if(root && tabs.size>1) {
-                val index=(tabs.indexOf(g.page)+(if(forward)1 else -1)+tabs.size)%tabs.size
-                g.tab(tabs[index])
-                true
-            } else false
+            else g.overNow==null && root && g.turnTab(forward)
         }
     }
     val size=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val landscape=size.width>size.height
-    val compactBar=landscape && with(androidx.compose.ui.platform.LocalDensity.current){size.height.toDp()<520.dp}
     val match=g.page==Page.BOARD || g.page==Page.END || g.overBoard
     val activity=androidx.activity.compose.LocalActivity.current
     DisposableEffect(match,landscape,activity) {
@@ -147,8 +135,8 @@ fun android.content.Context.share(t:String) {
     LaunchedEffect(g.signed) {
         if(!g.signed && g.page in listOf(Page.YOU,Page.LOCKER,Page.BADGES,Page.GAMES,Page.SHOP,Page.ALERTS,Page.EDIT)) g.home()
     }
-    BackHandler(g.page!=Page.PLAY) {if(root && page==g.page) g.tab(Page.PLAY) else g.back()}
-    Box(Modifier.fillMaxSize().background(Sky)) {
+    BackHandler(g.page!=Page.PLAY || g.overNow!=null) {if(g.overNow==null && root && page==g.page) g.tab(Page.PLAY) else g.back()}
+    WithOver(g) { Box(Modifier.fillMaxSize().background(Sky)) {
         val screen=with(androidx.compose.ui.platform.LocalDensity.current) {DpSize(size.width.toDp(),size.height.toDp())}
         // (Android 12 and later blur; before that the veil alone)
         val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
@@ -164,43 +152,28 @@ fun android.content.Context.share(t:String) {
             if(g.page==Page.PICK)EmoteTray(g,Modifier.safeDrawingPadding())
         } else if(g.page in cardPages) {
             key(g.page){PaperScreen(g)}
-        } else Behind(page!=g.page,soft) { Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.widthIn(max=if(page==Page.PLAY)screen.width else 740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
-                if(!root) {
-                    val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier
-                    Quiet(tx("‹ Back"),id="back",back){g.back()}
-                    if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->tx("Player card");Page.MAKE->tx("New pitch");Page.ACCOUNT->tx("Sign in");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
-                } else {
-                    Art("Opening.png",Modifier.size(if(compactBar)80.dp else 104.dp,48.dp),"Throwing Wood")
-                    if(compactBar) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),gap) {
-                            for(p in tabs)Act(tx(p.word),"tab-"+p.name.lowercase(),Modifier,if(page==p)Gold else Paper){g.tab(p)}
-                        }
-                    }
-                    if(!compactBar)Spacer(Modifier.weight(1f))
-                    if(!g.signed || Page.LOCKER !in tabs) {if(!g.signed && g.enabled("accounts"))Act(tx("Sign in"),id="sign-in",Modifier){g.push(Page.ACCOUNT)}}
-                    else Row(Modifier.outline(Paper,24).woodClick{g.tab(Page.LOCKER)}.padding(9.dp,5.dp),gap,Alignment.CenterVertically){
-                        Chip(32.dp);if(chipsKnown(g.chips))Title(tx.count(g.chips.optInt("balance")),19)
-                    }
-                    Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.SETTINGS)}.semantics{contentDescription=tx("Settings")},Alignment.Center){Gear()}
-                }
+        } else if(g.page in shellPages) Behind(page!=g.page,soft) {
+            Shell(g,screen,Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).imePadding())
+        } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
+            Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
+                val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier
+                Quiet(tx("‹ Back"),id="back",back){g.back()}
+                if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->tx("Player card");Page.MAKE->tx("New pitch");Page.ACCOUNT->tx("Sign in");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
             }
-            if(root && g.page in listOf(Page.LOCKER,Page.BADGES,Page.YOU,Page.MODE_GAMES))PopTitle(tx(if(g.page==Page.MODE_GAMES)"Games" else g.page.name.lowercase().title()),42,Modifier.widthIn(max=740.dp).padding(horizontal=16.dp))
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(page==Page.PLAY)HomePage(g,screen,Modifier.weight(1f).fillMaxWidth()) else key(g.page) {
+            key(g.page) {
                 Column(Modifier.widthIn(max=740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
-                        Page.MODE_GAMES -> ModeGames(g)
-                        Page.PITCHES,Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.GAMES,Page.DISPLAY -> Online(g)
-                        Page.LOCKER,Page.BADGES,Page.SHOP,Page.EMOTE -> Collection(g)
+                        Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.DISPLAY -> Online(g)
                         else -> Account(g)
                     }
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if(root && !compactBar) HomeBar(g,tabs)
-        } }
+        }
         if(g.page in homeOver)HomeOver(g,screen)
+    } }
+    Box(Modifier.fillMaxSize()) {
         g.controls.source.glyphs?.let { keys ->
             val pitch=g.page==Page.BOARD && g.session.ready
             val plan=if(g.controls.row==0)tx("ARC") else if(g.session.need.optBoolean("drill"))tx("SPIN") else tx("TILT")
@@ -229,47 +202,10 @@ fun android.content.Context.share(t:String) {
     }
 }
 
-private val Page.word get()=if(this==Page.MODE_GAMES)"Games" else name
 /** [content] behind a page over Home: seen, never pressed, focused or read out. */
 @Composable private fun Behind(over:Boolean,look:Modifier,content:@Composable ()->Unit)=
     Box(if(over)look.clearAndSetSemantics {} else Modifier) {
-        CompositionLocalProvider(LocalInert provides over,content=content)
+        CompositionLocalProvider(LocalInert provides (over || LocalInert.current),content=content)
     }
-
-@Composable private fun HomeBar(g:Game,tabs:List<Page>) {
-    val tx=LocalPhrases.current
-    val Ink=Ink;val Paper=Paper;val Gold=Gold
-    Row(Modifier.widthIn(max=960.dp).fillMaxWidth().background(Ink,RoundedCornerShape(topStart=19.dp,topEnd=19.dp))
-                .padding(vertical=6.dp),Arrangement.SpaceAround,Alignment.CenterVertically) {
-                tabs.forEach { p->
-                    val selected=g.page==p || p==Page.PLAY && g.page in homeOver
-                    Column(Modifier.widthIn(min=62.dp).heightIn(min=67.dp).background(if(selected && p!=Page.PLAY)Color(0xffecd09d) else Ink,Corners)
-                        .woodClick {g.tab(p)}.padding(5.dp),Arrangement.Center,Alignment.CenterHorizontally) {
-                        val dim=if(p==Page.PLAY)70.dp else 35.dp
-                        val path=when(p){
-                            Page.PLAY->"Art/avatars/day-king-256.png"
-                            else->"Art/avatars/${g.face}-256.png"
-                        }
-                        if(p==Page.MODE_GAMES) Canvas(Modifier.size(35.dp).semantics {contentDescription=tx("Games")}) {
-                            // nine places, one of them this one's: the web's Games
-                            val u=this.size.width/12
-                            for(row in 0..2)for(col in 0..2) {
-                                val at=androidx.compose.ui.geometry.Offset((1+col*3.4f)*u,(1+row*3.4f)*u)
-                                val cell=androidx.compose.ui.geometry.Size(3.4f*u,3.4f*u)
-                                if(row==1 && col==2)drawRect(Gold,at,cell)
-                                drawRect(Paper,at,cell,style=androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
-                            }
-                        } else if(p==Page.PITCHES) Canvas(Modifier.size(24.dp,35.dp).outline(Mint,3)){
-                            drawLine(Paper,androidx.compose.ui.geometry.Offset(0f,size.height/2),androidx.compose.ui.geometry.Offset(size.width,size.height/2),2.dp.toPx())
-                            for(i in 1..5) for(y in listOf(.16f,.84f)) drawCircle(Ink,1.5.dp.toPx(),androidx.compose.ui.geometry.Offset(i*size.width/6,size.height*y))
-                            drawCircle(Gold,2.dp.toPx(),center)
-                        } else if(p==Page.BADGES) BadgeImage(g,"winner","club",Modifier.size(dim),tx(p.name))
-                        else if(p==Page.LOCKER) Chip(dim,tx(p.name))
-                        else Art(path,Modifier.size(dim),tx(p.name))
-                        if(p!=Page.PLAY) Text(tx(p.word.lowercase().title()),fontFamily=Head,fontSize=15.sp,color=if(selected)Ink else Paper)
-                    }
-                }
-            }
-}
 
 internal fun drawingCanvas(canvas:androidx.compose.ui.graphics.Canvas,size:androidx.compose.ui.geometry.Size) = canvas.nativeCanvas

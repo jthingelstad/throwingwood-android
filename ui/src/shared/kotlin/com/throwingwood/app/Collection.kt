@@ -28,8 +28,6 @@ import com.throwingwood.pitch.Catalogs
 import com.throwingwood.pitch.Gifts
 import com.throwingwood.pitch.PitchSocial
 
-/** The web's grass, under the emotes. */
-private val Grass=Color(0xff4f9a3b)
 internal val collectionPages=setOf(Page.LOCKER,Page.BADGES,Page.PICK,Page.EMOTE,Page.SHOP)
 data class Bubble(val id:String,val role:String,val member:String="",val name:String="")
 val GameCore.catalog get()=lists.catalog

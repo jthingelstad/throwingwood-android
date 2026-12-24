@@ -33,7 +33,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     private val settings=Checkpoints(dir,"preferences")
     private val saver=Saver(scope,::report) { write() }
     private val config=Preferences.of(if(settings.exists) settings.read() else obj())
-    private val guest=config.guest.ifBlank(::randomName)
+    private var guest by mutableStateOf(config.guest.ifBlank(::randomName))
+    fun shuffleName() { guest=randomName();persist() }
     /** The card's name once there is one, as on the phones: others on a pitch see this. */
     override val name get()=card.str("name",guest)
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
@@ -45,6 +46,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val accountId get()=player?.str("id").orEmpty()
     override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
     val friends=site!=null
+    override val me get()=player ?: obj()
     override val card get()=player?.child("card") ?: obj()
     var sound by mutableStateOf(config.sound)
     val art by lazy { File(dir,"art").apply { mkdirs() } }
@@ -191,8 +193,16 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         stack.add(page)
         page=next
     }
+    /** One of the bar's pages, with nothing under it. */
+    fun tab(next:Page) {
+        if(authenticating)return
+        stack.clear();error="";page=next
+        if(next in collectionPages && next!=Page.SHOP) { refreshLists();loadRewards() }
+        cameBack()
+    }
     fun back() {
         if(authenticating)return
+        if(confirmed==null && error.isEmpty() && overNow!=null) { over=null;return }
         afterCard=null
         when {
             botMenu!=null -> botMenu=null
@@ -303,7 +313,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
             Action.NEXT,Action.PREVIOUS -> {
                 val next=event.action==Action.NEXT
-                if(pickTurn?.invoke(next)!=true && controls.scrollPage?.invoke(next)!=true)
+                if(pickTurn?.invoke(next)!=true && controls.scrollPage?.invoke(next)!=true && (overlay || overNow!=null || !turnTab(next)))
                     controls.move(if(next)Direction.FORWARD else Direction.BACKWARD)
             }
             // The arrows and the left stick move a penalty kubb; the d-pad and Tab keep focus.
@@ -324,7 +334,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         selected=obj()
         toast="";busy=false
         if(!signed) {
-            if(page in collectionPages || page==Page.EDIT)home()
+            if(page in collectionPages || page==Page.EDIT || page==Page.GAMES)home()
             return
         }
         refreshLists()
@@ -359,6 +369,21 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override fun sameAccount():()->Boolean { val started=generation; return { started==generation } }
     /** The same player with the card just saved: nothing else of theirs changes. */
     internal fun cardSaved(account:JSONObject) { if(account.str("id")==accountId)player=account }
+    internal fun accountSaved(account:JSONObject)=cardSaved(account)
+    /** The throw level this device plays with, from Settings. */
+    fun chooseThrow(level:String) {
+        if(throwLocked)return
+        backyard=backyard.copy(level=level);persist()
+        pitch?.setThrow(level)
+    }
+    /** A game of the list, by its tag: its replay, the record of a game having no page here. */
+    fun openGame(tag:String)=runTask {
+        val owner=accountId
+        val result=tagRecord(tag.removePrefix("#").uppercase())
+        if(owner!=accountId || page!=Page.GAMES)return@runTask
+        val replay=result.child("replay")
+        if(!replay.has("start") && !replay.has("setup"))error="Replay unavailable." else attempt { replayLocal(replay.put("names","check")) }
+    }
     fun refreshPlayer() {
         if(login?.hasSession==false && signed)setAccount(null)
     }

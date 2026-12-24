@@ -97,7 +97,6 @@ class Game(val context: Application,scope:CoroutineScope):
     override val leftHanded get()=left
     var account by mutableStateOf(obj())
     var pitches by mutableStateOf(obj())
-    var games by mutableStateOf(obj())
     var detail by mutableStateOf(obj())
     // A group transfer can enter another lobby before its pitch record arrives.
     val lobbyFallback get()=if(detail.str("code")==pitch?.code)detail.str("scene","day") else "day"
@@ -124,6 +123,10 @@ class Game(val context: Application,scope:CoroutineScope):
     /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
     override val accountId get() = account.str("id").ifEmpty { api.owner }
     override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
+    override val me get()=account
+    internal fun accountSaved(account:JSONObject) {this.account=account}
+    fun shuffleName() {guest=randomName();persist()}
+    fun openGame(tag:String)=byTag(tag)
     override val card get() = account.child("card")
     override val name get() = card.str("name",guest)
     val face get() = card.str("king","day-king").let { if ('-' in it) it else "$it-king" }
@@ -295,6 +298,7 @@ class Game(val context: Application,scope:CoroutineScope):
         }
     }
     fun back() {
+        if(overNow!=null) {over=null;return}
         error="";afterCard=null
         when (page) {
             Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}

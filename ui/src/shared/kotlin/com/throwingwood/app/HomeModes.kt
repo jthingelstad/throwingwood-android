@@ -115,7 +115,7 @@ private val dim=Color(0xff211b1b).copy(alpha=.38f)
     Box(modifier.background(dim))
 }
 /** The content with its colours this strong, and [alpha]. */
-private fun Modifier.toned(saturation:Float,alpha:Float=1f):Modifier {
+internal fun Modifier.toned(saturation:Float,alpha:Float=1f):Modifier {
     val paint=Paint().apply {
         colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply {setToSaturation(saturation)})
         this.alpha=alpha

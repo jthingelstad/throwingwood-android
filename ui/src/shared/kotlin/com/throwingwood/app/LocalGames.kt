@@ -66,6 +66,11 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         private set
     private var scene="day"
     private fun history(mode:KubbMode,owner:String)=Checkpoints(root,"history-${mode.name}-"+owner.encodeToByteArray().sha())
+    /** The game under way in [mode], or null. */
+    fun kept(mode:KubbMode,owner:String):JSONObject? {
+        val file=file(mode,owner)
+        return if(file.exists)runCatching {file.read()}.getOrNull() else null
+    }
     fun recent(mode:KubbMode,owner:String):List<JSONObject> {
         val h=history(mode,owner)
         return if(h.exists)runCatching {h.read().items("games")}.getOrDefault(emptyList()) else emptyList()
@@ -195,13 +200,14 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     fun save(track:JSONObject,level:String) {
         val mode=target.mode
         val file=file(mode,track.str("owner"))
+        if(mode!=KubbMode.KUBB)track.put("computer",bot).put("played",System.currentTimeMillis())
         if(track.optBoolean("done")) {
             val owner=track.str("owner")
             val list=listOf(track)+recent(mode,owner).filterNot {it.str("uuid")==track.str("uuid")}
             history(mode,owner).save(obj("games" to JSONArray(list.take(6))))
             file.clear()
         } else {
-            if(mode!=KubbMode.KUBB) track.put("variant",mode.id).put("variantRev",mode.revision).put("computer",bot)
+            if(mode!=KubbMode.KUBB) track.put("variant",mode.id).put("variantRev",mode.revision)
             mode.game?.let {track.put("game",it)}
             if(mode==KubbMode.MANY)track.put("rules",3)
             file.save(track.put("level",level))
