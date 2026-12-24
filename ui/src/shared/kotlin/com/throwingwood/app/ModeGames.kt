@@ -43,16 +43,17 @@ fun modeBrief(view:JSONObject,winner:String?,tx:Phrases,m:Messages):String=when(
     "power" -> if(winner!=null)when(winner) {"A"->tx("You won");"B"->tx("You lost");else->""}
         else tx("Power {0} to {1}",view.child("power").optInt("A"),view.child("power").optInt("B"))
     "speed" -> {
+        // a lane's `out` is the reason it is out ("early", "cracked"), or null
         val lanes=view.child("lanes")
         val me=lanes.child(view.str("lane","A"))
         val all=lanes.keys().asSequence().map(lanes::child).toList()
-        val left=all.count {!it.optBoolean("out")}
+        val left=all.count {it.isNull("out")}
         val kubbs=view.optInt("kubbs",5)
         when {
-            view.has("many") && !view.isNull("many") -> if(me.optBoolean("out"))tx("Out, {0} of {1} in",left,all.size)
+            view.has("many") && !view.isNull("many") -> if(!me.isNull("out"))tx("Out, {0} of {1} in",left,all.size)
                 else tx("{0} of {1} cracks, {2} of {3} in",me.optInt("cracks"),view.child("many").optInt("cracksOut",3),left,all.size)
             me.has("time") && !me.isNull("time") -> tx("King down in {0}",raceTime(me.optLong("time"),tx))
-            me.optBoolean("out") -> tx("Out")
+            !me.isNull("out") -> tx("Out")
             else -> tx("{0} of {1} down",min(kubbs,max(me.optJSONArray("splits")?.length() ?: 0,kubbs-me.optInt("left",kubbs))),kubbs)
         }
     }

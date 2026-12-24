@@ -9,6 +9,7 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** The bar's pages as the web has them: a mode's games, and the ways between the tabs. */
 class PagesTest {
@@ -33,6 +34,19 @@ class PagesTest {
         assertFalse(won.open);assertEquals("You won",won.line)
         rows.forEach {it.play!!()}
         assertEquals(listOf("hgfedcba","abcdefgh","replay 1"),opened)
+    }
+
+    /** A lane is out for a reason the engine names, and null while it is in. */
+    @Test fun aRacesSummarySaysWhoIsOut() {
+        val en=Phrases("en")
+        fun lane(out:Any)=obj("out" to out,"cracks" to 1,"left" to 3)
+        val race=obj("id" to "speed","kubbs" to 5,"lane" to "A")
+        assertEquals("Out",modeBrief(race.put("lanes",obj("A" to lane("early"),"B" to lane(JSONObject.NULL))),null,en,Messages("en")))
+        assertEquals("2 of 5 down",modeBrief(race.put("lanes",obj("A" to lane(JSONObject.NULL),"B" to lane("early"))),null,en,Messages("en")))
+        race.put("many",obj("cracksOut" to 3))
+        assertEquals("1 of 3 cracks, 1 of 2 in",modeBrief(race,null,en,Messages("en")))
+        race.put("lanes",obj("A" to lane("cracked"),"B" to lane(JSONObject.NULL),"C" to lane(JSONObject.NULL)))
+        assertEquals("Out, 2 of 3 in",modeBrief(race,null,en,Messages("en")))
     }
 
     @Test fun backClosesACardBeforeItLeavesThePage()=game {g->
