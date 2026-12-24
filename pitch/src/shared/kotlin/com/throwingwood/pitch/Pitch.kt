@@ -874,6 +874,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if (n==0) checkAgain()
             }
             "log" -> {
+                // between matches the pitch still sends the last one's log to whoever joins: nothing to
+                // make again here (the web keeps it only for its replay)
+                if (n==0) return
                 require(rebuilding && f.optInt("n")==n && f.getInt("i")==page++)
                 if (page==1) start=f.getJSONObject("start")
                 f.items("acts").forEach { log.put(it) }
