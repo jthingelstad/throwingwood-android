@@ -56,7 +56,9 @@ class AboutTest {
 
             // and so do Baseball's own rules
             taught.save(obj("handTaught" to true))
-            rule.runOnUiThread { g.startMode(KubbMode.BASEBALL);g.push(Page.GUIDE) }
+            rule.runOnUiThread { g.startMode(KubbMode.BASEBALL) }
+            rule.waitUntil(20000) { !g.busy && g.page==Page.BOARD }
+            rule.runOnUiThread { g.push(Page.GUIDE) }
             shown("How Baseball Kubb plays")
             assertEquals(0,count(credit))
         } finally {
