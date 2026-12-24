@@ -14,12 +14,12 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
     fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
 }
 
-internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false, wide:Boolean=false) {
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false, wide:Boolean=false, whole:Boolean=false) {
     val eye = V(c,"p")
     val front = V(c,"f")
     val right = V(c,"r")
     val up = V(c,"u")
-    private val upright = h > 1.05*w
+    private val upright = h > 1.05*w && !whole
     private val room=if(upright || wide) w else w-rail
     val scale=if(display)1.0 else if(wide)min(w/400.0,h/240.0) else if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
     private val cx=room/2+(if(!upright && !wide && left) rail else 0f)+(c.num("cx")-200)*scale

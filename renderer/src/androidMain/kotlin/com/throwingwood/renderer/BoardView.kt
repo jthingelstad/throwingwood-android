@@ -90,7 +90,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
             resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,
-            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free)
+            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view)
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false

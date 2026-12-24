@@ -74,9 +74,11 @@ class PlayTest {
                 g.correction=.085
                 for(scene in g.scenes) {
                     g.practice(scene.str("id"))
+                    assertTrue(s.view.on,"a computer shows the whole pitch")
                     tap(Control.V)
-                    assertTrue(s.state.child("camera").has("kind"))
+                    assertFalse(s.view.on)
                     tap(Control.V)
+                    assertTrue(s.view.on)
                     tap(Control.ARROWS,dir=Direction.LEFT)
                     tap(Control.WASD,dir=Direction.RIGHT)
                     tap(Control.R)

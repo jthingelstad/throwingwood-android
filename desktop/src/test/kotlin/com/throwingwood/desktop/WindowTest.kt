@@ -175,7 +175,7 @@ class WindowTest {
                             File("build/review/hints-$language.png").apply { parentFile.mkdirs() }.writeBytes(image.encodeToData()!!.bytes)
                             val pixels=org.jetbrains.skia.Bitmap.makeFromImage(image)
                             // the strip between the hints and the ARC plate is grass, never the dark plate
-                            assertTrue((540..590).all { y -> (618..626).all { x -> (pixels.getColor(x,y) shr 8) and 255>70 } },language)
+                            assertTrue((540..590).all { y -> (574..582).all { x -> (pixels.getColor(x,y) shr 8) and 255>70 } },language)
                         }
                     } finally { scene.close() }
                 }

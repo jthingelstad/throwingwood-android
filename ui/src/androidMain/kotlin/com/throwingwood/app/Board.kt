@@ -87,7 +87,7 @@ import kotlin.math.*
         val wide=maxWidth>maxHeight
         val pitch=g.pitch
         val throwNow=s.ready && s.mode!=Session.Mode.REPLAY
-        val rail=minOf(236.dp,maxWidth*.32f)
+        val rail=minOf(if(maxHeight>=520.dp)280.dp else 236.dp,maxWidth*.32f)
         val side=if(g.left) Alignment.BottomStart else Alignment.BottomEnd
         val header=if(g.onScreen==Page.END && wide && maxWidth>=700.dp)
             Modifier.widthIn(max=maxWidth-minOf(390.dp,maxWidth*.49f)-14.dp).align(Alignment.TopStart)
