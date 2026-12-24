@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -242,6 +243,7 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
 }
 
 @Composable internal fun PowerBar(g:Game) {
+    g.revision
     val s=g.session
     val tx=LocalPhrases.current
     val v=s.variant
@@ -250,9 +252,11 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
     val label=tx("Power")+" · $a / $b"
     if(s.ready && s.stroke.phase==TimedThrow.Phase.THROW)
         Act(label+" · "+tx("Power moves"),"moves",Modifier,color=if(v.items("moves").any {it.optBoolean("ok")})Gold else Paper){g.push(Page.MOVES)}
-    else Title(label,16)
+    else Box(Modifier.background(if(LocalSkin.current.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)) {
+        Title(label,15,if(LocalSkin.current.dark)Paper else LocalSkin.current.plateText)
+    }
     val active=v.items("effects").mapNotNull {e->v.items("moves").find {it.str("id")==e.str("move")}?.str("name")?.let {tx(it)} }
-    if(active.isNotEmpty())Copy(active.joinToString(" · "),size=14)
+    if(active.isNotEmpty())Box(Modifier.outline(Paper).padding(11.dp,5.dp)) { Copy(active.joinToString(" · "),size=14) }
 }
 
 private fun timer(ms:Long,tx:Phrases):String {
@@ -313,6 +317,7 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
 }
 
 @Composable internal fun RaceFinal(g:Game) {
+    g.revision
     val s=g.session
     val v=s.variant
     val tx=LocalPhrases.current

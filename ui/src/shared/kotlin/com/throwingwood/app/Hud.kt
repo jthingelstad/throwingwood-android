@@ -101,7 +101,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         if(!solo && level!=null && names.str(side)=="Computer") return "Art/bots/bot-$level-256.png"
         val bot=if(solo)opponent else person?.str("level","club")
         return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
-            "Art/bots/bot-$bot-256.png" else "Art/avatars/"+(who?.child("me")?.child("card")?.str("king","day-king") ?: "day-king")+"-256.png"
+            "Art/bots/bot-$bot-256.png" else memberFace(who)
     }
     // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
     val thrower=setup.optJSONObject("thrower")
