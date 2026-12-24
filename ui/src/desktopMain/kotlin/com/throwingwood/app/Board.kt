@@ -159,6 +159,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
                     mod=Modifier.width(175.dp)){s.skip()}
                 if(s.isCpu && s.engine.minor==Supported.NEWEST)Speed(g)
+                if(s.mode==Session.Mode.WATCH)WatchView(g,true,Modifier)
             }
         } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {

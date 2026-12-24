@@ -1,0 +1,52 @@
+package com.throwingwood.desktop
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.throwingwood.app.*
+import com.throwingwood.renderer.Session
+import java.nio.file.Files
+import kotlinx.coroutines.*
+import kotlin.test.*
+
+class WatchBotsTest {
+    /** Two bots play a match to its end by themselves, and nothing of it is kept as a game. */
+    @Test fun theBotsPlayAloneAndNothingIsKept()=runBlocking {
+        val dir=Files.createTempDirectory("tw-watch").toFile()
+        try {
+            withContext(Dispatchers.Main) { Game(dir,null,false).use { g->
+                g.watchBots()
+                val s=g.session
+                assertEquals("",g.error)
+                assertEquals(Session.Mode.WATCH,s.mode)
+                assertEquals(Page.BOARD,g.page)
+                assertTrue(s.isCpu)
+                assertFalse(s.local)
+                val opening=s.need.optString("side")
+                picture(g,"board")
+                s.speed=4
+                var frames=0
+                while(s.kind!="over" && frames++<200_000) {
+                    s.tick(1/20.0)
+                    if(s.busy && frames%2==0)s.skip()
+                    assertFalse(s.ready)
+                }
+                while(s.busy)s.skip()
+                assertEquals("over",s.kind)
+                assertEquals(Page.END,g.page)
+                assertFalse(g.saveExists)
+                picture(g,"end")
+                g.watchBots()
+                assertEquals(Page.BOARD,g.page)
+                assertNotEquals(opening,s.need.optString("side"),"the other side throws first")
+            } }
+        } finally { dir.deleteRecursively() }
+    }
+    private fun picture(g:Game,name:String) {
+        val scene=ImageComposeScene(1280,800,Density(1f)) {DesktopUI(g)}
+        try {
+            var time=System.nanoTime()
+            repeat(8) {time+=100_000_000;scene.render(time).close()}
+            scene.render(time).use {java.io.File("build/review/watch","$name.png").apply {parentFile.mkdirs();writeBytes(it.encodeToData()!!.bytes)}}
+        } finally {scene.close()}
+    }
+}

@@ -526,6 +526,7 @@ abstract class GameCore(
         Page.LOBBY -> Counts.Event.LOBBY
         Page.BOARD -> when(session.mode) {
             Session.Mode.BACKYARD -> Counts.Event.SOLO
+            Session.Mode.WATCH -> Counts.Event.WATCH
             Session.Mode.ONLINE -> Counts.Event.ONLINE
             Session.Mode.PRACTICE -> Counts.Event.PRACTICE
             Session.Mode.REPLAY -> Counts.Event.REPLAY
@@ -541,7 +542,7 @@ abstract class GameCore(
         Page.BOARD,Page.END,Page.MENU,Page.SHEET->when(session.mode) {
             Session.Mode.PRACTICE->ErrorMode.PRACTICE
             Session.Mode.BACKYARD->ErrorMode.SOLO
-            Session.Mode.REPLAY->ErrorMode.WATCH
+            Session.Mode.REPLAY,Session.Mode.WATCH->ErrorMode.WATCH
             Session.Mode.ONLINE->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
         }
         else->ErrorMode.OTHER
