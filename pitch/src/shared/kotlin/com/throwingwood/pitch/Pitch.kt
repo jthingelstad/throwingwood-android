@@ -298,7 +298,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (left || elsewhere) return
         cancelMove()
         if(modePitch && !compatible)return stop(ModePitch.UPDATE)
-        if(modePitch && !api.signedIn)return stop(ModePitch.ACCESS)
+        if(modePitch && !api.signedIn)return stop(ModePitch.SIGN_IN)
         ended=null
         generation++
         val epoch=generation
@@ -322,7 +322,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     null
                 } catch (e: Exception) { null }
             if (epoch!=generation || left) return@launch
-            if(modePitch && card.isNullOrBlank())return@launch stop(ModePitch.ACCESS)
+            if(modePitch && card.isNullOrBlank())return@launch stop(ModePitch.NO_CARD)
             keepCard()
             val me=announcement().put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
@@ -470,7 +470,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         // "Speaking down"), so an older client's rules are exactly its own
         val mm=nextEngine ?: return say(EngineWords.NO_SHARED_ENGINE)
         if(modePitch) {
-            if(!modeAccess())return say(ModePitch.ACCESS)
+            if(!modeAccess())return say(ModePitch.PAUSED)
             if(mm!=Supported.NEWEST || !mode.validDoc(doc))return say(ModePitch.UPDATE)
             if(listOf("A","B").any {ModePitch.seats(doc,it).isBlank()})return
         }
@@ -941,7 +941,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                             retriedCard=true
                             return connect()
                         }
-                        return stop(if(f.str("why")=="account")ModePitch.CLOSED else ModePitch.ACCESS)
+                        return stop(if(f.str("why")=="account")ModePitch.PAUSED else ModePitch.NO_CARD)
                     }
                     "fixed","update","options" -> return stop(ModePitch.UPDATE)
                     "pin" -> return stop(ModePitch.PIN)
@@ -966,7 +966,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun fillSeats() {
         val settings=invite ?: return
         if(!canWrite || n!=0)return
-        if(modePitch && !modeAccess()) { status=ModePitch.ACCESS;return }
+        if(modePitch && !modeAccess()) { status=ModePitch.PAUSED;return }
         val lobby=call("lobbyOf",obj("doc" to doc)) as JSONObject
         val sides=listOf("A","B")
         val seats=sides.map {ModePitch.seats(lobby,it)}

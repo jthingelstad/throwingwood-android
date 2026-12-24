@@ -348,6 +348,11 @@ and on macOS writes, reads and deletes items under a separate *Throwing
 Wood Test* service. See `desktop/build/review/` for
 1280 × 800 and 1280 × 720 PNGs. CI publishes the captures for each OS.
 
+## After 4.0
+
+* A Feedback page, as Android has in its menu: the desktop app has no way to
+  send feedback. It posts `feedback()` (`pitch`), which names the game mode.
+
 ## Before Steam
 
 * Test real pads, hotplug, display lag and fullscreen on a PC, a Steam Deck

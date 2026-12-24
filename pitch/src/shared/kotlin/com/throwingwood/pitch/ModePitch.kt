@@ -15,9 +15,6 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
     val race get()=game!=null
     val variant get()=id.takeUnless {this==KUBB}
     val label get()=if(this==POWER)"Power Kubb" else title
-    fun enabled(account:JSONObject?)=this==KUBB || account?.optJSONArray("modes")?.let { a ->
-        (0 until a.length()).any {a.opt(it)==id}
-    }==true
 
     private fun options(data:JSONObject):Boolean {
         if(!data.isNull("variantRev") && data.opt("variantRev")!=revision)return false
@@ -67,16 +64,19 @@ fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String)
 data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
     init { require(account.isNotBlank() && mode!=KubbMode.MANY && innings in 6..9) }
     companion object {
-        const val ACCESS="Sign in with an account that has access to this mode."
+        const val SIGN_IN="Sign in to play with a friend."
+        /** The pitch server could not read who joins. Joining again asks for a new card. */
+        const val NO_CARD="We could not see who you are"
         const val UPDATE="This pitch needs a compatible version of the game."
-        /** The account does not have the pitch's mode: joining it again changes nothing. */
-        const val CLOSED="This pitch plays a game mode your account does not have yet. Play Kubb with everyone at play.throwingwood.com."
+        /** The mode is paused for everybody (`disabled` in `GET /modes`). */
+        const val PAUSED="This mode is currently unavailable."
         private const val START_OPTIONS="Update the app to get the newest version, then start: this game has an option yours does not know."
-        private const val START_VARIANT="A player here no longer has this game mode, so another game cannot start."
-        /** Why the pitch server started nothing, by its code (PROTOCOL.md 4e); null for one with no words here. */
+        /** Why the pitch server started nothing, by its code (PROTOCOL.md 4e). As on the web, a racer
+         *  who had just gone (`away`) needs no words: the lobby shows who is there. Null for any other code. */
         fun startRefused(code:String)=when(code) {
             "options" -> START_OPTIONS
-            "variant" -> START_VARIANT
+            "variant" -> PAUSED
+            "away" -> ""
             else -> null
         }
         const val PIN="Check the four-digit PIN and join again."

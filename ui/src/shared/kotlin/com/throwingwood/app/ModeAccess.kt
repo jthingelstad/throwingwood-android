@@ -7,15 +7,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Only a validated public response can grant offline play. Never serialize
- * account.modes here, including on sign out or after an unsuccessful fetch. */
+/** Every player has every mode this app carries, signed in or not, online or offline, less
+ * those the last good `GET /modes` paused (`disabled`), kept on the device. No answer, an old
+ * server's or an error hides nothing. An account's own list is never asked: it is for
+ * clients from before 4.0 (API.md "Modes"). */
 class PublicModes(root:File) {
     private val file=Checkpoints(root,"public-modes-4")
     private var config by mutableStateOf(if(file.exists)runCatching {parse(file.read())}.getOrNull() else null)
-    private data class Config(val public:Set<String>,val disabled:Set<String>,val beta:Set<String>)
+    private data class Config(val disabled:Set<String>,val beta:Set<String>)
     /** The policy outlives this build: a mode it names that this app does not know is
      * left out, and a changed label or a new field changes nothing else. Only an answer
-     * for another engine, or without readable lists, is refused. The last good one stays. */
+     * for another engine, or without a readable list of the paused, is refused. The last good one stays. */
     private fun parse(data:JSONObject):Config? {
         val known=KubbMode.entries.mapNotNull {it.variant}.toSet()
         fun list(key:String):Set<String>? {
@@ -23,25 +25,22 @@ class PublicModes(root:File) {
             return (0 until a.length()).map {a.opt(it) as? String ?: return null}.filter {it in known}.toSet()
         }
         if(data.opt("engine")!="4.1")return null
-        return Config(list("public") ?: return null,list("disabled") ?: return null,list("beta").orEmpty())
+        return Config(list("disabled") ?: return null,list("beta").orEmpty())
     }
     fun update(data:JSONObject):Boolean {
         val next=parse(data) ?: return false
         config=next
-        file.save(obj("engine" to "4.1","public" to JSONArray(next.public.toList()),
+        file.save(obj("engine" to "4.1",
             "disabled" to JSONArray(next.disabled.toList()),"beta" to JSONArray(next.beta.toList())))
         return true
-    }
-    fun allows(mode:KubbMode,privateAccess:Boolean=false):Boolean {
-        if(mode==KubbMode.KUBB)return true
-        val current=config ?: return privateAccess
-        return mode.id !in current.disabled && (privateAccess || mode.id in current.public)
     }
     fun disabled(mode:KubbMode)=config?.disabled?.contains(mode.id)==true
     fun beta(mode:KubbMode)=config?.beta?.contains(mode.id)==true
 }
 
-/** Anonymous installation milestones. No names, outcomes per player or input traces. */
+/** Anonymous installation milestones. No names, outcomes per player or input traces.
+ * [returning] is whether Home offers the modes: a brand-new player sees Kubb alone until a
+ * throw made, a finished lesson or match, or games on the account they sign in to. */
 class HandProgress(root:File,private val eligible:()->Boolean={true},private val count:(Counts.Event)->Unit) {
     private val file=Checkpoints(root,"hand-progress")
     private val state=if(file.exists)runCatching {file.read()}.getOrNull() ?: obj() else obj()
@@ -49,10 +48,14 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
         private set
     fun recognize(prior:Boolean) {
         // Examine pre-4.x evidence only on migration. A restart before the first
-        // completed game must not turn a new 4.x installation into an upgrade.
+        // throw must not turn a new 4.x installation into an upgrade.
         if(state.has("returning"))return
         returning=prior
         file.save(state.put("returning",prior))
+    }
+    /** They have played, here or on another device. */
+    fun played() {
+        if(!returning) {returning=true;file.save(state.put("returning",true))}
     }
     private fun first(key:String,event:Counts.Event) {
         if(!eligible() || state.optBoolean(key))return
@@ -61,12 +64,17 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
     }
     fun finish(hand:Boolean) {
         if(!eligible())return
-        if(!returning) {returning=true;file.save(state.put("returning",true))}
+        played()
         if(hand)first("finished",Counts.Event.HAND_GAME_FINISHED)
     }
-    fun decision(skip:Boolean)=first("taught",if(skip)Counts.Event.LESSON_SKIP else Counts.Event.LESSON_DONE)
+    fun decision(skip:Boolean) {
+        if(!skip && eligible())played()
+        first("taught",if(skip)Counts.Event.LESSON_SKIP else Counts.Event.LESSON_DONE)
+    }
     fun released(hit:Boolean) {
-        if(!eligible() || state.optBoolean("hit"))return
+        if(!eligible())return
+        played()
+        if(state.optBoolean("hit"))return
         val n=state.optInt("released")+1
         if(n>12)return
         state.put("released",n)
@@ -80,4 +88,5 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
     }
 }
 
-internal fun GameCore.mayStart(mode:KubbMode)=localGames?.public?.allows(mode,modeAccess(mode))==true
+/** Whether a new game of [mode] may start here. A paused one may only be resumed. */
+internal fun GameCore.mayStart(mode:KubbMode)=localGames?.public?.disabled(mode)==false

@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +46,7 @@ class AboutTest {
 
             // the start screen leaves the credit to About
             rule.runOnUiThread {
-                g.account=obj("id" to "test-account","modes" to JSONArray(listOf("baseball")))
+                g.account=obj("id" to "test-account")
                 g.push(Page.BASEBALL)
             }
             shown("Play a bot")

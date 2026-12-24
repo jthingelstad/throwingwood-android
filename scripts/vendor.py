@@ -29,7 +29,7 @@ TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "60f61cc9c5e3144743e570fcb37f88412a19e491"
+WEB = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
 # The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
 CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
 CHIP_FILES = {"counter.png": "chip.png", "counter-144.png": "chip-144.png", "counter-288.png": "chip-288.png"}

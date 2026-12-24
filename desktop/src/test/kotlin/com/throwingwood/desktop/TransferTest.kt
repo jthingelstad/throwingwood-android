@@ -113,10 +113,13 @@ class TransferTest {
                             override fun read(key:String)=if(key=="account")"tw_session=local-$i" else null
                             override fun put(key:String,value:String?)=Unit
                         }
-                        val g=Game(root.resolve("actor-$i"),endpoints,localCredentials=credentials)
+                        val dir=root.resolve("actor-$i").apply {mkdirs()}
+                        // a paused mode is not offered
+                        PublicModes(dir).update(obj("engine" to "4.1","disabled" to JSONArray(listOf("power"))))
+                        val g=Game(dir,endpoints,localCredentials=credentials)
                         games+=g
-                        g.setAccount(obj("id" to "actor-$i","modes" to
-                            if(!reverse && i==3)JSONArray() else JSONArray(listOf("baseball","speed"))))
+                        // a guest stays when the others go to a mode
+                        g.setAccount(if(!reverse && i==3)null else obj("id" to "actor-$i"))
                         g.join(first,watch=i==2,invite=if(reverse)ModePitch(g.accountId,KubbMode.BASEBALL) else null)
                         waitUntil {g.pitch?.live==true}
                     }

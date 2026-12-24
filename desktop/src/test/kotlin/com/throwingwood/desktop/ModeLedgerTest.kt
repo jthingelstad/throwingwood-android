@@ -137,7 +137,7 @@ class ModeLedgerTest {
                     race()
                     assertTrue(uploads.isEmpty())
                     g.home()
-                    g.setAccount(obj("id" to "tester","language" to "de","modes" to JSONArray(listOf("speed"))))
+                    g.setAccount(obj("id" to "tester","language" to "de"))
                     race()
                     val scene=ImageComposeScene(1060,765,Density(1f)){DesktopUI(g)}
                     try {

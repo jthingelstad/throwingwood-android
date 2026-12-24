@@ -7,6 +7,7 @@ import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
+import kotlinx.coroutines.*
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONArray
@@ -56,7 +57,7 @@ class ModesTest {
             repeat(3) { server.enqueue(MockResponse().setBody("""{"card":"local-card"}""")) }
             SwingUtilities.invokeAndWait {
                 Game(root,site,localCredentials=credentials).use {g->
-                    g.setAccount(obj("id" to "host","modes" to JSONArray(listOf("power","speed","baseball"))))
+                    g.setAccount(obj("id" to "host"))
                     for(mode in listOf(KubbMode.POWER,KubbMode.SPEED,KubbMode.BASEBALL)) {
                         g.join("abcdefgh",invite=ModePitch(g.accountId,mode))
                         assertEquals(Page.LOBBY,g.page)
@@ -90,16 +91,91 @@ class ModesTest {
             }
         }
     }
-    @Test fun publicOnly()=temp {root->
+    private fun paused(gates:PublicModes)=KubbMode.entries.filter(gates::disabled)
+    /** Everybody has every mode: only a pause heard from the api takes one away, and it is kept. */
+    @Test fun onlyAPauseHidesAMode()=temp {root->
         val gates=PublicModes(root)
-        assertFalse(gates.allows(KubbMode.BASEBALL))
-        assertTrue(gates.allows(KubbMode.SPEED,true))
-        assertFalse(PublicModes(root).allows(KubbMode.MANY))
-        assertFalse(gates.update(config().put("engine","4.2")))
-        assertFalse(gates.update(config().put("public",JSONArray().put(0))))
+        assertEquals(emptyList(),paused(gates))
+        // another engine's answer, an old server's and nonsense hide nothing
+        for(answer in listOf(config().put("engine","4.2"),obj(),config().put("disabled","power"),config().put("disabled",JSONArray().put(0)))) {
+            assertFalse(gates.update(answer))
+            assertEquals(emptyList(),paused(gates))
+        }
+        // nor does a server that has made none of them public
+        assertTrue(gates.update(config().put("public",JSONArray())))
+        assertEquals(emptyList(),paused(PublicModes(root)))
         assertTrue(gates.update(config().put("disabled",JSONArray(listOf("power")))))
-        assertTrue(PublicModes(root).allows(KubbMode.MANY))
-        assertFalse(PublicModes(root).allows(KubbMode.POWER,true))
+        assertFalse(gates.update(obj()))
+        for(read in listOf(gates,PublicModes(root)))assertEquals(listOf(KubbMode.POWER),paused(read))
+        assertTrue(gates.update(config()))
+        assertEquals(emptyList(),paused(PublicModes(root)))
+    }
+    /** Whatever the account says, and signed out with no network. */
+    @Test fun anAccountsOwnListDecidesNothing()=temp {root->
+        val nowhere=Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true)
+        PublicModes(root).update(config().put("disabled",JSONArray(listOf("power"))))
+        SwingUtilities.invokeAndWait {
+            Game(root,nowhere).use {g->
+                for(account in listOf(null,obj("id" to "a"),obj("id" to "a","modes" to JSONArray()),
+                    obj("id" to "a","modes" to JSONArray(listOf("power")),"modesEnded" to JSONArray(listOf("speed","baseball"))))) {
+                    g.setAccount(account)
+                    assertEquals(listOf(KubbMode.POWER),KubbMode.entries.filterNot {g.modeAccess(it)},"$account")
+                }
+            }
+        }
+    }
+    /** Kubb alone on Home until a throw made, a finished lesson or a finished match. */
+    @Test fun aFirstGameOpensTheModes() {
+        fun returning(play:(HandProgress)->Unit):Boolean {
+            var seen=false
+            temp {root->
+                val progress=HandProgress(root){}
+                progress.recognize(false)
+                assertFalse(progress.returning)
+                play(progress)
+                seen=progress.returning
+                assertEquals(seen,HandProgress(root){}.returning)
+            }
+            return seen
+        }
+        assertFalse(returning {it.decision(true)}) // a skipped lesson is no game
+        assertTrue(returning {it.decision(false)})
+        assertTrue(returning {it.released(false)})
+        assertTrue(returning {it.finish(true)})
+        assertTrue(returning {it.played()})
+    }
+    /** A new device, and an account that has played before. */
+    @Test fun gamesOnTheAccountOpenTheModes() {
+        for(played in listOf(false,true))temp {root->
+            val asked=java.util.concurrent.atomic.AtomicInteger()
+            MockWebServer().use {server->
+                server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
+                    override fun dispatch(request:okhttp3.mockwebserver.RecordedRequest)=when {
+                        request.path!="/api/account/games" -> MockResponse().setBody("{}")
+                        // the first ask fails: the next return asks again, and an answer ends it
+                        asked.incrementAndGet()==1 -> MockResponse().setResponseCode(503)
+                        else -> MockResponse().setBody(if(played)"""{"games":[{"tag":"PLAY2345"}]}""" else """{"games":[]}""")
+                    }
+                }
+                server.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+                val http="http://127.0.0.1:${server.port}"
+                runBlocking(Dispatchers.Main) {
+                    Game(root,Endpoints(http,http.replace("http","ws"),http,true)).use {g->
+                        fun returning()=Checkpoints(root,"hand-progress").read().optBoolean("returning")
+                        g.refreshModes()
+                        delay(200)
+                        assertEquals(0,asked.get()) // a guest has no games to ask for
+                        g.setAccount(obj("id" to "a"))
+                        withTimeout(10000) {while(asked.get()<2){g.refreshModes();delay(20)}}
+                        delay(200)
+                        g.refreshModes()
+                        delay(200)
+                        assertEquals(2,asked.get())
+                        assertEquals(played,returning())
+                    }
+                }
+            }
+        }
     }
     /** A shipped app reads the policies of years to come. */
     @Test fun aLaterPolicyStillReads()=temp {root->
@@ -109,19 +185,18 @@ class ModesTest {
             .put("beta",list("croquet","baseball")).put("season",obj("name" to "winter"))
         assertTrue(gates.update(later))
         for(read in listOf(gates,PublicModes(root))) {
-            assertTrue(read.allows(KubbMode.BASEBALL));assertTrue(read.allows(KubbMode.POWER))
-            assertFalse(read.allows(KubbMode.SPEED,true));assertTrue(read.disabled(KubbMode.SPEED))
+            assertEquals(listOf(KubbMode.SPEED,KubbMode.MANY),paused(read))
             assertTrue(read.beta(KubbMode.BASEBALL));assertFalse(read.beta(KubbMode.POWER))
         }
         // labels never decide who plays
         for(beta in listOf(null,list(),JSONArray().put(7),"power")) {
             assertTrue(gates.update(config().put("beta",beta)),"$beta")
-            assertTrue(gates.allows(KubbMode.SPEED));assertFalse(gates.beta(KubbMode.POWER))
+            assertFalse(gates.disabled(KubbMode.SPEED));assertFalse(gates.beta(KubbMode.POWER))
         }
         // a policy this app cannot read leaves the last one in place
-        for(broken in listOf(config().put("disabled",null as Any?),config().put("public","all"),obj()))
+        for(broken in listOf(config().put("disabled",null as Any?),obj()))
             assertFalse(gates.update(broken))
-        assertTrue(PublicModes(root).allows(KubbMode.SPEED))
+        assertFalse(PublicModes(root).disabled(KubbMode.SPEED))
     }
     @Test fun betaFollowsThePolicyAndPowerKeepsIts()=temp {root->
         fun title(mode:KubbMode)=Game(root).use {it.title(mode)}

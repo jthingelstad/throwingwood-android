@@ -56,9 +56,6 @@ class BaseballPitchTest {
         assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed"))
         assertNull(invitationCode("/p/abcdefgh?variant=speed&game=many"))
         assertNull(invitationCode("../x?abcdefgh"))
-        for(m in listOf(null, "baseball", JSONArray(listOf("power","speed"))))
-            assertFalse(KubbMode.BASEBALL.enabled(obj("modes" to m)))
-        assertTrue(KubbMode.BASEBALL.enabled(obj("modes" to JSONArray(listOf("baseball")))))
         val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 3)
         assertTrue(KubbMode.BASEBALL.validSetup(setup)) // six is implicit
         for(n in listOf(5,6,7,8,9,10,"8",6.7)) {
@@ -69,9 +66,11 @@ class BaseballPitchTest {
             "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
             assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
         val started=listOf("options","variant").map {assertNotNull(ModePitch.startRefused(it))}
-        assertNull(ModePitch.startRefused("away"))
+        assertEquals(ModePitch.PAUSED,started.last())
+        assertEquals("",ModePitch.startRefused("away")) // the lobby shows who is there; never the bare code
+        assertNull(ModePitch.startRefused("stale"))
         assertTrue(started.first().startsWith("Update the app")) // an app has nothing to reload
-        for(key in listOf(ModePitch.ACCESS,ModePitch.UPDATE,ModePitch.CLOSED)+started)for(language in LanguagePreference.choices.filter {it!="en"})
+        for(key in listOf(ModePitch.SIGN_IN,ModePitch.NO_CARD,ModePitch.UPDATE)+started)for(language in LanguagePreference.choices.filter {it!="en"})
             assertNotEquals(key,Phrases(language)(key))
     }
 
@@ -130,7 +129,7 @@ class BaseballPitchTest {
         try {
             runBlocking(Dispatchers.Main) {
                 Game(dir,Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true),carried=EngineCatalog()).use {g->
-                    g.setAccount(obj("id" to "a","modes" to JSONArray(listOf("power","speed"))))
+                    g.setAccount(obj("id" to "a"))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
                     assertTrue("Power Kubb · Beta" in g.baseballInvite("abcdefgh"),g.baseballInvite("abcdefgh"))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.SPEED))
@@ -143,6 +142,7 @@ class BaseballPitchTest {
     /** The words come from the refusal's code and why, never from the server's English. */
     @Test fun aRefusedJoinSaysWhy() {
         val dir=Files.createTempDirectory("mode-refused").toFile()
+        PublicModes(dir).update(obj("engine" to "4.1","disabled" to JSONArray(listOf("power"))))
         val server=MockWebServer()
         server.start(InetAddress.getByName("127.0.0.1"),0)
         val http="http://127.0.0.1:${server.port}"
@@ -168,10 +168,16 @@ class BaseballPitchTest {
         try {
             runBlocking(Dispatchers.Main) {
                 Game(dir,Endpoints(http,http.replace("http","ws"),http,true),carried=EngineCatalog(),localCredentials=credentials).use {g->
-                    g.setAccount(obj("id" to "a","modes" to JSONArray(listOf("power"))))
-                    for((reason,words) in listOf("account" to ModePitch.CLOSED,"card" to ModePitch.ACCESS,"other" to ModePitch.UPDATE)) {
+                    g.setAccount(obj("id" to "a"))
+                    // paused: no new pitch, and a link still asks the pitch server, which knows the seats
+                    val record=obj("code" to "abcdefgh","variant" to "power","scene" to "forge","mode" to "invite")
+                    g.enterBaseball(record,make=true,mode=KubbMode.POWER)
+                    assertEquals(ModePitch.PAUSED,g.error)
+                    assertNull(g.pitch)
+                    g.error=""
+                    for((reason,words) in listOf("account" to ModePitch.PAUSED,"card" to ModePitch.NO_CARD,"other" to ModePitch.UPDATE)) {
                         why.set(reason)
-                        g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
+                        g.enterBaseball(record,mode=KubbMode.POWER)
                         withTimeout(10000) {while(g.pitch?.stopped!=true)delay(15)}
                         assertEquals(words,g.pitch!!.status,reason)
                     }
@@ -184,6 +190,7 @@ class BaseballPitchTest {
      * engines independently verify every action against the sender's hash. */
     @Test fun seatObserveThrowAndRematch() {
         val dir=Files.createTempDirectory("baseball-pitch").toFile()
+        val paused=java.util.concurrent.atomic.AtomicReference<String?>(null)
         val server=MockWebServer()
         server.start(InetAddress.getByName("127.0.0.1"),0)
         val http="http://127.0.0.1:${server.port}"
@@ -252,6 +259,7 @@ class BaseballPitchTest {
                     posts.add(JSONObject(request.body.readUtf8()))
                     MockResponse().setBody(obj("pitch" to record).toString())
                 }
+                "/api/modes" -> MockResponse().setBody(obj("engine" to "4.1","disabled" to JSONArray(listOfNotNull(paused.get()))).toString())
                 "/api/pitch/$code?variant=any" -> MockResponse().setBody(obj("pitch" to record).toString())
                 "/api/account/card-token" -> MockResponse().setBody(obj("card" to "local").toString())
                 "/ws?pitch=$code" -> MockResponse().withWebSocketUpgrade(handler)
@@ -266,7 +274,7 @@ class BaseballPitchTest {
             }
             return Game(dir.resolve(id),endpoints,carried=EngineCatalog(),
                 localCredentials=credentials).apply {
-                setAccount(obj("id" to id,"modes" to JSONArray(listOf("baseball"))))
+                setAccount(obj("id" to id))
             }
         }
         try {
@@ -290,12 +298,19 @@ class BaseballPitchTest {
                     assertFalse(fan.session.local)
                 }
                 try {
-                    a.setAccount(obj("id" to "a"))
-                    a.createBaseballPitch(9)
-                    assertEquals(ModePitch.ACCESS,a.error)
-                    assertNull(a.pitch)
-                    a.error=""
-                    a.setAccount(obj("id" to "a","modes" to JSONArray(listOf("baseball"))))
+                    paused.set("baseball")
+                    a.refreshModes()
+                    until("paused") {!a.modeAccess(KubbMode.BASEBALL)}
+                    for((account,words) in listOf(null to ModePitch.SIGN_IN,obj("id" to "a") to ModePitch.PAUSED)) {
+                        a.setAccount(account)
+                        a.createBaseballPitch(9)
+                        assertEquals(words,a.error)
+                        assertNull(a.pitch)
+                        a.error=""
+                    }
+                    paused.set(null)
+                    a.refreshModes()
+                    until("open again") {a.modeAccess(KubbMode.BASEBALL)}
                     a.push(Page.BASEBALL)
                     // At 1120x760, click Play a friend, nine innings and Invite.
                     picture(a,"solo-and-friend",listOf(Offset(560f,116f)))
@@ -335,8 +350,9 @@ class BaseballPitchTest {
                     b.language.deviceChanged(listOf("sv"))
                     refusals.add(obj("code" to "variant","why" to "account","message" to "The server's English."))
                     refusals.add(obj("code" to "options","options" to JSONArray(listOf("later")),"message" to "The server's English."))
+                    refusals.add(obj("code" to "away","message" to "The server's English."))
                     b.openInvitation(code)
-                    for(refused in listOf("variant","options")) {
+                    for(refused in listOf("variant","options","away")) {
                         until("refused $refused") {a.pitch!!.status==ModePitch.startRefused(refused)}
                         assertEquals(Page.LOBBY,a.page)
                         assertTrue(a.pitch!!.live && !a.pitch!!.stopped && a.pitch!!.n==0)
@@ -416,7 +432,7 @@ class BaseballPitchTest {
                     until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
                     agree()
                     picture(fan,"final")
-                    assertEquals(listOf(KubbMode.KUBB),a.transferChoices(a.pitch!!))
+                    assertEquals(listOf(KubbMode.KUBB,KubbMode.POWER,KubbMode.SPEED),a.transferChoices(a.pitch!!))
                     assertTrue(b.transferChoices(b.pitch!!).isEmpty())
                     assertTrue(fan.transferChoices(fan.pitch!!).isEmpty())
                     fan.baseballAgain()

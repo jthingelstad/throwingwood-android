@@ -33,6 +33,7 @@ abstract class GameCore(
 
     abstract var page:Page
     abstract val signed:Boolean
+    /** Whether a new pitch, match or rematch of [mode] may be made with others. */
     open fun modeAccess(mode:KubbMode)=false
     val baseballAccess get()=modeAccess(KubbMode.BASEBALL)
     /** The pitch this device is in, or null. */
@@ -232,13 +233,29 @@ abstract class GameCore(
     private var publicRead=0
     fun refreshModes() {
         val modes=localGames?.public ?: return
+        findGames()
         val number=++publicRead
         scope.launch {
             try {
                 val data=api.send("modes")
                 if(number==publicRead)modes.update(data)
             } catch(e:CancellationException) { throw e }
-            catch(_:Exception) { /* Offline guests retain only a validated public list. */ }
+            catch(_:Exception) { /* What the last good answer paused stays paused, and nothing else is hidden. */ }
+        }
+    }
+    private var gamesOf=""
+    /** Somebody signed in on a new device has played before: their games say so, once an account. */
+    protected fun findGames() {
+        val progress=localGames?.progress ?: return
+        val owner=accountId
+        if(progress.returning || !signed || owner.isBlank() || gamesOf==owner)return
+        gamesOf=owner
+        scope.launch {
+            try {
+                val games=api.send("account/games").items("games")
+                if(accountId==owner && games.isNotEmpty())progress.played()
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { if(gamesOf==owner)gamesOf="" }
         }
     }
     // Legacy Kid pitches count nothing toward hand milestones or hit bins.
@@ -396,7 +413,7 @@ abstract class GameCore(
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
     fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null,moved:Boolean=false) {
         if(invite!=null && (localGames==null || !signed || accountId!=invite.account)) {
-            error=ModePitch.ACCESS
+            error=ModePitch.SIGN_IN
             return
         }
         onlineRefusal()?.let { error=it; return }
