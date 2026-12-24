@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
@@ -97,18 +98,22 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     Box(Modifier.fillMaxWidth().heightIn(min=50.dp).press(id=id,onClick=action).outline(Paper).padding(15.dp,9.dp),
         Alignment.CenterStart) {Strong(t,size=17)}
 }
-@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,change:(String)->Unit) {
+/** Equal shares, or with [fitted] each word's own width: a translated one is not broken or cut. */
+@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,fitted:Boolean=false,change:(String)->Unit) {
     val skin=LocalSkin.current
+    val style=TextStyle(fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
+    val measurer=rememberTextMeasurer()
+    val density=LocalDensity.current
     Row(modifier.height(IntrinsicSize.Min).heightIn(min=48.dp).outline(skin.field,6),verticalAlignment=Alignment.CenterVertically) {
         values.forEachIndexed {i,v->
             if(i>0)Spacer(Modifier.fillMaxHeight().width(2.dp).background(Ink))
             val isOn=selected==v
             val label=LocalPhrases.current(v.replaceFirstChar {it.uppercase()})
             val wide=v=="standard" || values.size==3 && label.length>10
-            Box(Modifier.weight(if(wide)1.62f else 1f).fillMaxHeight().background(if(isOn)Ink else skin.field)
-                .semantics { this.selected=isOn }.woodClick {change(v)}.padding(3.dp),Alignment.Center) {
-                Text(label,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,
-                    textAlign=TextAlign.Center,color=if(isOn)Paper else Ink)
+            val share=if(fitted)with(density) {measurer.measure(label,style).size.width.toDp().value}+18f else if(wide)1.62f else 1f
+            Box(Modifier.weight(share).fillMaxHeight().background(if(isOn)Ink else skin.field)
+                .semantics { this.selected=isOn }.woodClick {change(v)}.padding(if(fitted)8.dp else 3.dp,3.dp),Alignment.Center) {
+                Text(label,style=style,color=if(isOn)Paper else Ink)
             }
         }
     }
@@ -123,7 +128,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         verticalArrangement=Arrangement.spacedBy(4.dp),itemVerticalAlignment=Alignment.CenterVertically) {
         Label(t,Modifier.padding(end=8.dp))
         Segments(listOf("on","off"),if(active)"on" else "off",
-            Modifier.widthIn(min=112.dp).width(IntrinsicSize.Max)){change(it=="on")}
+            Modifier.widthIn(min=112.dp).width(IntrinsicSize.Max),fitted=true){change(it=="on")}
     }
 }
 /** The Throw row. [locked] while a match this device plays runs: shown, not changed. */
@@ -140,11 +145,11 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         if(maxWidth<280.dp || LocalDensity.current.fontScale>1.14f) {
             Column(verticalArrangement=gap) {
                 Label(tx("Throw"))
-                Segments(values,level,Modifier.fillMaxWidth(),pick)
+                Segments(values,level,Modifier.fillMaxWidth(),fitted=true,pick)
             }
         } else Line {
             Label(tx("Throw"),Modifier.weight(1f))
-            Segments(values,level,Modifier.width(211.dp),pick)
+            Segments(values,level,Modifier.widthIn(min=211.dp).width(IntrinsicSize.Max),fitted=true,pick)
         }
     }
     if(locked) Copy(tx(com.throwingwood.pitch.PitchSocial.THROW_LOCKED),color=Muted,size=14)
