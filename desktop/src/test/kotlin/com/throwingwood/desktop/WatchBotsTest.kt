@@ -40,6 +40,10 @@ class WatchBotsTest {
                 g.watchBots()
                 assertEquals(Page.BOARD,g.page)
                 assertNotEquals(opening,s.need.optString("side"),"the other side throws first")
+                picture(g,"again")
+                assertNotNull(s.free.lens)
+                s.open(Session.Mode.ONLINE)
+                assertNull(s.free.lens,"a match with friends has the thrower's own view")
             } }
         } finally { dir.deleteRecursively() }
     }
