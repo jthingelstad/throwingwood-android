@@ -2,6 +2,7 @@ package com.throwingwood.app
 
 import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.throwingwood.engine.*
@@ -37,7 +38,7 @@ class WayOnTest {
         try {
             vault.put("account",if(signedIn)"tw_session=test" else null);vault.put("owner",null)
             Checkpoints(files,"hand-taught").save(obj("handTaught" to true))
-            settings.writeText("""{"schema":1,"social":{"accounts":true}}""")
+            settings.writeText("""{"schema":1,"social":{"accounts":true,"pitches":true}}""")
             rule.runOnUiThread { game=Game(app,scope) }
             rule.waitUntil(20000) { game!!.loaded && game!!.enabled("accounts") }
             test(game!!)
@@ -140,7 +141,7 @@ class WayOnTest {
         rule.runOnUiThread {
             g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
             g.detail=pitch
-            rule.activity.setContent { PitchPage(g,g.detail) }
+            rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { PitchPage(g,g.detail) } }
         }
         rule.onNodeWithText(PitchSocial.FOLLOW_PIN).assertExists()
         rule.onAllNodesWithText("Follow",ignoreCase=true).assertCountEquals(0)
@@ -151,10 +152,14 @@ class WayOnTest {
 
     /** Every reason the api gives (API.md "share") has words, in every language the app has. */
     @Test fun aMatchNotSharedSaysWhy() {
-        for(why in listOf("unavailable","engine","busy","name","too-long","does-not-replay","new-reason","")) {
-            val words=shareRefused(why)
-            assertFalse(words,why.isNotEmpty() && why in words)
-            for(tag in listOf("sv","de","es"))assertNotEquals("$tag $why",words,Phrases(tag)(words))
+        for((why,said) in listOf("unavailable" to "Matches cannot be shared right now.",
+            "engine" to "This match was played on another version of the game, so it cannot be shared.",
+            "busy" to "Sharing is busy right now. Try again later.","name" to "Pick a name for your side.",
+            "too-long" to "This match is too long to share.",
+            "does-not-replay" to "This match did not pass the check, so it cannot be shared.",
+            "new-reason" to "This match could not be shared.","" to "This match could not be shared.")) {
+            assertEquals(why,said,shareRefused(why))
+            for(tag in listOf("sv","de","es"))assertNotEquals("$tag $why",said,Phrases(tag)(said))
         }
     }
 }
