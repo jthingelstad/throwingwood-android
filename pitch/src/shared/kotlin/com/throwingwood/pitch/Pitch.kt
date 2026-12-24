@@ -435,14 +435,15 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             if (epoch==generation && !left) connect()
         }
     }
-    private fun stop(message: String, why: String="") {
+    /** Ended: [message] is what happened (a refusal's code, or words), [words] what the lobby says. */
+    private fun stop(message: String, why: String="", words: String=message) {
         cancelMove()
         ended=obj("code" to message,"why" to why.ifEmpty { null })
         generation++; socket?.cancel(); socket=null; connected=false
         Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
         // the app leaves the board: a join after this (USE HERE) installs the whole match again
         held=false
-        status=message; sent=null; inbound.clear(); update()
+        status=words; sent=null; inbound.clear(); update()
     }
     /** Off this screen: Home, Back, the app closed or another pitch opened. A player stays on the pitch,
      *  away, as on the web (its page only closes): their seat, turn and place as host wait for them.
@@ -1048,18 +1049,28 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 val resigned=resignation() && f.str("re")=="act"
                 sent=null
                 if (f.str("re")=="join" || !connected || f.str("code") in listOf("replaced","update"))
-                    return stop(f.str("code"),f.str("why"))
+                    return stop(f.str("code"),f.str("why"),refusal(f.str("code"),f.str("why")))
                 if(resigned) {
                     // the board here has already given up: back to the pitch's, as for a refusal
                     resync()
                     return resignRefused()
                 }
-                status=f.str("code")
+                status=refusal(f.str("code"),f.str("why"))
             }
         }
         finishRace()
         lobbyChanged()
         update()
+    }
+    /** What a refusal says to the player, in the web's words: never the server's code. */
+    private fun refusal(code:String,why:String)=when(code) {
+        "pin" -> ModePitch.PIN
+        "no-pitch","faded","bad-pitch" -> "This pitch is gone."
+        "full" -> "This pitch is full"
+        "replaced" -> if(why=="kicked")"The host took you off this pitch." else "Open somewhere else"
+        "update" -> ModePitch.UPDATE
+        "rate" -> "Too many sent at once. Try again in a moment."
+        else -> "That did not work. Try again in a moment."
     }
     private fun validRoom()=if(modePitch)mode.validDoc(doc) else doc.isNull("variant")
 

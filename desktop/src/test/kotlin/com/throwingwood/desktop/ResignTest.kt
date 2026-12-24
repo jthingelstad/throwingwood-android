@@ -53,11 +53,14 @@ class ResignTest {
             serial++
             for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to gone,"s" to serial).toString())
         }
+        @Volatile var pin=""
         @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
             val p=JSONObject(text)
             val from=sockets[webSocket] ?: p.str("member")
             when(val type=p.str("t")) {
-                "join" -> {
+                "join" -> if(pin.isNotEmpty() && p.str("pin")!=pin)
+                    webSocket.send(obj("t" to "error","re" to "join","code" to "pin","why" to "wrong").toString())
+                else {
                     if(sockets.isEmpty())host=from
                     // an app that has only the older engine
                     if(only!=null)p.child("me").put("engine",only).put("engines",JSONArray(listOf(only)))
@@ -419,6 +422,19 @@ class ResignTest {
         g.resign()
         until("over") {g.page==Page.END}
         assertTrue(g.mayClose {})
+    }
+    /** A Kubb pitch with a PIN asks for it in words, and takes it in the same place. */
+    @Test fun aPitchWithAPinAsksForIt()=match {
+        val g=games.last()
+        g.home()
+        relay.drop(relay.members.objects().last().str("id"))
+        relay.pin="1234"
+        back(g)
+        until("refused") {g.pitch!!.stopped}
+        assertEquals(ModePitch.PIN,g.pitch!!.status)
+        assertEquals(Page.LOBBY,g.page)
+        g.join("abcdefgh",pin="1234")
+        until("in") {g.pitch!!.connected}
     }
     /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
     @Test fun goingHomeKeepsTheSeat()=match {

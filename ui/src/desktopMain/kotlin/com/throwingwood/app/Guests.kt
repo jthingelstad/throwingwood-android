@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.KubbMode
 import com.throwingwood.pitch.LobbyWords
+import com.throwingwood.pitch.ModePitch
 import com.throwingwood.pitch.Transport
 import com.throwingwood.pitch.ACTIVE_LINE
 import com.throwingwood.pitch.ACTIVE_USE_HERE
@@ -67,7 +68,8 @@ import com.throwingwood.renderer.stamp
     if(r.elsewhere) {
         Copy(tx(ACTIVE_LINE))
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask { r.useHere() }}
-    } else if(!r.connected) Act(tx("Reconnect")){r.connect()}
+    } else if(r.status==ModePitch.PIN) PinAgain(g,r)
+    else if(!r.connected) Act(tx("Reconnect")){r.connect()}
     else {
         Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
             for(side in listOf("A","B")) {
