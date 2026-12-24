@@ -58,6 +58,22 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         revision++
     }
 
+    /** Every game kept under [from] is [owner]'s: the matches in play and the finished ones. */
+    fun claim(from:String,owner:String) {
+        for(mode in KubbMode.entries) {
+            val saved=file(mode,from)
+            if(saved.exists)runCatching {
+                file(mode,owner).save(saved.read().put("owner",owner))
+                saved.clear()
+            }
+            val played=recent(mode,from)
+            if(played.isEmpty())continue
+            history(mode,owner).save(obj("games" to JSONArray((played.map {it.put("owner",owner)}+recent(mode,owner)).take(6))))
+            history(mode,from).clear()
+        }
+        revision++
+    }
+
     // Link a finished local replay to its personal server row in the local
     // envelope, outside the engine snapshot and recorded action list.
     fun submitted(mode:KubbMode,owner:String,uuid:String,id:String?) {
@@ -134,7 +150,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
             else -> modeOptions(game.engine,mode,game.name,game.backyard.level,bot,innings)
         }
         if(resume) {
-            require(options.str("owner")==game.accountId)
+            require(options.str("owner")==game.gameOwner)
             require(EngineCatalog.majorMinor(options.str("engine"))==Supported.NEWEST)
             require(options.str("variant")==mode.variant.orEmpty() && options.str("game")==mode.game.orEmpty())
             require(options.optInt("variantRev",mode.revision)==mode.revision)

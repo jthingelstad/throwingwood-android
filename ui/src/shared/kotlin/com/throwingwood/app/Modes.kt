@@ -87,7 +87,7 @@ fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mo
 @Composable private fun ModeHistory(g:Game,mode:KubbMode) {
     val tx=LocalPhrases.current
     val owner=g.accountId
-    val recent=remember(mode,owner,g.localGames?.revision) {g.localGames?.recent(mode,owner).orEmpty()}
+    val recent=remember(mode,owner,g.localGames?.revision) {g.localGames?.recent(mode,g.gameOwner).orEmpty()}
     val access=g.badgeAccess()
     // a paused mode's matches too: one being played is finished from here
     val online=g.signed && g.friends

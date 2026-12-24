@@ -148,6 +148,8 @@ abstract class GameCore(
 
     // The account and its rewards (the web's backend/api/API.md "Badges")
     abstract val api:Transport
+    /** False in a build with no site, which has no [api] either. */
+    protected open val hasApi get()=true
     /** The signed-in account's id, or "" signed out. */
     abstract val accountId:String
     val language=LanguagePreference(scope,{ body ->
@@ -385,11 +387,29 @@ abstract class GameCore(
     internal fun canTrackHand()=pitch?.computerLevel!="kid" && session.computer!="kid"
     protected fun loadCheckpoints(root:File) {
         if(engines.newest==Supported.NEWEST) {
-            localGames=LocalGames(root,counts::add,::canTrackHand){accountId}
+            localGames=LocalGames(root,counts::add,::canTrackHand){gameOwner}
             session.releasedBaton={hit-> localGames?.progress?.released(hit)}
             session.letDown={if(canTrackHand())counts.add(Counts.Event.LET_DOWN)}
         }
+        claimGames()
         saveExists=checkpoints.exists
+    }
+    /** Whose a game started now is: [accountId], also before the account is first heard from. */
+    val gameOwner get()=accountId.ifEmpty { if(hasApi)api.games else "" }
+    /** The account of this session was heard from: what was played before that is theirs. */
+    private fun claimGames() {
+        if(!hasApi)return
+        val from=api.unheard
+        val owner=api.owner
+        if(from.isEmpty() || owner.isEmpty())return
+        localGames?.claim(from,owner)
+        if(checkpoints.exists)runCatching {
+            val saved=checkpoints.read()
+            if(saved.str("owner")==from)checkpoints.save(saved.put("owner",owner))
+        }
+        for(uuid in results.recent())results.read(uuid)?.takeIf {it.str("owner")==from}?.let {results.add(uuid,it.put("owner",owner))}
+        if(session.track.str("owner")==from)session.track.put("owner",owner)
+        api.claimed()
     }
     /** The solo match the api kept (`game`'s `{ ok, tag }`): its uuid and its tag, for an error report. */
     @Volatile protected var keptGame:Pair<String,String>?=null
@@ -399,7 +419,7 @@ abstract class GameCore(
     /** The session's `save`: a match in play is kept; a finished one is queued for the api once. */
     protected fun saveSolo(t:JSONObject) {
         val staged=localGames?.takeIf {session.engine.minor==Supported.NEWEST}
-        if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",accountId)
+        if(!t.has("uuid")) t.put("uuid",UUID.randomUUID().toString()).put("level",backyard.level).put("owner",gameOwner)
         if(staged!=null) {
             if(!t.optBoolean("done")) {
                 staged.save(t,session.stroke.level)
@@ -433,6 +453,7 @@ abstract class GameCore(
      * out belongs to the first account that signs in here; others wait for their own.
      */
     protected fun retryResults() {
+        claimGames()
         val owner=accountId
         for(uuid in results.recent()) {
             if(uuid in submitting) continue
