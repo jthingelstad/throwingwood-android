@@ -39,9 +39,12 @@ class LockedModesTest {
                 g.push(Page.MODES)
                 rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { if(g.page==Page.MODES)PaperScreen(g) } }
             }
-            val locked=hasText("Finish a game of Kubb to open this mode.")
-            for(name in listOf("Baseball Kubb","Power Kubb","Speed Kubb")) {
-                val card=rule.onNode(locked and hasText(name,substring=true,ignoreCase=true))
+            val locked=hasContentDescription("Finish a game of Kubb to open this mode.",substring=true)
+            for(name in listOf("Baseball Kubb","Power Kubb · Beta","Speed Kubb")) {
+                // one item: the name, that it is locked, and why; no picture or text of its own beside it
+                val card=rule.onNode(hasContentDescription("$name. Locked. Finish a game of Kubb to open this mode.",substring=true))
+                card.onChildren().assertCountEquals(0)
+                rule.onAllNodesWithText(name,ignoreCase=true).assertCountEquals(0)
                 card.performScrollTo().assertIsDisplayed().assertIsNotEnabled()
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)).assert(isFocusable())
                 card.performTouchInput { click() }
