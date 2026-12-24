@@ -129,13 +129,13 @@ import org.json.JSONObject
             Copy(tx("Use your Throwing Wood email to keep your existing player."))
             val canSend=!busy && '@' in address
             fun send() { if(canSend) request { login.start(address,g.language.effective); sent=true } }
-            Field(tx("Email"),address,modifier=Modifier.typedFirst(g,steam==null).submits(g) { send() }) { if(!busy)address=it.take(254) }
+            Field(tx("Email"),address,modifier=Modifier.typedFirst(g,steam==null),done={ send() }) { if(!busy)address=it.take(254) }
             Act(tx("Send code"),color=if(steam==null) Gold else Paper,enabled=canSend) { send() }
         } else {
             Copy(tx("Enter the six-digit code sent to {0}.",address))
             val canVerify=!busy && code.length==6
             fun verify() { if(canVerify) request { accepted(login.verify(address,code),true) } }
-            Field(tx("Code"),code,modifier=Modifier.typedFirst(g).submits(g) { verify() }) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
+            Field(tx("Code"),code,modifier=Modifier.typedFirst(g),done={ verify() }) { if(!busy)code=it.filter { digit->digit in '0'..'9' }.take(6) }
             Act(tx("Verify"),color=Gold,enabled=canVerify) { verify() }
             Act(tx("Change email"),enabled=!busy) { sent=false; code=""; message="" }
         }
@@ -152,19 +152,4 @@ fun lockerLabel(chips:JSONObject,tx:Phrases)=if(chipsKnown(chips))tx("Locker · 
     val field=remember { FocusRequester() }
     LaunchedEffect(Unit) { if(first && g.controls.playing==null)field.requestFocus() }
     return focusRequester(field)
-}
-
-/**
- * Enter in this field calls [go], as the web's account forms send on Enter (its `submit` key).
- * Main's key dispatcher runs [Game.submit] while the field has focus. Pass a lambda, not a local
- * function's reference: those compare equal whatever they captured, so the first stays for good.
- */
-@Composable private fun Modifier.submits(g:Game, go:()->Unit):Modifier {
-    val current by rememberUpdatedState(go)
-    val action=remember(g) { { current() } }
-    DisposableEffect(g) { onDispose { if(g.submit===action)g.submit=null } }
-    return onFocusChanged {
-        if(it.isFocused)g.submit=action
-        else if(g.submit===action)g.submit=null
-    }
 }

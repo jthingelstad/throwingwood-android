@@ -69,8 +69,8 @@ private fun play(args:Array<String>,steam:Steam?) = application {
 
 /** What a key does before the window's own controls see it. True: nothing else gets it. */
 internal fun Game.keys(event:KeyEvent,keyboard:Keyboard):Boolean {
-    // Enter sends the focused email or code field, as the web's forms do.
-    val submit=submit
+    // Enter sends the focused field (an email, a code, a search), as the web's forms do.
+    val submit=controls.submit
     if(submit!=null && Keyboard.submits(event.keyCode) && !event.isAltDown) {
         if(event.id==KeyEvent.KEY_PRESSED)submit()
         return true

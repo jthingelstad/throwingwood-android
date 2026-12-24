@@ -1,11 +1,19 @@
 package com.throwingwood.desktop
 
+import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
+import com.throwingwood.input.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
 import okhttp3.mockwebserver.*
 import org.json.JSONArray
+import java.awt.Canvas
+import java.awt.event.KeyEvent
 import java.net.InetAddress
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -65,6 +73,32 @@ class PitchesTest {
         g.findPitch("#PLAYER22")
         until { g.error.isNotEmpty() }
         assertEquals("Check the tag.",g.error)
+    }
+
+    private fun moved(g:Game)=true.also { g.controls.focus?.invoke(FocusDirection.Next) }
+    @OptIn(InternalComposeUiApi::class)
+    @Test fun enterInTheSearchFieldFindsAPitch()=local {g->
+        g.controls.source=Source.KEYBOARD
+        g.tab(Page.PITCHES)
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            fun draw()=scene.render(System.nanoTime()).close()
+            suspend fun wait(check:()->Boolean)=until { draw();check() }
+            wait { g.names().isNotEmpty() && !g.busy }
+            assertNull(g.controls.submit)
+            wait { g.controls.submit!=null || !moved(g) }
+            val keys=Keyboard()
+            val pane=Canvas()
+            fun key(id:Int,code:Int,char:Char)=KeyEvent(pane,id,System.currentTimeMillis(),0,code,char)
+            for(c in "maple") {
+                scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(Key(0),KeyEventType.Unknown,c.code,
+                    nativeEvent=key(KeyEvent.KEY_TYPED,KeyEvent.VK_UNDEFINED,c)))
+                draw();yield()
+            }
+            assertTrue(g.keys(key(KeyEvent.KEY_PRESSED,KeyEvent.VK_ENTER,'\n'),keys))
+            wait { asked.any { "q=maple" in it } }
+            g.home()
+            wait { g.controls.submit==null } // Enter is the menu's again once the field is gone
+        }
     }
 
     @Test fun aNameIsSearchedAsWritten()=local {g->

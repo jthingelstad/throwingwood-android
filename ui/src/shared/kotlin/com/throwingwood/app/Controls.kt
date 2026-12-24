@@ -37,6 +37,8 @@ class Controls(initial:Source) {
     var scrollPage: ((Boolean) -> Boolean)? = null
     /** The text field with the focus, or null: a key typed there is a letter, not a control. */
     var typing:Any?=null
+    /** What Enter does in the focused field (the desktop's key dispatcher calls it), or null. */
+    var submit:(()->Unit)?=null
     fun reset() { wide=false; row=0; clear?.invoke() }
 
     fun context(g:Game):Context = when {
