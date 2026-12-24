@@ -239,7 +239,7 @@ import kotlin.math.*
         })
         // over the swing's own surface: Skip is Skip, not a press of the throw
         if(s.lesson && g.page==Page.BOARD)LessonActions(g,wide,Modifier.align(Alignment.BottomStart).padding(bottom=8.dp))
-        if (g.onScreen==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
+        if (g.onScreen==Page.BOARD) g.bubble?.let { ShowBubble(g,it,with(LocalDensity.current) {headerHeight.toDp()}) }
         // back in a race against the computer: it waits until the player is ready for it
         if (g.page==Page.BOARD && s.raceHeld) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },Alignment.Center) {
             CardBox(Modifier.widthIn(max=320.dp).padding(24.dp)) {

@@ -115,7 +115,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     else -> key(g.page) { PaperScreen(g) }
                 }
                 if(g.onScreen==Page.BOARD || g.onScreen==Page.END)g.bubble?.let { b->
-                    key(b) { ShowBubble(g,b,220.dp) }
+                    key(b) { ShowBubble(g,b) }
                 }
                 if(g.toast.isNotEmpty()) {
                     Plate(tx(g.toast),Modifier.align(Alignment.BottomCenter).padding(14.dp))
