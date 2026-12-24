@@ -105,6 +105,7 @@ import kotlin.math.*
             if(s.usesHand && phase!=TimedThrow.Phase.THROW)opened=""
         }
         var headerHeight by remember { mutableIntStateOf(0) }
+        if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty())
         // who is watching, just under the header, while nothing covers the pitch
         if(g.onScreen==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
@@ -181,12 +182,11 @@ import kotlin.math.*
             }
             if(throwNow) Tray(g,if(wide) Modifier.align(side).width(rail) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),wide,last,opened,{opened=it},::press)
         }
-        if(g.onScreen==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY) {
+        if(g.onScreen==Page.BOARD && !throwNow && (s.isCpu || s.busy) && pitch==null && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH) {
             Row(Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart)
                 .padding(bottom=if(wide)6.dp else 74.dp),gap) {
                 Act(tx("Skip"),id="skip",Modifier.width(108.dp)){g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
                 if(s.isCpu)Speed(g)
-                if(s.mode==Session.Mode.WATCH)WatchView(g,wide,Modifier)
             }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {
@@ -227,7 +227,7 @@ import kotlin.math.*
         }
         val showKing by remember {derivedStateOf {kingTime<1f}}
         if(showKing)KingWord(still){kingTime}
-        if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},tx("Emotes"))
+        if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && s.mode!=Session.Mode.WATCH) Art("emotes.png",Modifier.align(Alignment.CenterEnd).size(52.dp).woodClick{g.push(Page.PICK)},tx("Emotes"))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
             true
