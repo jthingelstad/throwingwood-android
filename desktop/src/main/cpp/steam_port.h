@@ -40,6 +40,14 @@ int tw_steam_analog_origins(uint64_t pad, uint64_t set, uint64_t analog, int *or
 const char *tw_steam_label(int origin);
 const char *tw_steam_picture(int origin);
 
+// Sign-in tickets, for one web service by name. The number is 0 when Steam refuses at once;
+// otherwise the answer comes in a later tw_steam_pump. Cancel every ticket once it is used.
+enum { TW_STEAM_TICKET = 2560 };
+int tw_steam_ticket(const char *identity);
+void tw_steam_ticket_cancel(int ticket);
+// The next answer: its length, 0 when Steam said no, or -1 when none is waiting.
+int tw_steam_ticket_next(int *ticket, uint8_t *bytes);
+
 #ifdef __cplusplus
 }
 #endif
