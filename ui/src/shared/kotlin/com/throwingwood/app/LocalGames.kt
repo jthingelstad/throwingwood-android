@@ -62,8 +62,9 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     fun claim(from:String,owner:String) {
         for(mode in KubbMode.entries) {
             val saved=file(mode,from)
-            if(saved.exists)runCatching {
-                file(mode,owner).save(saved.read().put("owner",owner))
+            if(saved.exists) {
+                // one that cannot be read is nobody's; one that cannot be written stays to be claimed
+                runCatching {saved.read()}.getOrNull()?.let {file(mode,owner).save(it.put("owner",owner))}
                 saved.clear()
             }
             val played=recent(mode,from)

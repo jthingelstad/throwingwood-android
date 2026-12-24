@@ -273,6 +273,23 @@ class CollectionTest {
         g.api.send("account/signout","POST",obj())
         assertFalse(g.saveExists)
     }
+    /** The write fails the first time (a folder in its place): the match is claimed the next. */
+    @Test fun aClaimThatCannotBeWrittenIsTriedAgain()=local(taught=true,credentials=Upgraded()) {site,g->
+        site.offline=true
+        val begun=g.playUnheard().second
+        site.offline=false
+        val key=java.security.MessageDigest.getInstance("SHA-256").digest("first".encodeToByteArray()).joinToString("") { "%02x".format(it) }
+        val block=java.io.File(site.dir,"backyard-4-$key").apply { mkdirs();resolve("in the way").writeText("") }
+        val account=g.api.send("account").child("account")
+        g.setAccount(account)
+        assertTrue(g.api.unheard.isNotEmpty())
+        block.deleteRecursively()
+        g.setAccount(account)
+        assertEquals("",g.api.unheard)
+        assertTrue(g.saveExists)
+        g.play()
+        assertEquals(begun,g.session.track.str("uuid"))
+    }
     @Test fun gamesOfASessionThatEndedUnheardGoToNobodyElse()=local(taught=true,credentials=Upgraded()) {site,g->
         site.offline=true
         val (done,_)=g.playUnheard()
