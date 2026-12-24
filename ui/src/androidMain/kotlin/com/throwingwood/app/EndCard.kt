@@ -120,6 +120,6 @@ fun EndCard(g:Game) {
                 Act(tx("Home"),id="home") {g.home()}
             }
         }
-        g.bubble?.let { ShowBubble(g,it,210.dp) }
+        g.bubble?.let { ShowBubble(g,it) }
     }
 }

@@ -18,6 +18,7 @@ import java.nio.file.Files
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlin.test.*
 
 class CollectionTest {
@@ -132,6 +133,35 @@ class CollectionTest {
         } finally { server.shutdown();dir.deleteRecursively() }
     }
     private suspend fun until(check:()->Boolean)=withTimeout(8_000) { while(!check())delay(10) }
+
+    /** Upright, the kubb aimed at is in the middle of the screen: the bot's emote stays left of it. */
+    @Test fun theBotsEmoteIsClearOfTheKubbAimedAt()=local(taught=true) {_,g->
+        for((w,h) in listOf(360 to 640,390 to 844,768 to 1024))for(cue in listOf(false,true)) {
+            val at=emotePlace(true,w.dp,h.dp,66.dp,cue)
+            assertEquals(0.dp,at.x)
+            assertTrue(at.x+EMOTE_WIDTH<(w/2).dp,"$w x $h")
+            assertTrue(at.y>=66.dp,"under the header")
+        }
+        for((w,h) in listOf(1280 to 800,844 to 390)) {
+            val at=emotePlace(true,w.dp,h.dp,66.dp,false)
+            assertEquals((w/2).dp,at.x+EMOTE_WIDTH/2)
+            val mine=emotePlace(false,w.dp,h.dp,66.dp,false)
+            assertTrue(mine.y+EMOTE_HEIGHT<h.dp && mine.y>at.y)
+        }
+        g.setAccount(assertNotNull(g.login).verify("player@example.test","123456"))
+        until {g.showEmotes && g.known.isNotEmpty()}
+        g.startMode(KubbMode.entries.first())
+        for((name,size) in mapOf("upright" to (390 to 844),"wide" to (1280 to 800),"sideways" to (844 to 390)))
+            ImageComposeScene(size.first,size.second,Density(1f)) {DesktopUI(g)}.let {scene->
+                var time=System.nanoTime()
+                repeat(8) {time+=100_000_000;scene.render(time).close()}
+                g.bubble=Bubble("wave-1","opponent","","Beginner")
+                repeat(4) {time+=100_000_000;scene.render(time).close();delay(100)}
+                scene.render(time).use {java.io.File("build/review/emotes","far-$name.png").apply {parentFile.mkdirs();writeBytes(it.encodeToData()!!.bytes)}}
+                g.bubble=null
+                scene.close()
+            }
+    }
 
     @Test fun soloModesUseTheSamePrivatePicker()=local(taught=true) {site,g->
         site.count=73

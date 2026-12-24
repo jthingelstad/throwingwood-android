@@ -162,19 +162,39 @@ suspend fun Game.useHere() {
     },Alignment.Center) {
         Box(Modifier.size(36.dp,28.dp).graphicsLayer { alpha=if(enabled)1f else .35f }.outline(Paper,8,2),Alignment.Center) { Title(mark,22) }
     }
+/** The web's `.emote-place`. */
+val EMOTE_WIDTH=164.dp
+val EMOTE_HEIGHT=124.dp
+/** The top left corner of the other side's emote ([far]) or yours, on a pitch [width] by [height].
+ * [cue]: the hand's instruction shows. */
+fun emotePlace(far:Boolean,width:Dp,height:Dp,header:Dp,cue:Boolean):DpOffset=when {
+    !far -> DpOffset(6.dp,height*.82f-EMOTE_HEIGHT)
+    width<height -> DpOffset(0.dp,header+(if(cue)4.dp else 96.dp))
+    else -> DpOffset((width-EMOTE_WIDTH)/2,if(cue && height>=521.dp)178.dp else 84.dp)
+}
 /**
- * An emote over the pitch. A watcher's (`spectator`) plays at the crowd's place: in from the
- * screen edge its member's id picks (PitchSocial.crowdSide), the shell mirrored on the left,
- * with a dashed `CROWD · NAME` tag; the others in the middle, as before.
+ * An emote over the pitch, where the web plays it (`.emote-place` in its styles). The other
+ * side's (far) is at the top past the header: in the middle of a wide screen, at the left edge of
+ * an upright one, where the middle is the kubb aimed at. Yours (near) is low at the left. A
+ * watcher's (`spectator`) plays at the crowd's place: in from the screen edge its member's id
+ * picks (PitchSocial.crowdSide), the shell mirrored on the left, with a dashed `CROWD · NAME` tag.
+ * [header] is the height of the score over it, with the hand's instruction where that is in it.
  */
-@Composable fun BoxScope.ShowBubble(g:Game,b:Bubble,width:Dp) {
+@Composable fun BoxScope.ShowBubble(g:Game,b:Bubble,header:Dp=66.dp) = BoxWithConstraints(Modifier.matchParentSize()) {
     val tx=LocalPhrases.current
-    val e=g.known.find { it.str("id")==b.id } ?: return
-    if(b.role!="spectator") { Emote(g,e,b.role,true,Modifier.align(Alignment.Center).width(width)); return }
+    val e=g.known.find { it.str("id")==b.id } ?: return@BoxWithConstraints
+    if(b.role!="spectator") {
+        val cue=g.onScreen==Page.BOARD && g.session.usesHand && g.session.ready
+        val at=emotePlace(b.role=="opponent",maxWidth,maxHeight,header,cue)
+        Emote(g,e,b.role,true,Modifier.align(Alignment.TopStart).offset(at.x,at.y).width(EMOTE_WIDTH))
+        return@BoxWithConstraints
+    }
+    val width=EMOTE_WIDTH*.875f
     val left=PitchSocial.crowdSide(b.member)=="left"
     val slide=remember(b) { androidx.compose.animation.core.Animatable(if(g.reduced) 0f else 1f) }
     LaunchedEffect(b) { if(!g.reduced) slide.animateTo(0f,androidx.compose.animation.core.tween(420)) }
-    Column(Modifier.align(if(left) Alignment.CenterStart else Alignment.CenterEnd).width(width)
+    Column(Modifier.align(if(left) Alignment.TopStart else Alignment.TopEnd)
+        .padding(top=maxHeight*(if(left) .27f else .41f),start=4.dp,end=4.dp).width(width)
         .graphicsLayer { translationX=slide.value*size.width*(if(left) -1.1f else 1.1f) },
         horizontalAlignment=if(left) Alignment.Start else Alignment.End) {
         Emote(g,e,"spectator",true,Modifier.fillMaxWidth(),mirror=left)
