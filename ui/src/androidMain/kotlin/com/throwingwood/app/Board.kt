@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.throwingwood.input.*
 import android.net.Uri
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -27,6 +28,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.viewinterop.AndroidView
@@ -41,7 +43,7 @@ import kotlin.math.*
     val revision=g.revision
     var arm by remember {mutableDoubleStateOf(0.0)}
     var active by remember {mutableStateOf(true)}
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();g.revision++}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();s.holdRace();g.revision++}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true}
     var kingTime by remember {mutableFloatStateOf(1f)}
     var seen by remember {mutableIntStateOf(s.kingMoment)}
@@ -230,6 +232,13 @@ import kotlin.math.*
             true
         })
         if (g.page==Page.BOARD) g.bubble?.let { ShowBubble(g,it,224.dp) }
+        // back in a race against the computer: it waits until the player is ready for it
+        if (g.page==Page.BOARD && s.raceHeld) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },Alignment.Center) {
+            CardBox(Modifier.widthIn(max=320.dp).padding(24.dp)) {
+                Heading(tx("Paused"))
+                Act(tx("Go on"),"race-go-on",Modifier.fillMaxWidth(),color=Gold) { s.goOn() }
+            }
+        }
     }
 }
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */

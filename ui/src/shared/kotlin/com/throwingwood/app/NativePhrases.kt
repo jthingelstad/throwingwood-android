@@ -351,6 +351,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} · {1} here"]=Translation("{0} · {1} här","{0} · {1} hier","{0} · {1} aquí")
     this["{0} · {1}. Send friends the link to play."]=Translation("{0} · {1}. Skicka länken till dina vänner för att spela.","{0} · {1}. Schicke deinen Freunden den Link zum Spielen.","{0} · {1}. Envía el enlace a tus amigos para jugar.")
     this["{0}, watching"]=Translation("{0}, tittar på","{0}, schaut zu","{0}, viendo la partida")
+    this["Close the game?"]=Translation("Stänga spelet?","Spiel schließen?","¿Cerrar el juego?")
+    this["Your match is not over."]=Translation("Din match är inte slut.","Dein Spiel ist noch nicht zu Ende.","Tu partida no ha terminado.")
     this["Waiting for {0}"]=Translation("Väntar på {0}","Warte auf {0}","Esperando a {0}")
     this["Waiting for {0}. The next match starts when they are back."]=Translation("Väntar på {0}. Nästa match börjar när alla är tillbaka.","Warte auf {0}. Das nächste Spiel beginnt, wenn alle zurück sind.","Esperando a {0}. La próxima partida empieza cuando regrese.")
     this["· Remove"]=Translation("· Ta bort","· Entfernen","· Quitar")

@@ -109,7 +109,18 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var check by mutableStateOf<LatencyCheck?>(null)
     var botMenu by mutableStateOf<BotOptions?>(null)
     var confirmed by mutableStateOf<Confirmation?>(null)
+    /** The window is in front: input counts. Another in front of it stops no match. */
     var active by mutableStateOf(true)
+    /** The window is minimized: nothing is drawn, and a race against the computer waits. */
+    var hidden by mutableStateOf(false)
+    /** The window's close button: asked first in a match, once. True when it may close now. */
+    fun mayClose(close:()->Unit):Boolean {
+        if(!inPlay || check!=null || error.isNotEmpty() || confirmed?.title==phrases("Close the game?"))return true
+        session.stroke.cancel()
+        confirmed?.cancel?.invoke()
+        confirmed=Confirmation(phrases("Close the game?"),phrases("Your match is not over."),phrases("Close"),{},close)
+        return false
+    }
 
     init {
         session.changed={
@@ -244,9 +255,11 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
 
     fun pressed(time:Double) = session.tap(time,correction)
     /** What a control of [source] would do now: throw, skip or move around a menu. */
+    /** A solo race waits for GO ON, over the board. */
+    val held get()=page==Page.BOARD && session.raceHeld
     fun context(source:Source,seconds:Double)=when {
         check!=null && !check!!.done(seconds) -> Context.PITCH
-        botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() -> Context.MENU
+        botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() || held -> Context.MENU
         source==Source.KEYBOARD && controls.select!=null && page==Page.BOARD -> Context.MENU
         else -> controls.context(this)
     }
@@ -265,7 +278,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
             return
         }
-        val overlay=botMenu!=null || check!=null || confirmed!=null || error.isNotBlank()
+        val overlay=botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() || held
         when(event.action) {
             Action.BACK -> back()
             Action.MENU -> if(!overlay) controls.menu(this)

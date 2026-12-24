@@ -96,7 +96,7 @@ class Session(engine: Engine) {
     val lane get()=need.str("lane",viewer ?: "A")
     val laneState get()=variant.child("lanes").child(lane)
     val ready get() = local && !busy && (kind=="throw" || kind=="togo") &&
-        (!racing || raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
+        (!racing || !paused && raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
     val busy get() = pending || playing || pause > 0 || skipping
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
@@ -107,6 +107,14 @@ class Session(engine: Engine) {
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !paused
     var paused = false
+    /** A race against the computer, stopped while the app was away: it goes on when the player says
+     *  so, not mid-swing the moment they are back (the web's pausedCard). A shared one never stops. */
+    val raceHeld get()=racing && paused
+    fun holdRace() {
+        if(!racing || mode==Mode.ONLINE || kind=="over" || paused)return
+        stroke.cancel();paused=true;changed()
+    }
+    fun goOn() { if(raceHeld) {paused=false;changed()} }
     var speed = 1
     var replayDone = false
     var reduced = false
@@ -391,8 +399,13 @@ class Session(engine: Engine) {
     // time too, so a suspended game doesn't spend its time limit in the background.
     private var hudClock=-1L
     private fun raceFrame(input:JSONObject) {
-        if(mode==Mode.ONLINE && viewer!=null && !gate())return
         val at=raceTime
+        // An answer still due, or a dropped line: this device makes no action of its own (nor may
+        // the engine, a missed mark), but the clock and the baton in the air go on, as the web's do.
+        if(mode==Mode.ONLINE && viewer!=null && !gate()) {
+            if(at/100!=hudClock) {hudClock=at/100;changed()}
+            return showRace(at)
+        }
         val f=engine.call("frame",input.put("now",at).put("plan",planning))
         val actions=f.items("actions")
         if(actions.isNotEmpty()) {
@@ -412,6 +425,10 @@ class Session(engine: Engine) {
             for(k in listOf("aim","dial","camera","need"))if(f.has(k))state.put(k,f.get(k))
             if(variant.str("phase")!=phase || at/100!=hudClock) {hudClock=at/100;changed()}
         }
+        showRace(at)
+    }
+    /** This lane's last throw as it is by [at], or the pitch. */
+    private fun showRace(at:Long) {
         val last=laneState.child("last").optLong("t",-1)
         picture=if(last>=0 && at>=last && at<laneState.optLong("known"))
             engine.call("showAt",obj("t" to (at-last)/1000.0,"lane" to lane)).takeIf {it.has("items")} ?: state
