@@ -96,8 +96,6 @@ class Game(val context: Application,scope:CoroutineScope):
     var left by mutableStateOf(false)
     override val leftHanded get()=left
     var account by mutableStateOf(obj())
-    var pitches by mutableStateOf(obj())
-    var detail by mutableStateOf(obj())
     // A group transfer can enter another lobby before its pitch record arrives.
     val lobbyFallback get()=if(detail.str("code")==pitch?.code)detail.str("scene","day") else "day"
     var lookup by mutableStateOf(obj())
@@ -407,29 +405,7 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     /** The app is in front again: what a return asks for. */
     fun cameBack() { findAccount(); loadNews(); if(signed)retryResults() }
-    fun listPitches(filter:String="all",q:String="",cursor:String="",location:String="") {
-        runTask {
-            val result=api.send("pitches/list?filter=$filter&q=${Uri.encode(q)}$location"+if(cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}")
-            if(cursor.isNotBlank()) result.put("pitches",JSONArray(PitchList.append(pitches.items("pitches"),result.items("pitches"))))
-            pitches=result
-        }
-    }
-    fun findPitch(input:String,filter:String="all",location:String="") {
-        val raw=input.trim()
-        val id=raw.substringAfterLast("/").substringBefore("?")
-        if(id.startsWith("#") || "/t/" in raw) {byTag(id);return}
-        if("/p/" in raw) {pitchCard(id.substringBefore("#"));return}
-        // Ordinary names can also be syntactically valid codes. Search the directory
-        // and only try the code when no name matches.
-        runTask {
-            val data=api.send("pitches/list?filter=$filter&q=${Uri.encode(raw)}$location")
-            pitches=data
-            if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase())) {
-                openCode(id.lowercase(),false)
-            }
-        }
-    }
-    private suspend fun openCode(id:String,reportMissing:Boolean) {
+    internal suspend fun openCode(id:String,reportMissing:Boolean) {
         try {
             detail=pitchRecord(id)
             push(Page.PITCH)

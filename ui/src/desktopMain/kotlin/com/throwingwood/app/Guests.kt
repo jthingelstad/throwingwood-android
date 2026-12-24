@@ -17,13 +17,13 @@ import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
 /** Deliberately loopback-only in this build. All code entry works on a D-pad. */
-@Composable internal fun ColumnScope.Join(g:Game,tab:Boolean=false) {
+@Composable internal fun ColumnScope.Join(g:Game) {
     val tx=LocalPhrases.current
     var code by remember { mutableStateOf("") }
-    if(!tab)Heading(tx("Play a friend"))
+    Heading(tx("Play a friend"))
     Copy(tx(LobbyWords.QUICK)+" · "+(if(g.signed)tx("signed in") else tx("guest")))
     Act(if(g.busy)tx("Connecting…") else tx("Make a pitch"),color=Gold,enabled=!g.busy){g.make()}
-    if(g.signed)Column(if(tab)Modifier else Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(bottom=3.dp),gap) {YourPitches(g,KubbMode.KUBB)}
+    if(g.signed)Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(bottom=3.dp),gap) {YourPitches(g,KubbMode.KUBB)}
     Label(tx("Join by code"))
     // a keyboard types or pastes the code or the whole link; a controller has the letters
     val letters=g.controls.glyphs!=null
@@ -39,7 +39,7 @@ import com.throwingwood.renderer.stamp
         Field(tx("Pitch code or link"),input) { input=it.take(200);code=invitationCode(input).orEmpty() }
     }
     Line {
-        if(!tab)Quiet(tx("Back")){g.back()}
+        Quiet(tx("Back")){g.back()}
         if(letters)Quiet(tx("Delete")){code=code.dropLast(1)}
         Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code,watch=true)}}
         Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code)}}
@@ -102,4 +102,56 @@ import com.throwingwood.renderer.stamp
         else Copy(tx(LobbyWords.HOST_STARTS))
     }
     Quiet(tx(if(r.observer)"Leave pitch" else "Home")){g.home()}
+}
+
+/** NEW PITCH: a quick one, its lobby holds the rest. */
+fun Game.newPitch()=make()
+/** This computer is not asked where it is: near means near the player card's city. */
+@Composable internal fun Nearby(g:Game,got:(org.json.JSONObject)->Unit) {
+    if(!g.card.has("city") || g.card.isNull("city"))Copy(LocalPhrases.current("No location yet. Try setting your city on your player card."))
+}
+/** A pitch's card, over the list it was opened from: what it is, and JOIN or WATCH. */
+fun Game.pitchCard(code:String) {
+    if(!Transport.validCode(code)) { error="Check the pitch code."; return }
+    runTask { openCode(code,true) }
+}
+internal suspend fun Game.openCode(code:String,reportMissing:Boolean) {
+    val from=page
+    val p=try { pitchRecord(code) } catch(e:com.throwingwood.pitch.Refusal) {
+        if(e.status!=404)throw e
+        // a house is a lobby with no card of its own
+        val house=api.send("pitches/list?filter=house").items("pitches").any { it.optBoolean("house") && it.str("code")==code }
+        if(house)join(code) else if(reportMissing)error="Check the pitch code."
+        return
+    }
+    if(page==from)show(p.label(phrases),p.label(phrases)) { PitchCard(this@openCode,p) }
+}
+@Composable private fun PitchCard(g:Game,p:org.json.JSONObject) {
+    val tx=LocalPhrases.current
+    val code=p.str("code")
+    val scene=p.str("scene","day")
+    var pin by remember { mutableStateOf(p.str("pinCode")) }
+    SceneArt(scene,Modifier.fillMaxWidth().aspectRatio(2.4f).outline(Mint,6,2))
+    Copy(listOf(g.sceneName(scene),tx.games(p.optInt("games")),p.str("tag")).filter { it.isNotEmpty() }.joinToString(" · "))
+    if(p.optBoolean("pin"))Field(tx("Pitch PIN"),pin) { pin=it.filter(Char::isDigit).take(4) }
+    fun go(watch:Boolean) { g.over=null;g.runTask { g.openInvitation(code,watch,pin) } }
+    Line {
+        Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy) { go(true) }
+        Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy) { go(false) }
+    }
+}
+/** A #tag: a pitch's card or a game's replay. The desktop has no page for a player. */
+fun Game.byTag(tag:String) {
+    val id=tag.trim().removePrefix("#").uppercase()
+    if(!id.matches(Regex("[A-Z0-9]{8}"))) { error="Check the tag.";return }
+    runTask {
+        val found=tagRecord(id)
+        val replay=found.child("replay")
+        val code=found.child("pitch").str("code")
+        when {
+            replay.has("start") || replay.has("setup") -> attempt { replayLocal(replay.put("names","check")) }
+            Transport.validCode(code) -> openCode(code,true)
+            else -> error="Check the tag."
+        }
+    }
 }
