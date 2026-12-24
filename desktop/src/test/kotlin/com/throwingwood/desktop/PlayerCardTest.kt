@@ -86,17 +86,17 @@ class PlayerCardTest {
         send(PointerEventType.Release,MouseEvent.MOUSE_RELEASED)
     }
 
-    @Test fun enterSendsWhatWasTypedAndANewPlayerIsAskedForACard()=local { g ->
-        g.controls.source=Source.KEYBOARD
+    @Test fun enterSendsWhatWasTypedAndANewPlayerIsAskedForACard()=newPlayer(Source.KEYBOARD)
+    @Test fun theSignInFieldsAreReadyToTypeInWithAMouseToo()=newPlayer(Source.MOUSE)
+    private fun newPlayer(source:Source)=local { g ->
+        g.controls.source=source
         g.push(Page.ACCOUNT)
-        // Tab, until the field has the focus
-        fun focused(there:()->Boolean)=there() || run { g.controls.move(Direction.FORWARD);there() }
         ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
-            scene.until { focused { g.submit!=null } }
+            scene.until { g.submit!=null } // the email is ready to type as the page opens, and so is the code
             scene.type("kim@example.test")
-            assertNotNull(g.submit)() // what Main runs for Enter
-            scene.until { !g.authenticating && g.submit==null }
-            scene.until { focused { g.submit!=null } }
+            val email=assertNotNull(g.submit)
+            email() // what Main runs for Enter
+            scene.until { !g.authenticating && g.submit!=null && g.submit!==email }
             scene.type("123456")
             assertNotNull(g.submit)()
             scene.until { g.signed }

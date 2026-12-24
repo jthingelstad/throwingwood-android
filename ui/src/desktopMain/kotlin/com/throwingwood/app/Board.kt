@@ -135,11 +135,9 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
             when {
-                s.lesson -> Plate(when {
-                    keys!=null -> keys.throws
-                    keyboard -> tx("Space   ").trim()
-                    else -> tx("Click the pitch to throw")
-                },position)
+                s.lesson && keys!=null -> Hints(position,keys.throws to tx("Throw"))
+                s.lesson && keyboard -> Hints(position,tx("Space   ").trim() to tx("Throw"))
+                s.lesson -> Plate(tx("Click the pitch to throw"),position)
                 keys!=null -> Hints(position,"L" to tx("Aim"),keys.shoulders to tx("Target"),"R" to tx("Stand"),
                     "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
