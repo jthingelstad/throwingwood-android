@@ -60,6 +60,9 @@ abstract class GameCore(
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var toast by mutableStateOf("")
+    /** The Shop refused a purchase because another device is in use, until USE HERE or a purchase that went through. */
+    var shopElsewhere by mutableStateOf(false)
+        internal set
     var selected by mutableStateOf(obj())
     /** The emote picker's page turn while it shows (Page Up and Down, LB and RB). */
     var pickTurn:((Boolean)->Boolean)?=null
