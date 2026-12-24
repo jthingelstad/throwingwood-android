@@ -84,4 +84,16 @@ class PitchSocialTest {
         assertFalse(PitchSocial.followShown(true,rec("house" to true),"abc"))
         assertFalse(PitchSocial.followShown(true,rec("faded" to 1766000000000L),"abc"))
     }
+
+    /** The api's refusals of a follow (API.md "Watch a pitch"), and the card's own pitch and Quick Pitch. */
+    @Test fun aRefusedFollowSaysWhy() {
+        assertEquals("This pitch has a PIN. Play here first, then follow it.",PitchSocial.followRefused("pin"))
+        assertEquals("The host took you off this pitch, so you can't follow it.",PitchSocial.followRefused("taken-off"))
+        assertEquals(PitchSocial.FOLLOW_TOO_MANY,PitchSocial.followRefused("too-many"))
+        for(other in listOf(null,"","no-pitch"))assertEquals(PitchSocial.FOLLOW_FAILED,PitchSocial.followRefused(other))
+        fun shown(json:String,signed:Boolean=true)=PitchSocial.cardFollowShown(signed,JSONObject(json))
+        assertTrue(shown("{}"));assertTrue(shown("""{"faded":null}"""));assertTrue(shown("""{"faded":false}"""))
+        assertFalse(shown("{}",false))
+        for(no in listOf("""{"mine":true}""","""{"quick":true}""","""{"faded":1766000000000}"""))assertFalse(no,shown(no))
+    }
 }

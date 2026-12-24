@@ -3,6 +3,9 @@ package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
     // The heading over Easy, Standard and Hard: a noun. The button is THROW.
+    this["The host took you off this pitch, so you can't follow it."]=Translation("Värden tog bort dig från planen, så du kan inte följa den.","Der Gastgeber hat dich vom Spielfeld entfernt. Du kannst dem Spielfeld nicht folgen.","El anfitrión te sacó de este campo, así que no puedes seguirlo.")
+    this["This pitch has a PIN. Play here first, then follow it."]=Translation("Planen har en PIN-kod. Spela här först, sedan kan du följa den.","Dieses Spielfeld hat eine PIN. Spiel zuerst hier, dann kannst du ihm folgen.","Este campo tiene PIN. Juega aquí primero y luego podrás seguirlo.")
+    this["This pitch has a PIN. Play here to see who else does."]=Translation("Planen har en PIN-kod. Spela här för att se vilka andra som gör det.","Dieses Spielfeld hat eine PIN. Spiel hier, um zu sehen, wer noch hier spielt.","Este campo tiene PIN. Juega aquí para ver quién más juega.")
     this["Throw"]=Translation("Kast","Wurf","Lanzamiento")
     // The Android tray has 58 dp per control. Its spoken label uses the full web "DRIVE".
     this["Drive"]=Translation("Lågt","Flach","Raso")

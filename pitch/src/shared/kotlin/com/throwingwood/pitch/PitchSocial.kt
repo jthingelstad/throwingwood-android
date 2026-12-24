@@ -20,6 +20,19 @@ object PitchSocial {
     const val UNFOLLOWED="Not following this pitch."
     const val FOLLOW_TOO_MANY="You follow 50 pitches, the most there can be. Unfollow one first."
     const val FOLLOW_FAILED="Couldn't do that. Try again."
+    const val FOLLOW_PIN="This pitch has a PIN. Play here first, then follow it."
+    const val FOLLOW_OFF="The host took you off this pitch, so you can't follow it."
+    const val PLAYED_HIDDEN="This pitch has a PIN. Play here to see who else does."
+    /** What a refused follow says, by the api's `error`; any other failure is [FOLLOW_FAILED]. */
+    fun followRefused(error:String?)=when(error) {
+        "too-many" -> FOLLOW_TOO_MANY
+        "pin" -> FOLLOW_PIN
+        "taken-off" -> FOLLOW_OFF
+        else -> FOLLOW_FAILED
+    }
+    /** Follow on the pitch's card (the web's `followBand`): signed in, on another person's open pitch. */
+    fun cardFollowShown(signed:Boolean,record:JSONObject)=signed && !record.optBoolean("mine") &&
+        !record.optBoolean("quick") && (record.isNull("faded") || record.opt("faded")==false)
     /** The watchers' row shows this many faces, then how many more. */
     const val FACES=4
     /** The picker's page: the quick eight's size. */

@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import com.throwingwood.pitch.Counts.Event
+import com.throwingwood.pitch.KubbMode
 
 import android.content.Intent
 import android.net.Uri
@@ -26,14 +27,16 @@ import org.json.JSONObject
     val ctx=LocalContext.current
     when(g.page) {
         Page.GUIDE -> {
+            // from the home's Settings it is Kubb's: the board keeps the game played last
+            val mode=g.pitch?.mode ?: if(g.overBoard)s.gameMode else KubbMode.KUBB
             Column(verticalArrangement=gap) {
-                if(s.variant.has("id"))ModeGuide(s.gameMode) else {
+                if(mode!=KubbMode.KUBB)ModeGuide(mode) else {
                     Heading(tx("Knock down the king last"),23)
                     Copy(tx("Each team starts with five base kubbs. Throw your batons underhand, end over end. Clear the other team’s kubbs, then hit the king to win. Hit it too soon and you lose."))
                 }
                 Title(tx("Make a throw"))
                 Copy(tx("Tap a target. Drag to fine-tune your aim or slide with two fingers to move your feet. Tap THROW, tap POWER at the white stripes, then RELEASE at the gold mark."))
-                if(!s.baseball && !s.gameMode.race) {
+                if(mode!=KubbMode.BASEBALL && !mode.race) {
                     Title(tx("Throw for first"))
                     Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, the next team gets four, then each gets six."))
                     Title(tx("Field kubbs"))
@@ -42,7 +45,8 @@ import org.json.JSONObject
                     Copy(tx("You get one rethrow. Miss again and your opponent places the kubb, at least a baton away from the king and corner stakes."))
                 }
             }
-            if(g.pitch==null) Act(tx("Go to practice"),id="go-to-practice",color=Gold){g.practice()}
+            // a practice or a lesson is already open: this would throw it away
+            if(g.pitch==null && !(g.overBoard && s.mode==Session.Mode.PRACTICE)) Act(tx("Go to practice"),id="go-to-practice",color=Gold){g.practice()}
         }
         else -> {
             val online=s.mode==Session.Mode.ONLINE
@@ -80,7 +84,7 @@ import org.json.JSONObject
         Spacer(Modifier.weight(1f))
         Quiet(if(online)tx("Leave pitch") else tx("Home")){g.home()}
     }
-    if(resign) Confirm(tx("Resign?"),tx("The other team wins this match."),tx("Resign"),{resign=false}){
+    if(resign) Confirm(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{resign=false}){
         g.back();g.counts.add(Event.RESIGN);g.resign()
     }
 }
@@ -92,7 +96,17 @@ fun Game.shareGame(ctx:android.content.Context) = runTask {
     val game=obj("client" to "android","engine" to board.version,"start" to out.str("start"),"log" to JSONArray(out.items("log").map {obj("a" to it.opt("a"))}),
         "end" to obj("winner" to session.need.child("winner").str("winner"),"throws" to session.need.optInt("throws")))
     val result=api.send("share","POST",obj("g" to game))
-    if(result.str("code").isNotBlank()) {counts.add(Event.SHARED);ctx.share("https://play.throwingwood.com/p/"+result.str("code"))} else error=phrases("Replay unavailable.")+" "+phrases(result.str("why").title())
+    if(result.str("code").isNotBlank()) {counts.add(Event.SHARED);ctx.share("https://play.throwingwood.com/p/"+result.str("code"))} else error=phrases(shareRefused(result.str("why")))
+}
+/** The web's words (src/net/share.js SHARE_WORDS.why) for the api's reason a match was not shared. */
+fun shareRefused(why:String)=when(why) {
+    "name" -> "Pick a name for your side."
+    "engine" -> "This match was played on another version of the game, so it cannot be shared."
+    "does-not-replay" -> "This match did not pass the check, so it cannot be shared."
+    "busy" -> "Sharing is busy right now. Try again later."
+    "too-long" -> "This match is too long to share."
+    "unavailable" -> "Matches cannot be shared right now."
+    else -> "This match could not be shared."
 }
 
 @Composable internal fun BotMenu(open:Boolean,dismiss:()->Unit,remove:Boolean,choose:(String?)->Unit) {
