@@ -25,7 +25,7 @@ class ResignTest {
     @AfterTest fun clean() { dir.deleteRecursively() }
 
     /** A pitch server with no match logic, that keeps the log and can refuse the next action. */
-    private class Relay(private val race:Boolean):WebSocketListener() {
+    private class Relay(private val race:Boolean,private val only:String?=null):WebSocketListener() {
         val sockets=linkedMapOf<WebSocket,String>()
         val members=JSONArray()
         val sent=ConcurrentLinkedQueue<JSONObject>()
@@ -57,6 +57,8 @@ class ResignTest {
             when(val type=p.str("t")) {
                 "join" -> {
                     if(sockets.isEmpty())host=from
+                    // an app that has only the older engine
+                    if(only!=null)p.child("me").put("engine",only).put("engines",JSONArray(listOf(only)))
                     val entry=obj("id" to from,"me" to p.child("me"),"connected" to true,"role" to "player")
                     members.put(entry)
                     serial++
@@ -116,9 +118,9 @@ class ResignTest {
         }
         fun resigned()=relay.sent.filter {it.child("a").str("type")=="resign"}.map {it.child("a").str("side")}
     }
-    private fun match(race:Boolean=false,test:suspend Table.()->Unit) {
+    private fun match(race:Boolean=false,only:String?=null,test:suspend Table.()->Unit) {
         val server=MockWebServer()
-        val relay=Relay(race)
+        val relay=Relay(race,only)
         server.dispatcher=object:Dispatcher() {
             override fun dispatch(request:RecordedRequest)=when {
                 request.path!!.startsWith("/ws") -> MockResponse().withWebSocketUpgrade(relay)
@@ -191,6 +193,20 @@ class ResignTest {
         assertEquals(listOf(host.pitch!!.playingSide),resigned())
         assertEquals("",host.toast)
         assertEquals("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.",host.line())
+    }
+    /** The bands are the thrower's, so the arm moves at their speed: with a 3.3 friend it is the app that sets it. */
+    @Test fun anEasyPlayersArmIsEasyInASharedMatch() {
+        for(only in listOf(null,"3.3"))match(only=only) {
+            until("ready") {games.count {it.session.ready}==1}
+            val g=games.first {it.session.ready}
+            assertEquals("easy",g.backyard.level)
+            assertEquals(only ?: Supported.NEWEST,g.session.engine.minor)
+            assertEquals("easy",g.session.stroke.level)
+            val dial=g.session.state.child("dial")
+            val back=(dial.num("powerLo")+dial.num("powerHi"))/2
+            g.press(Press(Control.SPACE,Source.KEYBOARD,10.0))
+            assertEquals(-back,g.session.stroke.arm(10+back/54),.01)
+        }
     }
     /** Nothing had the focus while they waited, so Space throws and does not open the menu. */
     @Test fun aKeyboardPlayerStandingInThrowsWithSpace()=match {
