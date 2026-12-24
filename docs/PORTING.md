@@ -182,9 +182,11 @@ renderer fixtures. The chip pictures are the web's public/art/emotes/chips at th
 `CHIPS` commit, at 72, 144 and 288 px: `Chip` draws the smallest that covers its size.
 Desktop packs the same files (`processResources` in `desktop/build.gradle.kts`).
 The landing stills and emote button are from the web repo at 06791586 under
-public/landing and public/art/emotes. The modes' pictures (`app/src/main/assets/modes`)
-are the web's `src/modes/<mode>/art.svg` at 353963dc, drawn at 600x450 by Chrome and kept
-as lossless WebP.
+public/landing and public/art/emotes. The modes' pictures and Home scenery are the web's SVGs
+at 353963dc, kept in `art/modes` by `scripts/vendor.py sync`. Neither platform draws SVG,
+so `uv run --with pillow python scripts/mode-art.py` draws them with Chrome into
+`app/src/main/assets/modes` (600x450 and 1500x1000 WebP), and `vendor.py check` fails when
+a source has changed since it was drawn.
 
 ### The build
 
@@ -411,9 +413,18 @@ of it is a name, an id or anything typed.
 
 ## The modes on Home
 
-The web's docs/MODES.md "Who may open one" is the rule. "Play something else" lists the
-modes (`Game.offers` in `Modes.kt`). A new player sees Baseball, Power and Speed Kubb
-locked, with the web's line, and the cards do nothing. They open, with no restart, when
+Home is the web's `src/ui/look/modes.jsx`, in `HomeModes.kt`: the mode's scenery behind,
+its picture in the middle with an arrow either side, its own card and tiles. A swipe, an
+arrow, or left and right on the keyboard or a controller while the picture has the focus
+goes to the next mode, round the end. A press on the picture opens the picker of all four.
+The mode and its bot's level are kept on the device (`home-modes`). In a mode the first
+tab is Games. The large layout (cards in the corners) starts at 1100x600, as on the web;
+a phone on its side has the picture beside the card. The blur behind the picker needs
+Android 12.
+
+The web's docs/MODES.md "Who may open one" is the rule (`Game.offers` in `Modes.kt`). A new
+player sees Baseball, Power and Speed Kubb greyed with a lock and the web's line, and
+nothing on them starts a game. They open, with no restart, when
 `HandProgress.returning` turns true: a match finished here, a throw from before 4.0, or a
 game on the signed-in account, asked for again when a pitch is left or the app comes back. An early 4.0 build
 opened them after one throw or the lesson: a kept yes stays a yes. A paused mode is left

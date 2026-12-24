@@ -35,7 +35,7 @@ moving together to another game go straight through.
 Skip goes directly to the requested game. Menu → How to throw repeats the lesson
 and leads to free practice.
 
-After one completed game or on upgrade, **Play something else** offers games
+After one completed game or on upgrade, Home's modes open: the games
 allowed by the server. Offline guests retain the last validated public list.
 Private grants belong to the signed-in account. A saved game or previous
 pitch can be reopened without starting a new game.

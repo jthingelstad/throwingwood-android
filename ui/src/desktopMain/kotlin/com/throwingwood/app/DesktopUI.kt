@@ -5,13 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
@@ -21,7 +23,8 @@ import org.jetbrains.skia.Image
 import kotlin.math.roundToInt
 
 val Head=FontFamily(Font("londrina.ttf"))
-val Body=FontFamily(Font("inter.ttf"))
+val Body=FontFamily(Font("inter.ttf"),Font("inter.ttf",FontWeight.Bold,
+    variationSettings=FontVariation.Settings(FontVariation.weight(700))))
 
 internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)=
     com.throwingwood.renderer.graphics.Canvas(canvas.nativeCanvas,size.width.roundToInt(),size.height.roundToInt())
@@ -97,7 +100,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         CardBackdrop(g)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
                     }
-                    g.page==Page.PLAY -> Home(g)
+                    g.page==Page.PLAY || g.page in homeOver -> Home(g)
                     g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
                     g.page==Page.EDIT && g.signed -> CenterCard { EditCard(g) }
                     g.page==Page.MAKE -> CenterCard { Join(g) }
@@ -164,22 +167,26 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun Home(g:Game) {
     val tx=LocalPhrases.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        PitchPreview(Modifier.matchParentSize())
-        Art("Opening.png",Modifier.align(Alignment.TopCenter).padding(top=16.dp).height(maxHeight*.28f)
+        val screen=DpSize(maxWidth,maxHeight)
+        val over=g.page in homeOver
+        val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
+        HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
+        CompositionLocalProvider(LocalInert provides over) { Box(if(over)Modifier.fillMaxSize().then(soft).clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+        HomePage(g,screen,Modifier.fillMaxSize().padding(top=76.dp))
+        Art("Opening.png",Modifier.align(Alignment.TopStart).padding(start=20.dp,top=12.dp).height(56.dp)
             .aspectRatio(2f),"Throwing Wood")
-        Column(Modifier.align(Alignment.Center).widthIn(max=824.dp)
-            .fillMaxWidth().padding(horizontal=24.dp),gap) {
-            Play(g)
-        }
-        // The account and the gear in the top-right corner, out of the centred logo's way,
-        // as the web's and the Apple apps' bars (Jamie, 2026-12-20); drawn after the
-        // cards so a pad's first focus is still the Backyard. Settings holds the
+        // The account and the gear in the top-right corner, as the web's and the Apple
+        // apps' bars (Jamie, 2026-12-20); drawn after the cards so a pad's first focus is
+        // on Home itself. Settings holds the
         // latency check; How to throw is in Practice's menu (GamePages).
         Row(Modifier.align(Alignment.TopEnd).padding(16.dp),gap,Alignment.CenterVertically) {
+            if(g.modeWithGames!=null) Act(tx("Games"),"mode-games",Modifier.widthIn(min=110.dp)){g.push(Page.MODE_GAMES)}
             if(g.login!=null) Act(if(g.signed)tx("Account") else tx("Sign in"),mod=Modifier.width(150.dp)){g.push(Page.ACCOUNT)}
             Box(Modifier.size(52.dp).press(true,"settings"){g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
                 .semantics{contentDescription=tx("Settings")},Alignment.Center){Gear()}
         }
+        } }
+        if(over)HomeOver(g,screen)
     }
 }
 

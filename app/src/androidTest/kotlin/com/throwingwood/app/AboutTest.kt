@@ -49,9 +49,9 @@ class AboutTest {
             // the start screen leaves the credit to About
             rule.runOnUiThread {
                 g.account=obj("id" to "test-account")
-                g.push(Page.BASEBALL)
+                g.pick(HomeMode.BASEBALL);g.playHome(HomeMode.BASEBALL)
             }
-            shown("Play a bot")
+            shown("Set up your game")
             assertEquals(0,count(credit))
 
             // and so do Baseball's own rules

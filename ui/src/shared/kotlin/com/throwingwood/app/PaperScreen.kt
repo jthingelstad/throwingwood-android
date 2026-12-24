@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
+internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -44,7 +44,10 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             g.revision
             g.pitch?.sceneOf(lobbyFallback)
         }
-        g.page==Page.BASEBALL || g.page==Page.BASEBALL_PITCH -> g.localGames?.selection?.scene
+        g.page==Page.BASEBALL || g.page==Page.BASEBALL_PITCH || g.page==Page.MODE_GAMES -> {
+            HomeScenery(g.localGames?.selection?.takeIf {g.page!=Page.MODE_GAMES}?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
+            return
+        }
         g.page==Page.END || g.overBoard -> {
             Canvas(Modifier.fillMaxSize()) {
                 drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
@@ -65,11 +68,13 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
     var replace by remember { mutableStateOf(false) }
     var selection by remember {mutableStateOf(g.initialScene)}
     CardBackdrop(g)
-    Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
+    // the card before a game stands on the mode's scenery, dimmed as Home's is
+    if(page!=Page.BASEBALL)Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
-        val portrait=maxHeight>maxWidth && maxHeight>540.dp
+        // (the card before a game stands in the middle, as the web's)
+        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page!=Page.BASEBALL
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.SETUP,Page.MODES,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH->460.dp;Page.MENU->400.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP,Page.MOVES,Page.BASEBALL_PITCH->460.dp;Page.MENU->400.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
@@ -100,9 +105,15 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                             MenuRow(tx("About"),id="about"){g.push(Page.ABOUT)}
                         }
                         Page.SETUP -> Setup(g)
-                        Page.MODES -> ModePicker(g)
                         Page.MOVES -> PowerMoves(g)
-                        Page.BASEBALL -> GameSetup(g)
+                        Page.BASEBALL -> BeforeGame(g)
+                        Page.MODE_GAMES -> {
+                            Line {
+                                Heading(tx("Games"),30,Modifier.weight(1f))
+                                Quiet(tx("Back"),id="back"){g.back()}
+                            }
+                            ModeGames(g)
+                        }
                         Page.BASEBALL_PITCH -> BaseballInvitations(g)
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
@@ -125,7 +136,6 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
             }
             when(page) {
-                Page.BASEBALL -> StartGame(g)
                 Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.SETTINGS -> Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}

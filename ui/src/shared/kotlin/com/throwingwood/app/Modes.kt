@@ -52,69 +52,15 @@ fun Game.offers():List<Pair<KubbMode,Offer>> {
 @Composable internal fun OtherGames(g:Game) {
     g.pitch?.let {TransferPicker(g,it);return}
     val tx=LocalPhrases.current
-    if(g.offers().isNotEmpty())Act(tx("Play something else"),"other-games") {g.push(Page.MODES)}
+    if(g.offers().isNotEmpty())Act(tx("Play something else"),"other-games") {g.home();g.push(Page.MODES)}
 }
 
-@Composable internal fun ModePicker(g:Game) {
-    val games=checkNotNull(g.localGames)
-    val tx=LocalPhrases.current
-    Line {
-        Heading(tx("Play something else"),28,Modifier.weight(1f))
-        Quiet(tx("Back")){g.back()}
-    }
-    Act("Kubb","kubb"){g.home()}
-    for((mode,offer) in g.offers()) {
-        val saved=games.saved(mode)
-        val title=g.title(mode)
-        if(offer==Offer.LOCKED) {
-            ModeTile(mode,if(mode==KubbMode.SPEED)"Speed Kubb" else title,locked=true) {}
-            continue
-        }
-        if(mode==KubbMode.SPEED)Label("Speed Kubb")
-        ModeTile(mode,if(saved || offer==Offer.RESUME)tx("Resume")+" · "+title else title) {
-            when {
-                offer==Offer.OPEN -> {games.selection=mode;g.push(Page.BASEBALL)}
-                saved -> g.startMode(mode,true)
-                else -> g.lastMode(mode)?.let {code-> g.runTask {g.openInvitation(code,requireMode=mode)}}
-            }
-        }
-    }
-}
-
-/** A mode in the picker: its picture, name and what it is. A [locked] one says what opens it. The
- * keyboard, a controller and a screen reader reach it, and it does nothing: off, and why. */
-@Composable private fun ModeTile(mode:KubbMode,title:String,locked:Boolean=false,onTap:()->Unit) {
-    val tx=LocalPhrases.current
-    val id="mode-${mode.name.lowercase()}"
-    val about=tx(when(mode) {
-        KubbMode.BASEBALL -> "Six to nine innings. Every base kubb is a run."
-        KubbMode.POWER -> "Every kubb you topple earns power. Spend it on a move for your next baton."
-        KubbMode.SPEED -> "Race the other player down your own pitch: five kubbs, then the king."
-        else -> "Outlast seven bots. Three cracks and you’re out."
-    })
-    // a screen reader hears a locked card as one item: its name, that it is locked, and why
-    val spoken="$title. ${tx("Locked")}. ${tx(LOCKED)} $about"
-    val inside=if(locked)Modifier.clearAndSetSemantics {} else Modifier
-    val tap=if(locked)Modifier.ring {}.clickable(remember {MutableInteractionSource()},null,role=Role.Button) {}
-        .semantics {contentDescription=spoken;disabled()} else Modifier.press(id=id,onClick=onTap)
-    Row(Modifier.fillMaxWidth().then(tap).plateShadow(6,3).outline(if(locked)LocalSkin.current.header else Paper,6)
-        .padding(12.dp,10.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-        Box(inside,contentAlignment=Alignment.Center) {
-            Art("modes/${mode.variant}.webp",Modifier.size(92.dp,69.dp).alpha(if(locked).45f else 1f))
-            if(locked)Lock()
-        }
-        Column(Modifier.weight(1f).then(inside),Arrangement.spacedBy(3.dp)) {
-            Title(title,21)
-            Copy(about,color=Muted,size=14)
-            if(locked)Strong(tx(LOCKED),size=14)
-        }
-    }
-}
 internal const val LOCKED="Finish a game of Kubb to open this mode."
 
-@Composable private fun Lock() {
+/** The web's padlock, in a box of 20 by 24. */
+@Composable internal fun Lock(width:Dp,height:Dp) {
     val ink=Ink
-    Canvas(Modifier.outline(Paper,10).padding(8.dp,6.dp).size(20.dp,24.dp)) {
+    Canvas(Modifier.size(width,height)) {
         val u=size.width/20
         drawRoundRect(ink,Offset(2*u,10*u),Size(16*u,12*u),CornerRadius(2*u))
         drawPath(Path().apply {
@@ -123,31 +69,14 @@ internal const val LOCKED="Finish a game of Kubb to open this mode."
     }
 }
 
-@Composable internal fun GameSetup(g:Game) {
-    val games=checkNotNull(g.localGames)
-    val tx=LocalPhrases.current
-    val mode=games.selection
-    if(mode==KubbMode.BASEBALL)BaseballSetup(g) else {
-        Line {
-            Heading(g.title(mode),28,Modifier.weight(1f))
-            Quiet(tx("Back")){g.back()}
-        }
-        ModeGuide(mode)
-        if(mode!=KubbMode.MANY && g.friends && (g.modeAccess(mode) || g.lastMode(mode)!=null))
-            Act(tx("Play a friend"),"mode-friend"){g.push(Page.BASEBALL_PITCH)}
-        if(!games.saved(mode)) {
-            if(!mode.race)ThrowRow(g.backyard.level) {g.backyard=g.backyard.copy(level=it);g.persist()}
-            Label(tx("Play a bot"))
-            Segments(ranks,games.bot,Modifier.fillMaxWidth()){games.bot=it}
-        }
+/** A mode's games, in Pitches' place while Home is in that mode. */
+@Composable internal fun ModeGames(g:Game) {
+    val mode=g.modeWithGames ?: return
+    for(which in mode.games) {
+        if(mode.games.size>1)Label(g.title(which))
+        ModeHistory(g,which)
+        ModeBook(g,which)
     }
-    if(mode!=KubbMode.MANY && g.friends && !g.signed) {
-        Copy(tx(ModePitch.SIGN_IN))
-        if(g.accounts)Quiet(tx("Sign in")) {g.push(Page.ACCOUNT)}
-    }
-    if(!g.mayStart(mode))Copy(tx(ModePitch.PAUSED))
-    ModeHistory(g,mode)
-    ModeBook(g,mode)
 }
 
 @Composable private fun ModeHistory(g:Game,mode:KubbMode) {
@@ -207,7 +136,7 @@ internal const val LOCKED="Finish a game of Kubb to open this mode."
                     Quiet(tx("Replay")) {
                         g.runTask {
                             val data=g.api.replay(code,row.getInt("n"),mode.id)
-                            if(owner!=g.accountId || g.page!=Page.BASEBALL)return@runTask
+                            if(owner!=g.accountId || g.page!=Page.MODE_GAMES)return@runTask
                             val replay=data.child("replay")
                             when {
                                 !replay.has("start") && !replay.has("setup") -> g.error="Replay unavailable."
@@ -219,16 +148,6 @@ internal const val LOCKED="Finish a game of Kubb to open this mode."
             }
             if(row.optBoolean("over") && mode.id in access)ModePaymentLine(g,row,badges)
         }
-    }
-}
-
-@Composable internal fun StartGame(g:Game) {
-    val stage=checkNotNull(g.localGames)
-    val tx=LocalPhrases.current
-    val mode=stage.selection
-    val saved=stage.saved(mode)
-    Act(tx(if(saved)"Resume" else "Play"),"${mode.id}-play",color=Gold,enabled=saved || g.mayStart(mode)){
-        g.startMode(mode,saved)
     }
 }
 
