@@ -17,14 +17,14 @@ class BaseballHandTest {
     private val companion=JSONObject(bytes("baseball-hand-4.1.json").decodeToString())
     private val release=engineResources("Engine")
     private fun preview(path:String)=javaClass.getResource("/reference-engine/$path")?.readBytes() ?: release(path)
-    private fun catalog(version:String)=if(version=="4.1.0")EngineCatalog()
+    private fun catalog(version:String)=if(version==companion.str("engine"))EngineCatalog()
         else EngineCatalog("test",::preview)
 
     @Test fun preview()=run(reference)
     @Test fun staged()=run(companion)
 
     /** What the throws of a real game meant, as its result cards say it. */
-    @Test fun theResultIsInBaseballsWords()=catalog("4.1.0").use { all ->
+    @Test fun theResultIsInBaseballsWords()=catalog(companion.str("engine")).use { all ->
         val e=all.engine()
         e.call("restore",obj("snap" to companion.str("start"),"strict" to true,"names" to "check"))
         val said=mutableListOf<String?>()
@@ -112,7 +112,7 @@ class BaseballHandTest {
         }
         catalog(version).use { all ->
             val e=all.engine()
-            // the companion was recorded on 4.1.0, and a patch throws the same
+            // a patch after the recording throws the same
             assertEquals(version.substringBeforeLast("."),e.version.substringBeforeLast("."))
             e.call("new",reference.child("practice"))
             press(e,"guided")

@@ -96,6 +96,7 @@ private val BatonColor=Color(0xfffbf6ea)
                 }
                 Column(Modifier.weight(1f),Arrangement.spacedBy(2.dp)) {
                     Big(e?.let {tx(it.str("name"))} ?: tx.chips(gift.chips),24,align=TextAlign.Start)
+                    if(e!=null && gift.chips>0)Big(tx.chips(gift.chips),18,align=TextAlign.Start)
                     val note=listOf(gift.title,gift.message).filter { it.isNotBlank() }.joinToString(". ")
                     if(note.isNotEmpty()) Text(note,fontFamily=Body,fontSize=14.sp,lineHeight=20.sp,color=Muted,maxLines=3,
                         overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
