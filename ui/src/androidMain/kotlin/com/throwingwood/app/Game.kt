@@ -160,6 +160,8 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     init {
         ErrorMoment.start(context)
+        // a phone keeps the closer camera: the far kubbs would be a few pixels tall
+        session.view.on=context.resources.configuration.smallestScreenWidthDp>=500
         session.acted={ Crumbs.add("play",it) }
         Crumbs.add("screen",screenOf(page))
         reports.detail=::errorDetail

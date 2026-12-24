@@ -138,7 +138,7 @@ class PitchCanvas(engine: Engine) {
     }
     // A drill's flight on the grass (the web's drawArcTrack with a spot): dashes under the
     // throw from the thrower to the landing spot's rim, the clear line to where it lands.
-    private fun flightShadow(arc: List<V>, at: V, radius: Double, color: Int, density: Float) {
+    private fun flightShadow(arc: List<V>, at: V, radius: Double, color: Int, density: Float, dash: Double = 7.0, gap: Double = 6.0) {
         val ground = arc.map { V(it.x, it.y) }
         val run = mutableListOf<V>()
         for ((a,b) in ground.zipWithNext()) {
@@ -155,8 +155,8 @@ class PitchCanvas(engine: Engine) {
             run += b
         }
         val screen = run.map { cam.screen(it) }
-        val on = 7.0*density
-        val off = 6.0*density
+        val on = dash*density
+        val off = gap*density
         var phase = 0.0
         for ((a,b) in screen.zipWithNext()) {
             if (a.z < .05 || b.z < .05) continue
@@ -217,6 +217,7 @@ class PitchCanvas(engine: Engine) {
         }
         return marks
     }
+    private var tuft=0.0
     private val grass by lazy { marks(.42) }
     private val grains by lazy { marks(.36) }
 
@@ -234,6 +235,7 @@ class PitchCanvas(engine: Engine) {
             val unit = (cam.focal / pt.z).toFloat()
             if (turf) {
                 val h = (.035f + m.z.toFloat() * .03f) * unit
+                if (h<tuft) continue
                 val w = h * .45f
                 path.moveTo(x-w-.45f*density,y-.8f*h)
                 path.lineTo(x-.45f*density,y+.4f*density)
@@ -497,12 +499,17 @@ class PitchCanvas(engine: Engine) {
     fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
-             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null) {
+             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null,view:PitchView?=null) {
         val base = frame.optJSONObject("camera") ?: return
         // the wide view fills the window itself, and a watcher may carry it round
         val wide=free?.lens!=null
-        val camera=free?.camera(base) ?: base
-        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),min(canvas.width*.32f,236*density),left,aiming,wide=wide)
+        // the rail is kept clear in a window wider than it is tall
+        val rail=if(canvas.height>1.05*canvas.width)0f else min(canvas.width*.32f,(if(canvas.height>=520*density)280 else 236)*density)
+        val whole=!wide && view?.standsIn(base)==true
+        val camera=if(whole)view!!.shown(base,(canvas.width-rail)/density.toDouble(),canvas.height/density.toDouble())
+            else free?.camera(base) ?: base
+        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),rail,left,aiming,wide=wide,whole=whole)
+        tuft=if(whole)PitchView.TUFT*density else 0.0
         val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
         val pieces=frame.items("items")
@@ -521,12 +528,7 @@ class PitchCanvas(engine: Engine) {
             val drill = aim.optBoolean("landing") && m0.has("x") && m0.optBoolean("shown", true)
             if (drill) flightShadow(trajectory.map { V(it) }, V(m0), m0.num("r",.20),
                 if (neon) NEON_SHADOW else SHADOW, density)
-            else if(aim.num("mix")>.01) {
-                for(i in trajectory.indices step 2) {
-                    val v=V(trajectory[i])
-                    disk(v.copy(z=0.0),.019,0x5716130f)
-                }
-            }
+            else if(trajectory.size>1)flightShadow(trajectory.map { V(it) },V(trajectory.last()),0.0,0x4716130f,density,3.0,5.0)
             val m = cursor ?: aim.child("marker")
             // (kubb-engine 3.3.0, aim.landing) a drill's marker is where the kubb first touches the
             // ground: a landing spot, the dots never over it. A 3.2 drill keeps its target ring.
@@ -571,6 +573,7 @@ class PitchCanvas(engine: Engine) {
                 }
             }
         }
+        if(aiming && aim.has("thrower"))thrower(aim.child("thrower"),density)
         for(entry in frame.child("need").items("lying")) {
             for(end in entry.items("ends")) {
                 val at=cam.screen(V(end.child("pose")))
@@ -586,6 +589,16 @@ class PitchCanvas(engine: Engine) {
                 c.drawText(end.str("which"),x,y+5*density,p)
             }
         }
+    }
+
+    /** A ring where the thrower stands and an arrow down the pitch (the web's drawThrower). */
+    private fun thrower(t:JSONObject,density:Float) {
+        val at=V(t.num("x"),t.num("y"))
+        val ring=(0..40).map {i->cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*.2)}
+        for((a,b) in ring.zipWithNext())line(a,b,ink,5.5f*density)
+        for((a,b) in ring.zipWithNext())line(a,b,Color.WHITE,2.5f*density)
+        val way=if(t.num("facing",1.0)<0)-1 else 1
+        face(listOf(at+V(0.0,.42*way),at+V(-.12,.24*way),at+V(.12,.24*way)),Color.WHITE,2*density)
     }
 
     private fun impacts(time:Double,bursts:List<JSONObject>) {

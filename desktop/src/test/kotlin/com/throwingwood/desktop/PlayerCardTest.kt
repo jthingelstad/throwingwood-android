@@ -244,11 +244,11 @@ class PlayerCardTest {
             fun arc()=g.session.control("arc").value
             fun tilt()=g.session.control("tilt").value
             val from=arc() to tilt()
-            scene.click(1130f,765f) // the right half of ARC
+            scene.click(1095f,765f) // the right half of ARC
             assertTrue(arc()>from.first)
-            scene.click(1045f,765f)
+            scene.click(1010f,765f)
             assertEquals(from.first,arc())
-            scene.click(1250f,765f)
+            scene.click(1240f,765f)
             assertTrue(tilt()>from.second)
             assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase,"no throw began")
             scene.click(1150f,705f)

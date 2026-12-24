@@ -131,6 +131,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
 
     init {
+        session.view.on=true
         session.changed={
             if(session.mode==Session.Mode.ONLINE && !session.busy)pitch?.playbackFinished()
             revision++

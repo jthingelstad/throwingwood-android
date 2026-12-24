@@ -104,7 +104,7 @@ class Session(engine: Engine) {
     var planning=false
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
-    val wantsFrame get() = free.easing || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+    val wantsFrame get() = free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !paused
     var paused = false
@@ -451,6 +451,7 @@ class Session(engine: Engine) {
 
     fun tick(seconds: Double) {
         free.tick(seconds)
+        view.tick(if(reduced) .4 else seconds,planning)
         if (skipping) {
             // a frame's slice, never the whole turn on the main thread: a long computer
             // turn would stop the app answering touches (an ANR) in one call
@@ -542,6 +543,8 @@ class Session(engine: Engine) {
     }
     /** A watcher's own camera, over the wide view. */
     val free=FreeCam()
+    /** The whole pitch in place of the thrower's camera. */
+    val view=PitchView()
     /** Watching: the whole pitch in [box] (frame px), or the thrower's view (null). */
     fun look(box:JSONObject?) {
         free.lens=engine.call("setWide",if(box==null)obj() else obj("box" to box)).optJSONObject("camera")

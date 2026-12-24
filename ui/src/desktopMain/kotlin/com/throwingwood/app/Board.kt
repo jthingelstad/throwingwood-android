@@ -84,7 +84,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         if(s.verdict!=null && !s.busy) { kotlinx.coroutines.delay(3500); s.dismissVerdict() }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val rail=236.dp
+        val rail=minOf(if(maxHeight>=520.dp)280.dp else 236.dp,maxWidth*.32f)
         Canvas(Modifier.matchParentSize().pitchClick(g).placeClick(g)) {
             frame
             g.revision

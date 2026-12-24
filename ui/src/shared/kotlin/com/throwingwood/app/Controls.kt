@@ -26,8 +26,6 @@ class Controls(initial:Source) {
     /** The labels of the controller in use, or null for touch, mouse and keyboard. */
     val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
     var row by mutableIntStateOf(0)
-    var wide by mutableStateOf(false)
-        private set
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
     var focus: ((FocusDirection) -> Boolean)? = null
@@ -39,7 +37,7 @@ class Controls(initial:Source) {
     var typing:Any?=null
     /** What Enter does in the focused field (the desktop's key dispatcher calls it), or null. */
     var submit:(()->Unit)?=null
-    fun reset() { wide=false; row=0; clear?.invoke() }
+    fun reset() { row=0; clear?.invoke() }
 
     fun context(g:Game):Context = when {
         g.page!=Page.BOARD -> Context.MENU
@@ -77,10 +75,8 @@ class Controls(initial:Source) {
             Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH) s.skip()
             Action.MENU -> menu(g)
             Action.BACK -> g.back()
-            Action.VIEW -> if (s.ready && s.stroke.phase==TimedThrow.Phase.THROW) {
-                wide=!wide
-                s.aim("setWide",if(wide) obj("box" to obj("left" to 12,"top" to 42,"right" to 388,"bottom" to 222)) else obj())
-            }
+            // the whole pitch, or the engine's closer camera
+            Action.VIEW -> { s.view.on=!s.view.on;s.changed() }
             Action.AIM -> s.aim("nudgeTarget",obj("dx" to dir.x*.05,"dy" to dir.y*.05))
             Action.STAND -> {
                 val seat=s.state.child("aim").child("thrower")
