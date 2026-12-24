@@ -11,10 +11,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
+import com.throwingwood.renderer.Session
 import org.json.JSONObject
 
 @Composable
 fun EndCard(g:Game) {
+    if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier.safeDrawingPadding())
     g.revision
     val tx=LocalPhrases.current
     val ctx = LocalContext.current

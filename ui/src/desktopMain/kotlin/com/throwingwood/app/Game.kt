@@ -141,7 +141,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
                     localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
-                if(session.mode!=Session.Mode.REPLAY)
+                if(session.mode!=Session.Mode.WATCH)
                     counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
                 pitch?.let { pitchPayment(it) }
             }

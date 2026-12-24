@@ -248,7 +248,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         Act(tx("Back to the pitch"),color=Gold){g.back()}
         if(g.showEmotes)MenuRow(tx("Emotes")){g.back();g.push(Page.PICK)}
         MenuRow(tx("Settings")){g.push(Page.SETTINGS)}
-        if(s.mode==Session.Mode.BACKYARD)MenuRow(tx("Score sheet")){g.push(Page.SHEET)}
+        if(s.mode==Session.Mode.BACKYARD || s.mode==Session.Mode.WATCH)MenuRow(tx("Score sheet")){g.push(Page.SHEET)}
         MenuRow(tx("How to throw")){g.push(Page.GUIDE)}
         if(s.mode==Session.Mode.PRACTICE && !s.lesson) {
             if(s.ready)ThrowRow(s.stroke.level) {
@@ -267,7 +267,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val s=g.session
     Line {
         if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
-        else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
+        else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
             g.confirmed=Confirmation(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{}) {
                 g.back()
                 g.resign()
@@ -289,6 +289,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
  Act(tx("Back"),color=Gold){g.back()} }
 
 @Composable private fun End(g:Game) {
+    if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier)
     g.revision
     val tx=LocalPhrases.current
     val n=g.session.need

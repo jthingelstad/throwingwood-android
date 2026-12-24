@@ -69,6 +69,7 @@ class Game(val context: Application,scope:CoroutineScope):
         Page.BOARD->when(session.mode) {
             Session.Mode.PRACTICE->Event.PRACTICE.label
             Session.Mode.BACKYARD->Event.SOLO.label
+            Session.Mode.WATCH->Event.WATCH.label
             Session.Mode.ONLINE->Event.ONLINE.label
             Session.Mode.REPLAY->Event.REPLAY.label
         }
@@ -174,7 +175,7 @@ class Game(val context: Application,scope:CoroutineScope):
                 if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
                     localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
                 page=Page.END
-                counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
+                if(session.mode!=Session.Mode.WATCH)counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
                 if (session.mode==Session.Mode.ONLINE) {
                     val r=pitch
                     if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->

@@ -89,10 +89,11 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val names=n.child("teams")
     val map=s.state.child("minimap")
     val phase=s.stroke.phase
+    val watch=s.mode==Session.Mode.WATCH
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
     // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
-    fun side(k:String,fallback:String)=shownSide(names.str(k,fallback),level,tx)
+    fun side(k:String,fallback:String)=if(watch)tx(names.str(k,fallback)) else shownSide(names.str(k,fallback),level,tx)
     val first=if(solo)tx("You") else side("A",tx("Team A"))
     val other=if(solo && s.power)tx.bot(opponent) else side("B",tx("Team B"))
     val online=g.pitch?.match?.child("players")
@@ -101,6 +102,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     fun face(person:JSONObject?,side:String):String{
         val who=g.pitch?.members?.objects()?.find {it.str("id")==person?.str("id")}
         if(who!=null && who.str("id")==g.pitch?.you || solo && side=="A")return "Art/avatars/${g.face}-256.png"
+        if(watch) return "Art/bots/bot-${s.computer}-256.png"
         if(!solo && level!=null && names.str(side)=="Computer") return "Art/bots/bot-$level-256.png"
         val bot=if(solo)opponent else person?.str("level","club")
         return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
@@ -109,7 +111,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
     val thrower=setup.optJSONObject("thrower")
     val me=if(s.baseball)g.baseballName(n.str("side",setup.str("side")),tx)
-        else if(thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
+        else if(!watch && thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(hudSide(n)=="B")other else first
     val label=when {
         s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,

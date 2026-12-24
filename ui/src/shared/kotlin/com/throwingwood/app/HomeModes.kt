@@ -393,6 +393,7 @@ private fun Game.hello(mode:HomeMode)=mode.hello?.let {phrases(it)} ?:
 private enum class TileIcon(vararg val paths:String) {
     FRIEND("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2","M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0","M22 21v-2a4 4 0 0 0-3-3.87","M16 3.13a4 4 0 0 1 0 7.75"),
     PRACTICE("M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0","M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0","M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0"),
+    WATCH("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0","M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0"),
     HOW("M15 12h-5","M15 8h-5","M19 17V5a2 2 0 0 0-2-2H4",
         "M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3")
 }
@@ -403,6 +404,7 @@ private enum class TileIcon(vararg val paths:String) {
         if(mode==HomeMode.KUBB) {
             if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.push(Page.MAKE)})
             add(Triple(TileIcon.PRACTICE,"Practice" to "Throw at the King alone") {g.practice()})
+            add(Triple(TileIcon.WATCH,"Watch bots" to "Sit back and watch a match") {g.watchBots()})
         } else if(offer==Offer.OPEN) {
             if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {
                 g.localGames!!.selection=mode.games.first()

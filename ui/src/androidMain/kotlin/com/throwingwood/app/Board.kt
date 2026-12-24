@@ -186,6 +186,7 @@ import kotlin.math.*
                 .padding(bottom=if(wide)6.dp else 74.dp),gap) {
                 Act(tx("Skip"),id="skip",Modifier.width(108.dp)){g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
                 if(s.isCpu)Speed(g)
+                if(s.mode==Session.Mode.WATCH)WatchView(g,wide,Modifier)
             }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp),gap) {

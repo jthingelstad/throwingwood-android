@@ -62,7 +62,8 @@ class Session(engine: Engine) {
     val viewerSide get()=viewer
     var kingMoment=0
         private set
-    enum class Mode { PRACTICE, BACKYARD, ONLINE, REPLAY }
+    /** WATCH: the bots play each other. Nothing is kept, and nobody here throws. */
+    enum class Mode { PRACTICE, BACKYARD, WATCH, ONLINE, REPLAY }
     var mode = Mode.PRACTICE
         private set
     val stroke = TimedThrow()
@@ -118,7 +119,7 @@ class Session(engine: Engine) {
     var speed = 1
     var replayDone = false
     var reduced = false
-    internal var openedAt=0L
+    var openedAt=0L
         private set
     var sceneryTime=0.0
         internal set
@@ -154,7 +155,7 @@ class Session(engine: Engine) {
         Mode.BACKYARD -> if (!track.has("start")) null else obj("kind" to "match", "start" to track.str("start"),
             "actions" to JSONArray(track.optJSONArray("log")?.objects()?.map { it.opt("a") }.orEmpty()),
             "now" to track.str("snap").ifEmpty { null })
-        Mode.ONLINE, Mode.PRACTICE -> reportTrail
+        Mode.ONLINE, Mode.PRACTICE, Mode.WATCH -> reportTrail
         Mode.REPLAY -> null
     }
     /** The board's phase, as the web's: aim, play, raise, punish, over, wait or idle. */
@@ -178,13 +179,13 @@ class Session(engine: Engine) {
      * replay, or on an engine without it. The draws are the engine's, so every client agrees.
      */
     fun banter(): JSONObject? {
-        if ((mode != Mode.BACKYARD && mode != Mode.ONLINE) || busy || applied == banterAt) return null
+        if ((mode != Mode.BACKYARD && mode != Mode.WATCH && mode != Mode.ONLINE) || busy || applied == banterAt) return null
         banterAt = applied
         return runCatching { engine.call("banter", obj()) }.getOrNull()?.optJSONObject("emote")
     }
     /** A person's emote `id` (from `side`, or null for the side with a person): a bot's answer, or null. */
     fun banterAnswer(id: String, side: String? = null, now: Long = System.currentTimeMillis()): JSONObject? {
-        if ((mode != Mode.BACKYARD && mode != Mode.ONLINE) || pending || skipping) return null
+        if ((mode != Mode.BACKYARD && mode != Mode.WATCH && mode != Mode.ONLINE) || pending || skipping) return null
         val args = obj("emote" to id, "now" to now)
         if (side == "A" || side == "B") args.put("side", side)
         return runCatching { engine.call("banter", args) }.getOrNull()?.optJSONObject("emote")
@@ -244,10 +245,12 @@ class Session(engine: Engine) {
         this.guided=guided && mode==Mode.PRACTICE
         reportTrail=null
         applied=0; banterAt=-1; opened++
+        stand=0.0; stoodAt=-1; stoodFor=null
         computer=args.str("computer").ifEmpty { null }
         when (mode) {
             Mode.REPLAY -> engine.call("replayLoad",args)
             Mode.ONLINE -> Unit
+            Mode.WATCH -> engine.call("new",args)
             Mode.BACKYARD -> {
                 if (args.has("snap")) {
                     // the kept match's own engine (a patch of it reads the same snapshot)
@@ -270,7 +273,7 @@ class Session(engine: Engine) {
                 reportTrail=obj("kind" to "practice","opts" to JSONObject(args.toString()),"ops" to JSONArray())
             }
         }
-        if (mode == Mode.ONLINE) runCatching { engine.call("snapshotWithHash").str("snap") }.getOrNull()?.let {
+        if (mode == Mode.ONLINE || mode == Mode.WATCH) runCatching { engine.call("snapshotWithHash").str("snap") }.getOrNull()?.let {
             reportTrail=obj("kind" to "match","start" to it,"actions" to JSONArray(),"now" to it)
         }
         if (mode != Mode.ONLINE) {
@@ -375,7 +378,7 @@ class Session(engine: Engine) {
         }
         val a=f.optJSONObject("action") ?: action
         if (a!=null && mode!=Mode.REPLAY) {
-            val snap=if (mode==Mode.BACKYARD && !remote || mode==Mode.ONLINE) engine.call("snapshotWithHash") else null
+            val snap=if (mode==Mode.BACKYARD && !remote || mode==Mode.ONLINE || mode==Mode.WATCH) engine.call("snapshotWithHash") else null
             if (!remote) when(mode) {
                 Mode.BACKYARD -> checkpoint(a,snap!!)
                 Mode.ONLINE -> commit(a,snap!!)
@@ -500,7 +503,7 @@ class Session(engine: Engine) {
                 elapsed=time + seconds*shown.num("speed",1.0)*if (isCpu || mode==Mode.REPLAY) speed else 1
                 if (!pending && (shown.optBoolean("done") || elapsed>recording.num("duration",60.0)+.1)) {
                     playing=false
-                    pause=.8/speed
+                    pause=(if(mode==Mode.WATCH)2.4 else .8)/speed
                     val after=engine.call("need")
                     notice=after.child("last").str("short")
                     verdict=Verdict.from(recording.child("result"),notice,viewer)?.copy(mode=after.optJSONObject("variant"))
@@ -508,8 +511,36 @@ class Session(engine: Engine) {
                 }
             }
         } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
+        else if (mode==Mode.WATCH && standing(seconds)) return
         else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
             begin("frame", obj("dt" to seconds,"speed" to speed))
+    }
+    // Watching the bots has a calm pace (the web's watchTune.zen): each stands before its throw,
+    // longer when the other side steps up or the batons come out.
+    private var stand=0.0
+    private var stoodAt=-1
+    private var stoodFor:Pair<String,String>?=null
+    private fun standing(seconds:Double):Boolean {
+        if(!isCpu)return false
+        if(stoodAt!=applied) {
+            stoodAt=applied
+            val now=need.str("side") to need.child("setup").str("projectile")
+            val last=stoodFor
+            stoodFor=now
+            stand=Random.nextDouble(1.5,4.0)+when {
+                last?.first!=now.first -> Random.nextDouble(4.0,7.0)
+                last.second!=now.second -> Random.nextDouble(2.0,4.0)
+                else -> 0.0
+            }
+        }
+        if(stand<=0)return false
+        stand-=seconds*speed
+        return true
+    }
+    /** Watching: the whole pitch from the side in [box], or the thrower's view (null). */
+    fun look(box:JSONObject?) {
+        engine.call("setWide",if(box==null)obj() else obj("box" to box))
+        if(!busy)refresh()
     }
     fun replayBack(){
         if(mode!=Mode.REPLAY || busy)return
@@ -527,7 +558,7 @@ class Session(engine: Engine) {
         if (skipping) return
         dismissVerdict()
         if (pending) accept(engine.call("finish"))
-        playing=false; pause=0.0
+        playing=false; pause=0.0; stand=0.0
         if (isCpu && mode==Mode.BACKYARD) {
             val r=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
             if (r.optBoolean("inFlight")) { skipping=true; changed(); return }
