@@ -30,6 +30,34 @@ The app looks for `steambridge` on its library path at start. With none (CI's im
 build made without the SDK), with no Steam client running, or with a bridge that will not
 load, it says so once at most on standard error and is the plain desktop game.
 
+### Steam Input
+
+`SteamInput.kt` reads the actions of the set the game is in: `game` on the pitch, in playback
+and in the latency check, `menus` everywhere else. Each action goes on as the controller press
+it stands for, so the game treats it as it does an SDL one. Some details:
+
+- **SDL is the fallback.** While Steam has a controller and has loaded our actions, SDL's
+  presses are left out, since Steam shows the game a virtual pad too. With no Steam pad, or
+  no actions file, SDL reads the controllers as before. The one case to know: with one pad on
+  Steam Input and a second one opted out of it, the second does nothing.
+- **A held button does not cross sets.** The A that chose Practice throws only after it has
+  been let go. A direction held across the change stops repeating.
+- **Time.** Steam gives a state, not an event time, so a press carries the time it was read,
+  at most one poll (4 ms) or one slow frame late. SDL's pads are polled on the same thread.
+- **Labels and pictures** follow the player's own bindings, asked again each second. The
+  hints draw Steam's picture of the control. The THROW button and How to throw write its
+  label (A, R2, R4). The Deck's are `Source.STEAM_DECK`. The D-pad is always written out.
+
+### The actions file
+
+In development Steam reads the actions from its own folder, by App ID: copy
+`desktop/steam/game_actions.vdf` to `controller_config/game_actions_<App ID>.vdf`, making
+the folder if there is none, and restart Steam. The folder is in
+
+- macOS: `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS/`
+- Windows: `C:\Program Files (x86)\Steam\`
+- Linux and the Deck: `~/.steam/steam/`
+
 ### Build the bridge
 
 Get the Steamworks SDK from the partner site and unpack it outside this repository. Then
@@ -112,8 +140,8 @@ licenses/                     game_actions.vdf         game_actions.vdf
                               licenses/                licenses/
 ```
 
-At depot time `game_actions.vdf` is renamed `game_actions_<App ID>.vdf` (step 3 below);
-nothing else changes. No installer, no redistributables: the Java runtime is inside the
+`game_actions.vdf` is not what Steam reads from a depot: the action manifest is still to
+come (step 4 below). No installer, no redistributables: the Java runtime is inside the
 image. The launch options to set: macOS `Throwing Wood.app`, Windows
 `Throwing Wood.exe`, Linux `bin/Throwing Wood`.
 
@@ -125,21 +153,27 @@ them (DESKTOP.md "Before Steam").
 
 ## What needs the SDK and the App ID
 
-The bridge connects to Steam but nothing in the game reads it yet. Left to do:
+Built and tested against the scripted client only: everything under "The bridge". Left to do:
 
 1. **The Steamworks layer** is built (above). With the App ID, package the depots'
    images with `-PsteamAppId`. Its SDK half has been compiled and loaded on macOS only:
    build it on Windows and Linux before their depots.
-2. **Steam Input.** Init, activate `game` or `menus` as the screen's context changes
-   (`SteamActions.setFor`), and read the actions each frame into `SteamActions.press`.
-   While Steam Input is on, SDL3 leaves the pads alone. Glyphs come from Steam
-   (`GetGlyphPNGForActionOrigin`), so a Deck shows its own buttons.
-3. **The file's name.** Steam reads `game_actions_<App ID>.vdf` from the game's folder;
-   the depot step renames it. `steam_appid.txt` is for development only and is never
-   shipped.
-4. **The default bindings.** The controller map is the default: in the Steamworks
-   partner site, Steam Input, a "Gamepad" template set from this file, with A and the
-   right trigger both on `throw`. Publishing it is Jamie's (it is the store's setting).
+2. **Try Steam Input for real**, first with a pad on a computer, then on a Deck: every
+   action in both sets, a rebinding, a pad unplugged in play, and the pictures in the hints.
+   The scripted client cannot show Steam's own timing, so check that A on Practice opens the
+   pitch without starting a throw.
+3. **The default bindings**, which need the App ID and a Mac, PC or Deck signed in to Steam.
+   With the actions file in place for that App ID ("The actions file" above), make the
+   layouts in Steam: our controller map, with A and the right trigger both on `throw`. One
+   each for the Deck, Xbox, PlayStation and Switch pads. Export them and dump each with
+   `steam://dumpcontrollerconfig?appid=<App ID>`.
+4. **The action manifest.** A shipped game is not read from `game_actions.vdf`. Steam wants
+   an [Action Manifest](https://partner.steamgames.com/doc/features/steam_controller/action_manifest_file):
+   the same actions under the top key `Action Manifest`, with a `configurations` block naming
+   each exported layout by a path beside it. Add it and the layouts to `desktop/steam/`,
+   have `packageAppImage` copy them, and extend `SteamActionsTest` to it. Then, on the
+   partner site, set Steam Input to "Custom Configuration (Bundled with game)" with the
+   manifest's path in the depot. That setting is Jamie's.
 5. **Sign in with Steam.** Implement `SteamTickets` with the Steamworks callback
    for `GetAuthTicketForWebApi` and `CancelAuthTicket`. Supply it to the account
    page, switch the approved client to production and check both paths above with

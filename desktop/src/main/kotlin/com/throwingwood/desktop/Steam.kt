@@ -11,6 +11,18 @@ internal class SteamBridge {
     external fun user():Long
     external fun name():ByteArray
 
+    // Steam Input (SteamInput.kt). A number is 0 for a name Steam does not know (yet).
+    external fun pads(pads:LongArray,families:IntArray):Int
+    external fun set(name:String):Long
+    external fun digital(name:String):Long
+    external fun analog(name:String):Long
+    external fun activate(pad:Long,set:Long)
+    external fun pressed(pad:Long,digital:Long):Boolean
+    external fun stick(pad:Long,analog:Long,out:FloatArray)
+    external fun origins(pad:Long,set:Long,action:Long,stick:Boolean):IntArray
+    external fun label(origin:Int):ByteArray
+    external fun picture(origin:Int):ByteArray
+
     companion object {
         fun file(library:String="steambridge"):File?=System.getProperty("java.library.path").orEmpty()
             .split(File.pathSeparator).map { File(it,System.mapLibraryName(library)) }.firstOrNull { it.isFile }
@@ -44,6 +56,7 @@ internal class Steam private constructor(private val bridge:SteamBridge):AutoClo
     /** The Steam user playing, never the owner of a shared copy. */
     val user:String=bridge.user().toULong().toString()
     val name:String get()=bridge.name().decodeToString()
+    val input=SteamInput(bridge)
     private var open=true
 
     fun pump() { if(open)bridge.pump() }

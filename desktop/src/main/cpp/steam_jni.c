@@ -22,3 +22,42 @@ JNIEXPORT jboolean JNICALL JNI(restart)(JNIEnv *env, jobject self, jint app) { r
 JNIEXPORT void JNICALL JNI(pump)(JNIEnv *env, jobject self) { tw_steam_pump(); }
 JNIEXPORT jlong JNICALL JNI(user)(JNIEnv *env, jobject self) { return (jlong)tw_steam_user(); }
 JNIEXPORT jbyteArray JNICALL JNI(name)(JNIEnv *env, jobject self) { return text(env, tw_steam_name()); }
+
+// pads and families are arrays of TW_STEAM_PADS; the count comes back.
+JNIEXPORT jint JNICALL JNI(pads)(JNIEnv *env, jobject self, jlongArray pads, jintArray families) {
+    uint64_t found[TW_STEAM_PADS];
+    int kinds[TW_STEAM_PADS];
+    int count = tw_steam_pads(found, kinds);
+    (*env)->SetLongArrayRegion(env, pads, 0, count, (const jlong *)found);
+    (*env)->SetIntArrayRegion(env, families, 0, count, (const jint *)kinds);
+    return count;
+}
+
+static jlong named(JNIEnv *env, jstring name, uint64_t (*find)(const char *)) {
+    const char *s = (*env)->GetStringUTFChars(env, name, NULL);
+    if (!s) return 0;
+    jlong found = (jlong)find(s);
+    (*env)->ReleaseStringUTFChars(env, name, s);
+    return found;
+}
+JNIEXPORT jlong JNICALL JNI(set)(JNIEnv *env, jobject self, jstring name) { return named(env, name, tw_steam_set); }
+JNIEXPORT jlong JNICALL JNI(digital)(JNIEnv *env, jobject self, jstring name) { return named(env, name, tw_steam_digital); }
+JNIEXPORT jlong JNICALL JNI(analog)(JNIEnv *env, jobject self, jstring name) { return named(env, name, tw_steam_analog); }
+JNIEXPORT void JNICALL JNI(activate)(JNIEnv *env, jobject self, jlong pad, jlong set) { tw_steam_activate((uint64_t)pad, (uint64_t)set); }
+JNIEXPORT jboolean JNICALL JNI(pressed)(JNIEnv *env, jobject self, jlong pad, jlong digital) {
+    return tw_steam_pressed((uint64_t)pad, (uint64_t)digital) != 0;
+}
+JNIEXPORT void JNICALL JNI(stick)(JNIEnv *env, jobject self, jlong pad, jlong analog, jfloatArray out) {
+    jfloat at[2] = {0, 0};
+    tw_steam_stick((uint64_t)pad, (uint64_t)analog, &at[0], &at[1]);
+    (*env)->SetFloatArrayRegion(env, out, 0, 2, at);
+}
+JNIEXPORT jintArray JNICALL JNI(origins)(JNIEnv *env, jobject self, jlong pad, jlong set, jlong action, jboolean stick) {
+    int found[TW_STEAM_ORIGINS];
+    int count = (stick ? tw_steam_analog_origins : tw_steam_digital_origins)((uint64_t)pad, (uint64_t)set, (uint64_t)action, found);
+    jintArray out = (*env)->NewIntArray(env, count);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, count, (const jint *)found);
+    return out;
+}
+JNIEXPORT jbyteArray JNICALL JNI(label)(JNIEnv *env, jobject self, jint origin) { return text(env, tw_steam_label(origin)); }
+JNIEXPORT jbyteArray JNICALL JNI(picture)(JNIEnv *env, jobject self, jint origin) { return text(env, tw_steam_picture(origin)); }

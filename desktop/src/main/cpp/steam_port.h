@@ -20,6 +20,26 @@ void tw_steam_pump(void);
 uint64_t tw_steam_user(void);
 const char *tw_steam_name(void);
 
+// Steam Input. A pad is one controller Steam handles, an action or a set is a name in
+// desktop/steam/game_actions.vdf; each is a number of Steam's, 0 when it knows none.
+enum { TW_STEAM_PADS = 16, TW_STEAM_ORIGINS = 8 };
+enum { TW_STEAM_XBOX, TW_STEAM_PLAYSTATION, TW_STEAM_SWITCH, TW_STEAM_DECK };
+// Reads the controllers' newest state and lists them with the family each belongs to.
+int tw_steam_pads(uint64_t *pads, int *families);
+uint64_t tw_steam_set(const char *name);
+uint64_t tw_steam_digital(const char *name);
+uint64_t tw_steam_analog(const char *name);
+void tw_steam_activate(uint64_t pad, uint64_t set);
+int tw_steam_pressed(uint64_t pad, uint64_t digital);
+// Right and up are positive. Both are 0 when the action is not in the active set.
+void tw_steam_stick(uint64_t pad, uint64_t analog, float *x, float *y);
+// The physical controls the player's own bindings give an action.
+int tw_steam_digital_origins(uint64_t pad, uint64_t set, uint64_t digital, int *origins);
+int tw_steam_analog_origins(uint64_t pad, uint64_t set, uint64_t analog, int *origins);
+// What is printed on that control ("A", "R2"), and Steam's own picture of it, a PNG's path.
+const char *tw_steam_label(int origin);
+const char *tw_steam_picture(int origin);
+
 #ifdef __cplusplus
 }
 #endif

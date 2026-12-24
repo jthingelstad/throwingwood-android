@@ -16,6 +16,10 @@ import kotlin.math.hypot
 
 class Controls(initial:Source) {
     var source by mutableStateOf(initial)
+    /** The labels Steam Input gives, while it reads the controllers: the player's own bindings. */
+    var steamGlyphs by mutableStateOf<Glyphs?>(null)
+    /** The labels of the controller in use, or null for touch, mouse and keyboard. */
+    val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
     var row by mutableIntStateOf(0)
     var wide by mutableStateOf(false)
         private set

@@ -70,7 +70,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
         }
         if(g.showEmotes && s.stroke.phase==TimedThrow.Phase.THROW)
             Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).width(116.dp)){g.push(Page.PICK)}
-        val keys=c.source.glyphs
+        val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
         val running=phase!=TimedThrow.Phase.THROW
@@ -92,7 +92,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             }
             Column(Modifier.align(Alignment.BottomEnd).padding(14.dp).width(rail),gap) {
                 val button=when {
-                    keys!=null -> "${keys.south} / ${keys.trigger}   "
+                    keys!=null -> keys.throws+"   "
                     keyboard -> tx("Space   ")
                     else -> ""
                 }
@@ -116,7 +116,7 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
             when {
                 s.lesson -> Plate(when {
-                    keys!=null -> "${keys.south} / ${keys.trigger}"
+                    keys!=null -> keys.throws
                     keyboard -> tx("Space   ").trim()
                     else -> tx("Click the pitch to throw")
                 },position)
@@ -190,7 +190,7 @@ fun Game.calibrate() { check=LatencyCheck(now()) }
                 Act(tx("Try again")){g.calibrate()}
                 Act(tx("Back")){g.back()}
             } else {
-                val tap=g.controls.source.glyphs?.south ?: tx("Space or click")
+                val tap=g.controls.glyphs?.south ?: tx("Space or click")
                 Copy(tx("{0} when the ring crosses the gold line.",tap),color=Paper)
                 val gold=Gold
                 Canvas(Modifier.size(120.dp,300.dp)) {
