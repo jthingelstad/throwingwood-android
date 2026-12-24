@@ -140,8 +140,9 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 
 @Composable internal fun Hints(modifier:Modifier,vararg keys:Pair<String,String>) {
-    Row(modifier.background(DarkPlate,Corners).padding(10.dp,7.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+    // a second line where a small window and long words leave no room for one
+    FlowRow(modifier.background(DarkPlate,Corners).padding(10.dp,7.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         for((key,action) in keys) {
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 val pictures=pictures(key)
