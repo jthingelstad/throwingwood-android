@@ -22,6 +22,8 @@ class AboutTest {
         val app=rule.activity.application
         val vault=Vault(app)
         val before=vault.read("account")
+        val taught=Checkpoints(app.noBackupFilesDir,"hand-taught")
+        val knew=taught.exists
         val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
         var game:Game?=null
         try {
@@ -51,11 +53,19 @@ class AboutTest {
             }
             shown("Play a bot")
             assertEquals(0,count(credit))
+
+            // and so do Baseball's own rules
+            taught.save(obj("handTaught" to true))
+            rule.runOnUiThread { g.startMode(KubbMode.BASEBALL);g.push(Page.GUIDE) }
+            shown("How Baseball Kubb plays")
+            assertEquals(0,count(credit))
         } finally {
+            Checkpoints(app.noBackupFilesDir,"baseball-4").clear()
+            if(!knew)taught.clear()
             rule.runOnUiThread { game?.close();scope.cancel() }
             vault.put("account",before)
             app.getSharedPreferences("vault",0).edit().commit()
         }
     }
-    private val cards=setOf(Page.SETTINGS,Page.ABOUT,Page.BASEBALL)
+    private val cards=setOf(Page.SETTINGS,Page.ABOUT,Page.BASEBALL,Page.GUIDE)
 }
