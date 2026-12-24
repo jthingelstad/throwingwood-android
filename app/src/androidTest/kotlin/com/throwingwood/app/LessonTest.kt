@@ -39,7 +39,7 @@ class LessonTest {
             rule.runOnUiThread { g.play(false) }
             rule.waitUntil(20000) { g.session.lesson && !g.busy && g.page==Page.BOARD }
             rule.runOnUiThread {
-                rule.activity.setContent { ThrowHand(g.session,Modifier.size(300.dp)) { 0.0 } }
+                rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { ThrowHand(g.session,Modifier.size(300.dp)) { 0.0 } } }
             }
             // a screen reader hears the three presses, not the 3.x ring's
             rule.waitUntil(10000) { rule.onNodeWithContentDescription("Throwing hand. Press THROW",substring=true).isDisplayed() }
