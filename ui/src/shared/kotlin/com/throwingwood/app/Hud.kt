@@ -252,7 +252,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             if(wide && !low)g.controls.mark("V") {it.north}?.let {key->
                 Row(Modifier.padding(start=14.dp).background(Paper,Round).border(2.dp,Ink,Round).padding(12.dp,5.dp),
                     Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
-                    Strong(key,size=15);Strong(tx("VIEW"),size=15)
+                    KeyFace(key) {Strong(key,size=15)};Strong(tx("VIEW"),size=15)
                 }
             }
             if(practice && aiming && !s.lesson && wide && !low) {

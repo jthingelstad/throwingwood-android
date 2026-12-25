@@ -206,10 +206,10 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
 }
 /** The key that turns the tabs that way, beside them. */
 @Composable private fun TabKey(key:String,pad:(Glyphs)->String) {
-    LocalControls.current?.mark(key,pad)?.let {
+    LocalControls.current?.mark(key,pad)?.let {KeyFace(it) {
         Box(Modifier.drawBehind {drawRoundRect(Color(0xff16130f),Offset(0f,2.dp.toPx()),size,CornerRadius(8.dp.toPx()))}
             .background(Paper,RoundedCornerShape(8.dp)).border(2.dp,Ink,RoundedCornerShape(8.dp)).padding(8.dp,4.dp)) {Strong(it,size=14)}
-    }
+    }}
 }
 /** The wide window's bar: the logo, the tabs in an ink pill in the middle, the chips and the gear. */
 @Composable internal fun WideBar(g:Game,modifier:Modifier=Modifier) {

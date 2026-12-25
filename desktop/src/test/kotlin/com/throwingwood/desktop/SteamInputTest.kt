@@ -200,8 +200,10 @@ class SteamInputTest {
                     // over the hand that opened the set, then the three taps of one button
                     delay(200);round()
                     val pitch=draw("deck-pitch")
-                    assertTrue((0 until pitch.width).any { x -> (pitch.height-80 until pitch.height).any { y -> pitch.getRGB(x,y)==magenta.rgb } },
-                        "Steam's pictures are in the hints")
+                    fun pictured(xs:IntRange,ys:IntRange)=xs.any { x -> ys.any { y -> pitch.getRGB(x,y)==magenta.rgb } }
+                    assertTrue(pictured(1018..1262,670..714),"Steam's picture is on THROW")
+                    assertTrue(pictured(490..535,10..45),"Steam's picture is on MENU")
+                    assertTrue(pictured(543..630,30..60),"Steam's picture is on VIEW")
                     assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
                     tap("throw")
                     assertEquals(TimedThrow.Phase.POWER,g.session.stroke.phase)
