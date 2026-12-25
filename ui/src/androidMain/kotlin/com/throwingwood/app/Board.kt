@@ -120,7 +120,11 @@ import kotlin.math.*
         var headerHeight by remember { mutableIntStateOf(0) }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
         if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier)
-        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty())HandCue(s) {arm}}
+        // practice held upright has its buttons where the cue goes: before the swing it is said just over THROW, as on the web
+        val lowCue=!wide && s.mode==Session.Mode.PRACTICE && !s.lesson && phase==TimedThrow.Phase.THROW
+        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty() && !lowCue)HandCue(s) {arm}}
+        if(lowCue && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(start=16.dp,end=16.dp,bottom=92.dp)) {arm}
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
             .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
         // who is watching, just under the header, while nothing covers the pitch
