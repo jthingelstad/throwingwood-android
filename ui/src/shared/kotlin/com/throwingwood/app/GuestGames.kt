@@ -37,7 +37,7 @@ class GuestGames(root:File,private val now:()->Long=System::currentTimeMillis) {
 }
 
 /** Nobody is signed in here, nor only still to be heard from. */
-internal val GameCore.guestHere get()=!signed && !api.signedIn
+internal val GameCore.guestHere get()=!signed && (!hasApi || !api.signedIn)
 
 /** A guest's match on a pitch is over: its row for Your games. A game mode's is in its own Games. */
 internal fun Game.keepGuestPitch(r:Pitch) {

@@ -174,7 +174,10 @@ internal class EmailSteps(private val g:Game,private val entered:(JSONObject)->U
         if(busy)return
         // the wrong code's words stay until another is typed
         if(digits!=code && digits.isNotEmpty())said=""
+        val full=digits.length==6 && code.length<6
         code=digits
+        // the sixth digit signs in by itself, as on the web; the button tries the same code again
+        if(full)enter()
     }
     fun again() {if(!busy) {sent=false;choice=null;code="";said="";refused=false;ended=false}}
     private fun ask(waiting:String,failed:(Refusal)->Unit={},work:suspend ()->Unit) {
