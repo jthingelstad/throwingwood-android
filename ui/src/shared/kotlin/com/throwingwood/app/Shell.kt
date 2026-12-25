@@ -31,6 +31,10 @@ internal val Grass=Color(0xff4f9a3b)
 
 /** A window with the bar along its top (the web's WIDE_QUERY); any other has the tabs at its foot. */
 internal fun wideWindow(screen:DpSize)=screen.width>=1100.dp && screen.height>=600.dp
+/** A phone on its side: the bar's tabs stand in the top bar. */
+private fun shortWindow(screen:DpSize)=!wideWindow(screen) && screen.width>screen.height && screen.height<520.dp
+/** The game bar stands at the foot. */
+internal fun footBar(screen:DpSize)=!wideWindow(screen) && !shortWindow(screen)
 
 /** The tabs, PLAY in the middle: a signed-out player's are Pitches and PLAY. */
 internal fun Game.tabs():List<Page> = buildList {
@@ -48,7 +52,7 @@ internal val Page.tab get()=when(this) {
     else -> this
 }
 /** The tab that is lit: Settings and Your games keep the one they were opened from. */
-internal val Game.tabNow get()=if(page==Page.SETTINGS || page==Page.GAMES)lastTab else page.tab
+internal val Game.tabNow get()=onScreen.let {if(it==Page.SETTINGS || it==Page.GAMES)lastTab else it.tab}
 /** The previous or the next tab, round the end; false where there is none to turn. */
 internal fun Game.turnTab(forward:Boolean):Boolean {
     val all=tabs()
@@ -290,11 +294,11 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         Drawing(listOf("M9 18l6-6-6-6"),24.dp)
     }
 
-/** A small card over the page: [label] is what a screen reader calls it, [title] is written on it. */
-class Over(internal val page:Page,internal val label:String,internal val title:String?,internal val content:@Composable ColumnScope.()->Unit)
+/** A small card over the page: [label] is what a screen reader calls it, [title] is written on it. With [foot] it has no cross and stands at a phone's foot. */
+class Over(internal val page:Page,internal val label:String,internal val title:String?,internal val foot:Boolean=false,internal val content:@Composable ColumnScope.()->Unit)
 /** The card open over this page now. One left open on a page that has gone is closed. */
 internal val GameCore.overNow get()=over?.takeIf {it.page==page}
-internal fun GameCore.show(label:String,title:String?=null,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,title,content) }
+internal fun GameCore.show(label:String,title:String?=null,foot:Boolean=false,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,title,foot,content) }
 
 /** The whole window: while a card is over it, it is seen and takes no press. */
 @Composable internal fun WithOver(g:Game,content:@Composable ()->Unit) {
@@ -308,6 +312,16 @@ internal fun GameCore.show(label:String,title:String?=null,content:@Composable C
 }
 @Composable private fun OverCard(g:Game,card:Over) {
     val tx=LocalPhrases.current
+    if(card.foot)return BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x7316130f)).pointerInput(Unit) {detectTapGestures {g.back()}}) {
+        val low=maxWidth<600.dp
+        // on a phone its lower edge is off the screen
+        val sunk=if(low)12.dp else 0.dp
+        Column(Modifier.align(if(low)Alignment.BottomCenter else Alignment.Center).offset(y=sunk)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=18.dp).widthIn(max=480.dp).fillMaxWidth()
+            .pointerInput(Unit) {detectTapGestures {}}.semantics {paneTitle=card.label}.appear().plateShadow(12,5).outline(Paper,12)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .verticalScroll(rememberScrollState()).padding(18.dp,16.dp,18.dp,20.dp+sunk)) {card.content(this)}
+    }
     Box(Modifier.fillMaxSize().background(Color(0x7316130f)).pointerInput(Unit) { detectTapGestures {g.back()} }.safeDrawingPadding().imePadding(),Alignment.Center) {
         Box(Modifier.padding(16.dp).widthIn(max=420.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures {} }.semantics {paneTitle=card.label}.appear()) {
             Column(Modifier.padding(top=12.dp,end=10.dp).fillMaxWidth().plateShadow(12,5).outline(Paper,12)
@@ -333,16 +347,18 @@ internal fun GameCore.choose(title:String,options:List<Pair<String,String>>,now:
     if(note!=null)Copy(note,color=Muted)
 }
 
+/** The page that is drawn, under a page over Home or an account card. */
+internal val GameCore.basePage get()=onScreen.let {if(it in homeOver)Page.PLAY else it}
 /** The pages the bars stand round. A match or a pitch's lobby under one leaves no way out but back. */
 internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER,Page.SHOP,Page.BADGES,Page.YOU,Page.GAMES,Page.SETTINGS)+homeOver
 @Composable internal fun Shell(g:Game,screen:DpSize,modifier:Modifier=Modifier) {
-    val page=if(g.page in homeOver)Page.PLAY else g.page
+    val page=g.basePage
     SideEffect { if(g.page.tab in g.tabs())g.lastTab=g.page.tab }
     // the mode can go while its Games stand here (signed out): Home is the way on
     val lost=page==Page.MODE_GAMES && g.modeWithGames==null
     LaunchedEffect(lost) { if(lost)g.tab(Page.PLAY) }
     val wide=wideWindow(screen)
-    val short=!wide && screen.width>screen.height && screen.height<520.dp
+    val short=shortWindow(screen)
     val bars=!g.overBoard && g.pitch==null
     AskGames(g)
     // the page first and the bars after it: a controller's first focus is on the page itself

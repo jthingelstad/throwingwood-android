@@ -24,17 +24,13 @@ import kotlin.math.*
 
 fun Game.tagLink(tag:String)="https://play.throwingwood.com/t/"+tag.removePrefix("#")
 
-/** What each platform does its own way with the account: share its link, save its data, and leave. */
+/** What each platform does its own way with the account: share its link, save its data, and leave, each at once. */
 class AccountDesk(val share:()->Unit,val export:()->Unit,val signOut:(Boolean)->Unit,val erase:()->Unit)
 
 /** "Snow king · Duluth, Minnesota": the face's name, and the city when it is set. */
 internal fun Game.kingLine(tx:Phrases):String {
-    val parts=face.split('-')
-    val scene=sceneName(parts.first())
-    val piece=parts.getOrNull(1) ?: "king"
-    val king=when(piece) {"king"->tx("{0} king",scene);"kubb"->tx("{0} kubb",scene);"baton"->tx("{0} baton",scene);else->scene}
     val city=card.child("city")
-    return listOf(king+parts.drop(2).joinToString("") {" "+it.uppercase()},PitchSocial.place(city.str("name"),city.str("region")))
+    return listOf(faceName(face,tx),PitchSocial.place(city.str("name"),city.str("region")))
         .filter {it.isNotEmpty()}.joinToString(" · ")
 }
 
@@ -201,9 +197,16 @@ internal suspend fun Game.askPitches() {
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Act(tx("Sign out"),"sign-out",Modifier.weight(1f),enabled=!g.busy) {desk.signOut(false)}
                     val all=tx("Sign out everywhere")
-                    Act(tx("EVERYWHERE"),"sign-out-everywhere",Modifier.weight(1f).semantics {contentDescription=all},enabled=!g.busy) {desk.signOut(true)}
+                    Act(tx("EVERYWHERE"),"sign-out-everywhere",Modifier.weight(1f).semantics {contentDescription=all},enabled=!g.busy) {
+                        g.ask(tx("Sign out everywhere?"),listOf(tx("Every phone and browser signed in as you signs out. Your games and badges stay.")),
+                            tx("SIGN OUT EVERYWHERE"),"signout-all") {desk.signOut(true)}
+                    }
                 }
-                Box(Modifier.align(Alignment.CenterHorizontally).heightIn(min=48.dp).press(!g.busy,"delete-account",desk.erase),Alignment.Center) {
+                Box(Modifier.align(Alignment.CenterHorizontally).heightIn(min=48.dp).press(!g.busy,"delete-account") {
+                    g.ask(tx("Delete your account?"),listOf(tx("Your name, profile, badges and pitches go for good."),
+                        tx("Games you played stay in the other players' logs under your tag, {0}.",g.me.str("tag")),tx("This can't be undone.")),
+                        tx("DELETE ACCOUNT"),"delete",desk.erase)
+                },Alignment.Center) {
                     Text(tx("DELETE ACCOUNT"),fontFamily=Head,fontSize=18.sp,color=Red,textDecoration=TextDecoration.Underline)
                 }
             }

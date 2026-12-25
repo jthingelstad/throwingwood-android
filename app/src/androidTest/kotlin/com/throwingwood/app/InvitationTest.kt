@@ -95,7 +95,8 @@ class InvitationTest {
             }
             rule.runOnUiThread {
                 g.language.deviceChanged(listOf("sv"))
-                rule.activity.setContent { SignIn(g) }
+                g.push(Page.ACCOUNT)
+                rule.activity.setContent { Wood(g) }
             }
             // outside the app's own words the card is in English: the request alone follows the language
             rule.waitUntil(10000) { rule.onNode(hasSetTextAction()).isDisplayed() }

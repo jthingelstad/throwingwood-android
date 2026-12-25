@@ -88,7 +88,7 @@ class Game(val context: Application,scope:CoroutineScope):
     var offeredOpening=false
     val overBoard get()=Page.BOARD in pages || Page.END in pages
     private val pages=mutableListOf<Page>()
-    override val under get()=pages.lastOrNull()
+    override val under get()=pages.lastOrNull {it !in accountPages}
     var guest by mutableStateOf(randomName())
     var sound by mutableStateOf(true)
     var haptics by mutableStateOf(true)
