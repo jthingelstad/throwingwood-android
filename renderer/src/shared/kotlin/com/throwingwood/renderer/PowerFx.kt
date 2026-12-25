@@ -111,16 +111,19 @@ class PowerFx internal constructor() {
     /** A throw's recording, while [armed] is still the move its baton carries. */
     internal fun watch(recording:JSONObject) {
         val result=recording.child("result")
-        thrown=true
+        val flying=thrown
         cued.clear()
         cues=listOf("blast" to "blast","shieldHit" to "broke").mapNotNull {(k,kind)->
             result.optJSONObject(k)?.let {JSONObject(it.toString()).put("cue",kind)}
         }
-        flight=armed.takeIf {it.isNotEmpty()}?.let(::Flight)
+        if(!flying)release()
     }
+    /** The baton is away: it carries the armed move from here, also while the throw is still being worked out. */
+    private fun release() {thrown=true;flight=armed.takeIf {it.isNotEmpty()}?.let(::Flight)}
     internal fun observe(frame:JSONObject) {
         turned=frame.str("view")=="B"
         val t=frame.num("t")
+        if(!thrown && thrownPiece(frame)!=null)release()
         for(q in cues)if(t>=q.num("t")) {
             val at=turn(q.num("x"),q.num("y"))
             val e=JSONObject(q.toString()).put("x",at.x).put("y",at.y)

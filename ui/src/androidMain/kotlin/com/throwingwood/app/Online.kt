@@ -33,7 +33,6 @@ import kotlin.random.Random
     val tx=LocalPhrases.current
     when(g.page) {
         Page.LOBBY->Lobby(g)
-        Page.LOOKUP->Lookup(g)
         else->Unit
     }
 }
@@ -59,8 +58,9 @@ internal const val PIN_PAD=true
     val notify=rememberNotify(g)
     return PitchDesk({ctx.share(it);false},g::findAccount,notify)
 }
-/** A game found by its tag: who played and its replay. */
-internal fun Game.openTaggedGame(found:JSONObject) {lookup=found;push(Page.LOOKUP)}
+internal fun Game.playTagged(replay:JSONObject)=runTask {
+    try {watch(replay)} catch(_:EngineException) {error=NO_REPLAY_HERE}
+}
 /** The lobby: a Kubb pitch's fills the window, another mode's is a card in front of its scenery. */
 @Composable fun Lobby(g:Game) {
     g.revision
@@ -68,19 +68,6 @@ internal fun Game.openTaggedGame(found:JSONObject) {lookup=found;push(Page.LOOKU
     val ctx=LocalContext.current
     if(r.modePitch)ModeLobby(g,r) {ctx.share(it);false}
     else KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.openPlayer(it)}) {FollowButton(g,r.code)})
-}
-@Composable fun Lookup(g:Game) {
-    val tx=LocalPhrases.current
-    val result=g.lookup
-    val p=result.child("game")
-    val ctx=LocalContext.current
-    CardBox {
-        Title(result.str("tag"))
-        Copy(p.child("pitch").label(tx))
-        p.items("players").forEach {u->Act(u.str("side")+" · "+u.label(tx),enabled=u.str("tag").isNotBlank()){g.openPlayer(u.str("tag"))}}
-        if(result.isNull("replay")) Copy(tx("Replay unavailable")) else Act(tx("Watch replay"),id="watch-replay",color=Gold){g.runTask{g.watch(result.child("replay"))}}
-        Act(tx("Share"),id="share"){ctx.share(g.tagLink(result.str("tag")))}
-    }
 }
 fun Game.watch(r:JSONObject) {
     if(!r.has("start") && !r.has("setup")){error="Replay unavailable.";return}

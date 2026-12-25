@@ -32,4 +32,9 @@ class PitchRowWordsTest {
         assertEquals("Waiting" to false,PitchRowWords.badge(obj("players" to 1,"state" to "lobby"),tx))
         assertNull(PitchRowWords.badge(obj("games" to 3),tx))
     }
+    @Test fun theHouseOfferedIsOneRow() {
+        val row=JSONObject().put("code","busybusybusy").put("house",true)
+        assertEquals("busybusybusy",PitchRowWords.house(JSONObject().put("fallback",row)).single().getString("code"))
+        assertTrue(PitchRowWords.house(JSONObject().put("fallback",JSONObject.NULL)).isEmpty())
+    }
 }

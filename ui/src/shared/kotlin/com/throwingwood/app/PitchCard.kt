@@ -182,13 +182,13 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
 @Composable private fun Rule(color:Color=Line,weight:Int=2)=Box(Modifier.fillMaxWidth().height(weight.dp).background(color))
 @Composable private fun Kicker(words:String,modifier:Modifier=Modifier,color:Color=Muted)=Strong(words,modifier,15,color)
 /** The sheet's first line: what it is, and the way out. */
-@Composable private fun Bar(kicker:String,done:String,id:String,leave:()->Unit)=
+@Composable internal fun Bar(kicker:String,done:String,id:String,leave:()->Unit)=
     Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically) {
         Kicker(kicker,Modifier.weight(1f))
         Quiet(done,id,action=leave)
     }
 /** A part of the page: its name at the left, a count at the right, a rule over it but for the first. */
-@Composable private fun Part(title:String,note:String?=null,first:Boolean=false,side:Dp=18.dp,content:@Composable ColumnScope.()->Unit)=
+@Composable internal fun Part(title:String,note:String?=null,first:Boolean=false,side:Dp=18.dp,content:@Composable ColumnScope.()->Unit)=
     Column(Modifier.fillMaxWidth().padding(horizontal=side)) {
         if(!first)Rule()
         Column(Modifier.padding(top=12.dp,bottom=8.dp),Arrangement.spacedBy(4.dp)) {
@@ -199,14 +199,14 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
         }
     }
 /** Rows with a rule between them. */
-@Composable private fun <T> Rows(items:List<T>,row:@Composable (T)->Unit)=Column {
+@Composable internal fun <T> Rows(items:List<T>,row:@Composable (T)->Unit)=Column {
     items.forEachIndexed {i,it-> if(i>0)Rule();row(it)}
 }
 @Composable private fun KingFace(king:String,size:Dp) {
     val face=king.ifEmpty {"day"}.let {if('-' in it)it else "$it-king"}
     Art("Art/avatars/$face-256.png",Modifier.size(size).clip(CircleShape).background(LocalSkin.current.field).border(3.dp,Ink,CircleShape))
 }
-@Composable private fun PersonRow(name:String,king:String,line:String?=null,note:String?=null,chevron:Boolean=true,open:(()->Unit)?=null)=
+@Composable internal fun PersonRow(name:String,king:String,line:String?=null,note:String?=null,chevron:Boolean=true,open:(()->Unit)?=null)=
     Row((if(open!=null)Modifier.press(id="card-person",onClick=open) else Modifier).fillMaxWidth().heightIn(min=52.dp).semantics(mergeDescendants=true) {}
         .padding(vertical=6.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         KingFace(king,40.dp)
