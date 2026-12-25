@@ -12,9 +12,12 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
@@ -151,6 +154,7 @@ private val Purple=Color(0xff8e44ad)
         }
     }
     val gate=r.asksPin!=null && !r.connected && !r.elsewhere
+    if(r.observer && !gate && !r.elsewhere)return Door(tx(PitchSocial.WATCHING),640.dp) {WatchCard(v)}
     // whoever made it, or came first to an empty pitch, is its host: nobody to be welcomed by
     LaunchedEffect(r.connected,r.mine) {if(r.connected && r.mine)g.arriving=null}
     val hello=g.arriving?.takeIf {it.code==r.code && !gate && !r.elsewhere && !r.stopped && !r.observer}
@@ -180,6 +184,45 @@ private val Purple=Color(0xff8e44ad)
             Welcome(g,r,hello,DoorPitchView(v.title,v.name.ifEmpty {if(v.quick)"" else v.title},v.scene,v.record.optBoolean("pin") || r.pin.isNotEmpty(),
                 v.ids.flatMap {(side,who)->who.filter {it!=r.you}.map {v.sitter(it,side).name}},v.hostName.takeIf {it.isNotEmpty() && !r.mine}))
         }
+    }
+}
+/** What a watcher sees between games, in place of the lobby (the web's ui/watching.js): who is on each team, who else is
+ *  watching, and the ways on. */
+@Composable private fun WatchCard(v:LobbyView) {
+    val tx=v.tx
+    val r=v.r
+    val line=Modifier.fillMaxWidth().drawBehind {drawRect(Color(0xffd9cdb4),Offset(0f,size.height-2.dp.toPx()),Size(size.width,2.dp.toPx()))}.padding(top=6.dp,bottom=8.dp)
+    @Composable fun Labelled(label:String,words:String)=Text(buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight=FontWeight.ExtraBold,fontSize=14.sp,letterSpacing=.84.sp)) {append(label.trim().uppercase()+" ")}
+        append(words)
+    },line,fontFamily=Body,fontSize=16.sp,lineHeight=22.sp,color=Ink)
+    val waiting=if(!r.connected && r.status in connecting)" · "+tx(r.status) else ""
+    Text((tx("PITCH {0}",r.code)+waiting).uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,lineHeight=18.sp,letterSpacing=1.12.sp,color=Muted)
+    Heading(tx(PitchSocial.WATCHING),32,Modifier.semantics {heading()})
+    val seated=v.ids.values.flatten().any {id->r.members.objects().any {it.str("id")==id}}
+    Copy(when {
+        !seated -> tx("Nobody has picked a side yet.")
+        v.hostName.isNotEmpty() -> tx("Waiting for {0} to start the match.",v.hostName)
+        else -> tx("Waiting for the host to start the match.")
+    },size=16)
+    for(side in listOf("A","B"))Labelled(tx("Team {0}",side),
+        v.ids.getValue(side).joinToString(", ") {v.sitter(it,side).name}.ifEmpty {tx("nobody yet")})
+    FlowRow(line,Arrangement.spacedBy(5.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+        Text(tx("Watching ").trim(' ',':').uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,lineHeight=22.sp,letterSpacing=.84.sp,color=Ink)
+        v.watchers.forEachIndexed {i,w->
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                WhoFace(v.g.memberWho(r,w.id),18.dp)
+                Text((if(w.you)tx("{0} (you)",w.name) else w.name)+if(i<v.watchers.lastIndex)"," else "",fontFamily=Body,fontSize=16.sp,lineHeight=22.sp,color=if(w.away)Muted else Ink)
+            }
+        }
+    }
+    val said=r.status.takeIf {it.isNotBlank() && it !in connecting && it!=ModePitch.PIN}
+        ?: "Setting out the pitch...".takeIf {r.settingOut}
+    if(said!=null)Strong(tx(said))
+    FlowRow(Modifier.padding(top=4.dp),Arrangement.spacedBy(10.dp),Arrangement.spacedBy(10.dp)) {
+        if(r.stopped)Act(tx("Reconnect"),"reconnect",Modifier,Gold) {r.connect()}
+        Act(tx("JOIN THIS PITCH"),"watch-join",Modifier) {v.g.joinToPlay(r)}
+        Act(tx("HOME"),"home",Modifier) {v.g.home()}
     }
 }
 /** The lobby under a door: seen, not used. */
@@ -320,7 +363,6 @@ internal fun Modifier.greyed()=drawWithCache {
         if(r.connected)v.hint()?.let {Pill(it)}
         when {
             r.stopped && r.asksPin==null -> BigAct(tx("Reconnect"),"reconnect",Big.XL) {r.connect()}
-            r.observer -> BigAct(tx("Leave pitch"),"leave-pitch",Big.XL,false) {v.g.home()}
             v.host -> BigAct(tx(LobbyWords.PLAY),"play",Big.XL,enabled=v.canPlay) {v.g.runTask {r.start(stamp())}}
             else -> BigAct(tx(LobbyWords.READY)+if(r.ready)" ✓" else "","ready",Big.XL,!r.ready,v.mySide!=null && r.connected && r.n==0) {r.setReady(!r.ready)}
         }
