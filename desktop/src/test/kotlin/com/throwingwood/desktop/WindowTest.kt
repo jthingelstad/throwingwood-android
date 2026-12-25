@@ -156,6 +156,34 @@ class WindowTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /** A card closed with the keys or a controller gives the focus back to the button it came from. */
+    @Test fun aClosedCardGivesTheFocusBack() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("focus-test").toFile()
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render() = repeat(6) { time+=100_000_000; scene.render(time).close() }
+                fun press(control:Control,source:Source) { g.press(Press(control,source,time*1e-9)); render() }
+                try {
+                    render(); g.push(Page.SETTINGS); render()
+                    for((select,source,back) in listOf(Triple(Control.ENTER,Source.KEYBOARD,Control.ESC),Triple(Control.SOUTH,Source.XBOX,Control.EAST))) {
+                        g.controls.source=source; render()
+                        repeat(3) { g.controls.move(Direction.FORWARD); render() }
+                        press(select,source); press(back,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: back closes the card, not the page")
+                        // the same button again: were it the page's first one, Back, this would leave Settings
+                        press(select,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: the focus is on the button the card came from")
+                        press(back,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: a card was open again")
+                        g.controls.reset()
+                    }
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     /** The key hints ran under ARC in German at the smallest window. */
     @Test fun theHintsKeepClearOfTheThrow() = SwingUtilities.invokeAndWait {
         val dir=Files.createTempDirectory("hints-test").toFile()
