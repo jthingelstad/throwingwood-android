@@ -8,7 +8,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
@@ -53,9 +57,41 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Line(content:@Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth(),gap,Alignment.CenterVertically,content)
 }
-/** [type] is the keyboard a phone shows for it; [done] is its last key, and Enter. */
+/** A labelled [InkField]. */
 @Composable fun Field(label:String,value:String,lines:Int=1,modifier:Modifier=Modifier,
                       type:KeyboardType=KeyboardType.Text,done:(()->Unit)?=null,onChange:(String)->Unit) {
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Label(label)
+        InkField(value,label,modifier,lines=lines,type=type,done=done,onChange=onChange)
+    }
+}
+/** The web's text field: a white box with an ink edge, ringed while it is typed in. [label] is what a reader calls it, [type]
+ *  the keyboard a phone shows for it, [words] starts each word with a capital, and [done] is its last key, and Enter. */
+@Composable fun InkField(value:String,label:String,modifier:Modifier=Modifier,placeholder:String="",lines:Int=1,
+                         type:KeyboardType=KeyboardType.Text,words:Boolean=false,done:(()->Unit)?=null,onChange:(String)->Unit) {
+    var focused by remember {mutableStateOf(false)}
+    val ink=Ink
+    val style=TextStyle(fontFamily=Body,fontSize=17.sp,lineHeight=23.sp,color=ink)
+    BasicTextField(value,onChange,typedField(done).then(modifier).onFocusChanged {focused=it.isFocused}.fillMaxWidth().semantics {contentDescription=label}
+        .drawBehind {
+            if(focused) {
+                val out=3.5.dp.toPx()
+                drawRoundRect(ink,Offset(-out,-out),Size(size.width+2*out,size.height+2*out),CornerRadius(9.dp.toPx()),Stroke(3.dp.toPx()))
+            }
+        },singleLine=lines==1,minLines=lines,textStyle=style,cursorBrush=SolidColor(ink),
+        keyboardOptions=KeyboardOptions(if(words)KeyboardCapitalization.Words else KeyboardCapitalization.Unspecified,
+            keyboardType=type,imeAction=if(done==null)ImeAction.Default else ImeAction.Go),
+        keyboardActions=KeyboardActions(onGo=done?.let {go->{go()}}),
+        decorationBox={field->
+            Box(Modifier.fillMaxWidth().heightIn(min=48.dp).outline(LocalSkin.current.field,6).padding(13.dp,10.dp),
+                if(lines==1)Alignment.CenterStart else Alignment.TopStart) {
+                if(value.isEmpty() && placeholder.isNotEmpty())Text(placeholder,Modifier.clearAndSetSemantics {},style=style,color=Muted,maxLines=1)
+                field()
+            }
+        })
+}
+/** Tells the controls while a field is typed in, and what Enter does there. */
+@Composable internal fun typedField(done:(()->Unit)?):Modifier {
     val controls=LocalControls.current
     val me=remember { Any() }
     val go by rememberUpdatedState(done)
@@ -65,15 +101,10 @@ val gap=Arrangement.spacedBy(10.dp)
         if(controls?.submit===enter)controls.submit=null
     }
     DisposableEffect(controls) { onDispose { left() } }
-    val typed=Modifier.onFocusChanged {
+    return Modifier.onFocusChanged {
         if(!it.isFocused)left()
         else { controls?.typing=me;controls?.submit=if(done==null)null else enter }
     }
-    OutlinedTextField(value,onChange,typed.then(modifier).fillMaxWidth(),label={Text(label)},singleLine=lines==1,minLines=lines,shape=Corners,
-        colors=androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor=LocalSkin.current.field,
-            unfocusedContainerColor=LocalSkin.current.field,focusedBorderColor=Ink,unfocusedBorderColor=Ink),
-        keyboardOptions=KeyboardOptions(keyboardType=type,imeAction=if(done==null)ImeAction.Default else ImeAction.Go),
-        keyboardActions=KeyboardActions(onGo=done?.let {go->{go()}}))
 }
 @Composable fun Choice(name:String,active:String,values:List<String>,change:(String)->Unit) {
     if(name.isNotEmpty()) Title(name,20)

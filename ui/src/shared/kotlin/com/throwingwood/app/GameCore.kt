@@ -167,10 +167,10 @@ abstract class GameCore(
 
     /** The throw's controls stand at the left. */
     open val leftHanded get()=false
-    /** The page under this one, or null at the bottom. */
+    /** The page under this one, or under the account card on it; null at the bottom. */
     open val under:Page? get()=null
-    /** What is on the screen: the emote tray lies over the pitch or the end card, which goes on under it. */
-    val onScreen get()=if(page==Page.PICK)under ?: page else page
+    /** What is on the screen: the emote tray lies over the pitch or the end card, which goes on under it, and an account card over any page. */
+    val onScreen get()=if(page==Page.PICK || page in accountPages)under ?: page else page
 
     // The player's choices for solo play
     var backyard by mutableStateOf(Backyard())

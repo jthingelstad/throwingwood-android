@@ -20,6 +20,7 @@ import com.throwingwood.engine.*
 import com.throwingwood.input.*
 import com.throwingwood.renderer.*
 import org.jetbrains.skia.Image
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 val Head=FontFamily(Font("londrina.ttf"))
@@ -100,18 +101,19 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         CardBackdrop(g)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
                     }
-                    g.page in shellPages -> Home(g)
-                    g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
-                    g.page==Page.EDIT && g.signed -> CenterCard { EditCard(g) }
+                    g.basePage in shellPages -> Home(g)
                     g.page==Page.MAKE -> CenterCard { Join(g) }
                     g.page==Page.LOBBY -> CenterCard { Lobby(g) }
                     g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
                         val tray=g.page==Page.PICK
-                        Box(if(tray)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalInert provides tray) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
+                        val under=tray || g.page in accountPages
+                        Box(if(under)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInert provides under) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
                         }
                         if(tray)EmoteTray(g,Modifier)
+                        AccountCard(g)
                     }
+                    g.page in accountPages -> {CardBackdrop(g);AccountCard(g)}
                     else -> key(g.page) { PaperScreen(g) }
                 }
                 if(g.onScreen==Page.BOARD || g.onScreen==Page.END)g.bubble?.let { b->
@@ -172,15 +174,24 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable private fun Home(g:Game)=WithOver(g) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen=DpSize(maxWidth,maxHeight)
-        val over=g.page in homeOver
+        val over=g.page!=g.basePage
         val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
-        if(over || g.page==Page.PLAY)HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
+        if(g.basePage==Page.PLAY)HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
         CompositionLocalProvider(LocalInert provides (over || LocalInert.current)) {
             Box(if(over)Modifier.fillMaxSize().then(soft).clearAndSetSemantics {} else Modifier.fillMaxSize()) {Shell(g,screen)}
         }
-        if(over)HomeOver(g,screen)
+        if(g.page in homeOver)HomeOver(g,screen)
+        AccountCard(g,footBar(screen))
     }
 }
+/** Signing in or the profile, over the page it was opened from. */
+@Composable private fun AccountCard(g:Game,bars:Boolean=false) {
+    val login=g.login
+    if(g.page==Page.EDIT && g.signed)AccountOver(g,bars) {EditCard(g)}
+    else if(g.page==Page.ACCOUNT && login!=null)AccountOver(g,bars) {DesktopAccount(g,login)}
+}
+internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.java.getResourceAsStream("/Art/manifest.json"))
+    .bufferedReader().use {it.readText()}).items("avatars"))
 
 @Composable private fun CenterCard(content:@Composable ColumnScope.()->Unit) {
     Box(Modifier.fillMaxSize(),Alignment.Center) {
@@ -222,9 +233,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 @Composable internal fun accountDesk(g:Game):AccountDesk {
     val tx=LocalPhrases.current
     val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
-    fun ask(title:String,detail:String,work:suspend ()->Unit) {
-        g.confirmed=Confirmation(tx(title)+"?",tx(detail),tx(title),{}) {g.runTask {work();g.linkCandidate=null;g.setAccount(null);g.home()}}
-    }
+    fun leave(work:suspend ()->Unit)=g.runTask {work();g.linkCandidate=null;g.setAccount(null);g.home()}
     return AccountDesk({
         clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.tagLink(g.me.str("tag"))));g.toast="Your profile's link is copied."
     },{
@@ -235,11 +244,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {to.writeText(content)}
             g.toast="Export saved"
         }
-    },{all->ask(if(all)"Sign out everywhere" else "Sign out","You can sign back in with an email code.") {
-        g.api.send("account/signout","POST",obj("everywhere" to all))
-    }},{ask("Delete account","Permanently delete this account, its player card and progress. This can’t be undone.") {
-        g.api.send("account","DELETE")
-    }})
+    },{all->leave {g.api.send("account/signout","POST",obj("everywhere" to all))}},{leave {g.api.send("account","DELETE")}})
 }
 @Composable fun GamePages(g:Game) {
     val tx=LocalPhrases.current

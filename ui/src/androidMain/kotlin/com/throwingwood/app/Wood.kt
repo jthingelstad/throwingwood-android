@@ -113,8 +113,9 @@ fun android.content.Context.share(t:String) {
         }
     }
     // a page over Home has Home behind it
-    val page=if(g.page in homeOver)Page.PLAY else g.page
-    val root=page in tabs
+    val page=g.basePage
+    val card=g.page in accountPages
+    val root=!card && page in tabs
     SideEffect {
         g.controls.changePage={ forward ->
             val turn=g.pickTurn
@@ -143,7 +144,7 @@ fun android.content.Context.share(t:String) {
         if(page==Page.PLAY)HomeScenery(g.homeMode,Modifier.fillMaxSize().then(soft))
         if(g.page==Page.LOBBY) CardBackdrop(g,g.lobbyFallback)
         if(g.onScreen==Page.BOARD || g.onScreen==Page.END) {
-            Behind(g.page==Page.PICK,Modifier) {
+            Behind(g.page==Page.PICK || card,Modifier) {
                 Box(Modifier.fillMaxSize()) {
                     Board(g)
                     if(g.onScreen==Page.END) EndCard(g)
@@ -152,13 +153,14 @@ fun android.content.Context.share(t:String) {
             if(g.page==Page.PICK)EmoteTray(g,Modifier.safeDrawingPadding())
         } else if(g.page in cardPages) {
             key(g.page){PaperScreen(g)}
-        } else if(g.page in shellPages) Behind(page!=g.page,soft) {
+        } else if(page in shellPages) Behind(page!=g.page,soft) {
             Shell(g,screen,Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).imePadding())
-        } else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
+        } else if(card) CardBackdrop(g,g.lobbyFallback)
+        else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier
                 Quiet(tx("‹ Back"),id="back",back){g.back()}
-                if(g.page!=Page.LOBBY)Heading(when(g.page){Page.EDIT->tx("Player card");Page.MAKE->tx("New pitch");Page.ACCOUNT->tx("Sign in");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
+                if(g.page!=Page.LOBBY)Heading(when(g.page){Page.MAKE->tx("New pitch");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
             }
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             key(g.page) {
@@ -172,6 +174,7 @@ fun android.content.Context.share(t:String) {
             }
         }
         if(g.page in homeOver)HomeOver(g,screen)
+        if(card)key(g.page) {AccountOver(g,page in shellPages && footBar(screen)) {if(g.page==Page.EDIT)EditCard(g) else SignInCard(g)}}
     } }
     Box(Modifier.fillMaxSize()) {
         g.controls.source.glyphs?.let { keys ->

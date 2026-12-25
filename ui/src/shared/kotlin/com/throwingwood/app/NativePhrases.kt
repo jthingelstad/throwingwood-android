@@ -2,6 +2,11 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
+    this["Games you played stay in the other players' logs under your tag, {0}."]=Translation("Spel du deltagit i finns kvar i andras historik under din tagg, {0}.","Deine Spiele bleiben im Verlauf der anderen unter deinem Tag {0} erhalten.","Las partidas que jugaste seguirán en el historial de los demás con tu etiqueta, {0}.","Spil, du har deltaget i, bliver i de andre spilleres historik under dit tag, {0}.","Tes parties restent dans l’historique des autres joueurs sous ton tag, {0}.","Partijen die je speelde, blijven in het logboek van de andere spelers staan onder je tag, {0}.")
+    this["{0} to pick from, swipe for more."]=Translation("Välj bland {0}, svep för fler.","{0} zur Auswahl, wische für mehr.","Hay {0} para elegir. Desliza para ver más.","{0} at vælge imellem, stryg for flere.","{0} rois au choix, balaie pour en voir plus.","Keuze uit {0}, veeg voor meer.")
+    this["{0}. {1} to pick from, swipe for more."]=Translation("{0}. Välj bland {1}, svep för fler.","{0}. {1} zur Auswahl, wische für mehr.","{0}. Hay {1} para elegir. Desliza para ver más.","{0}. {1} at vælge imellem, stryg for flere.","{0}. {1} rois au choix, balaie pour en voir plus.","{0}. Keuze uit {1}, veeg voor meer.")
+    this["Sending..."]=Translation("Skickar...","Wird gesendet...","Enviando...","Sender...","Envoi...","Bezig met versturen...")
+    this["Saving..."]=Translation("Sparar...","Wird gespeichert...","Guardando...","Gemmer...","Enregistrement...","Bezig met opslaan...")
     // The heading over Easy, Standard and Hard: a noun. The button is THROW.
     this["Throw"]=Translation("Kast","Wurf","Lanzamiento","Kast","Lancer","Worp")
     // The Android tray has 58 dp per control. Its spoken label uses the full web "DRIVE".

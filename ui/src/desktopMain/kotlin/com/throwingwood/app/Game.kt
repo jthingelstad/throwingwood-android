@@ -104,7 +104,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var padSeen by mutableStateOf(false)
     override var page by mutableStateOf(Page.PLAY)
     private val stack=mutableListOf<Page>()
-    override val under get()=stack.lastOrNull()
+    override val under get()=stack.lastOrNull {it !in accountPages}
     val overBoard get() = Page.BOARD in stack || Page.END in stack
     var initialScene="day"
     var sceneSelected:(String)->Unit={}
@@ -358,6 +358,12 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                 refreshPlayer()
             }
         }
+    }
+    /** Signing in, one thing at a time: nothing else about the account is done meanwhile. */
+    internal fun signingIn(work:suspend ()->Unit) {
+        if(authenticating)return
+        authenticating=true
+        scope.launch { try { work() } finally { refreshPlayer();authenticating=false } }
     }
     override suspend fun beforeRewards() {
         val settings=withContext(Dispatchers.IO) {

@@ -39,7 +39,7 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BA
 @Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day") {
     val s=g.session
     val scene=when {
-        g.page==Page.LOBBY -> {
+        g.onScreen==Page.LOBBY -> {
             // Settings change in place, including after the card first appears.
             g.revision
             g.pitch?.sceneOf(lobbyFallback)
@@ -48,7 +48,7 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BA
             HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
             return
         }
-        g.page==Page.END || g.overBoard -> {
+        g.onScreen==Page.END || g.overBoard -> {
             Canvas(Modifier.fillMaxSize()) {
                 drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
                     s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway,marks=s.marks) }
