@@ -78,30 +78,3 @@ fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
     watch(data.child("replay"))
 }
 
-/**
- * Who is watching, over a match (web 3.2.22, PROTOCOL.md section 12 item 20a): the
- * connected observers' faces under the header, at most four then how many more, each
- * opening that member's player card (a guest, who has none, says who it is).
- */
-@Composable fun WatchersRow(g:Game,r:Pitch,mod:Modifier) {
-    val tx=LocalPhrases.current
-    val list=PitchSocial.watchers(r.members,r.you)
-    if(list.isEmpty()) return
-    fun open(w:JSONObject) {
-        val tag=w.child("card").str("tag")
-        if(tag.isNotBlank()) g.openPlayer(tag) else g.toast=tx("{0}, watching",w.str("name"))
-    }
-    Row(mod.boxed(Paper).padding(8.dp,4.dp),Arrangement.spacedBy(4.dp),Alignment.CenterVertically) {
-        Copy(tx(PitchSocial.WATCHING),size=13)
-        for(w in list.take(PitchSocial.FACES)) {
-            val king=w.child("card").str("king")
-            val face=if(king.isEmpty()) "day-king" else if('-' in king) king else "$king-king"
-            Art("Art/avatars/$face-256.png",Modifier.size(30.dp).alpha(if(king.isEmpty()) .5f else 1f)
-                .border(2.dp,if(w.optBoolean("you")) Gold else Ink,CircleShape).woodClick { open(w) },tx("{0}, watching",w.str("name")))
-        }
-        val rest=list.drop(PitchSocial.FACES)
-        if(rest.isNotEmpty()) Box(Modifier.size(30.dp).border(2.dp,Ink,CircleShape).woodClick { open(rest.first()) },Alignment.Center) {
-            Copy("+${rest.size}",size=13)
-        }
-    }
-}

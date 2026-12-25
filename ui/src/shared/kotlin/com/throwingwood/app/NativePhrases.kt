@@ -2,6 +2,20 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
+    // Kubb 99 with other people: the web's words, until its own list with them is taken in
+    this["All the places are taken"]=Translation("Alla platser är tagna","Alle Plätze sind vergeben","No quedan plazas","Alle pladser er taget","Toutes les places sont prises","Alle plaatsen zijn bezet")
+    this["Beginner computers"]=Translation("Nybörjardatorer","Computer: Anfänger","Máquina: principiante","Computere: begynder","Ordinateur : débutant","Computers: beginner")
+    this["Club computers"]=Translation("Klubbdatorer","Computer: Verein","Máquina: club","Computere: klub","Ordinateur : club","Computers: club")
+    this["Pro computers"]=Translation("Proffsdatorer","Computer: Profi","Máquina: profesional","Computere: pro","Ordinateur : pro","Computers: pro")
+    this["Computers"]=Translation("Datorn","Computer","Máquina","Computere","Ordinateur","Computers")
+    this["Computers take the empty places."]=Translation("Datorn tar de tomma platserna.","Computer übernehmen die freien Plätze.","La máquina ocupa las plazas libres.","Computere tager de tomme pladser.","L’ordinateur prend les places libres.","Computers nemen de lege plaatsen in.")
+    this["Start when everyone is here"]=Translation("Starta när alla är här","Starte, wenn alle da sind","Empieza cuando estén todos","Start, når alle er her","Commence quand tout le monde est là","Start als iedereen er is")
+    this["THE RACE IS ON: YOU ARE WATCHING. YOU ARE IN THE NEXT ONE."]=Translation("LOPPET PÅGÅR. DU TITTAR PÅ. DU ÄR MED I NÄSTA.","DAS RENNEN LÄUFT. DU SCHAUST ZU. BEIM NÄCHSTEN BIST DU DABEI.","LA CARRERA ESTÁ EN CURSO. LA ESTÁS VIENDO. ESTARÁS EN LA SIGUIENTE.","LØBET ER I GANG, OG DU SER MED. DU ER MED I DET NÆSTE.","LA COURSE EST EN COURS : TU REGARDES. TU SERAS DANS LA SUIVANTE.","DE RACE IS BEZIG: JE KIJKT MEE. JE DOET MEE MET DE VOLGENDE.")
+    this["You watch this one."]=Translation("Du tittar på den här gången.","Diesmal schaust du zu.","Esta vez la ves.","Denne gang ser du med.","Cette fois, tu regardes.","Deze keer kijk je mee.")
+    this["Waiting for {0} to start"]=Translation("Väntar på att {0} ska starta","Warte, bis {0} startet","Esperando a que empiece {0}","Venter på, at {0} starter","On attend que {0} commence","Wachten tot {0} start")
+    this["{0} (away)"]=Translation("{0} (borta)","{0} (abwesend)","{0} (ausente)","{0} (væk)","{0} (pas là)","{0} (afwezig)")
+    this["{0} can start the next one"]=Translation("{0} kan starta nästa","{0} kann das nächste starten","{0} puede empezar la siguiente","{0} kan starte det næste","{0} peut lancer la suivante","{0} kan de volgende starten")
+    this["{0} cracked {1}"]=Translation("{0} spräckte planen för {1}","Riss bei {1}, von {0}","{0} agrietó el campo de {1}","{0} lavede en revne hos {1}","{0} a fissuré le terrain de {1}","{0} bezorgde {1} een barst")
     // The turn card, the throw for first and a pass: the web's sentences with a name or a count in them.
     this["ADVANTAGE LINE {0} M"]=Translation("FRAMFLYTTAD LINJE {0} M","VORDERLINIE {0} M","LÍNEA ADELANTADA {0} M","FREMRYKNINGSLINJE {0} M","LIGNE AVANCÉE {0} M","VOORSTE WERPLIJN {0} M")
     this["{0} goes first"]=Translation("{0} börjar","{0} beginnt","Empieza {0}","{0} begynder","{0} commence","{0} begint")
@@ -371,6 +385,7 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} · Turn {1} · {2} {3} of {4}"]=Translation("{0} · Omgång {1} · {2} {3} av {4}","{0} · Zug {1} · {2} {3} von {4}","{0} · Turno {1} · {2} {3} de {4}","{0} · Tur {1} · {2} {3} af {4}","{0} · Tour {1} · {2} {3} sur {4}","{0} · Beurt {1} · {2} {3} van {4}")
     this["{0} · {1} here"]=Translation("{0} · {1} här","{0} · {1} hier","{0} · {1} aquí","{0} · {1} her","{0} · {1} ici","{0} · {1} hier")
     this["{0} · {1}. Send friends the link to play."]=Translation("{0} · {1}. Skicka länken till dina vänner för att spela.","{0} · {1}. Schicke deinen Freunden den Link zum Spielen.","{0} · {1}. Envía el enlace a tus amigos para jugar.","{0} · {1}. Send linket til venner for at spille.","{0} · {1}. Envoie le lien à tes amis pour jouer.","{0} · {1}. Stuur je vrienden de link om te spelen.")
+    this["{0} more watching"]=Translation("{0} fler tittar","{0} weitere schauen zu","{0} más mirando","{0} flere ser med","autres spectateurs : {0}","en nog {0}")
     this["{0}, watching"]=Translation("{0}, tittar på","{0}, schaut zu","{0}, viendo la partida","{0}, ser med","{0}, en spectateur","{0}, kijkt mee")
     this["The next match starts in {0} seconds."]=Translation("Nästa match börjar om {0} sekunder.","Das nächste Spiel beginnt in {0} Sekunden.","La próxima partida empieza en {0} segundos.","Næste kamp begynder om {0} sekunder.","La prochaine partie commence dans {0} secondes.","De volgende partij begint over {0} seconden.")
     this["baton hits {0}%"]=Translation("träffar med kastpinne {0} %","Treffer mit Wurfholz {0} %","aciertos con el palo: {0} %","{0} % af pindene ramte","bâtons réussis : {0} %","{0}% raak met de werpstok")

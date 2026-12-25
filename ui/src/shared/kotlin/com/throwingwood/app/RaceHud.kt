@@ -134,6 +134,8 @@ private class RaceTold(val words:()->RaceWords) {
     var me="A"
     /** The person playing here, or null for somebody watching. */
     var player:String?=null
+    /** Another lane than this device's own is on the pitch (Kubb 99), or it has none. */
+    var watching=false
     val moments=mutableStateListOf<Moment>()
     val calls=Callouts()
     var call by mutableStateOf<Callout?>(null)
@@ -146,14 +148,16 @@ private class RaceTold(val words:()->RaceWords) {
     private val lanes=mutableMapOf<String,JSONObject>()
 
     fun take(v:JSONObject,lane:String,now:Long,hold:Boolean) {
-        latest=v;me=lane
+        latest=v
+        val turned=me!=lane && view.length()>0
+        me=lane
         val tenth=now/100!=clock/100
         clock=now
         if(now<0)counted=true
         var news=false
         if(v.isMany) {
             val old=view.lane(me);val mine=v.lane(me)
-            val held=hold && view.length()>0 && v.str("phase")!="over" && mine.isNull("out") && mine.optInt("batons")>old.optInt("batons") && mine.optLong("known")>now
+            val held=!turned && hold && view.length()>0 && v.str("phase")!="over" && mine.isNull("out") && mine.optInt("batons")>old.optInt("batons") && mine.optLong("known")>now
             if(!held) {
                 val m=v.laneIds().joinToString {id->v.lane(id).let {"${it.optInt("batons")}.${it.optInt("cracks")}.${it.optInt("incoming")}.${it.str("out")}"}}+v.str("phase")
                 if(m!=mark) {
@@ -162,10 +166,12 @@ private class RaceTold(val words:()->RaceWords) {
                 }
                 view=v
             }
+            if(turned) {crack=null;news=true}
             val c=crack
             if(c!=null && (now-c.at>=SWEPT || mine.optInt("batons")!=c.batons)) {crack=null;news=true}
             if(now-tiledAt>=1000) {
-                val next=Races.byTrouble(view,me)
+                // a watcher's stand in the lanes' order: a list to find somebody in
+                val next=player?.let {Races.byTrouble(view,it)} ?: view.laneIds()
                 if(next!=tiles) {tiles=next;tiledAt=now;news=true}
             }
             call=calls.at(now)
@@ -200,6 +206,11 @@ private class RaceTold(val words:()->RaceWords) {
     }
     private fun tell(was:JSONObject,v:JSONObject,now:Long) {
         val w=words()
+        val mine=player
+        if(mine==null || watching) {
+            calls.push(w.callouts(was,v,mine),now)
+            return
+        }
         val a=was.lane(me);val b=v.lane(me)
         if(b.str("out")=="early" && a.isNull("out"))say(me,now,w.early(true,me),SP_BEHIND,1600,0)
         if(a.optInt("batons")!=b.optInt("batons")) {
@@ -236,10 +247,10 @@ internal val Game.racer get()=if(pitch==null)"A" else pitch?.playingSide
     SideEffect {
         g.drawing.stage.words=Stage.Words({n,of->tx("{0} of {1} in",n,of)},{words.short(s.variant,it)},{tx("{0} out",words.short(s.variant,it))})
     }
-    val told=remember(s,s.matchKey()) {RaceTold {words}.apply {take(s.variant,s.lane,s.raceClock,false)}}
+    val told=remember(s,s.matchKey()) {RaceTold {words}.apply {player=g.racer;watching=s.watched!=null;take(s.variant,s.lane,s.raceClock,false)}}
     val tips=remember(s,s.matchKey()) {RaceTips(g.localGames?.raceTips.orEmpty()) {g.localGames?.raceTips=it}}
     LaunchedEffect(told) {
-        while(true) {withFrameNanos {};told.player=g.racer;told.take(s.variant,s.lane,s.raceClock,s.mode!=Session.Mode.REPLAY)}
+        while(true) {withFrameNanos {};told.player=g.racer;told.watching=s.watched!=null;told.take(s.variant,s.lane,s.raceClock,s.mode!=Session.Mode.REPLAY)}
     }
     if(g.onScreen!=Page.BOARD || s.kind=="over")return
     val safe=WindowInsets.safeDrawing.asPaddingValues()
@@ -262,7 +273,7 @@ internal val Game.racer get()=if(pitch==null)"A" else pitch?.playingSide
         }
         // out of Kubb 99, the end shows at once: the place is final. The others race on behind it
     }
-    if(told.view.isMany && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && told.player!=null && !told.lane(told.me).isNull("out")) {
+    if(told.view.isMany && g.pitch==null && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && told.player!=null && !told.lane(told.me).isNull("out")) {
         LaunchedEffect(told) {s.rush()}
         RaceEnd(g,early=true)
     } else if(s.raceHeld && g.page==Page.BOARD)Held(s)}
@@ -416,17 +427,23 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
     val v=told.view
     val me=told.me
     val mine=told.lane(me)
+    // the lane raced in here: null for a watcher; a player who is out watches the others too
+    val own=told.player
+    val watch=told.watching
+    val gone=watch && own!=null
     val due=told.due()
     val t=told.clock
-    val danger=Races.danger(v,me,due)
+    val danger=if(gone)2 else Races.danger(v,me,due)
+    val tint=if(watch)rgb(Races.colour(v,me,own)) else SP_ME
+    val who=if(watch)words.short(v,me,own) else tx("You")
     val fit=if(tall)phone else if(wide && W>=1280.dp && H>=780.dp)huge else if(wide)large else small
     val still=LocalStill.current
     val flash=if(still)null else rememberInfiniteTransition("Race").animateFloat(0f,1f,infiniteRepeatable(tween(450,easing=EaseInOut),RepeatMode.Reverse),"Flash")
     val place:@Composable ()->Unit={
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.clearAndSetSemantics {contentDescription=words.manyLane(tx("You"),mine,v.cracksOut)},Arrangement.spacedBy(4.dp)) {
-                Word(words.ordinal(mine.optInt("place",1)),if(low)min(fit.place,36f) else fit.place,7f,Modifier.alignByBaseline(),if(danger>0)SP_BEHIND else SP_ME)
-                Word(tx("of {0}",v.laneIds().size),fit.of,5f,Modifier.alignByBaseline())
+            Row(Modifier.clearAndSetSemantics {contentDescription=words.manyLane(who,mine,v.cracksOut)},Arrangement.spacedBy(4.dp)) {
+                if(own!=null)Word(words.ordinal(v.lane(own).optInt("place",1)),if(low)min(fit.place,36f) else fit.place,7f,Modifier.alignByBaseline(),if(danger>0)SP_BEHIND else SP_ME)
+                if(own!=null)Word(tx("of {0}",v.laneIds().size),fit.of,5f,Modifier.alignByBaseline())
             }
             Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Word(words.clock(max(0,t)),fit.clock,5f,Modifier.clearAndSetSemantics {})
@@ -437,8 +454,8 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
                         Word(now,fit.press,5f,Modifier.alignByBaseline(),if(level>=3)SP_BEHIND else if(level==2)SP_ME else SP_PAPER)
                         if(next.isNotEmpty())Word(next,fit.next,4f,Modifier.alignByBaseline())
                     }
-                } else Text(tx(if(danger==2)"Last crack coming" else "One crack left"),Modifier.drawBehind {
-                    drawRoundRect(lerp(Color(0xffc62f22),SP_INK,if(danger==2)flash?.value ?: 0f else 0f),cornerRadius=CornerRadius(4.dp.toPx()))
+                } else Text(tx(if(gone)"You're out" else if(danger==2)"Last crack coming" else "One crack left"),Modifier.drawBehind {
+                    drawRoundRect(lerp(Color(0xffc62f22),SP_INK,if(danger==2 && !gone)flash?.value ?: 0f else 0f),cornerRadius=CornerRadius(4.dp.toPx()))
                 }.padding(7.dp,3.dp).semantics {liveRegion=LiveRegionMode.Polite},fontFamily=Head,fontSize=fit.warn.sp,lineHeight=(fit.warn+1).sp,letterSpacing=.02.em,color=Color.White,maxLines=1)
             }
         }
@@ -446,19 +463,32 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
     val tiles:@Composable (Modifier)->Unit={mod->
         val hit=Races.lastHit(v,me)?.str("to")
         val at=Races.attackers(v,me,t)
+        val names=W>=600.dp && H>500.dp
+        val room=if(own!=null || !wide)fit.tile else if(W>=1800.dp && H>=900.dp)156.dp else if(W>=1280.dp && H>=780.dp)108.dp else 88.dp
+        val small=if(room==156.dp)20f else if(wide && W>=1280.dp && H>=780.dp)13f else if(wide)12f else 11f
+        val count=if(own!=null || !wide)11f else max(15f,small)
         Row(mod,Arrangement.spacedBy(3.dp)) {
             for(id in told.tiles)key(id) {
                 val l=v.lane(id)
                 val inn=l.isIn
                 val shape=RoundedCornerShape(4.dp)
-                Column((if(fit.tile==null)Modifier.weight(1f) else Modifier.width(if(low && W<=700.dp)22.dp else fit.tile))
+                val away=inn && g.session.laneAway(id)
+                Column((if(room==null)Modifier.weight(1f) else Modifier.width(if(low && W<=700.dp)22.dp else room))
+                    .then(if(watch && id==me)Modifier.drawBehind {
+                        val o=3.dp.toPx();drawRoundRect(SP_ME,Offset(-o,-o),Size(size.width+2*o,size.height+2*o),CornerRadius(7.dp.toPx()))
+                    } else Modifier)
                     .then(if(inn && id==hit)Modifier.border(2.dp,SP_PAPER,shape).padding(2.dp) else Modifier).alpha(if(inn)1f else .5f).clip(shape)
                     .drawBehind {drawRect(if(id in at)lerp(SP_SLATE,SP_BEHIND,flash?.value ?: 1f) else SP_SLATE)}
                     .drawWithContent {drawContent();if(!inn)drawLine(Color.White,Offset(0f,size.height),Offset(size.width,0f),3.dp.toPx())}
                     .clearAndSetSemantics {contentDescription=words.manyLane(words.short(v,id),l,v.cracksOut)},horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(Races.tag(l,id),Modifier.fillMaxWidth().background(if(inn)rgb(Races.colour(v,id,me)) else Color(0xff6b7280)),
+                    Text(Races.tag(l,id),Modifier.fillMaxWidth().background(if(inn)rgb(Races.colour(v,id,own)) else Color(0xff6b7280)).alpha(if(away).55f else 1f),
                         style=TextStyle(fontFamily=Head,fontSize=fit.tag.sp,lineHeight=(fit.tag+3).sp,textAlign=TextAlign.Center,shadow=Shadow(SP_INK,Offset(0f,1.5f),4f)),color=Color.White,maxLines=1)
+                    val line=TextStyle(fontFamily=Body,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,color=Color.White,fontFeatureSettings="tnum")
+                    if(names && (!l.optBoolean("cpu") || own==null && wide))Text(words.short(v,id,own),Modifier.padding(horizontal=3.dp),style=line.copy(fontSize=small.sp,lineHeight=(small*1.35f).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
                     Dots(l.optInt("cracks"),v.cracksOut,if(low && W<=700.dp)5.dp else fit.dot,1.2.dp,Modifier.padding(vertical=3.dp),3.dp)
+                    // its field, and its place once it is out, for somebody watching; and whose person has gone
+                    if(away || watch && !low)Text(if(away)tx("away") else if(inn)"${l.items("field").size}/${v.fieldMax}" else if(l.isNull("place"))"" else words.ordinal(l.optInt("place")),
+                        Modifier.padding(bottom=2.dp),style=line.copy(fontSize=count.sp,lineHeight=(count*1.3f).sp),maxLines=1,softWrap=false)
                 }
             }
         }
@@ -474,7 +504,7 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
             else -> words.coming(v,mine,due).let {(a,b)->a.ifEmpty {if(field>=v.fieldMax)tx("Full!") else tx("{0} of {1}",field,v.fieldMax)} to b}
         }
         val soon=if(bad || field>=v.fieldMax)SP_BEHIND else if(next.lands>0 || next.air>0)SP_ME else SP_PAPER
-        val pips:@Composable ()->Unit={Track(mine,Races.down(mine),SP_ME,fit.pip,fit.king)}
+        val pips:@Composable ()->Unit={Track(mine,Races.down(mine),tint,fit.pip,fit.king)}
         val cracks:@Composable ()->Unit={Dots(if(over!=null && !over.second)over.first.cracks else mine.optInt("cracks"),v.cracksOut,fit.crack,if(fit.crack>15.dp)2.5.dp else 2.dp,Modifier,if(fit.crack>15.dp)5.dp else 3.dp)}
         val slots:@Composable ()->Unit={
             val stand=over?.first?.field ?: mine.items("field").map {it.str("from")}
@@ -482,7 +512,7 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
             Row(horizontalArrangement=Arrangement.spacedBy(if(fit.slot.width>30.dp)4.dp else if(fit.slot.width>20.dp)3.dp else 2.dp)) {
                 repeat(v.fieldMax) {i->
                     val k=kubbs.getOrNull(i)
-                    val c=k?.let {rgb(Races.colour(v,it.first,me))}
+                    val c=k?.let {rgb(Races.colour(v,it.first,own))}
                     val shape=RoundedCornerShape(3.dp)
                     Box(Modifier.size(if(low && W<=700.dp)DpSize(12.dp,fit.slot.height) else fit.slot).then(when {
                         c==null -> Modifier.background(SP_PAPER.copy(.14f),shape)
@@ -503,7 +533,7 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
             }
         }
         val color=if(bad)Color(0xff6e1a12) else SP_SLATE
-        val rim=if(bad || field>=v.fieldMax)SP_BEHIND else if(field==v.fieldMax-1)Color(0xfff2a51a) else SP_ME
+        val rim=if(bad || field>=v.fieldMax)SP_BEHIND else if(field==v.fieldMax-1)Color(0xfff2a51a) else tint
         val box=mod.alpha(if(mine.isNull("out"))1f else .6f).clip(RoundedCornerShape(4.dp)).background(color).drawBehind {
             val r=3.dp.toPx();drawRect(rim,Offset(0f,size.height-r),Size(size.width,r))
         }.padding(fit.pad.width,fit.pad.height).padding(bottom=3.dp)
@@ -513,12 +543,13 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
         } else Column(box,Arrangement.spacedBy(fit.gap)) {
             val row=if(fit.plate!=null)Modifier.fillMaxWidth() else Modifier
             val space=if(fit.plate!=null)Arrangement.SpaceBetween else Arrangement.spacedBy(7.dp)
+            if(watch)Word(who,if(fit===huge)32f else if(wide)26f else 20f,4f)
             Row(row,space,Alignment.CenterVertically) {pips();cracks()}
             Row(row,space,Alignment.CenterVertically) {slots();coming(Modifier.padding(start=if(fit.plate!=null)7.dp else 0.dp).weight(1f,false))}
         }
     }
     val call=told.call
-    val tip=tips.at(v,told.player,due,t,t>1200 && call==null && !g.session.paused,tx)
+    val tip=tips.at(v,if(watch)null else own,due,t,t>1200 && call==null && !g.session.paused,tx)
     val hit:@Composable ()->Unit={
         Box(Modifier.heightIn(min=(fit.hit+2).dp),Alignment.CenterStart) {
             if(call!=null)key(call) {Hit(call,fit.hit,flash==null)}
@@ -539,7 +570,7 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
             Column(Modifier.padding(start=left,top=8.dp).width(max(0.dp,menu-56.dp-left)),Arrangement.spacedBy(5.dp)) {tiles(Modifier);plate(Modifier);advice(Modifier.widthIn(max=300.dp))}
             Column(Modifier.padding(start=menu+12.dp,top=6.dp),Arrangement.spacedBy(3.dp)) {place();hit()}
         }
-        wide -> Column(Modifier.align(if(g.drawing.left)Alignment.TopEnd else Alignment.TopStart).padding(top=12.dp).width(W-280.dp),Arrangement.spacedBy(6.dp),Alignment.CenterHorizontally) {
+        wide -> Column(Modifier.align(if(g.drawing.left)Alignment.TopEnd else Alignment.TopStart).padding(top=12.dp).width(if(own==null)W else W-280.dp),Arrangement.spacedBy(6.dp),Alignment.CenterHorizontally) {
             place();tiles(Modifier);plate(fit.plate?.let {Modifier.width(it)} ?: Modifier)
             if(tip.isEmpty())hit() else advice(Modifier.widthIn(max=420.dp))
         }

@@ -109,8 +109,8 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
     }
     val player=g.racer
     val winner=s.winner
-    val side=player ?: winner.ifEmpty {v.str("lane","A")}
     val many=v.isMany
+    val side=player ?: if(many)"" else winner.ifEmpty {v.str("lane","A")}
     // between people the connection alone may have decided it, which only the server can say
     val room=g.pitch
     val checks=!early && room!=null && player!=null && Races.mayBeTooClose(v)
@@ -180,6 +180,8 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
             val go:@Composable ()->Unit={
                 when {
                     room==null -> Pill(tx("Play again"),"play-again",low=low,enabled=free) {way {g.again()}}
+                    // the host takes everybody to the lobby, where the next one waits for START (asked again as it changes)
+                    room.many && !room.mine -> Copy(tx("{0} can start the next one",room.nameOf(room.host)),color=SP_PAPER)
                     room.observer -> Copy(tx("The players start the next game."),color=SP_PAPER)
                     g.modeAccess(room.mode) -> Pill(tx("Play again"),"play-again",low=low,enabled=free && room.canWrite && !early) {way {g.baseballAgain()}}
                     else -> Copy(tx(ModePitch.PAUSED),color=SP_PAPER)

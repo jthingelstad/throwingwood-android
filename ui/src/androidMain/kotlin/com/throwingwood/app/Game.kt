@@ -410,7 +410,7 @@ class Game(val context: Application,scope:CoroutineScope):
                 runTask {
                     val declared=uri.getQueryParameter("variant")
                     val mode=declared?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
-                    if(declared!=null && (mode==null || mode==KubbMode.MANY))error=ModePitch.UPDATE
+                    if(declared!=null && mode==null)error=ModePitch.UPDATE
                     else if(!accountKnown() && mode!=null)error=NO_CONNECTION
                     else openInvitation(path.last(),requireMode=mode)
                 }
@@ -419,7 +419,7 @@ class Game(val context: Application,scope:CoroutineScope):
                 val code=path.last()
                 val mode=uri.getQueryParameter("variant")
                 val expected=mode?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
-                if(mode!=null && (expected==null || expected==KubbMode.MANY || localGames==null)) {
+                if(mode!=null && (expected==null || localGames==null)) {
                     error=ModePitch.UPDATE
                     return@runTask
                 }

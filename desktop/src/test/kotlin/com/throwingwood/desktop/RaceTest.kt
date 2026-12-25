@@ -72,6 +72,48 @@ class RaceTest {
         assertFalse(shown[1].has("fill"))
         assertEquals("1",board.sent.single().tag)
     }
+    @Test fun twoOfOneNameAreToldApart() {
+        val names=listOf("Lucky Larch","Kind Kapok","Lucky Larch","Lucky Larch")
+        assertEquals(listOf("Lucky Larch","Kind Kapok","Lucky Larch II","Lucky Larch III"),apart(names))
+        assertEquals(apart(names),apart(apart(names)))
+        assertEquals(listOf("",""),apart(listOf("","")))
+        val v=many(lane("cpu" to false,"name" to "Lucky Larch"),lane("cpu" to false,"name" to "Lucky Larch"))
+        repeat(2) {Races.tellApart(v)}
+        assertEquals("Lucky Larch II",v.lane("B").str("name"))
+        assertEquals("L2",Races.tag(v.lane("B"),"B"))
+        assertEquals("Club Bot 2",v.lane("C").str("name"))
+    }
+    /** What somebody sees who has no lane to throw in: people before computers, whoever is here before whoever is away. */
+    @Test fun aWatcherIsShownWhereSomethingHappens() {
+        fun person(vararg of:Pair<String,Any?>)=lane("cpu" to false,*of)
+        fun next(v:JSONObject,change:(JSONObject)->Unit)=JSONObject(v.toString()).also(change)
+        var v=many(person(),person())
+        val here={_:String->false}
+        val watch=RaceWatch()
+        assertEquals("A",watch.at(v,0,0,here))
+        // a crack is worth going to, but not before the lane has been seen a while
+        v=next(v) {it.lane("B").put("cracks",1)}
+        assertEquals("A",watch.at(v,1000,1000,here))
+        v=next(v) {it.lane("B").put("cracks",2)}
+        assertEquals("B",watch.at(v,4500,4500,here))
+        // out: seen a little longer, then on to the person still in, never a computer
+        v=next(v) {it.lane("B").put("out","cracks")}
+        assertEquals("B",watch.at(v,9000,9000,here))
+        assertEquals("A",watch.at(v,9000+RaceWatch.GONE,9000+RaceWatch.GONE,here))
+        // the last person away: a computer who is throwing
+        assertEquals(listOf("C"),RaceWatch.from(v) {it=="A"})
+        assertEquals(listOf("A"),RaceWatch.from(v,here))
+        // with nothing anywhere, the next one round
+        val quiet=many(person(),person())
+        val round=RaceWatch("A",0)
+        assertEquals("A",round.at(quiet,0,RaceWatch.MOST-1,here))
+        assertEquals("B",round.at(quiet,0,RaceWatch.MOST,here))
+    }
+    @Test fun aWatcherHasNoPlaceAtTheEnd() {
+        val v=many(lane(),lane("cpu" to false,"name" to "Kind Kapok")).put("phase","over").put("how","last")
+        assertEquals("Kind Kapok wins",words().manyHead(v,"","B").title)
+        assertEquals("Dead heat",words().manyHead(v,"","").title)
+    }
     /** While a race counts to GO the aim and the arc may be set, as on the web, and nothing is thrown. */
     @Test fun theAimIsSetBeforeGo()=EngineCatalog().use {release->
         for(mode in listOf(KubbMode.SPEED,KubbMode.MANY)) {

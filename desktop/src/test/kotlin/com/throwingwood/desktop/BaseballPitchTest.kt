@@ -54,7 +54,7 @@ class BaseballPitchTest {
         assertEquals("abcdefgh", invitationCode("  ABCDEFGH "))
         assertEquals("abcdefgh", invitationCode("http://127.0.0.1:4322/p/abcdefgh?variant=baseball"))
         assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed"))
-        assertNull(invitationCode("/p/abcdefgh?variant=speed&game=many"))
+        assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed&game=many"))
         assertNull(invitationCode("../x?abcdefgh"))
         val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 4)
         assertTrue(KubbMode.BASEBALL.validSetup(setup)) // six is implicit
@@ -372,9 +372,9 @@ class BaseballPitchTest {
                         assertEquals(1,hello.optInt("emotes"))
                         assertEquals("baseball",hello.str("variant"))
                         assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                        assertEquals("4.1.3+engines",hello.child("me").str("engine"))
+                        assertEquals("4.1.4+engines",hello.child("me").str("engine"))
                     }
-                    assertEquals("4.1.3",starts.single().child("meta").str("version"))
+                    assertEquals("4.1.4",starts.single().child("meta").str("version"))
                     agree()
                     picture(a,"opening")
                     picture(b,"second")
@@ -432,7 +432,7 @@ class BaseballPitchTest {
                     until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
                     agree()
                     picture(fan,"final")
-                    assertEquals(listOf(KubbMode.KUBB,KubbMode.POWER,KubbMode.SPEED),a.transferChoices(a.pitch!!))
+                    assertEquals(listOf(KubbMode.KUBB,KubbMode.POWER,KubbMode.SPEED,KubbMode.MANY),a.transferChoices(a.pitch!!))
                     assertTrue(b.transferChoices(b.pitch!!).isEmpty())
                     assertTrue(fan.transferChoices(fan.pitch!!).isEmpty())
                     fan.baseballAgain()

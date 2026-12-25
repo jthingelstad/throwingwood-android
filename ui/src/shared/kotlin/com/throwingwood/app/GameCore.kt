@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.IntOffset
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
@@ -652,7 +653,7 @@ abstract class GameCore(
         if(left)over=null
         // a friend's link may have been a new player's first game: ask the account again
         if(left) {gamesOf="";findGames()}
-        session.gate={true}; session.allowed={true}; session.observes={false}; session.theirAim={null}; session.aimComes={false}; session.letGo={}; session.hurry={false}; session.commit={_,_->}; session.held={}
+        session.gate={true}; session.allowed={true}; session.observes={false}; session.theirAim={null}; session.laneAway={false}; session.drives={false}; session.aimComes={false}; session.letGo={}; session.hurry={false}; session.commit={_,_->}; session.held={}
         session.abandon(); session.stroke.cancel()
         useEngine(engine)
     }
@@ -660,6 +661,8 @@ abstract class GameCore(
     internal var moving by mutableStateOf<Pitch?>(null)
     /** Somebody who has never thrown, at a pitch by its link: the welcome stands in front of its lobby. */
     internal var arriving by mutableStateOf<Arriving?>(null)
+    /** Where the header's own words end and how far in they begin (the map beside them), in pixels: who is watching goes there. */
+    internal var headerWords by mutableStateOf(IntOffset.Zero)
     /** Whether the welcome stands before the pitch, and its PLAY. */
     val welcomed get()=arriving!=null
     fun enter() {arriving=null;pitch?.sit()}
@@ -685,9 +688,9 @@ abstract class GameCore(
         var remembered=false
         r.update={
             if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==invite?.account &&
-                (r.playingSide!=null || listOf("A","B").any {ModePitch.seats(r.doc,it)==r.you})) {
+                (r.playingSide!=null || r.you in ModePitch.racers(r.doc))) {
                 remembered=true
-                api.vault.put("${r.mode.id}.$accountId.last",id)
+                api.vault.put(lastKey(r.mode),id)
             }
             // the account went to another device: the lobby says so, with USE HERE
             if((r.elsewhere || r.modePitch && r.stopped)
@@ -725,6 +728,7 @@ abstract class GameCore(
             // only while the pitch can take an action: none is waiting for its answer
             session.onlineClock=r::raceMillis
             session.canResign={pitch===r && r.canWrite && r.playingSide!=null}
+            session.laneAway=r::laneAway; session.drives={r.many && r.mine}
             session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.observes={r.n>0 && r.playingSide==null}; session.commit=r::act; session.held=r::remember
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
@@ -795,7 +799,7 @@ abstract class GameCore(
      * so Settings shows the Throw row locked (PitchSocial.THROW_LOCKED), free again at the end.
      */
     val throwLocked get()=pitch?.let { r-> session.mode==Session.Mode.ONLINE && r.n>0 && session.kind!="over" &&
-        listOf("A","B").any { side-> r.match.child("players").items(side).any { it.str("id")==r.you } } } ?: false
+        ModePitch.sidesIn(r.match.child("players")).any { side-> r.match.child("players").items(side).any { it.str("id")==r.you } } } ?: false
 
     companion object {
         /** How long an emote stays up, as on the web. */

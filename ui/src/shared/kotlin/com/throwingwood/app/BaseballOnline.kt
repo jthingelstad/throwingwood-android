@@ -39,13 +39,14 @@ suspend fun Game.createBaseballPitch(innings:Int)=createPitch(KubbMode.BASEBALL,
 
 suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
     onlineRefusal()?.let {error=it;return}
-    if(mode==KubbMode.MANY || !modeAccess(mode)) {error=ModePitch.PAUSED;return}
+    if(!modeAccess(mode)) {error=ModePitch.PAUSED;return}
     val owner=accountId
     val from=page
     require(innings in 6..9)
     // one that lasts for an account, a Quick Pitch for a guest
     val body=if(signed)obj("mode" to "invite") else obj("quick" to true)
     if(mode==KubbMode.KUBB)body.put("scene","day").put("name",JSONObject.NULL) else body.put("variant",mode.id)
+    mode.named?.let {body.put("game",it)}
     val record=try {api.send("pitches","POST",body).getJSONObject("pitch")} catch(e:Refusal) {
         // paused since this app last asked
         if(e.message!="variant")throw e
@@ -63,7 +64,7 @@ fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:
     // alone knows the seats of a match that began before the pause, another device's too.
     if(localGames==null || make && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     detail=record
-    join(code,watch,pin,make,ModePitch(accountId,mode,innings))
+    join(code,watch,pin,make,ModePitch(accountId,mode,innings,localGames?.computers.orEmpty()))
 }
 
 suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false,requireMode:KubbMode?=if(requireBaseball)KubbMode.BASEBALL else null) {
@@ -88,6 +89,8 @@ fun Game.baseballAgain() {
     val r=pitch ?: return
     if(r.invite==null || !r.canWrite || r.observer || session.mode!=Session.Mode.ONLINE ||
         session.kind!="over" || !modeAccess(r.mode))return
+    // Kubb 99's next race waits in the lobby for its host's START
+    if(r.many) {if(r.mine)r.edit("backToLobby",obj("n" to r.n,"win" to session.winner));return}
     r.edit("backToLobby",obj("n" to r.n,"win" to session.winner,"again" to true))
 }
 
@@ -98,7 +101,7 @@ fun invitationCode(input:String):String? {
         val suffix=text.substringAfter("/p/")
         val query=suffix.substringAfter("?","").substringBefore("#")
         if(query.split("&").any {it.startsWith("variant=") && it !in listOf("variant=baseball","variant=power","variant=speed") ||
-                it.startsWith("game=") && it!="game=kingrace"})return null
+                it.startsWith("game=") && it !in listOf("game=kingrace","game=many")})return null
         suffix.substringBefore("?").substringBefore("#")
     } else text
     return id.lowercase().takeIf {Transport.validCode(it)}
@@ -108,11 +111,13 @@ internal fun Game.baseballLink(code:String):String {
     val mode=pitch?.mode ?: KubbMode.BASEBALL
     val base=if(api.endpoints.local)api.endpoints.site else "https://play.throwingwood.com"
     if(mode==KubbMode.KUBB)return "$base/p/$code"
-    return "$base/p/$code?variant=${mode.id}"+if(mode.race)"&game=kingrace" else ""
+    return "$base/p/$code?variant=${mode.id}"+mode.game?.let {"&game=$it"}.orEmpty()
 }
 fun Game.baseballInvite(code:String)=
     Messages(language.effective)("sharePitch.modeMessage","name" to title(pitch?.mode ?: KubbMode.BASEBALL))+"\n"+baseballLink(code)
 
-internal fun Game.lastMode(mode:KubbMode)=if(!signed || mode==KubbMode.MANY)null else
-    api.vault.read("${mode.id}.$accountId.last")?.takeIf {Transport.validCode(it)}
+internal fun Game.lastMode(mode:KubbMode)=if(!signed)null else
+    api.vault.read(lastKey(mode))?.takeIf {Transport.validCode(it)}
+/** Where the last pitch of each mode is kept; Kubb 99 has its own beside King Race's. */
+internal fun GameCore.lastKey(mode:KubbMode)="${mode.id}."+mode.named?.let {"$it."}.orEmpty()+"$accountId.last"
 internal fun Game.lastBaseballCode()=lastMode(KubbMode.BASEBALL)

@@ -70,7 +70,7 @@ object ErrorDetail {
         "phase" to { v -> token(v, LOWER) },
         "need" to { v -> token(v, LOWER) },
         "turn" to { v -> int(v, 0.0, 9999.0) },
-        "side" to { v -> v == "A" || v == "B" },
+        "side" to { v -> v is String && v.length == 1 && v[0] in 'A'..'H' },
         "actions" to { v -> int(v, 0.0, 100000.0) },
         "settings" to { v -> settingsProblem(v) == null },
         "osVersion" to { v -> token(v, OS_VERSION) },
@@ -450,7 +450,7 @@ object ErrorDetail {
         runCatching {
             if (phase != null && LOWER.matches(phase)) context.put("phase", phase)
             (need?.opt("kind") as? String)?.let { if (LOWER.matches(it)) context.put("need", it) }
-            (need?.opt("side") as? String)?.let { if (it == "A" || it == "B") context.put("side", it) }
+            (need?.opt("side") as? String)?.let { if (it.length == 1 && it[0] in 'A'..'H') context.put("side", it) }
             val snap = if (trail?.opt("kind") == "match") parse(trail.opt("now") as? String) else null
             val opts = if (trail?.opt("kind") == "practice") trail.optJSONObject("opts") else snap?.optJSONObject("opts")
             (trail?.opt("actions") as? JSONArray)?.let { context.put("actions", it.length()) }

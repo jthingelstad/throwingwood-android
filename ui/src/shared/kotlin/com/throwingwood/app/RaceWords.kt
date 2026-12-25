@@ -198,8 +198,10 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
     }
     private fun multi(n:Int)=if(n==2)tx("Double!") else if(n==3)tx("Triple!") else tx("{0} with one baton!",n)
     private fun upper(t:String)=t.replaceFirstChar {it.uppercase(tx.locale)}
-    /** What happened between two views, what matters most first. */
-    fun callouts(was:JSONObject,v:JSONObject,me:String):List<Callout> {
+    /** What happened between two views, what matters most first. [own]: the lane played here, or null for a watcher,
+     *  who hears of everybody's cracks. */
+    fun callouts(was:JSONObject,v:JSONObject,own:String?):List<Callout> {
+        val me=own ?: "-"
         if(!was.isMany || !v.isMany || v.lane(me).optInt("batons")<was.lane(me).optInt("batons"))return emptyList()
         val out=mutableListOf<Callout>()
         fun add(rank:Double,kind:String,text:String) {out+=Callout(text,kind,rank)}
@@ -229,6 +231,7 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
                 val mine=b.str("out")=="cracked" && by==me
                 add(if(mine)3.0 else 2.0,if(mine)"good" else "out",if(mine)tx("You put {0} out",short(v,id)) else tx("{0} is out",short(v,id)))
             } else if(cracked && by==me)add(2.0,"good",tx("You cracked {0}",short(v,id)))
+            else if(cracked && by.isNotEmpty() && !v.lane(me).isIn)add(2.0,"out",tx("{0} cracked {1}",short(v,by),short(v,id)))
         }
         if((land?.blocked ?: 0)>0)out.removeAll {it.text==first}
         else if(many && out.none {it.rank>=3 || it.kind=="good"}) {
@@ -246,6 +249,9 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
     }
     fun manyHead(v:JSONObject,side:String,winner:String):Head {
         val order=Races.order(v)
+        // somebody who only watched has no place in it
+        if(side.isEmpty())return if(winner.isEmpty())Head(false,tx("Dead heat"),"")
+            else Head(false,tx("{0} wins",short(v,winner)),tx(if(v.str("how")=="time")"Ahead when time ran out" else "The last one in"))
         val place=v.lane(side).optInt("place",order.indexOf(side)+1)
         val came=tx("You came {0} of {1}",place(place),order.size)
         return when(winner) {

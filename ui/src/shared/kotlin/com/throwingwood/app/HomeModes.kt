@@ -601,7 +601,7 @@ private enum class TileIcon(vararg val paths:String) {
                     Arrangement.spacedBy(if(beside)3.dp else 8.dp)) {
                     val name=g.title(which)
                     Act(name,"game-${which.name.lowercase()}",color=if(i==0)Gold else Paper,enabled=!g.busy) {start(which)}
-                    Copy(tx(if(which==KubbMode.SPEED)"First to clear five and the king" else "Last one standing of eight"),Modifier.padding(top=2.dp))
+                    Copy(tx(which.line),Modifier.padding(top=2.dp))
                     LevelRow(tx("{0}: how well the computer plays",name),games.level(which)) {games.setLevel(which,it)}
                 }
             }

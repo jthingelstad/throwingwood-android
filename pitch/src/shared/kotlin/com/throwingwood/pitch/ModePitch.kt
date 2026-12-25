@@ -13,13 +13,17 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
     MANY("speed","Kubb 99","speedway",2,"many");
 
     val race get()=game!=null
+    /** How many people a side of the lobby's document seats: a race of eight has four on each, and shows no sides. */
+    val seats get()=if(this==MANY)4 else 1
+    /** The `game` a pitch, a link or a move names: none for a mode's first. */
+    val named get()=game.takeIf {this==MANY}
     val variant get()=id.takeUnless {this==KUBB}
     val label get()=if(this==POWER)"Power Kubb" else title
 
     private fun options(data:JSONObject):Boolean {
         if(!data.isNull("variantRev") && data.opt("variantRev")!=revision)return false
-        if(!data.isNull("variantRules") && !(this==MANY && data.opt("variantRules")==3))return false
-        if(!data.isNull("game") && data.opt("game")!=game)return false
+        if(!data.isNull("variantRules") && !(this==MANY && data.opt("variantRules")==RULES))return false
+        if((this==MANY || !data.isNull("game")) && data.opt("game")!=game)return false
         if(data.isNull("variantOptions"))return true
         val options=data.optJSONObject("variantOptions") ?: return false
         if(options.length()==0)return true
@@ -27,22 +31,27 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
         return when(this) {
             BASEBALL -> options.length()==1 && n is Int && n in 6..9
             SPEED -> options.length()==1 && options.opt("game")==game
-            MANY -> options.opt("game")==game && options.opt("rules")==3
+            // the document has the computers' level, a match its eight racers
+            MANY -> options.length()==1 && (options.opt("level") in LEVELS || options.optJSONArray("players")?.length()==LANES)
             else -> false
         }
     }
-    fun validRecord(data:JSONObject)=this!=MANY && data.str("variant")==id && data.str("scene")==scene &&
+    fun validRecord(data:JSONObject)=data.str("variant")==id && data.str("scene")==scene &&
         data.str("mode")=="invite" &&
         (data.isNull("faded") || data.opt("faded")==false) && options(data)
-    fun validDoc(doc:JSONObject)=this!=MANY && doc.str("variant")==id && doc.child("settings").str("scene")==scene &&
+    fun validDoc(doc:JSONObject)=doc.str("variant")==id && doc.child("settings").str("scene")==scene &&
         options(doc) && doc.child("computers").length()==0 &&
-        listOf("A","B").all {(doc.child("teams").optJSONArray(it)?.length() ?: 0)<=1}
+        listOf("A","B").all {(doc.child("teams").optJSONArray(it)?.length() ?: 0)<=seats}
     fun validSetup(setup:JSONObject)=setup.str("variant")==id && setup.str("scene")==scene &&
         setup.opt("variantRev")==revision && (race || setup.opt("togoBlind")==true) && options(setup)
     fun validNeed(state:JSONObject,doc:JSONObject)=state.str("id")==id && state.optInt("rev")==revision &&
         (!race || state.str("game")==game) &&
         (this!=BASEBALL || state.optInt("innings")==doc.child("variantOptions").optInt("innings",6))
     companion object {
+        /** Kubb 99: its lanes, its rules and how well its computers play (the first is what a document without one has). */
+        const val LANES=8
+        private const val RULES=4
+        val LEVELS=listOf("beginner","club","pro")
         fun of(variant:String,game:String=""):KubbMode?=when {
             variant=="speed" && game=="many" -> MANY
             variant=="speed" && game in listOf("","kingrace") -> SPEED
@@ -63,8 +72,8 @@ fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String,
 
 /** Link identity is fixed at lookup and kept across socket reconnects and rematches. [account] is blank for a
  *  guest, who plays every live mode as anybody does. */
-data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
-    init { require(mode!=KubbMode.MANY && innings in 6..9) }
+data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6,val level:String="") {
+    init { require(innings in 6..9) }
     companion object {
         /** The pitch server could not read who joins. Joining again asks for a new card. */
         const val NO_CARD="We could not see who you are"
@@ -80,8 +89,17 @@ data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
             "away" -> ""
             else -> null
         }
+        const val NOT_STARTED="The match could not start. Try again."
         const val PIN="Check the four-digit PIN and join again."
         fun seats(doc:JSONObject,side:String)=doc.child("teams").optJSONArray(side)?.optString(0).orEmpty()
         fun options(innings:Int)=obj("options" to obj("variantOptions" to obj("innings" to innings)))
+        fun computers(level:String)=obj("options" to obj("variantOptions" to obj("level" to level)))
+        /** The people with a place in Kubb 99's lobby, in the order they take their lanes: A1, B1, A2, B2, ... */
+        fun racers(doc:JSONObject):List<String> {
+            val (a,b)=listOf("A","B").map {side->doc.child("teams").optJSONArray(side)?.let {l->List(l.length()) {l.optString(it)}}.orEmpty()}
+            return (0 until maxOf(a.size,b.size)).flatMap {listOfNotNull(a.getOrNull(it),b.getOrNull(it))}
+        }
+        /** What a match's players are kept by: its two sides, or in Kubb 99 the lanes A to H. */
+        fun sidesIn(players:JSONObject)=listOf("A","B")+('C'..'H').map(Char::toString).filter(players::has)
     }
 }
