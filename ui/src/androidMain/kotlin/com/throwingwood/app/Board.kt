@@ -215,7 +215,7 @@ import kotlin.math.*
         if(showKing)KingWord(still){kingTime}
         if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && s.emotesAside) EmoteButton(g,Modifier.align(Alignment.TopStart)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=8.dp,top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp),false)
-        else if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && !s.watchedWide) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
+        else if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && !s.watchedWide && !s.lesson) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
             .then(if(wide)Rail(maxHeight+16.dp).let {r->Modifier.padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp,bottom=r.pad-8.dp)} else Modifier.padding(bottom=8.dp)))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
