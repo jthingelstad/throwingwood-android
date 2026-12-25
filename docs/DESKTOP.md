@@ -188,7 +188,8 @@ result to save it. Repeat after changing displays or docking.
 with no window and its own data folder. It reads a command a line from `DIR/in` (`tap X Y`,
 `key NAME`, `shot NAME`, `size W H`, `wait MS`, `quit`; the whole list is at the top of
 `Live.kt`) and writes pictures and its page to `DIR`. `-Plocal` talks to the local servers
-on 127.0.0.1; without it the app is offline. It never talks to the live game.
+on 127.0.0.1 (`-Plocal=API,PITCH,SITE` for other ports, when another session holds the usual
+ones); without it the app is offline. It never talks to the live game.
 
 ## Implementation and saves
 
