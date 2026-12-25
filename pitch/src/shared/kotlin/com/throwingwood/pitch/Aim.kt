@@ -59,6 +59,13 @@ fun lerpAim(a:JSONObject,b:JSONObject,u:Double):JSONObject {
     return out
 }
 
+private val NUMBERS=listOf("tx","ty","release","tilt","spin","mix","arm","back","seq")
+private fun JSONObject.drawable(key:String)=(opt(key) as? Number)?.toDouble()?.let {it.isFinite() && abs(it)<1e6}==true
+/** The newest engine's own rule (session.lua, aimDrawable). The engines before it store an aim they cannot
+ * draw, and every later frame of that throw fails; so such an aim is not taken in at all. */
+fun aimDrawable(s:JSONObject)=s.drawable("x") && s.drawable("y") &&
+    NUMBERS.all {s.isNull(it) || s.drawable(it)} && listOf("phase","on").all {s.isNull(it) || s.opt(it) is String}
+
 /** What another player's aim is drawn from. A time of arrival is this device's own clock; `ts` is the server's. */
 class AimBuffer(private val delay:Double=AimTune.DELAY_MS) {
     private class Sample(val from:String,val ts:Double,val s:JSONObject,val k:Double?)
@@ -68,7 +75,7 @@ class AimBuffer(private val delay:Double=AimTune.DELAY_MS) {
         private set
     fun push(from:String,d:JSONObject,sent:Double?,arrival:Double):Boolean {
         val s=d.optJSONObject("s")
-        if(d.str("t")!="aim" || s==null)return false
+        if(d.str("t")!="aim" || s==null || !aimDrawable(s))return false
         val ts=sent?.takeIf {it.isFinite()} ?: arrival
         gaps.addLast(arrival-ts)
         if(gaps.size>AimTune.OFFSET_SAMPLES)gaps.removeFirst()
