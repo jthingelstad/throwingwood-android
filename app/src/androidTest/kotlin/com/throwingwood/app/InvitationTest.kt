@@ -51,18 +51,12 @@ class InvitationTest {
     /** Shown once it is laid out: a slow emulator can be asked before. */
     private fun shown(text:String)=rule.waitUntil(10000) { rule.onNodeWithText(text,ignoreCase=true).isDisplayed() }
 
-    @Test fun itOffersToSignInAndIsThereAfterwards() = with { g->
+    /** A live mode needs no account (web PR 965), so a guest is offered the pitch and not the sign-in. */
+    @Test fun aGuestIsOfferedThePitchItself() = with { g->
         show(g,invite)
         shown("Quiet Forge")
-        rule.onAllNodesWithText("Open",ignoreCase=true).assertCountEquals(0)
-        rule.onNodeWithText("Sign in",ignoreCase=true).performClick()
-        rule.runOnIdle { assertEquals(Page.ACCOUNT,g.page) }
-        // what the sign-in card does once the api has answered
-        rule.runOnUiThread {
-            g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
-            g.back()
-        }
         shown("Open")
+        rule.onAllNodesWithText("Sign in",ignoreCase=true).assertCountEquals(0)
     }
 
     /** The sign-in email is written in the language the app is in (API.md "account/start"). */

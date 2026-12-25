@@ -170,15 +170,16 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
     // the name as it is written, and what they are at in capitals after it
     val named:String?=when {
-        s.lesson || practice || s.kind=="over" -> null
+        s.lesson || practice -> tx("Practice")
+        s.kind=="over" -> null
         // only somebody whose own baton is next is named at the throw for first: both sides throw it
         s.kind=="togo" -> if(n.str("side").isEmpty() || room0!=null && !s.ready)null
             else n.child("throwers").child(n.str("side")).str("name").takeIf {room0!=null && it.isNotBlank()} ?: me
         else -> me
     }
     val line=when {
-        s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
-        practice -> listOf(tx("Practice"),tx(if(n.optBoolean("drill"))"Kubbs" else "Batons"),practised(s.state,tx)).filter(String::isNotEmpty).joinToString(" · ")
+        s.lesson -> messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
+        practice -> listOf(tx(if(n.optBoolean("drill"))"Kubbs" else "Batons"),practised(s.state,tx)).filter(String::isNotEmpty).joinToString(" · ")
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx(if(n.optBoolean("again"))"Throw to go again" else "Throw to go")+swing
         s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}","",n.optInt("turn"),tx(if(setup.optBoolean("rethrow"))"Rethrow" else setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of")).trimStart(' ','·')+aimed(s.state,tx)+swing
@@ -209,7 +210,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             else Row((if(practice && wide)Modifier else Modifier.weight(1f,fill=!wide && !broad)).then(if(wide || broad)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(practice) {
-                    Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
+                    WhoFace(if(g.signed)Who("Art/avatars/${g.face}-256.png") else Who.GUEST,39.dp,Gold)
                     Heading(tx("Practice"),16,Modifier.weight(1f))
                 } else {
                     // this player's own side at the left, each in its own colour whichever side it stands
