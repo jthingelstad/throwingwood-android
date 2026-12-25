@@ -512,7 +512,7 @@ private enum class TileIcon(vararg val paths:String) {
     }
 }
 /** The keyboard, a controller and a screen reader reach it, and it does nothing. */
-@Composable private fun Modifier.dead()=ring {}
+@Composable private fun Modifier.dead()=ring(rememberHeld()) {}
     .clickable(remember {androidx.compose.foundation.interaction.MutableInteractionSource()},null,role=Role.Button) {}
 
 /** A card over Home with a cross to close it (the web's `Card`). */

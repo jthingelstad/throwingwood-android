@@ -254,7 +254,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         drawRoundRect(paper,Offset(line-out,line),Size(size.width+out*2-line*2,size.height+60.dp.toPx()),CornerRadius(r.x-line))
     }.clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp))
     if(wide)Box(modifier.fillMaxSize().padding(start=20.dp,end=20.dp,top=2.dp).clipToBounds()) {
-        Column(Modifier.fillMaxSize().sheet(true).padding(horizontal=3.dp).verticalScroll(scroll).padding(26.dp,22.dp),Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().sheet(true).padding(start=3.dp,end=3.dp,bottom=if(LocalControls.current?.strip==true)52.dp else 0.dp).verticalScroll(scroll).padding(26.dp,22.dp),Arrangement.spacedBy(16.dp)) {
             top();content()
         }
     } else Column(modifier.fillMaxSize()) {
