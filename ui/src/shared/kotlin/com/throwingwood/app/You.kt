@@ -108,6 +108,7 @@ internal fun Game.kingLine(tx:Phrases):String {
 /** A player's tag with COPY, which says COPIED for a moment (the web's src/ui/tag-line.jsx). */
 @Composable internal fun TagLine(tag:String,chip:Boolean=false) {
     val tx=LocalPhrases.current
+    @Suppress("DEPRECATION") // the clipboard that replaces it suspends and is made of each platform's own clip
     val clipboard=LocalClipboardManager.current
     var copied by remember(tag) {mutableStateOf(0)}
     LaunchedEffect(copied) {if(copied>0) {kotlinx.coroutines.delay(1600);copied=0}}

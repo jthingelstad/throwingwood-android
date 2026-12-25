@@ -31,21 +31,21 @@ class TransferTest {
     private val invitation get()=if(reverse)obj("mode" to "invite","scene" to "day","code" to second)
         else obj("mode" to "invite","variant" to "baseball","scene" to "ballpark","code" to second)
     private val old=object:WebSocketListener() {
-        @Synchronized override fun onMessage(ws:WebSocket,text:String) {
+        @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
             val f=JSONObject(text)
             when(f.str("t")) {
                 "join" -> {
                     if(sockets.isEmpty())host=f.str("member")
-                    sockets+=ws
+                    sockets+=webSocket
                     val doc=if(reverse)obj("variant" to "baseball","settings" to obj("scene" to "ballpark"),
                         "teams" to obj("A" to JSONArray().put(f.str("member")))) else obj()
-                    ws.send(obj("t" to "joined","host" to host,"doc" to doc,"s" to 1,"v" to 0,
+                    webSocket.send(obj("t" to "joined","host" to host,"doc" to doc,"s" to 1,"v" to 0,
                         "members" to JSONArray()).toString())
                 }
                 "move" -> {
                     moves+=f
                     if(!reverse && moves.size==1) {
-                        ws.send(obj("t" to "error","id" to f.str("id"),"code" to "variant","re" to "move").toString())
+                        webSocket.send(obj("t" to "error","id" to f.str("id"),"code" to "variant","re" to "move").toString())
                         return
                     }
                     for(i in 1..3) {
@@ -53,23 +53,23 @@ class TransferTest {
                         if(i!=3 && !reverse)event.put("variant","baseball")
                         sockets[i].send(event.toString())
                     }
-                    ws.send(obj("t" to "ok","id" to f.str("id"),"re" to "move","moved" to 2,"stayed" to 1).toString())
+                    webSocket.send(obj("t" to "ok","id" to f.str("id"),"re" to "move","moved" to 2,"stayed" to 1).toString())
                 }
             }
         }
         override fun onClosing(webSocket:WebSocket,code:Int,reason:String){webSocket.close(1000,null)}
     }
     private val arrived=object:WebSocketListener() {
-        override fun onMessage(ws:WebSocket,text:String) {
+        override fun onMessage(webSocket:WebSocket,text:String) {
             val f=JSONObject(text)
             if(f.str("t")!="join")return
             if(!reverse && f.str("role")=="observer" && early.incrementAndGet()==1) {
-                ws.send("""{"t":"error","code":"no-pitch","re":"join"}""")
+                webSocket.send("""{"t":"error","code":"no-pitch","re":"join"}""")
                 return
             }
             arrivals+=f
             val teams=if(f.str("role")=="observer")obj() else obj("A" to JSONArray().put(f.str("member")))
-            ws.send(obj("t" to "joined","members" to JSONArray(),"s" to 1,"v" to 0,
+            webSocket.send(obj("t" to "joined","members" to JSONArray(),"s" to 1,"v" to 0,
                 "host" to "player","doc" to if(reverse)obj() else obj("variant" to "baseball","teams" to teams,
                     "settings" to obj("scene" to "ballpark"))).toString())
         }

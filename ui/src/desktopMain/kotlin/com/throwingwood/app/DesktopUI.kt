@@ -256,6 +256,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
 @Composable internal fun TurnNotices(g:Game) {}
 @Composable internal fun accountDesk(g:Game):AccountDesk {
     val tx=LocalPhrases.current
+    @Suppress("DEPRECATION") // the clipboard that replaces it suspends and is made of each platform's own clip
     val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
     fun leave(work:suspend ()->Unit)=g.runTask {work();g.linkCandidate=null;g.setAccount(null);g.home()}
     return AccountDesk({

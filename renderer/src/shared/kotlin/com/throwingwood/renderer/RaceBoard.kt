@@ -88,7 +88,7 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     private fun see() {
         val mine=view.lane(me)
         val old=told.lane(me)
-        for(k in mine.items("field"))if(k.str("from").isNotEmpty())senders[k.opt("id").toString()]=k.str("from")
+        for(k in mine.items("field"))if(k.str("from").isNotEmpty())senders["${k.opt("id")}"]=k.str("from")
         // your baton changes the race at its release: what it did is told once its wood has done it
         val held=told.length()>0 && view.str("phase")!="over" && mine.isNull("out") && mine.optInt("batons")>old.optInt("batons") && mine.optLong("known")>clock
         if(!held && told!==view) {
@@ -137,7 +137,7 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         if(watch) {
             val flown=stand(me) ?: items
             sent=flown.filter {!it.optBoolean("toppled") && it.has("fill")}.mapNotNull {k->
-                val from=field.find {it.opt("id").toString()==k.opt("id").toString()}?.str("from")?.ifEmpty {null} ?: return@mapNotNull null
+                val from=field.find {"${it.opt("id")}"=="${k.opt("id")}"}?.str("from")?.ifEmpty {null} ?: return@mapNotNull null
                 Sent(k,1.0,Races.tag(view.lane(from),from),colour(from))
             }
             return flown
@@ -145,10 +145,10 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         val tags=mutableListOf<Sent>()
         val out=mutableListOf<JSONObject>()
         for(it in items) {
-            val from=if(it.str("kind")=="kubb")senders[it.opt("id").toString()] else null
+            val from=if(it.str("kind")=="kubb")senders["${it.opt("id")}"] else null
             if(from==null) {out+=it;continue}
             val colour=colour(from)
-            val k=if(it.optBoolean("toppled"))null else field.find {f->f.opt("id").toString()==it.opt("id").toString() && hypot(f.num("x")-it.num("x"),f.num("y")-it.num("y"))<.02}
+            val k=if(it.optBoolean("toppled"))null else field.find {f->"${f.opt("id")}"=="${it.opt("id")}" && hypot(f.num("x")-it.num("x"),f.num("y")-it.num("y"))<.02}
             val e=if(k==null)1.0 else fall(k)
             if(e==0.0)continue
             val p=painted(it,colour,if(e<1)height(e) else 0.0)
@@ -197,7 +197,7 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         val late=max(0.0,(clock-thrown)/1000.0)
         if(late<=TOO_LATE)p.flight=Flight(thrown,if(late>LATE)late else 0.0,before,owned)
     }
-    private fun owners(p:Rival,lane:JSONObject) {for(k in lane.items("field"))p.owners[k.opt("id").toString()]=k.str("from")}
+    private fun owners(p:Rival,lane:JSONObject) {for(k in lane.items("field"))p.owners["${k.opt("id")}"]=k.str("from")}
     private fun alike(a:JSONObject,b:JSONObject)=a.opt("id")==b.opt("id") && POSE.all {abs(a.num(it,if(it=="qw")1.0 else 0.0)-b.num(it,if(it=="qw")1.0 else 0.0))<1e-6}
 
     /** The pieces on the pitch [n] now; null where nobody plays. */
@@ -208,15 +208,15 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         val ms=flown?.second ?: clock
         val whose=if(flown!=null)p.flight?.owners ?: p.owners else p.owners
         val thrown=p.lane.child("last").optLong("t",-1)
-        val down=p.lane.items("field").filter {thrown>=0 && it.optLong("at")>=thrown}.associate {it.opt("id").toString() to it.optLong("at")}
+        val down=p.lane.items("field").filter {thrown>=0 && it.optLong("at")>=thrown}.associate {"${it.opt("id")}" to it.optLong("at")}
         // a kubb landing now is no piece of the throw before it, though it has its id
-        fun here(it:JSONObject)=down[it.opt("id").toString()]?.let {at->ms>=at} ?: false
-        var list=(flown?.first ?: p.to).filter {!here(it) && (flown!=null || it.opt("id").toString() !in down)}
+        fun here(it:JSONObject)=down["${it.opt("id")}"]?.let {at->ms>=at} ?: false
+        var list=(flown?.first ?: p.to).filter {!here(it) && (flown!=null || "${it.opt("id")}" !in down)}
         val u=min(1.0,(now-p.since)/1000.0/EASE)
-        list=eased(p.from,list,u*u*(3-2*u)).map {whose[it.opt("id").toString()]?.let {o->painted(it,colour(o))} ?: it}
+        list=eased(p.from,list,u*u*(3-2*u)).map {whose["${it.opt("id")}"]?.let {o->painted(it,colour(o))} ?: it}
         for(it in p.to)if(here(it)) {
-            val e=min(1.0,(ms-down.getValue(it.opt("id").toString()))/DROP)
-            list=list+painted(it,colour(p.owners[it.opt("id").toString()].orEmpty()),height(e))
+            val e=min(1.0,(ms-down.getValue("${it.opt("id")}"))/DROP)
+            list=list+painted(it,colour(p.owners["${it.opt("id")}"].orEmpty()),height(e))
         }
         p.shown=list
         p.drawn=now

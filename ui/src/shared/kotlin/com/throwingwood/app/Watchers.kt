@@ -69,6 +69,7 @@ private fun Phrases.watcher(w:JSONObject)=if(w.optBoolean("you"))this(PitchSocia
 }
 /** Kubb 99's tiles and plate stand where the faces would: they go under the map's place (the web's
  *  watchersUnder), and on an upright screen under the callouts' line below it too. From the safe area's edge. */
+@Suppress("ModifierFactoryExtensionFunction") // it aligns in the box, so the box is what it extends
 @Composable internal fun BoxScope.hallWatchers():Modifier {
     val window=LocalWindowInfo.current.containerSize
     val map=mapWidth()

@@ -95,8 +95,8 @@ object Races {
         val max=v.fieldMax
         val cleared=b.optInt("clears")>a.optInt("clears")
         val last=b.child("last")
-        val hit=last.optJSONArray("field")?.let {f->List(f.length()) {f.opt(it).toString()}}.orEmpty().toSet()
-        val field=if(cleared)emptyList() else a.items("field").filter {it.opt("id").toString() !in hit}
+        val hit=last.optJSONArray("field")?.let {f->List(f.length()) {"${f.opt(it)}"}}.orEmpty().toSet()
+        val field=if(cleared)emptyList() else a.items("field").filter {"${it.opt("id")}" !in hit}
         val kept=field.map {it.str("from")}
         val cracked=max(0,b.optInt("cracks")-max(0,a.optInt("cracks")-if(cleared)1 else 0))
         val now=b.items("field").size

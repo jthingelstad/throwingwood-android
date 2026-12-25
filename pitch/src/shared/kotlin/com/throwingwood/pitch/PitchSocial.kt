@@ -16,7 +16,7 @@ object PitchSocial {
     const val FOLLOWING="FOLLOWING"
     const val FOLLOW_ON="Following. You'll get a notification when a player comes."
     const val FOLLOW_DENIED="Following. Notifications are off for Throwing Wood in Settings."
-    const val FOLLOW_QUIET="Following. Find it under Following on Pick a pitch."
+    const val FOLLOW_QUIET="Following. Find it under Following on Pitches."
     const val UNFOLLOWED="Not following this pitch."
     const val FOLLOW_TOO_MANY="You follow 50 pitches, the most there can be. Unfollow one first."
     const val FOLLOW_FAILED="Couldn't do that. Try again."
@@ -37,7 +37,7 @@ object PitchSocial {
     fun followNote(follows:Boolean,hidden:Boolean)=when {
         follows -> "Find it under Following." to true
         hidden -> FOLLOW_PIN to false
-        else -> "Find it under Following on Pick a pitch." to true
+        else -> "Find it under Following on Pitches." to true
     }
     /** The watchers' row shows this many faces, then how many more. */
     const val FACES=4
