@@ -26,7 +26,7 @@ import com.throwingwood.renderer.*
     }
 }
 /** Whether a throw or a raise can be cut short here. */
-internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!=Session.Mode.WATCH && !lesson && (busy || isCpu)
+internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!=Session.Mode.WATCH && !lesson && (busy || isCpu && mode!=Session.Mode.ONLINE)
 /** SKIP; on the computer's turn in a match against it, how fast it is watched and a skip to the player's own throw. */
 @NonSkippableComposable
 @Composable internal fun SkipPlates(g:Game,key:String?,mod:Modifier=Modifier,skip:()->Unit) {
