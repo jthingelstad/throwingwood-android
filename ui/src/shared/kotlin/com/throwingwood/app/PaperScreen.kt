@@ -229,21 +229,3 @@ internal fun sceneFeel(id:String)=descriptions[id]?.second.orEmpty()
         }
     }
 }
-@Composable fun ThrowResult(result:Verdict,s:Session,wide:Boolean) {
-    val tx=LocalPhrases.current
-    val arrow=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH" to "↑",
-        "PULLED LEFT" to "←","PULLED RIGHT" to "→","SHAKY" to "≈","SLOW" to "◷","EARLY" to "◷","LATE" to "◷")
-    Column(Modifier.padding(horizontal=5.dp).widthIn(max=if(wide)390.dp else 276.dp).appear()
-        .plateShadow(6).outline(Paper,6).woodClick {s.dismissVerdict()}
-        .semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}.padding(9.dp),Arrangement.spacedBy(6.dp)) {
-        if(result.off.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            for(v in result.off)Strong(listOfNotNull(arrow[v],tx(v)).joinToString(" "),Modifier.background(Ink,Corners).padding(6.dp,3.dp),17,Paper)
-        }
-        val call=result.mode?.takeIf {it.str("id")=="baseball"}?.let {baseballCall(it,tx,messages())}
-        val flag=listOfNotNull(tx.verdict(result.flag).ifBlank {null},call).joinToString(" · ")
-        if(flag.isNotBlank())Title(flag,if(wide)23 else 28)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            for(v in result.on)Strong(tx(v),Modifier.outline(Paper,6,2).padding(7.dp,2.dp),14)
-        }
-    }
-}

@@ -37,7 +37,7 @@ class PitchView {
     }
 
     private class Box(val left:Double,val right:Double,val top:Double,val sky:Double,val bottom:Double)
-    private class Fit(val f:Double,val cx:Double,val cy:Double,val eye:V=V(0.0,0.0),val size:Double=0.0)
+    private class Fitted(val f:Double,val cx:Double,val cy:Double,val eye:V=V(0.0,0.0),val size:Double=0.0)
 
     companion object {
         /** Smaller grass than this (dp) is noise over so much land. */
@@ -48,7 +48,7 @@ class PitchView {
         // the pitch's corners with a margin, and the far kubbs' tops
         private val KEEP=listOf(V(-2.8,-.3),V(2.8,-.3),V(-2.8,8.3),V(2.8,8.3),V(-2.8,8.3,.3),V(2.8,8.3,.3))
 
-        private fun level(eye:V,box:Box):Fit {
+        private fun level(eye:V,box:Box):Fitted {
             val seen=KEEP.filter {it.y-eye.y>=.05}
             val us=seen.map {(it.x-eye.x)/(it.y-eye.y)}
             val vs=seen.map {(it.z-eye.z)/(it.y-eye.y)}
@@ -58,7 +58,7 @@ class PitchView {
             val f=minOf(2400.0,max(1.0,box.right-box.left)/max(1e-6,us.max()-us.min()),
                 min(max(1.0,box.bottom-box.top)/max(1e-6,far-near),max(1.0,box.bottom-box.sky)/max(1e-6,sky-near)))
             val low=max(box.top+f*far,box.sky+f*sky)
-            return Fit(f,(box.left+box.right)/2-f*(us.min()+us.max())/2,(low+box.bottom+f*near)/2)
+            return Fitted(f,(box.left+box.right)/2-f*(us.min()+us.max())/2,(low+box.bottom+f*near)/2)
         }
         internal fun fitted(w:Double,h:Double):JSONObject {
             val k=min(w/400,h/240)
@@ -66,7 +66,7 @@ class PitchView {
             val top=120-h/k/2
             val box=Box(left+12/k,left+w/k-12/k,top+min(96.0,h*.3)/k,top,top+h/k-24/k)
             val need=.6*(box.bottom-box.top)
-            var best:Fit?=null
+            var best:Fitted?=null
             for(i in 0..32) {
                 val back=BACK+i*.25
                 for(j in 0..83) {
@@ -74,10 +74,10 @@ class PitchView {
                     val r=level(eye,box)
                     if(r.f*eye.z*(1/(back-.3)-1/(back+8.3))<need)continue
                     val size=r.f/(back+8.3)
-                    if(best==null || size>best.size*1.0001)best=Fit(r.f,r.cx,r.cy,eye,size)
+                    if(best==null || size>best.size*1.0001)best=Fitted(r.f,r.cx,r.cy,eye,size)
                 }
             }
-            val b=best ?: V(0.0,-BACK,HIGH).let {eye->level(eye,box).let {Fit(it.f,it.cx,it.cy,eye)}}
+            val b=best ?: V(0.0,-BACK,HIGH).let {eye->level(eye,box).let {Fitted(it.f,it.cx,it.cy,eye)}}
             return look(b.eye,b.eye+V(0.0,10.0),b.f,b.cx,b.cy)
         }
         internal fun blend(a:JSONObject,b:JSONObject,e:Double):JSONObject {

@@ -14,7 +14,12 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
     fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
 }
 
-internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, val display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null) {
+/** The 400 by 240 frame on the screen: [k] px to its px, its corner at [ox], [oy]. */
+internal class Fit(val k: Double, val ox: Double, val oy: Double)
+/** The whole frame in a [w] by [h] window, its middle in the middle, as the web's viewFor. */
+internal fun frameFit(w: Float, h: Float) = min(w/400.0,h/240.0).let { Fit(it,(w-400*it)/2,(h-240*it)/2) }
+
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, val display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null, fit:Fit?=null) {
     val eye = V(c,"p")
     val front = V(c,"f")
     val right = V(c,"r")
@@ -24,12 +29,12 @@ internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f,
     private val tall = place!=null && h > 1.05*w
     private val upright = h > 1.05*w && !whole && place==null
     private val room=if(upright || wide || tall) w else w-rail
-    val scale=if(display)1.0 else if(wide)min(w/400.0,h/240.0) else if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
-    private val cx=room/2+(if(!upright && !wide && !tall && left) rail else 0f)+(c.num("cx")-200)*scale
+    val scale=if(fit!=null)fit.k else if(display)1.0 else if(wide)min(w/400.0,h/240.0) else if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
+    private val cx=if(fit!=null)fit.ox+c.num("cx")*fit.k else room/2+(if(!upright && !wide && !tall && left) rail else 0f)+(c.num("cx")-200)*scale
     private val far=V(0.0,8.0)-eye
     private val anchorY=if(anchor && far.dot(front)>.05)
         (c.num("cy")-c.num("f")*far.dot(up)/far.dot(front)).coerceIn(40.0,180.0) else 96.0
-    private val cy=if(display)c.num("cy") else if(upright && !wide) h*.41+(c.num("cy")-anchorY)*scale else (if(tall)h*.42 else h*.5)+(c.num("cy")-120)*scale-(place ?: 0.0)
+    private val cy=if(fit!=null)fit.oy+c.num("cy")*fit.k else if(display)c.num("cy") else if(upright && !wide) h*.41+(c.num("cy")-anchorY)*scale else (if(tall)h*.42 else h*.5)+(c.num("cy")-120)*scale-(place ?: 0.0)
     val focal = c.num("f")*scale
     fun depth(p: V) = (p.x-eye.x)*front.x + (p.y-eye.y)*front.y + (p.z-eye.z)*front.z
     fun screen(p: V): V {

@@ -714,6 +714,7 @@ class PitchCanvas(engine: Engine) {
         // the box's own edges, thinner than its silhouette
         for (v in edges) face(v,Color.TRANSPARENT,thin,edge)
     }
+    internal val seen get()=if(::cam.isInitialized)cam else null
     internal fun hit(x: Float,y: Float) = if (::cam.isInitialized) cam.ground(x,y) else null
     /** Where a place on the pitch is in the drawing, px, or null behind the eye. */
     fun point(x:Double,y:Double,z:Double=0.0):Pair<Float,Float>? = if(!::cam.isInitialized)null
@@ -726,11 +727,12 @@ class PitchCanvas(engine: Engine) {
              marks:Marks=Marks(),fx:PowerFx?=null) {
         val base = frame.optJSONObject("camera") ?: return
         val hand=marks.hand
+        val raise=marks.raise
         // the wide view fills the window itself, and a watcher may carry it round
         val wide=free?.lens!=null
         // the rail is kept clear in a window wider than it is tall
         val rail=if(canvas.height>1.05*canvas.width)0f else min(canvas.width*.32f,(if(canvas.height>=520*density)280 else 236)*density)
-        val whole=hand==null && !wide && view?.standsIn(base)==true
+        val whole=hand==null && raise==null && !wide && view?.standsIn(base)==true
         val camera=if(hand!=null)placeCamera else if(whole)view!!.shown(base,(canvas.width-rail)/density.toDouble(),canvas.height/density.toDouble())
             else free?.camera(base) ?: base
         val width=canvas.width.toFloat()
@@ -739,34 +741,52 @@ class PitchCanvas(engine: Engine) {
             // the line, and the ring under it, stay clear of the panel
             val foot=Camera(camera,width,height,rail,left,place=0.0).screen(V(0.0,hand.free.first().num("y0"))).y
             Camera(camera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
+        } else if(raise!=null && !wide) {
+            if(raise.camera===placeCamera) {
+                val foot=Camera(placeCamera,width,height,rail,left,place=0.0).screen(V(0.0,.035)).y
+                Camera(placeCamera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
+            } else {
+                fun at(fit:Fit)=Camera(raise.camera,width,height,fit=fit)
+                at(Raise.fit(raise,width,height,::at))
+            }
         } else Camera(camera,width,height,rail,left,aiming,wide=wide,whole=whole)
         tuft=if(whole)PitchView.TUFT*density else 0.0
-        val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
+        val end=raise?.frame ?: frame.str("view","A")
+        val turned=if(scene=="ballpark")end==parkAway else end=="B"
         terrain=stage.terrain
         advantage=listOf(frame.child("aim"),frame.child("minimap"),frame).firstOrNull {it.has("advY") && !it.isNull("advY")}?.num("advY")
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
         terrain=null;advantage=null
-        var pieces=frame.items("items")
+        var pieces=raise?.items ?: frame.items("items")
+        if(raise!=null) {
+            for(o in raise.out)forbidden(V(o.num("x"),o.num("y")),o.num("r"),density)
+            for(f in raise.prints)footprint(f,density)
+        }
         if(hand!=null && cursor!=null)pieces=pieces.map {
             if(it.str("id")==hand.kubb)obj("id" to hand.kubb,"kind" to "kubb","team" to it.str("team"),
                 "x" to cursor.num("x"),"y" to cursor.num("y"),"z" to .075) else it
         }
-        if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
+        val live=raise==null && frame.has("t")
+        if(live)playback?.draw(c,cam,scene,density,reduced)
         if(fx!=null) {
             fx.reduced=reduced
             rock=fx.shape(rock)
-            pieces=fx.pieces(frame,pieces)
+            pieces=fx.pieces(if(raise==null)frame else obj("view" to raise.frame),pieces)
             fx.art.under(scenery)
         }
         wood(pieces,marks.first)
-        fx?.art?.over(scenery,frame)
+        fx?.art?.over(scenery,if(raise==null)frame else obj())
         scenery.weather()
-        if(frame.has("t") && !reduced) {
+        if(live && !reduced) {
             if(night || neon)impacts(frame.num("t"),bursts)
             playback?.hits?.draw(c,cam,scene,density,displayFont)
         }
         if(hand!=null) {
             if(cursor!=null)handle(hand,cursor,density)
+            return
+        }
+        if(raise!=null) {
+            if(raise.need!=null && !wide)numbers(raise,density)
             return
         }
         val aim = frame.child("aim")
@@ -823,20 +843,52 @@ class PitchCanvas(engine: Engine) {
             }
         }
         if(aiming && aim.has("thrower"))thrower(aim.child("thrower"),density)
-        for(entry in frame.child("need").items("lying")) {
-            for(end in entry.items("ends")) {
-                val at=cam.screen(V(end.child("pose")))
-                if(at.z<=.05)continue
-                val x=at.x.toFloat()
-                val y=at.y.toFloat()
-                p.style=Style.FILL
-                p.color=ink
-                c.drawCircle(x,y,12*density,p)
-                p.color=if(end.optBoolean("ok")) Color.WHITE else 0xffe9725e.toInt()
-                p.textSize=16*density
-                p.textAlign=Align.CENTER
-                c.drawText(end.str("which"),x,y+5*density,p)
-            }
+    }
+
+    /** A circle a penalty kubb must stay out of (the web's drawKeepOut). */
+    private fun forbidden(at:V,r:Double,density:Float) {
+        val ring=(0 until 48).map {i->at+V(cos(i*PI/24),sin(i*PI/24))*r}
+        face(ring,if(id=="bw")Color.TRANSPARENT else 0x52e5484d)
+        val on=ring.map(cam::screen)
+        for(i in on.indices step 2)line(on[i],on[(i+1)%on.size],if(id=="bw")ink else 0xffc42b31.toInt(),2*density)
+    }
+    /** Where an end's face would stand (the web's drawFootprints). */
+    private fun footprint(f:Footprint,density:Float) {
+        val u=V(cos(f.angle),sin(f.angle))*.035
+        val v=V(-u.y,u.x)
+        val square=listOf(f.at-u-v,f.at+u-v,f.at+u+v,f.at-u+v)
+        val q=square.map(cam::screen)
+        fun twice(color:Int,width:Float,vararg lines:Pair<Int,Int>) {
+            for((a,b) in lines)line(q[a],q[b],ink,(width+2.5f)*density)
+            for((a,b) in lines)line(q[a],q[b],color,width*density)
+        }
+        val sides=arrayOf(0 to 1,1 to 2,2 to 3,3 to 0)
+        val bw=id=="bw"
+        if(!f.allowed) {
+            val red=if(bw)Color.BLACK else 0xffe5484d.toInt()
+            twice(red,2.5f,*sides);twice(red,2f,0 to 2,1 to 3)
+        } else if(f.chosen) {
+            face(square,0x73fff6c8)
+            twice(if(bw)Color.WHITE else 0xfffff6c8.toInt(),3f,*sides)
+        } else twice(Color.WHITE,2.5f,*sides)
+    }
+    /** The two ends' numbers beside their footprints (the web's drawEndLabels). */
+    private fun numbers(raise:RaiseScene,density:Float) {
+        val ends=raise.need!!.items("ends")
+        Raise.labels(cam,raise.need,density).forEachIndexed {i,at->
+            if(at==null)return@forEachIndexed
+            val x=at.x.toFloat();val y=at.y.toFloat();val r=Raise.LABEL*density
+            p.style=Style.FILL
+            p.color=0xff16130f.toInt()
+            c.drawCircle(x+3*density,y+3*density,r,p)
+            p.color=if(!ends[i].optBoolean("ok",true))0xffc9c2b0.toInt() else if(i==raise.lit)0xfff2b705.toInt() else 0xfffbf6ea.toInt()
+            c.drawCircle(x,y,r,p)
+            p.style=Style.STROKE;p.strokeWidth=3*density
+            p.color=0xff16130f.toInt()
+            c.drawCircle(x,y,r,p)
+            p.style=Style.FILL
+            p.textSize=22*density;p.textAlign=Align.CENTER;p.typeface=displayFont
+            c.drawText("${i+1}",x,y+7.5f*density,p)
         }
     }
 

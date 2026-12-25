@@ -120,14 +120,15 @@ class Session(engine: Engine) {
     val hand get() = if(local && !busy)Placement.of(need) else null
     /** A kubb waits for this player to place it: Kubb's punishment kubb, or a mode's. */
     val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
-    val marks get() = Marks(hand,mustFallFirst(need))
-    val busy get() = pending || playing || pause > 0 || skipping
+    val marks get() = Marks(hand,mustFallFirst(need),raise.scene)
+    val raise=Raise(this,::act)
+    val busy get() = pending || playing || pause > 0 || skipping || raise.lifting
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
     var planning=false
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
-    val wantsFrame get() = free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+    val wantsFrame get() = raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !paused
     var paused = false
@@ -140,6 +141,9 @@ class Session(engine: Engine) {
     }
     fun goOn() { if(raceHeld) {paused=false;changed()} }
     var speed = 1
+    /** The throw is shown slower than it flew. */
+    var slow = false
+        private set
     var replayDone = false
     var reduced = false
     var openedAt=0L
@@ -210,7 +214,7 @@ class Session(engine: Engine) {
     }
     /** The board's phase, as the web's: aim, play, raise, punish, over, wait or idle. */
     val phase get() = when {
-        skipping || pending || playing -> "play"
+        skipping || pending || playing || raise.lifting -> "play"
         pause > 0 -> "wait"
         kind == "over" || kind == "raise" || kind == "punish" -> kind
         Placement.of(need) != null -> "punish"
@@ -284,6 +288,7 @@ class Session(engine: Engine) {
             Mode.ONLINE -> viewerSide
             else -> null
         }
+        raise.clear();settling=false
         playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
         localClock=args.optDouble("raceMS",-3000.0)
@@ -331,9 +336,48 @@ class Session(engine: Engine) {
         free.lens=null
         engine.call("setWide",obj())
         if (mode != Mode.ONLINE) {
-            engine.call("setView",if (mode==Mode.PRACTICE) obj() else obj("side" to "A","watch" to "tv".takeUnless { reduced }))
+            engine.box=room
+            engine.look("A".takeUnless { mode==Mode.PRACTICE },"tv".takeUnless { reduced })
         }
         refresh()
+    }
+    private var room:JSONObject?=null
+    /** The window, dp, and what its edges keep clear: an end's camera and the raise's are fitted to the
+     *  rest of it (the web's wideBox). */
+    fun frame(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Double=0.0,bottom:Double=0.0) {
+        if(w<=0 || h<=0)return
+        val k=min(w/400,h/240)
+        val ox=(w-400*k)/2;val oy=(h-240*k)/2
+        fun at(v:Double)=(v*100).roundToInt()/100.0
+        fun box(foot:Double)=obj("left" to at((left+16-ox)/k),"right" to at((w-right-16-ox)/k),
+            "top" to at(((if(h>1.05*w)132 else 70)+top-oy)/k),"bottom" to at((h-foot-16-oy)/k))
+        boxOver=::box
+        room=box(bottom)
+        fit()
+    }
+    private var boxOver:((Double)->JSONObject)?=null
+    private var covered=0.0
+    /** The raise's panel reaches this far up the window, dp: its kubbs are shown above it. */
+    fun cover(foot:Double) {
+        if(covered==foot)return
+        covered=foot
+        fit()
+    }
+    private fun fit() {
+        val next=if(kind=="raise" && covered>0)boxOver?.invoke(covered) else room
+        if(next==null || engine.box?.toString()==next.toString())return
+        engine.box=next
+        if(!busy && (kind=="raise" || isCpu))refresh()
+    }
+    /** After a throw: the kubbs the engine stood up itself before the next are seen being raised. */
+    private var settling=false
+    /** Why the penalty kubb may not stand where it is shown, the engine's words, or nothing. */
+    var blocked=""
+        private set
+    private fun checkSpot() {
+        blocked=if(kind!="punish" || !local)"" else cursor?.let {
+            engine.call("checkPunish",obj("x" to it.num("x"),"y" to it.num("y"),"frame" to need.opt("frame")))
+        }?.takeIf {!it.optBoolean("ok",true)}?.let {it.str("label").ifEmpty {it.str("why","NOT THERE")}}.orEmpty()
     }
     private var terrain:Terrain?=null
     private var groundOf:List<Any?>?=null
@@ -349,6 +393,13 @@ class Session(engine: Engine) {
         readGround()
         picture=state
         cursor=need.optJSONObject("cursor") ?: Placement.of(need)?.at
+        raise.entered(need)
+        if(kind!="raise") {covered=0.0;engine.box=room}
+        checkSpot()
+        if(settling && !playing && !pending && pause<=0) {
+            settling=false
+            if(kind=="throw" && !racing)raise.settled(need)
+        }
         // The bands are the current thrower's (the web's activeThrowLevel), so the arm's speed is too.
         // A player with no `throw` throws Standard, whatever this device is set to.
         val thrower=need.child("setup").child("thrower")
@@ -402,11 +453,12 @@ class Session(engine: Engine) {
         val b=need.optJSONObject("bounds")
         cursor=if(b==null)obj("x" to x,"y" to y) else obj("x" to x.coerceIn(b.num("xMin"),b.num("xMax")),
             "y" to y.coerceIn(b.num("yMin"),b.num("yMax")))
+        checkSpot()
         changed()
     }
     /** Puts the kubb in hand down where it is shown. */
     fun putDown() {
-        if(!placing)return
+        if(!placing || blocked.isNotEmpty())return
         val at=cursor ?: return
         val hand=hand
         act(if(hand!=null)obj("type" to "variant","act" to "place","x" to at.num("x"),"kubb" to hand.kubb,
@@ -416,8 +468,9 @@ class Session(engine: Engine) {
     /** Why the engine refused the last action (its word, not the player's). */
     var refusal=""
         private set
-    /** False when the action was refused, or this is no moment for one. */
-    fun act(action: JSONObject):Boolean {
+    /** False when the action was refused, or this is no moment for one. [watch]: a raise the player did
+     *  not make by hand is seen being made. */
+    fun act(action: JSONObject,watch:Boolean=false):Boolean {
         refusal=""
         val leaving=action.str("type")=="resign" && mode==Mode.ONLINE && action.str("side")==viewer && canResign()
         if (busy || !gate() && !leaving) return false
@@ -429,7 +482,7 @@ class Session(engine: Engine) {
         }
         // what the last one was refused for is answered now
         notice=""
-        accept(result,action)
+        accept(result,action,watch=watch)
         return true
     }
     private fun begin(method: String, args: JSONObject) {
@@ -453,8 +506,9 @@ class Session(engine: Engine) {
         elapsed=0.0; previousTime=-1.0
         accept(f, action, remote=true)
     }
-    private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false) {
+    private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false,watch:Boolean=false) {
         pending=false
+        val before=need
         if (f.has("held")) {
             val salt=ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
             val seal=engine.call("togoSeal",obj("salt" to salt))
@@ -493,6 +547,8 @@ class Session(engine: Engine) {
         bursts=recording.child("timeline").items("bursts")
         playing=recording.length()>0
         hits=recording.child("timeline").items("contacts")
+        if(playing)settling=true
+        else if(a?.str("type")=="raise" && (watch || remote || mode==Mode.REPLAY) && !(mode==Mode.ONLINE && hurry()))raise.watch(before,a)
         if (!playing) refresh() else changed()
     }
     // Race frames advance on the agreed GO, including while another lane throws.
@@ -553,9 +609,15 @@ class Session(engine: Engine) {
             raceFrame(obj("dt" to seconds))
             return
         }
+        if(raise.lifting) {
+            if(mode==Mode.ONLINE && hurry())raise.finish()
+            else raise.tick(seconds*if(mode==Mode.REPLAY)speed else 1)
+            return
+        }
+        raise.tick(seconds)
         if (mode==Mode.ONLINE && !pending && (playing || pause>0) && hurry()) {
             // behind: the throw on screen goes to its end with no knocks, bursts or rest
-            playing=false; pause=0.0
+            playing=false; pause=0.0; settling=false
             playback.clear(); bursts=emptyList(); hits=emptyList()
             refresh()
             return
@@ -590,10 +652,12 @@ class Session(engine: Engine) {
                         kingMoment++; feedback("king",1.0); changed()
                     }
                 }
+                val slower=!racing && shown.num("speed",1.0)<.99
+                if(slower!=slow) {slow=slower;changed()}
                 previousTime=time
                 elapsed=time + seconds*shown.num("speed",1.0)*if (isCpu || mode==Mode.REPLAY) speed else 1
                 if (!pending && (shown.optBoolean("done") || elapsed>recording.num("duration",60.0)+.1)) {
-                    playing=false
+                    playing=false;slow=false
                     pause=(if(mode==Mode.WATCH)2.4 else .8)/speed
                     val after=engine.call("need")
                     notice=after.child("last").str("short")
@@ -653,8 +717,9 @@ class Session(engine: Engine) {
     fun skip() {
         if (skipping) return
         dismissVerdict()
+        if(raise.lifting)return raise.skip()
         if (pending) accept(engine.call("finish"))
-        playing=false; pause=0.0; stand=0.0
+        playing=false; slow=false; pause=0.0; stand=0.0
         if (isCpu && mode==Mode.BACKYARD) {
             val r=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
             if (r.optBoolean("inFlight")) { skipping=true; changed(); return }
@@ -671,7 +736,7 @@ class Session(engine: Engine) {
             applied++
         }
         checkpoint(null,engine.call("snapshotWithHash"))
-        owed=true
+        owed=true;settling=false
         refresh()
     }
 

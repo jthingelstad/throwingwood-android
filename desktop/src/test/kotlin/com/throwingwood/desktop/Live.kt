@@ -44,11 +44,29 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
         game.controls.source=Source.KEYBOARD
         game.keys(e,keyboard)
     }
+    // the pitch and the plates read the moment and the button off AWT's own event
+    fun native(id:Int)=java.awt.event.MouseEvent(pane,id,System.currentTimeMillis(),0,0,0,1,false,java.awt.event.MouseEvent.BUTTON1)
+    fun touch(type:PointerEventType,x:String,y:String)=scene.sendPointerEvent(type,at(x,y),button=PointerButton.Primary,
+        nativeEvent=native(if(type==PointerEventType.Press)java.awt.event.MouseEvent.MOUSE_PRESSED else java.awt.event.MouseEvent.MOUSE_RELEASED))
     var pauseUntil=0L
+    // a swing: a hand's three presses, [early] degrees from the middle of the release
+    var swing:Double?=null
     while(isActive) {
+        swing?.let {early->
+            val hand=game.session.stroke.hand
+            val now=System.nanoTime()*1e-9
+            val t=hand.timing
+            when(hand.step) {
+                com.throwingwood.input.HandStroke.Step.POWER -> if(t!=null && -hand.arm(now)>=(t.powerLo+t.powerHi)/2)
+                    {press("SPACE",KeyEvent.KEY_PRESSED);press("SPACE",KeyEvent.KEY_RELEASED)}
+                com.throwingwood.input.HandStroke.Step.RELEASE -> if(t!=null && hand.arm(now)>=(t.releaseLo+t.releaseHi)/2-early)
+                    {press("SPACE",KeyEvent.KEY_PRESSED);press("SPACE",KeyEvent.KEY_RELEASED);swing=null}
+                else -> swing=null
+            }
+        }
         val image=scene.render(System.nanoTime())
         val lines=input.readLines()
-        while(read<lines.size && System.currentTimeMillis()>=pauseUntil) {
+        while(swing==null && read<lines.size && System.currentTimeMillis()>=pauseUntil) {
             val a=lines[read++].trim().split(" ")
             try {
                 when(a[0]) {
@@ -56,16 +74,17 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
                     "tap"->{
                         game.controls.source=Source.MOUSE
                         scene.sendPointerEvent(PointerEventType.Move,at(a[1],a[2]))
-                        scene.sendPointerEvent(PointerEventType.Press,at(a[1],a[2]),button=PointerButton.Primary)
+                        touch(PointerEventType.Press,a[1],a[2])
                         scene.render(System.nanoTime()).close()
-                        scene.sendPointerEvent(PointerEventType.Release,at(a[1],a[2]),button=PointerButton.Primary)
+                        touch(PointerEventType.Release,a[1],a[2])
                         pauseUntil=System.currentTimeMillis()+250
                     }
                     "move"->scene.sendPointerEvent(PointerEventType.Move,at(a[1],a[2]))
-                    "down"->scene.sendPointerEvent(PointerEventType.Press,at(a[1],a[2]),button=PointerButton.Primary)
-                    "up"->scene.sendPointerEvent(PointerEventType.Release,at(a[1],a[2]),button=PointerButton.Primary)
+                    "down"->touch(PointerEventType.Press,a[1],a[2])
+                    "up"->touch(PointerEventType.Release,a[1],a[2])
                     "wheel"->scene.sendPointerEvent(PointerEventType.Scroll,at(a[1],a[2]),scrollDelta=Offset(0f,a[3].toFloat()))
                     "key"->{press(a[1],KeyEvent.KEY_PRESSED);press(a[1],KeyEvent.KEY_RELEASED);pauseUntil=System.currentTimeMillis()+150}
+                    "swing"->{press("SPACE",KeyEvent.KEY_PRESSED);press("SPACE",KeyEvent.KEY_RELEASED);swing=a.getOrNull(1)?.toDouble() ?: 0.0}
                     "hold"->press(a[1],KeyEvent.KEY_PRESSED)
                     "let"->press(a[1],KeyEvent.KEY_RELEASED)
                     "type"->for(c in a.drop(1).joinToString(" "))scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(
