@@ -102,7 +102,13 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
                     }
                     g.basePage in shellPages -> Home(g)
-                    g.page==Page.MAKE -> CenterCard { Join(g) }
+                    g.basePage==Page.MAKE -> {
+                        val card=g.page in accountPages
+                        Box(if(card)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInert provides card) {MakePitch(g)}
+                        }
+                        AccountCard(g)
+                    }
                     g.page==Page.LOBBY -> CenterCard { Lobby(g) }
                     g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
                         val tray=g.page==Page.PICK
