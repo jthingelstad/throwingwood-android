@@ -80,14 +80,6 @@ fun shareRefused(why:String)=when(why) {
     else -> "This match could not be shared."
 }
 
-@Composable internal fun BotMenu(open:Boolean,dismiss:()->Unit,remove:Boolean,choose:(String?)->Unit) {
-    val tx=LocalPhrases.current
-    DropdownMenu(open,dismiss) {
-        ranks.forEach { next -> DropdownMenuItem({Strong(tx(next.title()))},{choose(next)}) }
-        if(remove)DropdownMenuItem({Strong(tx("Remove"),color=Red)},{choose(null)})
-    }
-}
-
 /** The score sheet of the match on the board. A mode's own page reads its result itself. */
 internal fun Game.openSheet()=runTask {
     if(!session.baseball && !session.gameMode.race)sheet=session.engine.call("sheet")

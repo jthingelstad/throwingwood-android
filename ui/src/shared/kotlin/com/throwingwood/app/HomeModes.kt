@@ -320,10 +320,10 @@ private fun Game.hello(mode:HomeMode)=mode.hello?.let {phrases(it)} ?:
                 val bot=b.b.first()
                 val versus=if(b.a.isEmpty() && b.b.size==1)tx("· you vs")+" "+tx.bot(bot)
                     else "· "+tx("{0} vs {1}",b.a.size+1,b.b.size)
-                CardHead(tx("Backyard"),g.sceneName(b.scene)+" "+versus,{g.push(Page.SETUP)}) {
+                CardHead(tx("Backyard"),g.sceneName(b.scene)+" "+versus,{g.gameThrow=null;g.push(Page.SETUP)}) {
                     Art("Art/bots/bot-$bot-256.png",Modifier.size(52.dp))
                 }
-                BigGo(tx(if(g.saveExists)"RESUME" else "PLAY"),"play",wide) {g.play()}
+                BigGo(tx(if(g.saveExists)"RESUME" else "PLAY"),"play",wide) {g.gameThrow=null;g.play()}
             } else if(offer==Offer.LOCKED) {
                 CardHead(tx(mode.place),tx(LOCKED)) {
                     Box(Modifier.size(52.dp).border(3.dp,Ink,CircleShape),Alignment.Center) { Lock(22.dp,26.dp) }

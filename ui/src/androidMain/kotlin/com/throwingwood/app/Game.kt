@@ -341,10 +341,10 @@ class Game(val context: Application,scope:CoroutineScope):
         if(localGames?.let { !resume || it.saved(KubbMode.KUBB) }==true)return startLocal(LocalGames.Target.KUBB,resume)
         home(); prize=obj(); receipt="";clearNewBadges()
         runTask {
-            val options=if (resume) checkpoints.read() else backyard.options(name)
+            val options=if (resume) checkpoints.read() else yard.options(name)
             // a kept match carries on on the engine it was made on; a new one is the newest's
             if (resume) useEngine(engines.engineFor(options.str("engine")))
-            session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else backyard.level)
+            session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else yard.level)
             if(!resume){counts.add(Event.START_SOLO);counts.scene(session.scene);counts.opponent(backyard.b.first())}
             tab(if (session.kind=="over") Page.END else Page.BOARD)
         }

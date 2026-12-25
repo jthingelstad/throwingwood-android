@@ -612,4 +612,5 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} won"]=Translation("{0} vann","{0} hat gewonnen","{0} ganó","{0} vandt","{0} a gagné","{0} heeft gewonnen")
     this["{0} turns"]=Translation("{0} omgångar","{0} Züge","{0} turnos","{0} ture","{0} tours","{0} beurten")
     this["Game {0}"]=Translation("Spel {0}","Spiel {0}","Partida {0}","Spil {0}","Partie {0}","Partij {0}")
+    this["{0} This game only."]=Translation("{0} Bara det här spelet.","{0} Nur für dieses Spiel.","{0} Solo en esta partida.","{0} Kun i dette spil.","{0} Pour cette partie seulement.","{0} Alleen deze partij.")
 }
