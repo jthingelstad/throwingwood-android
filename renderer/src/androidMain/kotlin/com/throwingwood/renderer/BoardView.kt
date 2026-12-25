@@ -87,6 +87,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     override fun onDraw(canvas: Canvas) {
         if(session.reduced)session.sceneryTime=0.0
         else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0
+        session.dress(pitch.stage)
         pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
             resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,

@@ -29,19 +29,26 @@ class PitchCanvas(engine: Engine) {
     private var from = engine
     private var geometry = shapes(engine)
     private var palette = palettes(engine)
-    // The ballpark is a mode-owned place. As on web, use day paint on the wood.
+    /** What the modes' own places show of the game (their pages feed it). */
+    val stage=Stage()
+    // A mode's own place is in no scene list: the day's paint on its own ground, as on the web.
     private fun palettes(engine:Engine):JSONObject {
         val scenes=engine.call("wood.palette").child("scenes")
-        val park=JSONObject(scenes.child("day").toString())
-        park.put("sky",obj("top" to 0x86c3e6,"low" to 0xd8eef6))
-        park.put("ground",obj("rough" to 0x5a9d3a,"pitch" to 0x66ad45,"stripe" to 0x70b84e,
-            "noSpeck" to true,"line" to 0xffffff))
-        fun place(sky:Int,haze:Int,ground:Int,field:Int,stripe:Int)=JSONObject(park.toString())
-            .put("sky",obj("top" to sky,"low" to haze))
-            .put("ground",obj("rough" to ground,"pitch" to field,"stripe" to stripe,"noSpeck" to true,"line" to 0xffefcd))
-        return scenes.put("ballpark",park)
-            .put("speedway",place(0x84c8e5,0xffdfab,0xbf664e,0x538559,0x64a16e))
-            .put("forge",place(0x452844,0xff9866,0x60404a,0x875749,0x815143))
+        val day=scenes.child("day").toString()
+        fun place(top:Int,low:Int,rough:Int,field:Int,line:Int=0xffffff)=JSONObject(day)
+            .put("sky",obj("top" to top,"low" to low))
+            .put("ground",obj("rough" to rough,"pitch" to field,"noSpeck" to true,"line" to line))
+        val park=place(0x86c3e6,0xd8eef6,0x5a9d3a,0x66ad45)
+        park.child("ground").put("stripe",0x70b84e)
+        val forge=place(0x17152a,0x8c3426,0x554c55,0x6a6068,0xfff1d6)
+            .put("ink",0x140f12).put("kingMark",0x3a1d10)
+            .put("wood",obj("top" to 0xc3c6d2,"light" to 0x9296a6,"shade" to 0x565968,"end" to 0xa7abb9,"endShade" to 0x565968,
+                "grain" to 0xff7a1a,"grainShade" to 0xd9480f,"ring" to 0xff7a1a,"bevel" to 0xe9ebf2))
+            .put("kingWood",obj("top" to 0xffe08a,"light" to 0xe2a52b,"shade" to 0x8d5a12,"end" to 0xffd05a,"endShade" to 0x8d5a12,
+                "grain" to 0xfff0b8,"grainShade" to 0xc47f1c,"ring" to 0x8d5a12,"bevel" to 0xfff3c8))
+            .put("stake",obj("top" to 0x8d8998,"light" to 0x6d6a78,"shade" to 0x45424e,"end" to 0x8d8998,"endShade" to 0x45424e))
+        return scenes.put("ballpark",park).put("forge",forge)
+            .put("speedway",place(0x2f5a70,0x4a7c8f,0xb9854f,Speedway.TURF))
     }
     private var sets = engine.call("wood.sets").child("sets")
     private var field = engine.call("wood.field")
@@ -268,6 +275,7 @@ class PitchCanvas(engine: Engine) {
     private var id="day"
     private val night get()=id=="night"
     private val neon get()=id=="neon"
+    private var terrain:Terrain?=null
     private fun landscape(time:Double) {
         val ground=colors.child("ground")
         val paint=ground.rgb("pitch")
@@ -276,7 +284,7 @@ class PitchCanvas(engine: Engine) {
             rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
         quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
         when(id) {
-            "ballpark","tournament","speedway","forge"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
+            "ballpark","tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
             "court"->{
                 quad(-2.5,4.0,5.0,4.0,0xff2d6383.toInt())
                 for(i in 1..4)quad(i-2.504,0.0,.008,8.0,0x470c2a33)
@@ -288,6 +296,9 @@ class PitchCanvas(engine: Engine) {
                 }
             }
         }
+        // (a still has no match, and so none of its ground)
+        if(!neon)terrain?.draw(c,cam,paint and 0xffffff,ground.rgb("stripe",paint) and 0xffffff,
+            if(id in Stage.PLACES)null else ground.rgb("rough") and 0xffffff,scenery.turned,id=="bw",density)
         if(!neon)scenery.surroundings()
         val lines=field.getJSONArray("lines")
         fun markings(width:Double,color:Int) {
@@ -343,6 +354,7 @@ class PitchCanvas(engine: Engine) {
         c=canvas;cam=camera;id=scene;density=scale
         colors=palette.child(scene);set=sets.child(setId);ink=colors.rgb("ink")
         scenery.turned=turned
+        scenery.stage=stage.also {it.font=displayFont}
         landscape(time)
     }
     private var standing=emptyList<Solid>() // the last frame's
@@ -456,7 +468,7 @@ class PitchCanvas(engine: Engine) {
         val top = ring(h/2)
         val wood = if (s.red) FIRST_WOOD else colors.child(when {
             s.kind=="stake"->"stake"
-            night && king->"kingWood"
+            (night || id=="forge") && king->"kingWood"
             else->"wood"
         })
         val mark = colors.rgb("kingMark")
@@ -532,7 +544,9 @@ class PitchCanvas(engine: Engine) {
         } else Camera(camera,width,height,rail,left,aiming,wide=wide,whole=whole)
         tuft=if(whole)PitchView.TUFT*density else 0.0
         val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
+        terrain=stage.terrain
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
+        terrain=null
         var pieces=frame.items("items")
         if(hand!=null && cursor!=null)pieces=pieces.map {
             if(it.str("id")==hand.kubb)obj("id" to hand.kubb,"kind" to "kubb","team" to it.str("team"),
