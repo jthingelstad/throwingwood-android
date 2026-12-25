@@ -206,7 +206,7 @@ abstract class GameCore(
     // The account and its rewards (the web's backend/api/API.md "Badges")
     abstract val api:Transport
     /** False in a build with no site, which has no [api] either. */
-    protected open val hasApi get()=true
+    open val hasApi get()=true
     /** The signed-in account's id, or "" signed out. */
     abstract val accountId:String
     val language=LanguagePreference(scope,{ body ->
