@@ -32,35 +32,6 @@ import kotlinx.coroutines.withContext
     val tx=LocalPhrases.current
     val ctx=LocalContext.current
     when(g.page) {
-        Page.SETTINGS -> {
-            Heading(tx("Settings"))
-            LanguageRow(g)
-            Copy(tx("Game options are in each game’s lobby."),color=Muted,size=14)
-            if(!g.signed) {
-                Strong(tx("Your name for now"),color=Muted)
-                Line {
-                    Art("Art/avatars/${g.face}-256.png",Modifier.size(40.dp))
-                    Heading(g.guest,25,Modifier.weight(1f))
-                    Act(tx("Shuffle"),id="shuffle",Modifier){g.guest=g.randomName();g.persist()}
-                }
-                Copy(tx("A name we picked for you. Players see it on the pitch."),color=Muted,size=14)
-                HorizontalDivider(color=Ink.copy(.2f),thickness=2.dp)
-            }
-            Heading(tx("This device"),24)
-            SwitchRow(tx("Sound"),g.sound){g.sound=it;g.persist()}
-            SwitchRow(tx("Haptics"),g.haptics){g.haptics=it;g.persist()}
-            ThrowRow(g.backyard.level,g.throwLocked){g.chooseThrow(it)}
-            Copy(tx("Easy swings slower. Hard has smaller targets."),color=Muted,size=14)
-            SwitchRow(tx("Reduce motion"),g.reduced){g.reduced=it;g.persist()}
-            SwitchRow(tx("Left hand"),g.left){g.left=it;g.persist()}
-            if(!g.signed && g.pitch==null)MenuRow(tx("Sign in"),id="sign-in"){g.push(Page.ACCOUNT)}
-            if(g.signed)MenuRow(tx("Pitch alerts"),id="pitch-alerts"){g.push(Page.ALERTS)}
-            MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
-            MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
-            if(g.local)Copy(tx("Local play · services on this computer only"),color=Muted)
-            else MenuRow(tx("Privacy"),id="privacy"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
-            MenuRow(tx(NOTICES),id="licenses"){g.push(Page.NOTICES)}
-        }
         Page.FEEDBACK -> {
             var msg by remember {mutableStateOf("")}
             Column(verticalArrangement=gap) {
@@ -78,7 +49,6 @@ import kotlinx.coroutines.withContext
         }
         Page.EDIT -> EditCard(g)
         Page.ALERTS -> Alerts(g)
-        Page.YOU -> Profile(g)
         else -> SignIn(g)
     }
 }
@@ -153,12 +123,11 @@ import kotlinx.coroutines.withContext
         }
     }
 }
-@Composable internal fun Player(g:Game)=Profile(g)
-@Composable fun Profile(g:Game) {
+/** Its link shared, its data saved in a file, signed out and deleted, each asked first where it cannot be undone. */
+@Composable internal fun accountDesk(g:Game):AccountDesk {
     val tx=LocalPhrases.current
     val ctx=LocalContext.current
     var confirm by remember {mutableStateOf("")}
-    var tv by remember {mutableStateOf("")}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri->
         if(uri!=null) g.runTask {
             val content=g.api.send("account/export").toString(2)
@@ -166,50 +135,56 @@ import kotlinx.coroutines.withContext
             g.toast=tx("Export saved")
         }
     }
-    CardBox {
-        Line {
-            Art("Art/avatars/${g.face}-256.png",Modifier.size(86.dp))
-            Column(Modifier.weight(1f)) {Title(g.name);Copy(g.account.str("tag")+" "+g.card.child("city").str("name"))}
-        }
-        Act(tx("Edit player card"),id="edit-player-card",color=Gold){g.push(Page.EDIT)}
-        Act(tx("Share card"),id="share-card"){ctx.share(g.tagLink(g.account.str("tag")))}
-        Act(tx("Your games"),id="your-games"){g.openGames()}
-        Act(tx("Pitch alerts"),id="pitch-alerts"){g.push(Page.ALERTS)}
-    }
-    CardBox {
-        Title(tx("Sign in on TV"))
-        Field(tx("TV code"),tv){tv=it.uppercase().trim()}
-        Act(tx("Confirm TV"),id="confirm-tv",enabled=tv.isNotEmpty()){confirm="Confirm TV"}
-    }
-    CardBox {
-        Title(tx("Account"))
-        Copy(g.account.str("email"))
-        Toggle(tx("Throwing Wood news"),g.account.optBoolean("newsletter")) {
-            g.runTask {g.account=g.api.send("account/newsletter","PUT",obj("on" to it)).getJSONObject("account")}
-        }
-        Act(tx("Export account"),id="export-account"){export.launch("throwing-wood.json")}
-        Act(tx("Sign out"),id="sign-out"){confirm="Sign out"}
-        Act(tx("Sign out everywhere"),id="sign-out-everywhere"){confirm="Sign out everywhere"}
-        Act(tx("Delete account"),id="delete-account",color=Red){confirm="Delete account"}
-    }
     if(confirm.isNotEmpty()) {
         val action=confirm
         val erase=action=="Delete account"
-        Confirm(tx(action)+"?",when {erase->tx("Permanently delete this account, its player card and progress. This can’t be undone.")
-            action=="Confirm TV"->tx("Sign in on the screen showing {0}?",tv);else->tx("You can sign back in with an email code.")},tx(action),{confirm=""}) {
+        Confirm(tx(action)+"?",if(erase)tx("Permanently delete this account, its player card and progress. This can’t be undone.")
+            else tx("You can sign back in with an email code."),tx(action),{confirm=""}) {
             g.runTask {
-                if(action=="Confirm TV") {
-                    g.api.send("account/tv/confirm","POST",obj("code" to tv));tv="";g.toast=tx("TV confirmed")
-                } else {
-                    g.disablePush()
-                    if(erase)g.api.send("account","DELETE") else g.api.send("account/signout","POST",obj("everywhere" to action.endsWith("everywhere")))
-                    g.clearAccount();g.home()
-                }
+                g.disablePush()
+                if(erase)g.api.send("account","DELETE") else g.api.send("account/signout","POST",obj("everywhere" to action.endsWith("everywhere")))
+                g.clearAccount();g.home()
             }
         }
     }
+    return AccountDesk({ctx.share(g.tagLink(g.account.str("tag")))},{export.launch("throwing-wood.json")},
+        {confirm=if(it)"Sign out everywhere" else "Sign out"},{confirm="Delete account"})
 }
-fun Game.tagLink(tag:String)="https://play.throwingwood.com/t/"+tag.removePrefix("#")
+@Composable internal fun DeviceRows(g:Game) {
+    val tx=LocalPhrases.current
+    fun word(on:Boolean)=tx(if(on)"On" else "Off")
+    SettingRow(tx("Sound"),word(g.sound),"sound") {g.onOff(tx("Sound"),g.sound) {g.sound=it;g.persist()}}
+    SettingRow(tx("Haptics"),word(g.haptics),"haptics") {g.onOff(tx("Haptics"),g.haptics) {g.haptics=it;g.persist()}}
+    SettingRow(tx("Throw side"),tx(if(g.left)"Left" else "Right"),"throw-side") {
+        g.choose(tx("Throw side"),listOf("left" to tx("Left"),"right" to tx("Right")),if(g.left)"left" else "right") {g.left=it=="left";g.persist()}
+    }
+}
+@Composable internal fun MethodsRow(g:Game,methods:String)=SettingRow(LocalPhrases.current("Sign-in methods"),methods,"sign-in-methods",open=null)
+/** What this app has beside the web's Settings. */
+@Composable internal fun MoreRows(g:Game) {
+    val tx=LocalPhrases.current
+    val ctx=LocalContext.current
+    MotionRow(g,g.reduced) {g.reduced=it;g.persist()}
+    if(g.signed) {
+        SettingRow(tx("Pitch alerts"),"","pitch-alerts") {g.push(Page.ALERTS)}
+        SettingRow(tx("Sign in on TV"),"","sign-in-on-tv") {g.show(tx("Sign in on TV"),tx("Sign in on TV")) {TvCode(g)}}
+    }
+    SettingRow(tx("How to throw"),"","how-to-throw") {g.push(Page.GUIDE)}
+    SettingRow(tx("Feedback"),"","feedback") {g.push(Page.FEEDBACK)}
+    if(g.local)Copy(tx("Local play · services on this computer only"),Modifier.padding(14.dp,8.dp),Muted)
+    else SettingRow(tx("Privacy"),"","privacy") {ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://throwingwood.com/privacy/")))}
+    SettingRow(tx(NOTICES),"","licenses") {g.push(Page.NOTICES)}
+    SettingRow(tx("About"),"","about") {g.push(Page.ABOUT)}
+}
+@Composable private fun TvCode(g:Game) {
+    val tx=LocalPhrases.current
+    var tv by remember {mutableStateOf("")}
+    Copy(tx("Sign in on the screen showing {0}?",tv.ifEmpty {"…"}))
+    Field(tx("TV code"),tv) {tv=it.uppercase().trim()}
+    Act(tx("Confirm TV"),"confirm-tv",color=Gold,enabled=tv.isNotEmpty() && !g.busy) {
+        g.runTask {g.api.send("account/tv/confirm","POST",obj("code" to tv));g.over=null;g.toast=tx("TV confirmed")}
+    }
+}
 /** assets/third-party-notices.txt, which ThirdPartyNotices writes into every variant. */
 @Composable fun notices():String? {
     val ctx=LocalContext.current

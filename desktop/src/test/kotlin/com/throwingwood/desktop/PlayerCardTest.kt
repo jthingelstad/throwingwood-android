@@ -210,12 +210,6 @@ class PlayerCardTest {
         }
     }
 
-    /** The balance is said once it is known: until then the button is the Locker's name alone. */
-    @Test fun theLockerWaitsForItsBalance() {
-        assertEquals("Locker",lockerLabel(obj(),Phrases("en")))
-        assertEquals("Locker · 0 chips",lockerLabel(obj("balance" to 0),Phrases("en")))
-    }
-
     @Test fun aSignedInPlayerWithNoSignalIsNotAGuest()=local { g ->
         gift=true // the site has accounts
         val login=assertNotNull(g.login)

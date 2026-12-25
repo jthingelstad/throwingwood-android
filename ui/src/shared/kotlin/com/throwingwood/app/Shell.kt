@@ -48,7 +48,7 @@ internal val Page.tab get()=when(this) {
     else -> this
 }
 /** The tab that is lit: Settings and Your games keep the one they were opened from. */
-internal val Game.tabNow get()=if(page==Page.GAMES)lastTab else page.tab
+internal val Game.tabNow get()=if(page==Page.SETTINGS || page==Page.GAMES)lastTab else page.tab
 /** The previous or the next tab, round the end; false where there is none to turn. */
 internal fun Game.turnTab(forward:Boolean):Boolean {
     val all=tabs()
@@ -334,7 +334,7 @@ internal fun GameCore.choose(title:String,options:List<Pair<String,String>>,now:
 }
 
 /** The pages the bars stand round. A match or a pitch's lobby under one leaves no way out but back. */
-internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER,Page.SHOP,Page.BADGES,Page.YOU,Page.GAMES)+homeOver
+internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER,Page.SHOP,Page.BADGES,Page.YOU,Page.GAMES,Page.SETTINGS)+homeOver
 @Composable internal fun Shell(g:Game,screen:DpSize,modifier:Modifier=Modifier) {
     val page=if(g.page in homeOver)Page.PLAY else g.page
     SideEffect { if(g.page.tab in g.tabs())g.lastTab=g.page.tab }
@@ -356,7 +356,8 @@ internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER
                 Page.LOCKER -> LockerPage(g,wide)
                 Page.SHOP -> ShopPage(g,wide)
                 Page.BADGES -> BadgesPage(g,wide)
-                else -> TabPage(g,LocalPhrases.current("You"),wide) {Player(g)}
+                Page.YOU -> YouPage(g,wide)
+                else -> SettingsPage(g,wide)
             }
         } }
         Box { if(bars && !wide && !short)GameBar(g) }

@@ -20,7 +20,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
+internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BASEBALL,Page.BASEBALL_PITCH,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -96,10 +96,6 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
                     when(page) {
                         Page.MENU -> GamePages(g)
                         Page.SHEET -> if(g.session.gameMode.race) {RaceFinal(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {BaseballFinal(g);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
-                        Page.SETTINGS -> {
-                            Account(g)
-                            MenuRow(tx("About"),id="about"){g.push(Page.ABOUT)}
-                        }
                         Page.SETUP -> Setup(g)
                         Page.MOVES -> PowerMoves(g)
                         Page.BASEBALL -> BeforeGame(g)
@@ -127,7 +123,6 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
             when(page) {
                 Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
-                Page.SETTINGS -> Act(tx("Done"),id="done",Modifier.align(Alignment.End).width(130.dp),Gold){g.back()}
                 Page.GUIDE -> if(g.localGames!=null && g.pitch==null)
                     Act(messages()("timedHand.guided"),"teach-hand",color=Gold) {
                         g.startLocal(LocalGames.Target.PRACTICE,scene="day",teach=true)

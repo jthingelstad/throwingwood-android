@@ -199,20 +199,48 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     val tx=LocalPhrases.current
     Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
 }
-@Composable fun Account(g:Game) {
+/** Only [Page.FEEDBACK] would ask for it, and the desktop has no such page. */
+@Composable fun Account(g:Game) {}
+@Composable internal fun DeviceRows(g:Game) {
     val tx=LocalPhrases.current
-    Heading(tx("Settings"))
-    LanguageRow(g)
-    SwitchRow(tx("Reduce motion"),g.reduced) { g.reduced=it;g.persist() }
-    if(g.friends)SwitchRow(tx("Emote sounds"),g.sound){g.sound=it;g.persist()}
-    Label(tx("Display"))
-    Act(tx("Latency check  ·  {0} ms",(g.correction*1000).roundToInt())){ g.calibrate() }
-    Act(if(g.fullscreen)tx("Windowed") else tx("Fullscreen")){g.fullscreen=!g.fullscreen}
-    MenuRow(tx(NOTICES)){g.push(Page.NOTICES)}
+    if(g.friends)SettingRow(tx("Emote sounds"),tx(if(g.sound)"On" else "Off"),"sound") {g.onOff(tx("Emote sounds"),g.sound){g.sound=it;g.persist()}}
+    SettingRow(tx("Latency check"),"${(g.correction*1000).roundToInt()} ms","latency-check") {g.calibrate()}
+    SettingRow(tx("Fullscreen"),tx(if(g.fullscreen)"On" else "Off"),"fullscreen") {g.onOff(tx("Fullscreen"),g.fullscreen){g.fullscreen=it}}
 }
-@Composable internal fun Player(g:Game) { g.login?.let { DesktopAccount(g,it) } }
+/** Steam is linked on the account page, where the sign-ins are. */
+@Composable internal fun MethodsRow(g:Game,methods:String)=
+    SettingRow(LocalPhrases.current("Sign-in methods"),methods,"sign-in-methods",open=if(g.steam!=null)({g.push(Page.ACCOUNT)}) else null)
+@Composable internal fun MoreRows(g:Game) {
+    val tx=LocalPhrases.current
+    MotionRow(g,g.reduced) {g.reduced=it;g.persist()}
+    SettingRow(tx("How to throw"),"","how-to-throw") {g.push(Page.GUIDE)}
+    SettingRow(tx(NOTICES),"","licenses") {g.push(Page.NOTICES)}
+    SettingRow(tx("About"),"","about") {g.push(Page.ABOUT)}
+}
 /** The desktop is told of no turn. */
 @Composable internal fun TurnNotices(g:Game) {}
+@Composable internal fun accountDesk(g:Game):AccountDesk {
+    val tx=LocalPhrases.current
+    val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
+    fun ask(title:String,detail:String,work:suspend ()->Unit) {
+        g.confirmed=Confirmation(tx(title)+"?",tx(detail),tx(title),{}) {g.runTask {work();g.linkCandidate=null;g.setAccount(null);g.home()}}
+    }
+    return AccountDesk({
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.tagLink(g.me.str("tag"))));g.toast="Your profile's link is copied."
+    },{
+        val dialog=java.awt.FileDialog(null as java.awt.Frame?,tx("Download my data"),java.awt.FileDialog.SAVE).apply {file="throwing-wood.json";isVisible=true}
+        val to=dialog.files.firstOrNull()
+        if(to!=null)g.runTask {
+            val content=g.api.send("account/export").toString(2)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {to.writeText(content)}
+            g.toast="Export saved"
+        }
+    },{all->ask(if(all)"Sign out everywhere" else "Sign out","You can sign back in with an email code.") {
+        g.api.send("account/signout","POST",obj("everywhere" to all))
+    }},{ask("Delete account","Permanently delete this account, its player card and progress. This can’t be undone.") {
+        g.api.send("account","DELETE")
+    }})
+}
 @Composable fun GamePages(g:Game) {
     val tx=LocalPhrases.current
     val s=g.session
