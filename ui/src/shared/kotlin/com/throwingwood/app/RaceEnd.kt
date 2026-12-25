@@ -170,8 +170,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
                     else -> Copy(tx(ModePitch.PAUSED),color=SP_PAPER)
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(room==null) {if(g.offers().isNotEmpty())Link(tx("Play something else"),"other-games",free) {way {g.home();g.push(Page.MODES)}}}
-                    else if(!early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {g.elseCard(room)}
+                    if(room!=null && !early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {g.elseCard(room)}
                     Link(tx("Home"),"home",free) {way {g.home()}}
                     if(g.modeWithGames!=null)Link(tx("Games"),"end-games",free) {way {g.home();g.push(Page.MODE_GAMES)}}
                 }
