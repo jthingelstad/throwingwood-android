@@ -45,16 +45,18 @@ private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
 
 /** Ordinary Kubb keeps its open team lists and explicit host Play action.
  * ModePitch opts into the separate two-seat automatic start. */
-private fun GameCore.transferJoin(owner:String,mode:KubbMode,record:JSONObject,observer:Boolean,host:Boolean) {
+private fun GameCore.transferJoin(owner:String,mode:KubbMode,record:JSONObject,observer:Boolean,host:Boolean,placed:Boolean=true) {
     val code=record.str("code")
     // who has not said yet whether they play is welcomed there
     val moved=arriving==null
     detail=record
-    join(code,watch=observer,make=!observer && (host || mode==KubbMode.KUBB),invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode,level=localGames?.computers.orEmpty()),moved=moved)
+    join(code,watch=observer,make=!observer && (host || mode==KubbMode.KUBB),invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode,level=localGames?.computers.orEmpty(),sitAfter=if(placed)0L else MoveAfter.UNPLACED),moved=moved)
 }
+/** This player has a place in the match or lobby here. */
+private val Pitch.placed get()=playingSide!=null || listOf("A","B").any {side->you in doc.child("teams").strings(side)}
 /** Everyone loads the new pitch at once, and it seats whoever comes first: so those a move is heard by wait before
  *  they follow (ms), whoever had a place a little, for the host to come first and stay the host, and one who had none
- *  longer, for a seat still free then (the web's MOVE_AFTER; PROTOCOL.md section 5 "move"). */
+ *  longer, for a seat still free then. A host who had none goes at once and sits as late (the web's MOVE_AFTER; PROTOCOL.md section 5 "move"). */
 internal object MoveAfter {const val PLACED=1000L;const val UNPLACED=4000L}
 
 /** The host waits for the exact unsequenced move acknowledgement before
@@ -64,6 +66,7 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
     if(target !in transferChoices(source))return null
     val owner=accountId
     val n=source.n
+    val placed=source.placed
     moving=source
     fun current()=owner==accountId && source.n==n && canChange(source,target) && source.mayMove
     try {
@@ -78,7 +81,7 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
             if(owner==accountId && pitch===source)toast=FAILED
             return null
         }
-        transferJoin(owner,target,record,observer=false,host=true)
+        transferJoin(owner,target,record,observer=false,host=true,placed=placed)
         return code.takeIf {pitch?.code==it}
     } catch(e:CancellationException) {throw e}
       catch(e:Exception) {
@@ -101,7 +104,7 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
             return
         }
         if(!room.observer) {
-            val placed=room.playingSide!=null || listOf("A","B").any {side->room.you in room.doc.child("teams").strings(side)}
+            val placed=room.placed
             show(phrases("Taking everyone there…")) {
                 val tx=LocalPhrases.current
                 Heading(tx("Taking everyone there…"),28,Modifier.padding(end=30.dp).semantics {heading();liveRegion=LiveRegionMode.Polite})

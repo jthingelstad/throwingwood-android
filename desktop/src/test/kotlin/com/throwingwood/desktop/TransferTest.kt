@@ -28,6 +28,8 @@ class TransferTest {
     private var host=""
     private var reverse=false
     private var cardless=false
+    private var watched=false
+    private val seats=CopyOnWriteArrayList<Pair<Long,JSONObject>>()
     private val invitation get()=if(reverse)obj("mode" to "invite","scene" to "day","code" to second)
         else obj("mode" to "invite","variant" to "baseball","scene" to "ballpark","code" to second)
     private val old=object:WebSocketListener() {
@@ -62,13 +64,14 @@ class TransferTest {
     private val arrived=object:WebSocketListener() {
         override fun onMessage(webSocket:WebSocket,text:String) {
             val f=JSONObject(text)
+            if(watched && f.str("t")=="set")seats+=System.nanoTime()/1_000_000 to f.child("doc")
             if(f.str("t")!="join")return
             if(!reverse && f.str("role")=="observer" && early.incrementAndGet()==1) {
                 webSocket.send("""{"t":"error","code":"no-pitch","re":"join"}""")
                 return
             }
             arrivals+=f
-            val teams=if(f.str("role")=="observer")obj() else obj("A" to JSONArray().put(f.str("member")))
+            val teams=if(watched || f.str("role")=="observer")obj() else obj("A" to JSONArray().put(f.str("member")))
             webSocket.send(obj("t" to "joined","members" to JSONArray(),"s" to 1,"v" to 0,
                 "host" to "player","doc" to if(reverse)obj() else obj("variant" to "baseball","teams" to teams,
                     "settings" to obj("scene" to "ballpark"))).toString())
@@ -79,6 +82,12 @@ class TransferTest {
     @Test fun hostMovesAfterConsentAndObserversStayObservers()=exercise()
     @Test fun returnToKubbKeepsThreePlayersInTheOrdinaryLobby() {
         reverse=true
+        exercise()
+    }
+
+    /** Nobody has a place on the first pitch here, the host neither: they arrive first and sit last. */
+    @Test fun aHostWhoOnlyWatchedLetsThePlayersSitFirst() {
+        watched=true
         exercise()
     }
 
@@ -161,6 +170,16 @@ class TransferTest {
                     assertNull(a.moveEveryone(target)) // refusal from the original pitch
                     assertTrue(games.all {it.pitch?.code==first && it.pitch?.live==true})
                     assertEquals(second,a.moveEveryone(target))
+                    if(watched) {
+                        waitUntil {a.pitch?.live==true}
+                        val came=System.nanoTime()/1_000_000
+                        val room=a.pitch!!
+                        fun sat()=seats.firstOrNull {(_,doc)->room.you in doc.child("teams").strings("A")}
+                        assertNull(sat())
+                        waitUntil {sat()!=null}
+                        assertTrue(sat()!!.first-came>=3500)
+                        return@runBlocking
+                    }
                     waitUntil {games.take(3).all {it.pitch?.code==second && it.pitch?.live==true}}
                     assertEquals(2,early.get())
                     assertEquals(2,arrivals.count {it.str("role")=="player"})

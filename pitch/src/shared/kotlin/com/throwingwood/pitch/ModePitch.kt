@@ -71,8 +71,9 @@ fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String,
     })
 
 /** Link identity is fixed at lookup and kept across socket reconnects and rematches. [account] is blank for a
- *  guest, who plays every live mode as anybody does. */
-data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6,val level:String="") {
+ *  guest, who plays every live mode as anybody does. [sitAfter]: how long (ms) the host who brought everybody here waits
+ *  for a place, having had none where they were. */
+data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6,val level:String="",val sitAfter:Long=0) {
     init { require(innings in 6..9) }
     companion object {
         /** The pitch server could not read who joins. Joining again asks for a new card. */
