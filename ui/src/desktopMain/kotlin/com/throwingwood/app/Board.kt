@@ -149,7 +149,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
         if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier.padding(14.dp))
         var header by remember {mutableIntStateOf(0)}
-        Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
+        Score(g,Modifier.align(Alignment.TopStart).widthIn(max=if(s.mode==Session.Mode.PRACTICE)maxWidth-rail-32.dp else minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
         HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
         // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
         if(g.showEmotes && !s.watchedWide && !s.lesson && !swinging)

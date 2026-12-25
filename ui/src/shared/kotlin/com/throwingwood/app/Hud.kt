@@ -50,6 +50,30 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
 }
 
 /** What a thrower aims at when it is not the kubbs the plates count: " · 2 field kubbs", " · at the king". */
+/** What Practice's baton or kubb goes at (the web's railCount). */
+private fun practised(state:JSONObject,tx:Phrases):String {
+    val at=state.child("aim").child("rail").str("r1")
+    val n=at.removePrefix("BASE ").takeIf {it!=at}?.toIntOrNull()
+    if(n!=null)return tx("{0} BASE {1}",n,tx(if(n==1)"KUBB" else "KUBBS"))
+    if(Regex("""\d+\.\d M""").matches(at))return tx("LANDING {0}",at)
+    return aimed(state,tx).removePrefix(" · ").ifEmpty {at}
+}
+/** Practice's buttons: BATONS and KUBBS joined, the one thrown pressed, and RESET (the web's tray). */
+@Composable private fun PracticeTray(s:Session) {
+    val tx=LocalPhrases.current
+    val drill=s.need.optBoolean("drill")
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.plateShadow()) {
+            listOf("Batons","Kubbs").forEachIndexed {i,t->
+                val on=drill==(i==1)
+                val shape=if(i==0)RoundedCornerShape(topStart=10.dp,bottomStart=10.dp) else RoundedCornerShape(topEnd=10.dp,bottomEnd=10.dp)
+                Box(Modifier.height(44.dp).background(if(on)Ink else Paper,shape).border(3.dp,Ink,shape).semantics {selected=on}
+                    .woodClick {if(!on)s.aim("setDrill",obj("on" to (i==1)))}.padding(horizontal=12.dp),Alignment.Center) {Title(tx(t),16,if(on)Paper else Ink)}
+            }
+        }
+        Box(Modifier.height(44.dp).plateShadow().outline(Paper).woodClick {s.aim("reset")}.padding(horizontal=12.dp),Alignment.Center) {Title(tx("Reset"),16)}
+    }
+}
 private fun aimed(state:JSONObject,tx:Phrases):String {
     val at=state.child("aim").child("rail").str("r1")
     if(at=="KING")return " · "+tx("AT THE KING")
@@ -149,6 +173,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
     val label=when {
         s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
+        practice -> listOf(tx("Practice"),tx(if(n.optBoolean("drill"))"Kubbs" else "Batons"),practised(s.state,tx)).filter(String::isNotEmpty).joinToString(" · ")
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
         s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+aimed(s.state,tx)+swing
@@ -176,14 +201,11 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                 low -> Modifier.width(if(s.variant.isMany)min(340.dp,mapWidth()*5) else 116.dp)
                 else -> Modifier
             })
-            else Row(Modifier.weight(1f,fill=!wide && !broad).then(if(wide || broad)Modifier.width(330.dp) else Modifier)
+            else Row((if(practice && wide)Modifier else Modifier.weight(1f,fill=!wide && !broad)).then(if(wide || broad)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
-                if(s.lesson) {
+                if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Heading(tx("Practice"),16,Modifier.weight(1f))
-                } else if(practice) {
-                    Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
-                    Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
                 } else {
                     Art(face(a,"A"),Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Team(first,n.child("standing").optInt("A",5),Gold,Modifier.weight(1f))
@@ -195,6 +217,10 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             }
             Box(Modifier.onGloballyPositioned {val at=it.positionInRoot();g.strip=IntSize((at.x+it.size.width).toInt(),(at.y+it.size.height).toInt())}.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
+            }
+            if(practice && aiming && !s.lesson && wide && !low) {
+                Spacer(Modifier.weight(1f))
+                PracticeTray(s)
             }
         }
         if(s.kind=="over")return@Column
@@ -228,7 +254,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             else if(s.local && !s.busy && s.kind=="variant" && s.hand==null && !race)tx("YOUR CHOICE") to true else null
         // Baseball's lines above already say the turn, so its pill stands alone: beside the map,
         // which would move down and up again with each slow motion under a row of its own
-        val status:@Composable ()->Unit={if(!race && (!practice || s.lesson))FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        val status:@Composable ()->Unit={if(!race)FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             val pill=if(s.slow)"SLOW MOTION" else if(turn!=null)turn.first else if(watch || s.isCpu)"WATCH" else ""
             val mine=s.slow || turn?.second!=false
             if(pill.isNotEmpty())Box(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,if(mine)skin.onGold else Ink) }
@@ -249,21 +275,13 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
                 if(s.baseball)status()
-                if(practice && aiming && !s.lesson) {
-                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                        val drill=n.optBoolean("drill")
-                        listOf(tx("Batons"),tx("Kubbs"),tx("Reset")).forEachIndexed {i,t->
-                            val on=i==if(drill)1 else 0
-                            Box(Modifier.height(44.dp).outline(if(on)Gold else Paper).woodClick{
-                                if(i==2)s.aim("reset") else s.aim("setDrill",obj("on" to (i==1)))
-                            }.padding(horizontal=9.dp),Alignment.Center){Title(t,16,if(on)skin.onGold else Ink)}
-                        }
-                    }
-                }
+                if(practice && aiming && !s.lesson && !(wide && !low))PracticeTray(s)
                 // (a throw's words stand under the race, never on it)
                 if(race && !wide)Spacer(Modifier.height(if(s.variant.isMany)172.dp else 74.dp))
                 if(!wide)Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.TopCenter) {cue()}
                 val verdict=s.verdict
+                // clear of THROWER'S VIEW, which stands here while the bots are watched
+                if(verdict!=null && !wide && s.mode==Session.Mode.WATCH)Spacer(Modifier.height(50.dp))
                 if(verdict!=null && !wide)Verdicts(g,false,Modifier.fillMaxWidth().padding(end=8.dp))
                 if(aiming && !wide && !s.usesHand && verdict==null && !(race && (s.variant.isMany || window.first<400.dp))) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->

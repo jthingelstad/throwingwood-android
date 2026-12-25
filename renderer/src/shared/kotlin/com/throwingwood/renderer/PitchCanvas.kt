@@ -948,7 +948,7 @@ class PitchCanvas(engine: Engine) {
                 }
             }
         }
-        if(aiming && aim.has("thrower"))thrower(aim.child("thrower"),density)
+        if((aiming || marks.stands) && aim.has("thrower"))thrower(aim.child("thrower"),density)
     }
 
     /** A circle a penalty kubb must stay out of (the web's drawKeepOut). */

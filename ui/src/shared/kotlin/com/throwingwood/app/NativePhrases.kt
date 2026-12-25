@@ -483,6 +483,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} THROWS"]=Translation("{0} KASTAR","{0} WIRFT","{0} LANZA","{0} KASTER","{0} LANCE","{0} GOOIT")
     this["Home (baseball)"]=Translation("Hemma","Heim","Local","Hjemme","Locaux","Thuis")
     this["Away (baseball)"]=Translation("Borta","Gast","Visitante","Ude","Visiteurs","Uit")
+    this["{0} BASE {1}"]=Translation("{0} {1} PÅ BASLINJEN","{0} {1} AN DER GRUNDLINIE","{0} {1} DE BASE","{0} {1} PÅ BAGLINJEN","{0} {1} DE BASE","{0} {1} OP DE BASISLIJN")
+    this["LANDING {0}"]=Translation("LANDAR {0}","LANDUNG {0}","CAÍDA {0}","LANDER {0}","CHUTE À {0}","LANDING {0}")
     this["{0} batons left"]=Translation("{0} kastpinnar kvar","Wurfhölzer übrig: {0}","Palos restantes: {0}","{0} kastepinde tilbage","Bâtons restants : {0}","Werpstokken over: {0}")
     this["{0} of 3 strikes"]=Translation("{0} av 3 strikes","{0} von 3 Strikes","{0} de 3 strikes","{0} af 3 strikes","Prises : {0} sur 3","{0} van 3 slag")
     this["{0} is choosing to bat first or last."]=Translation("{0} väljer mellan att slå först och sist.","{0} entscheidet, wer zuerst schlägt.","{0} está eligiendo si batea primero o al final.","{0} vælger, om de slår først eller sidst.","{0} choisit de frapper en premier ou en second.","{0} kiest: als eerste of als laatste aan slag.")
