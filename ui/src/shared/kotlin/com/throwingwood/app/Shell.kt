@@ -131,6 +131,8 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
     val measure=rememberTextMeasurer()
     // the paper of the page above under the rounded corners, and the sky or the scenery round the King
     val under=if(at==Page.PLAY)Color.Transparent else paper
+    // while a phone's keyboard is up the bar is under it, as the web's
+    if(WindowInsets.ime.getBottom(LocalDensity.current)>0)return
     val foot=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // the King stands up out of the bar, over the page
     FixedType(1.15f) { Box(modifier.fillMaxWidth().height(86.dp+foot)) {
