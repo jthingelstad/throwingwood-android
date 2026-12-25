@@ -46,26 +46,15 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
 
 /** Preview the destination while choosing or joining a game. A result and
  * its menus keep the final camera and pieces without ticking the session. */
-@Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day") {
+@Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day",picked:String?=null) {
     val s=g.session
     ClearOfBars(g)
-    val scene=when {
+    when {
         // the scene picker opened from the lobby stands where the lobby does
         g.onScreen==Page.LOBBY || g.page==Page.SCENES && g.pitch!=null -> {
             // Settings change in place, including after the card first appears.
             g.revision
-            val id=g.pitch?.sceneOf(lobbyFallback) ?: "day"
-            Canvas(Modifier.fillMaxSize()) {
-                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,id,density,s.view.on,head=s.view.head,foot=s.view.foot)}
-            }
-            return
-        }
-        // the ground the match will be played on
-        g.page==Page.SETUP -> {
-            Canvas(Modifier.fillMaxSize()) {
-                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,g.backyard.scene,density,s.view.on,head=s.view.head,foot=s.view.foot)}
-            }
-            return
+            return Ground(g,picked ?: g.pitch?.sceneOf(lobbyFallback) ?: "day")
         }
         g.page==Page.BASEBALL -> {
             HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
@@ -78,9 +67,16 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
             }
             return
         }
-        else -> null
+        // the ground the match will be played on, or the one being picked
+        else -> Ground(g,picked ?: if(g.page==Page.SETUP)g.backyard.scene else "day")
     }
-    PitchPreview(Modifier.fillMaxSize(),scene ?: "day")
+}
+/** A scene's pitch set up and nobody on it, seen from the near line as a match is. */
+@Composable internal fun Ground(g:Game,scene:String) {
+    val view=g.session.view
+    Canvas(Modifier.fillMaxSize()) {
+        drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,scene,density,view.on,head=view.head,foot=view.foot)}
+    }
 }
 
 @Composable fun PaperScreen(g:Game) {
@@ -90,7 +86,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
     val skin=LocalSkin.current
     var replace by remember { mutableStateOf(false) }
     var selection by remember {mutableStateOf(g.initialScene)}
-    CardBackdrop(g)
+    CardBackdrop(g,picked=selection.takeIf {page==Page.SCENES})
     if(page==Page.RULES) {
         BoxWithConstraints(Modifier.fillMaxSize()) {HowItPlays(g,DpSize(maxWidth,maxHeight),s.variant)}
         return

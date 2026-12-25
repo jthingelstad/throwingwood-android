@@ -57,9 +57,10 @@ private val makeWords=mapOf(
 
 /** The page: the card over the picked scene's pitch, its foot always in view. */
 @Composable internal fun MakePitch(g:Game) {
-    PitchPreview(Modifier.fillMaxSize(),g.draft.scene)
+    ClearOfBars(g)
+    Ground(g,g.draft.scene)
     Box(Modifier.fillMaxSize().background(Color(0x7316130f)).safeDrawingPadding().imePadding().padding(start=14.dp,top=10.dp,end=18.dp,bottom=14.dp),Alignment.TopCenter) {
-        Column(Modifier.widthIn(max=640.dp).fillMaxWidth().appear().plateShadow(8,5).outline(Paper)) {MakeCard(g,g.draft)}
+        Column(Modifier.widthIn(max=480.dp).fillMaxWidth().appear().plateShadow(8,5).outline(Paper)) {MakeCard(g,g.draft)}
     }
 }
 @Composable private fun ColumnScope.MakeCard(g:Game,d:PitchDraft) {
