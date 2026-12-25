@@ -72,7 +72,7 @@ val gap=Arrangement.spacedBy(10.dp)
     var focused by remember {mutableStateOf(false)}
     val ink=Ink
     val style=TextStyle(fontFamily=Body,fontSize=17.sp,lineHeight=23.sp,color=ink)
-    BasicTextField(value,onChange,typedField(done).then(modifier).onFocusChanged {focused=it.isFocused}.fillMaxWidth().semantics {contentDescription=label}
+    BasicTextField(value,onChange,Modifier.typedField(done).then(modifier).onFocusChanged {focused=it.isFocused}.fillMaxWidth().semantics {contentDescription=label}
         .drawBehind {
             if(focused) {
                 val out=3.5.dp.toPx()
@@ -95,7 +95,7 @@ val gap=Arrangement.spacedBy(10.dp)
         })
 }
 /** Tells the controls while a field is typed in, and what Enter does there. */
-@Composable internal fun typedField(done:(()->Unit)?):Modifier {
+@Composable internal fun Modifier.typedField(done:(()->Unit)?):Modifier {
     val controls=LocalControls.current
     val me=remember { Any() }
     val go by rememberUpdatedState(done)
@@ -105,7 +105,7 @@ val gap=Arrangement.spacedBy(10.dp)
         if(controls?.submit===enter)controls.submit=null
     }
     DisposableEffect(controls) { onDispose { left() } }
-    return Modifier.onFocusChanged {
+    return onFocusChanged {
         if(!it.isFocused)left()
         else { controls?.typing=me;controls?.submit=if(done==null)null else enter }
     }

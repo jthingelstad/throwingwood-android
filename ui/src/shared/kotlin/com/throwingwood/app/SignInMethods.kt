@@ -33,6 +33,7 @@ private val methodWords=mapOf(
  */
 @Composable internal fun ColumnScope.SignInMethods(g:Game,more:@Composable ColumnScope.()->Unit={}) {
     val tx=LocalPhrases.current
+    @Suppress("DEPRECATION") // the clipboard that replaces it suspends and is made of each platform's own clip
     val clipboard=LocalClipboardManager.current
     var step by remember {mutableStateOf("methods")}
     var email by remember {mutableStateOf("")}

@@ -15,7 +15,7 @@ import com.throwingwood.renderer.*
 
 // The panels under a raise and a kubb to place (the web's src/ui/cards.js raisePanel, punishPanel, placePanel).
 
-private val Modifier.small get()=widthIn(min=48.dp)
+private fun Modifier.small()=widthIn(min=48.dp)
 
 /** Paper at the foot of the pitch. [lift]: the pitch keeps the baseline over it, however tall the words make it.
  *  [beside]: what goes next to the words on a phone on its side, which has no room for it under them. */
@@ -95,7 +95,7 @@ private fun Modifier.first(it:FocusRequester?)=if(it==null)this else focusReques
     val auto=r.game || r.turn
     Panel(g,tx("{0}  RAISE {1} OF {2}",n.str("team").uppercase(),n.optInt("n"),n.optInt("of")),mod,false,
         head=if(auto || !n.has("camera") || n.optBoolean("kid"))null else {{
-            Act(tx("THROWER’S VIEW"),"raise-view",Modifier.small,if(r.across)Ink else Paper) {r.turnView()}
+            Act(tx("THROWER’S VIEW"),"raise-view",Modifier.small(),if(r.across)Ink else Paper) {r.turnView()}
         }},words={
             if(auto)Strong(if(r.game)tx("Raising automatically for the rest of the game.") else tx("Raising the rest automatically."))
             else if(!keys)Strong(tx(when {
@@ -111,15 +111,15 @@ private fun Modifier.first(it:FocusRequester?)=if(it==null)this else focusReques
         }) {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(auto) {
-                Act(tx("BY HAND"),"raise-hand",Modifier.small.first(first)) {r.always(false)}
-                if(!r.game)Act(tx("REST OF GAME"),"raise-game",Modifier.small) {r.always(true)}
+                Act(tx("BY HAND"),"raise-hand",Modifier.small().first(first)) {r.always(false)}
+                if(!r.game)Act(tx("REST OF GAME"),"raise-game",Modifier.small()) {r.always(true)}
             } else {
-                Act(tx("AUTO"),"auto",Modifier.small.first(first)) {r.auto()}
-                if(n.optInt("n")<n.optInt("of"))Act(tx("AUTO ALL"),"auto-all",Modifier.small) {r.rest()}
-                Act(tx("REST OF GAME"),"raise-game",Modifier.small) {r.always(true)}
+                Act(tx("AUTO"),"auto",Modifier.small().first(first)) {r.auto()}
+                if(n.optInt("n")<n.optInt("of"))Act(tx("AUTO ALL"),"auto-all",Modifier.small()) {r.rest()}
+                Act(tx("REST OF GAME"),"raise-game",Modifier.small()) {r.always(true)}
                 if(keys) {
-                    for(i in ends.indices)Act(end(i),"end-${i+1}",Modifier.small,Gold,ends[i].optBoolean("ok",true)) {r.stand(i)}
-                    if(several)Act(tx("NEXT KUBB"),"raise-next",Modifier.small) {r.next()}
+                    for(i in ends.indices)Act(end(i),"end-${i+1}",Modifier.small(),Gold,ends[i].optBoolean("ok",true)) {r.stand(i)}
+                    if(several)Act(tx("NEXT KUBB"),"raise-next",Modifier.small()) {r.next()}
                 }
             }
         }

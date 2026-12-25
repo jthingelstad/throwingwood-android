@@ -118,7 +118,7 @@ internal val accountPages=setOf(Page.ACCOUNT,Page.EDIT)
     var focused by remember {mutableStateOf(false)}
     val gold=Gold
     BasicTextField(TextFieldValue(value,TextRange(value.length)),{next->change(next.text.filter {it in '0'..'9'}.take(count))},
-        typedField(done).then(modifier).onFocusChanged {focused=it.isFocused}.fillMaxWidth()
+        Modifier.typedField(done).then(modifier).onFocusChanged {focused=it.isFocused}.fillMaxWidth()
             .semantics {contentDescription=label;contentType=ContentType.SmsOtpCode},
         singleLine=true,textStyle=TextStyle(color=Color.Transparent),cursorBrush=SolidColor(Color.Transparent),
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword,imeAction=ImeAction.Go),keyboardActions=KeyboardActions(onGo={done()}),
