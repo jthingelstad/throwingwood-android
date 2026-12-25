@@ -10,11 +10,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
 import com.throwingwood.engine.*
 import com.throwingwood.input.*
 import com.throwingwood.renderer.*
-import kotlin.math.hypot
+import kotlin.math.*
 
 class Controls(initial:Source) {
     var source by mutableStateOf(initial)
@@ -25,9 +28,10 @@ class Controls(initial:Source) {
     val playing get()=source.glyphs?.let { steamPlaying ?: it }
     /** The labels of the controller in use, or null for touch, mouse and keyboard. */
     val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
-    /** The desktop names the keys in a strip at the window's foot, while they are in use: a page ends above it. */
+    /** The desktop marks its buttons with the keys that press them; a phone with a controller does not. */
     var namesKeys=false
-    val strip get()=namesKeys && (glyphs!=null || source==Source.KEYBOARD)
+    /** What a button's mark says while a keyboard or a controller is in use (the web's inputs.ts `glyph`), or null. */
+    fun mark(key:String,pad:(Glyphs)->String):String? = if(!namesKeys)null else glyphs?.let(pad) ?: key.takeIf {source==Source.KEYBOARD}
     var row by mutableIntStateOf(0)
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
@@ -178,7 +182,12 @@ internal class Held {val focus=FocusRequester();var under=false}
     DisposableEffect(controls) {
         onDispose { if(controls.select===invoke)controls.select=null }
     }
-    return onFocusChanged {
+    val measurer=rememberTextMeasurer()
+    val ink=Ink;val paper=Paper
+    val mark=if(focused)controls.mark("Enter") {it.south} else null
+    val pictures=mark?.let {keyPictures(it)}
+    val bleed=if(focused)Modifier.zIndex(1f) else Modifier
+    return then(bleed).onFocusChanged {
         focused=it.isFocused
         if (focused) {controls.select=invoke;controls.held=held}
         else if (controls.select===invoke) controls.select=null
@@ -186,11 +195,26 @@ internal class Held {val focus=FocusRequester();var under=false}
         drawContent()
         if (focused && controls.source !in listOf(Source.TOUCH,Source.MOUSE)) {
             // around the button, not over it: a text button is no bigger than its word
-            val out=4.dp.toPx()
-            val around=Size(size.width+2*out,size.height+2*out)
-            val corner=CornerRadius(9.dp.toPx())
-            drawRoundRect(Color.White,Offset(-out,-out),around,corner,Stroke(9.dp.toPx()))
-            drawRoundRect(Color(0xff1462c4),Offset(-out,-out),around,corner,Stroke(6.dp.toPx()))
+            // ink with a light line inside it: one or the other shows on any scene and on paper
+            fun line(out:Float,color:Color)=drawRoundRect(color,Offset(-out,-out),Size(size.width+2*out,size.height+2*out),
+                CornerRadius(min(size.minDimension/2,10.dp.toPx())+out),Stroke(3.dp.toPx()))
+            line(1.5.dp.toPx(),paper)
+            line(4.5.dp.toPx(),ink)
+            if(mark!=null) {
+                val middle=Offset(size.width-4.dp.toPx(),2.dp.toPx())
+                if(pictures!=null)pictures.firstOrNull()?.let {picture->
+                    val side=28.dp.toPx()
+                    drawImage(picture,dstOffset=androidx.compose.ui.unit.IntOffset((middle.x-side/2).toInt(),(middle.y-side/2).toInt()),
+                        dstSize=androidx.compose.ui.unit.IntSize(side.toInt(),side.toInt()))
+                } else {
+                    val word=measurer.measure(mark,TextStyle(paper,14.sp,FontWeight.ExtraBold,fontFamily=Body))
+                    val high=26.dp.toPx();val wide=max(high,word.size.width+14.dp.toPx())
+                    val round=if(controls.glyphs!=null)high/2 else 6.dp.toPx()
+                    for((out,color) in listOf(2.dp.toPx() to ink,0f to paper,-2.dp.toPx() to ink))
+                        drawRoundRect(color,Offset(middle.x-wide/2-out,middle.y-high/2-out),Size(wide+2*out,high+2*out),CornerRadius(round+out))
+                    drawText(word,topLeft=Offset(middle.x-word.size.width/2,middle.y-word.size.height/2))
+                }
+            }
         }
     }
 }

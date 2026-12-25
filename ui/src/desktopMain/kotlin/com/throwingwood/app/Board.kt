@@ -230,15 +230,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 PlanOpen(s,opened,size,{opened=it},Modifier.planTrack(s,opened),
                     Modifier.align(Alignment.BottomEnd).padding(end=parts.pad*2+parts.width+8.dp,bottom=parts.pad+2.dp),mirror=true)
             }
-            // clear of the throw on the right, whatever the language
-            val position=Modifier.align(Alignment.BottomStart).padding(14.dp).widthIn(max=this@BoxWithConstraints.maxWidth-rail-42.dp)
-            when {
-                s.lesson -> LessonActions(g,true,position)
-                keys!=null -> Hints(position,"L" to tx("Aim"),keys.shoulders to tx("Target"),"R" to tx("Stand"),
-                    "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
-                keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
-                    "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
-            }
+            if(s.lesson)LessonActions(g,true,Modifier.align(Alignment.BottomStart).padding(14.dp).widthIn(max=this@BoxWithConstraints.maxWidth-rail-42.dp))
         } else if(!s.busy && !s.local && Placement.of(s.need)!=null) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
                 Strong(waitingWord(g,tx),

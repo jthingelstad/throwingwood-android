@@ -22,6 +22,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.throwingwood.input.Glyphs
 import com.throwingwood.pitch.*
 
 // The game's bars, the page a tab opens on and the small card over it, as the web's
@@ -203,6 +204,13 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         BarEnd(g,false)
     }
 }
+/** The key that turns the tabs that way, beside them. */
+@Composable private fun TabKey(key:String,pad:(Glyphs)->String) {
+    LocalControls.current?.mark(key,pad)?.let {
+        Box(Modifier.drawBehind {drawRoundRect(Color(0xff16130f),Offset(0f,2.dp.toPx()),size,CornerRadius(8.dp.toPx()))}
+            .background(Paper,RoundedCornerShape(8.dp)).border(2.dp,Ink,RoundedCornerShape(8.dp)).padding(8.dp,4.dp)) {Strong(it,size=14)}
+    }
+}
 /** The wide window's bar: the logo, the tabs in an ink pill in the middle, the chips and the gear. */
 @Composable internal fun WideBar(g:Game,modifier:Modifier=Modifier) {
     val at=g.tabNow
@@ -210,6 +218,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
     Row(modifier.fillMaxWidth().padding(20.dp,10.dp),Arrangement.spacedBy(14.dp),Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Art("Opening.png",Modifier.height(56.dp).aspectRatio(2f),"Throwing Wood") }
         FixedType(1.1f) {
+            TabKey("PgUp") {it.shoulders.substringBefore(' ')}
             Row(Modifier.height(64.dp).drawBehind {drawRoundRect(Color.Black,Offset(0f,4.dp.toPx()),size,CornerRadius(32.dp.toPx()))}
                 .background(ink,RoundedCornerShape(32.dp)).padding(horizontal=8.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 for(p in g.tabs()) {
@@ -225,6 +234,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
                     }
                 }
             }
+            TabKey("PgDn") {it.shoulders.substringAfter(' ')}
         }
         Row(Modifier.weight(1f),Arrangement.spacedBy(14.dp,Alignment.End),Alignment.CenterVertically) { BarEnd(g,true) }
     }
@@ -254,7 +264,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         drawRoundRect(paper,Offset(line-out,line),Size(size.width+out*2-line*2,size.height+60.dp.toPx()),CornerRadius(r.x-line))
     }.clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp))
     if(wide)Box(modifier.fillMaxSize().padding(start=20.dp,end=20.dp,top=2.dp).clipToBounds()) {
-        Column(Modifier.fillMaxSize().sheet(true).padding(start=3.dp,end=3.dp,bottom=if(LocalControls.current?.strip==true)52.dp else 0.dp).verticalScroll(scroll).padding(26.dp,22.dp),Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().sheet(true).padding(start=3.dp,end=3.dp).verticalScroll(scroll).padding(26.dp,22.dp),Arrangement.spacedBy(16.dp)) {
             top();content()
         }
     } else Column(modifier.fillMaxSize()) {

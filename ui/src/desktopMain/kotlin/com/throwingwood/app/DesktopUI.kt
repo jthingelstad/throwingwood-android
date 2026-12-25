@@ -93,20 +93,6 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     Plate(tx(g.toast),Modifier.align(Alignment.BottomCenter).padding(14.dp))
                     LaunchedEffect(g.toast) { kotlinx.coroutines.delay(2400);g.toast="" }
                 }
-                if(menu && g.check==null) {
-                    val keys=c.glyphs
-                    // on Home the corner is the game card's; under a sheet the middle is the sheet's own buttons
-                    val position=Modifier.align(if(g.page in shellPages && g.overNow?.sheet!=true)Alignment.BottomCenter else Alignment.BottomStart).padding(14.dp)
-                    // A penalty kubb waiting for this player: the stick or the arrows place it.
-                    val placing=g.page==Page.BOARD && s.placing && g.confirmed==null &&
-                        g.error.isEmpty()
-                    when {
-                        keys!=null && placing -> Hints(position,"L" to tx("Place"),"D-pad" to tx("Move"),keys.south to tx("Select"),keys.menu to tx("Menu"))
-                        keys!=null -> Hints(position,"D-pad" to tx("Move"),keys.south to tx("Select"),keys.east to tx("Back"))
-                        c.source==Source.KEYBOARD && placing -> Hints(position,tx("Arrows") to tx("Place"),"Tab" to tx("Move"),tx("Enter") to tx("Select"),"Esc" to tx("Back"))
-                        c.source==Source.KEYBOARD -> Hints(position,tx("Tab / Arrows") to tx("Move"),tx("Enter") to tx("Select"),"Esc" to tx("Back"))
-                    }
-                }
             }
         }
     }
@@ -168,26 +154,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 
 /** Steam's drawings of a control, or null to write its label: none given, or a file that will not open. */
-@Composable private fun pictures(key:String):List<ImageBitmap>? {
+@Composable internal fun keyPictures(key:String):List<ImageBitmap>? {
     val files=LocalGame.current.controls.glyphs?.pictures?.get(key) ?: return null
     return remember(files) {
         runCatching { files.map { Image.makeFromEncoded(java.io.File(it).readBytes()).toComposeImageBitmap() } }.getOrNull()
-    }
-}
-
-@Composable internal fun Hints(modifier:Modifier,vararg keys:Pair<String,String>) {
-    // a second line where a small window and long words leave no room for one
-    FlowRow(modifier.background(DarkPlate,Corners).padding(10.dp,7.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        for((key,action) in keys) {
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
-                val pictures=pictures(key)
-                if(pictures!=null) for(picture in pictures) androidx.compose.foundation.Image(picture,key,Modifier.size(26.dp))
-                else Strong(key,Modifier.background(Paper,androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                    .padding(6.dp,2.dp),13,Ink)
-                Strong(action,size=13,color=LocalSkin.current.plateText)
-            }
-        }
     }
 }
 
@@ -228,8 +198,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
     val tx=LocalPhrases.current
     Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
 }
-/** Only [Page.FEEDBACK] would ask for it, and the desktop has no such page. */
-@Composable fun Account(g:Game) {}
+@Composable fun Account(g:Game)=FeedbackForm(g)
 @Composable internal fun DeviceRows(g:Game) {
     val tx=LocalPhrases.current
     if(g.friends)SettingRow(tx("Emote sounds"),tx(if(g.sound)"On" else "Off"),"sound") {g.onOff(tx("Emote sounds"),g.sound){g.sound=it;g.persist()}}
@@ -249,6 +218,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
     val tx=LocalPhrases.current
     MotionRow(g,g.reduced) {g.reduced=it;g.persist()}
     SettingRow(tx("How to throw"),"","how-to-throw") {g.push(Page.GUIDE)}
+    SettingRow(tx("Feedback"),"","feedback") {g.push(Page.FEEDBACK)}
     SettingRow(tx(NOTICES),"","licenses") {g.push(Page.NOTICES)}
     SettingRow(tx("About"),"","about") {g.push(Page.ABOUT)}
 }
@@ -293,8 +263,10 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
         }
     }
 }
-/** The desktop's own rows of the menu: none. */
-@Composable internal fun MenuMore(g:Game) {}
+/** The desktop's own rows of the menu. */
+@Composable internal fun MenuMore(g:Game) {
+    MenuRow(LocalPhrases.current("Feedback"),id="feedback") {g.push(Page.FEEDBACK)}
+}
 internal fun resigned(g:Game) {}
 internal val gameVersion get()=desktopVersion
 

@@ -99,7 +99,7 @@ tasks.test {
 
 // The real app with no window, played by hand from a terminal (Live.kt).
 tasks.register<JavaExec>("live") {
-    dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads", "testClasses")
+    dependsOn(":engine:buildDesktopLibrary", ":input:buildVirtualPad", "testClasses")
     mainClass.set("com.throwingwood.desktop.LiveKt")
     classpath = sourceSets.test.get().runtimeClasspath
     args(providers.gradleProperty("dir").getOrElse("build/live"), providers.gradleProperty("size").getOrElse("1280x800"),

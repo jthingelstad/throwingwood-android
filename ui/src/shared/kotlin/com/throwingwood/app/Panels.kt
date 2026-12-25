@@ -111,7 +111,8 @@ private fun Modifier.first(it:FocusRequester?)=if(it==null)this else focusReques
         }) {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(auto) {
-                Act(tx("BY HAND"),"raise-hand",Modifier.small().first(first)) {r.always(false)}
+                // no focus of its own: the press that skips a throw would end the raising
+                Act(tx("BY HAND"),"raise-hand",Modifier.small()) {r.always(false)}
                 if(!r.game)Act(tx("REST OF GAME"),"raise-game",Modifier.small()) {r.always(true)}
             } else {
                 Act(tx("AUTO"),"auto",Modifier.small().first(first)) {r.auto()}

@@ -190,7 +190,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
             val links:@Composable ()->Unit={
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(room!=null && !early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {way {g.elseCard(room)}}
-                    Link(tx("Home"),"home",free) {way {g.home()}}
+                    Link(tx("Home"),"home",free,back=true) {way {g.home()}}
                     Link(tx("Games"),"end-games",free) {way {g.matchGames()}}
                 }
             }
@@ -212,6 +212,8 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
         }
     }}
 }
-@Composable private fun Link(t:String,id:String,enabled:Boolean,go:()->Unit)=Box(Modifier.heightIn(min=48.dp).alpha(if(enabled)1f else .6f).press(enabled,id,go).padding(6.dp),Alignment.Center) {
+@Composable private fun Link(t:String,id:String,enabled:Boolean,back:Boolean=false,go:()->Unit)=Row(Modifier.heightIn(min=48.dp).alpha(if(enabled)1f else .6f).press(enabled,id,go).padding(6.dp),
+    Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+    if(back)BackMark()
     Text(t,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=17.sp,color=SP_PAPER,textDecoration=TextDecoration.Underline)
 }

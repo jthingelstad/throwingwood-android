@@ -227,3 +227,6 @@ fun android.content.Context.share(t:String) {
     }
 
 internal fun drawingCanvas(canvas:androidx.compose.ui.graphics.Canvas,size:androidx.compose.ui.geometry.Size) = canvas.nativeCanvas
+
+/** Only Steam gives drawings of a controller's buttons. */
+@androidx.compose.runtime.Composable internal fun keyPictures(key:String):List<androidx.compose.ui.graphics.ImageBitmap>? = null

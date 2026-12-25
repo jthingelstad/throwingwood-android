@@ -119,7 +119,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                 }
                 if(pair.isNotEmpty())Line {for((t,id,go) in pair)Act(t,id,Modifier.weight(1f)) {go()}}
                 if(pitch!=null)TransferPicker(g,pitch)
-                Act(tx("Home"),"home") {g.home()}
+                Act(tx("Home"),"home",back=true) {g.home()}
             }
         }
     }
@@ -199,7 +199,7 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
                 }
                 FlowRow(Modifier.fillMaxWidth().padding(22.dp,10.dp,22.dp,22.dp),Arrangement.spacedBy(10.dp,Alignment.End),Arrangement.spacedBy(10.dp),
                     itemVerticalAlignment=Alignment.CenterVertically) {
-                    Quiet(tx("Home"),"home") {g.home()}
+                    Quiet(tx("Home"),"home",back=true) {g.home()}
                     Act(tx("Games"),"end-games",Modifier) {g.matchGames()}
                     val wide=Modifier.weight(1f).widthIn(min=150.dp)
                     when {

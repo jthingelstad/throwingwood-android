@@ -308,7 +308,8 @@ private data class HeroSize(val art:Dp,val name:Int,val line:Int,val arrow:DpSiz
         }
     }
 }
-private fun Game.hello(mode:HomeMode)=mode.hello?.let {phrases(it)} ?:
+/** A mode's own words once it is open; while it is locked, Kubb's (the web's). */
+private fun Game.hello(mode:HomeMode)=mode.hello?.takeIf {offer(mode)!=Offer.LOCKED}?.let {phrases(it)} ?:
     if(returning)phrases("Back for more, {0}?",name) else phrases("Hej! Want a game?")
 
 @Composable private fun HomeCard(g:Game,mode:HomeMode,wide:Boolean) {
@@ -365,9 +366,10 @@ private fun Game.hello(mode:HomeMode)=mode.hello?.let {phrases(it)} ?:
     }
     if(large)other()
 }
-@Composable internal fun BigGo(words:String,id:String,wide:Boolean=false,enabled:Boolean=true,onClick:()->Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min=if(wide)72.dp else 60.dp).press(enabled,id,onClick).plateShadow(6,5).outline(Gold,6)
-        .padding(10.dp,6.dp),Alignment.Center) {
+@Composable internal fun BigGo(words:String,id:String,wide:Boolean=false,enabled:Boolean=true,back:Boolean=false,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=if(wide)72.dp else 60.dp).press(enabled,id,onClick).plateShadow(6,5).outline(Gold,6)
+        .padding(10.dp,6.dp),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+        if(back)BackMark()
         Text(words.uppercase(),fontFamily=Head,fontSize=(if(wide)34 else 28).sp,lineHeight=(if(wide)36 else 30).sp,
             textAlign=TextAlign.Center,color=LocalSkin.current.onGold)
     }
@@ -634,7 +636,7 @@ private enum class TileIcon(vararg val paths:String) {
             BigGo(tx(mode.go),"${mode.id}-play",enabled=!g.busy) {start(mode.games.first())}
         }
     }
-    Box(Modifier.fillMaxWidth(),Alignment.CenterEnd) { Quiet(tx("HOME"),"before-home") {g.back()} }
+    Box(Modifier.fillMaxWidth(),Alignment.CenterEnd) { Quiet(tx("HOME"),"before-home",back=true) {g.back()} }
 }
 @Composable private fun LevelRow(words:String,level:String,pick:(String)->Unit) {
     FlowRow(Modifier.semantics {contentDescription=words},horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {

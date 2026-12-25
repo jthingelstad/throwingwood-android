@@ -243,8 +243,17 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                     WhoFace(sides.getValue(right).second,39.dp,hue(right))
                 }
             }
-            Box(Modifier.onGloballyPositioned {val at=it.positionInRoot();g.strip=IntSize((at.x+it.size.width).toInt(),(at.y+it.size.height).toInt())}.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
+            Box { Box(Modifier.onGloballyPositioned {val at=it.positionInRoot();g.strip=IntSize((at.x+it.size.width).toInt(),(at.y+it.size.height).toInt())}.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
+            }
+                g.controls.mark("Esc") {it.menu}?.let {KeyCap(it,Modifier.align(Alignment.Center).wrapContentSize(unbounded=true).offset(20.dp,(-19).dp))}
+            }
+            // on a wide window there is room beside MENU for the camera's key
+            if(wide && !low)g.controls.mark("V") {it.north}?.let {key->
+                Row(Modifier.padding(start=14.dp).background(Paper,Round).border(2.dp,Ink,Round).padding(12.dp,5.dp),
+                    Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+                    Strong(key,size=15);Strong(tx("VIEW"),size=15)
+                }
             }
             if(practice && aiming && !s.lesson && wide && !low) {
                 Spacer(Modifier.weight(1f))

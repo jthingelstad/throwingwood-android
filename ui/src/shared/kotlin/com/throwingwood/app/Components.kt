@@ -44,13 +44,18 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Copy(t:String,mod:Modifier=Modifier,color:Color=Ink,size:Int=15) {
     Text(t,mod,fontFamily=Body,fontSize=size.sp,lineHeight=(size+5).sp,color=color)
 }
-@Composable fun Act(t:String,id:String?=null,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,caps:Boolean=true,onTap:()->Unit) {
+@Composable fun Act(t:String,id:String?=null,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,caps:Boolean=true,back:Boolean=false,onTap:()->Unit) {
     Box(mod.heightIn(min=48.dp).press(enabled,id,onTap).plateShadow(6,3)
         .outline(if(enabled)color else LocalSkin.current.header,6).padding(11.dp,8.dp),Alignment.Center) {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(back)BackMark()
         Text(if(caps)t.uppercase() else t,fontFamily=Head,fontSize=21.sp,lineHeight=22.sp,textAlign=TextAlign.Center,
             color=if(!enabled) Ink.copy(alpha=.55f) else if(color==Gold) LocalSkin.current.onGold else if(color==Ink || color==Red) Paper else Ink)
+        }
     }
 }
+/** Back's key on the button that does the same. */
+@Composable internal fun BackMark() {LocalControls.current?.mark("Esc") {it.east}?.let {KeyCap(it)}}
 @Composable fun CardBox(mod:Modifier=Modifier.fillMaxWidth(),content:@Composable ColumnScope.()->Unit) {
     Column(mod.plateShadow(8,5).boxed(Paper).padding(16.dp),gap,content=content)
 }

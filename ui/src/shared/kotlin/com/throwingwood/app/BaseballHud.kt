@@ -496,7 +496,7 @@ internal fun Game.batterFace(side:String):Who {
         g.pitch?.status?.ifBlank {null}?.let {Copy(tx(it))}
         OtherGames(g)
     }) {
-        Quiet(tx("Home"),"home") {g.home()}
+        Quiet(tx("Home"),"home",back=true) {g.home()}
         Act(tx("Games"),"end-games",Modifier) {g.matchGames()}
         val room=g.pitch
         when {
