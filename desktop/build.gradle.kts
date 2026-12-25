@@ -103,7 +103,7 @@ tasks.register<JavaExec>("live") {
     mainClass.set("com.throwingwood.desktop.LiveKt")
     classpath = sourceSets.test.get().runtimeClasspath
     args(providers.gradleProperty("dir").getOrElse("build/live"), providers.gradleProperty("size").getOrElse("1280x800"),
-        providers.gradleProperty("scale").getOrElse("1"), if (providers.gradleProperty("local").isPresent) "local" else "")
+        providers.gradleProperty("scale").getOrElse("1"), providers.gradleProperty("local").map { "local=$it" }.getOrElse(""))
     systemProperty("java.library.path", libraries.asPath)
     systemProperty("throwingwood.keyring", "off")
     nativeLibraries()

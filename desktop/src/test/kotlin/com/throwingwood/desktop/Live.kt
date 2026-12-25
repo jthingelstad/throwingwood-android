@@ -28,7 +28,12 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
     val scale=args[2].toFloat()
     val input=File(dir,"in").apply { writeText("") }
     val out=File(dir,"out").apply { writeText("") }
-    val game=Game(File(dir,"data").apply { mkdirs() },site=if("local" in args)Endpoints.debug else null,localAccounts="local" in args)
+    // -Plocal, or -Plocal=API,PITCH,SITE for servers of this session's own on other ports
+    val local=args.getOrNull(3)?.takeIf { it.startsWith("local") }?.substringAfter("=","")
+    val site=local?.split(",")?.takeIf { it.size==3 }?.map { it.toInt() }?.let { (api,pitch,web)->
+        Endpoints("http://127.0.0.1:$api","ws://127.0.0.1:$pitch","http://127.0.0.1:$web",true)
+    } ?: local?.let { Endpoints.debug }
+    val game=Game(File(dir,"data").apply { mkdirs() },site=site,localAccounts=local!=null)
     game.active=true
     val keyboard=Keyboard()
     val pane=Canvas()
