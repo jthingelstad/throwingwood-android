@@ -296,7 +296,7 @@ class Game(val context: Application,scope:CoroutineScope):
         if(page==Page.PITCH && pitchCards.back())return
         error="";afterCard=null
         when (page) {
-            Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
+            Page.BOARD -> if(meter?.back()!=true) {session.stroke.cancel();push(Page.MENU)}
             Page.LOBBY,Page.END -> home()
             else -> {
                 page=pages.removeLastOrNull() ?: Page.PLAY

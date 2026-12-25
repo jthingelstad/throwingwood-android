@@ -31,6 +31,9 @@ private const val RINGS_FROM = 34
 private const val SET_FROM = 34
 private const val BEVEL_FROM = 46
 // the thinnest a field line is drawn, of the web's 400 by 240 frame
+// the web's box faces: four corners, the axis they look along and which way; and the boulder's paint by axis
+private val ROCK_FACES=listOf(listOf(0,2,6,4,0,-1),listOf(1,3,7,5,0,1),listOf(0,1,5,4,1,-1),listOf(2,3,7,6,1,1),listOf(0,1,3,2,2,-1),listOf(4,5,7,6,2,1))
+private val ROCK=intArrayOf(0x765044,0x9b6e53,0xce9f80)
 private const val LINE_MIN = .6
 private val HOLES = listOf(Triple(.2,.3,.09),Triple(.55,.62,.12),Triple(.8,.25,.07),Triple(.35,.8,.07),Triple(.72,.86,.06))
 // dp: the ring round a kubb in hand, and the room kept between its line and the panel under it
@@ -391,11 +394,13 @@ class PitchCanvas(engine: Engine) {
         landscape(time)
     }
     private var standing=emptyList<Solid>() // the last frame's
+    private var rock:Profile?=null
     private fun wood(pieces:List<JSONObject>,first:Set<String> = emptySet()) {
         val light=Light.of(id,scenery.turned)
         val before=standing
         val solids=pieces.mapIndexed { i,body ->
-            val shape=geometry[body.str("kind")] ?: geometry.getValue("kubb")
+            val shape=if(body.str("kind")=="rock")rock ?: geometry.getValue("kubb")
+                else (geometry[body.str("kind")] ?: geometry.getValue("kubb")).times(body.num("long"))
             val red=body.str("id") in first
             before.getOrNull(i)?.takeIf { it.still(body,shape,red) } ?: Solid(body,shape,red)
         }
@@ -460,6 +465,7 @@ class PitchCanvas(engine: Engine) {
     }
     // The faces are a box's (or a round stick's), cut to the outline of the rounded wood.
     private fun piece(s: Solid, light: Light) {
+        if (s.kind=="rock") return boulder(s)
         // a twentieth of the piece's length on the screen, 1 to 3.4 dp (the web's `sizes`)
         val tall = s.shape.h*cam.focal/cam.depth(s.center).coerceAtLeast(.05)
         val full = (tall/20).coerceIn(density.toDouble(),3.4*density).toFloat()
@@ -500,6 +506,31 @@ class PitchCanvas(engine: Engine) {
                     if (!tip(a) || !tip(b)) line(outline[a],outline[b],trim.ink,stroke)
                 }
             }
+        }
+    }
+    /** Power Kubb's boulder: a broken cap, a bedding seam and a shadowed fracture on each face, in the
+     *  face's own plane, so what stops a baton stays legible (the web's drawObstacle). */
+    private fun boulder(s: Solid) {
+        val cut = .24+.22*woodHash(woodHash(s.seed).toInt())
+        fun corner(i: Int) = s.at(if (i and 1>0) s.shape.r else -s.shape.r,if (i and 2>0) s.shape.r else -s.shape.r,if (i and 4>0) s.shape.h/2 else -s.shape.h/2)
+        for (f in ROCK_FACES) {
+            val n = s.axes[f[4]]*f[5].toDouble()
+            val reach = if (f[4]==2) s.shape.h/2 else s.shape.r
+            if ((cam.eye-(s.center+n*reach)).dot(n) <= 0) continue
+            val a = corner(f[0]); val across = corner(f[1])-a; val up = corner(f[3])-a
+            fun patch(color: Int, vararg uv: Double) =
+                face(List(uv.size/2) { a+across*uv[2*it]+up*uv[2*it+1] },color or Color.BLACK)
+            val whole = f.take(4).map(::corner)
+            face(whole,ROCK[f[4]] or Color.BLACK)
+            if (f[4]==2) {
+                patch(0xe6bc93,0.0,0.0,1.0,0.0,1.0,.22,.54,.6,cut,.43,0.0,.77)
+                patch(0xa5755a,1.0,.22,1.0,1.0,.68,1.0,.54,.6)
+            } else {
+                patch(0x714f41,0.0,0.0,cut,.34,cut+.15,.76,0.0,1.0)
+                patch(0x805d50,.5,0.0,1.0,0.0,1.0,.72,.82,.54)
+                patch(0xcda582,0.0,.76,cut,.48,.62,.5,.88,.24,1.0,.26,1.0,.36,.88,.35,.66,.62,cut,.6,0.0,.89)
+            }
+            face(whole,Color.TRANSPARENT,.9f*density,0xff573e34.toInt())
         }
     }
     /** A face on the screen: [at] is across it and up it, both 0 to 1 (the web's faceAt). */
@@ -684,12 +715,15 @@ class PitchCanvas(engine: Engine) {
         for (v in edges) face(v,Color.TRANSPARENT,thin,edge)
     }
     internal fun hit(x: Float,y: Float) = if (::cam.isInitialized) cam.ground(x,y) else null
+    /** Where a place on the pitch is in the drawing, px, or null behind the eye. */
+    fun point(x:Double,y:Double,z:Double=0.0):Pair<Float,Float>? = if(!::cam.isInitialized)null
+        else cam.screen(V(x,y,z)).let {if(it.z<.05)null else it.x.toFloat() to it.y.toFloat()}
     /** The spot of the pitch under a point of the drawing, as { x, y }. */
     fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
              playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null,view:PitchView?=null,
-             marks:Marks=Marks()) {
+             marks:Marks=Marks(),fx:PowerFx?=null) {
         val base = frame.optJSONObject("camera") ?: return
         val hand=marks.hand
         // the wide view fills the window itself, and a watcher may carry it round
@@ -718,7 +752,14 @@ class PitchCanvas(engine: Engine) {
                 "x" to cursor.num("x"),"y" to cursor.num("y"),"z" to .075) else it
         }
         if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
+        if(fx!=null) {
+            fx.reduced=reduced
+            rock=fx.shape(rock)
+            pieces=fx.pieces(frame,pieces)
+            fx.art.under(scenery)
+        }
         wood(pieces,marks.first)
+        fx?.art?.over(scenery,frame)
         scenery.weather()
         if(frame.has("t") && !reduced) {
             if(night || neon)impacts(frame.num("t"),bursts)

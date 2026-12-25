@@ -52,7 +52,7 @@ import org.json.JSONObject
             val online=s.mode==Session.Mode.ONLINE
             val practice=s.mode==Session.Mode.PRACTICE
             Heading(tx("Menu"))
-            if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.push(Page.MOVES)}
+            if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.meterAsked=true}
             Act(tx("Back to the pitch"),id="back-to-the-pitch",color=Gold){g.back()}
             MenuRow(tx("Settings"),id="settings"){g.push(Page.SETTINGS)}
             if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.openSheet()}

@@ -175,7 +175,6 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
             WeekChoice(g,room)
         }
-        if(s.power)PowerBar(g)
         if(!s.gameMode.race && (!practice || s.lesson) && !(s.baseball && s.kind in listOf("variant","togo")))Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             if(watch)Box(Modifier.background(Gold,Round).padding(11.dp,4.dp)) { Title(tx("WATCH"),15,skin.onGold) }
             Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){

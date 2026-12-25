@@ -58,7 +58,24 @@ class Session(engine: Engine) {
         engine=next
     }
     internal val playback=PlaybackArt()
-    private var viewer:String?=null
+    /** Power Kubb's moves on the pitch. */
+    val fx=PowerFx()
+    /** Power Kubb's view as the last throw shown left it, and how many actions' [events] it has told of:
+     *  its page shows what a throw earned once that throw has been seen. */
+    var powerView=JSONObject()
+        private set
+    var paid=0
+        private set
+    private var owed=false
+    private fun settle(need:JSONObject) {
+        val view=need.child("variant")
+        if(view.str("id")!="power")return
+        powerView=view
+        fx.sync(view,need.optInt("turn"))
+        if(owed) {owed=false;fx.caused(view);paid++}
+    }
+    var viewer:String?=null
+        private set
     /** The side this device plays (the Backyard's A; online its seat's), or null. */
     val viewerSide get()=viewer
     var kingMoment=0
@@ -267,7 +284,7 @@ class Session(engine: Engine) {
             Mode.ONLINE -> viewerSide
             else -> null
         }
-        playback.clear()
+        playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
         localClock=args.optDouble("raceMS",-3000.0)
         replayLane=null
@@ -342,6 +359,7 @@ class Session(engine: Engine) {
             track.put("winner",winner).put("done",true)
             save(track)
         }
+        if(!playing && !pending)settle(need)
         changed()
     }
     private fun checkpoint(action: JSONObject?, snap: JSONObject) {
@@ -395,15 +413,24 @@ class Session(engine: Engine) {
             "frame" to variant.str("frame","A"))
         else obj("type" to "punish","x" to at.num("x"),"y" to at.num("y"),"frame" to need.opt("frame"),"at" to stamp()))
     }
-    fun act(action: JSONObject) {
+    /** Why the engine refused the last action (its word, not the player's). */
+    var refusal=""
+        private set
+    /** False when the action was refused, or this is no moment for one. */
+    fun act(action: JSONObject):Boolean {
+        refusal=""
         val leaving=action.str("type")=="resign" && mode==Mode.ONLINE && action.str("side")==viewer && canResign()
-        if (busy || !gate() && !leaving) return
+        if (busy || !gate() && !leaving) return false
         if(action.str("type")=="resign" && variant.has("id") && !racing)action.put("now",true)
         val result = engine.call("apply",action)
-        if (!result.optBoolean("ok",true)) { notice=result.str("label",result.str("why")); changed(); return }
+        if (!result.optBoolean("ok",true)) {
+            refusal=result.str("why");notice=result.str("label",refusal);changed()
+            return false
+        }
         // what the last one was refused for is answered now
         notice=""
         accept(result,action)
+        return true
     }
     private fun begin(method: String, args: JSONObject) {
         val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
@@ -461,6 +488,8 @@ class Session(engine: Engine) {
         }
         if(lesson && recording.has("result"))lessonResult=recording.child("result").optInt("down")>0
         playback.watch(recording.child("timeline"))
+        owed=true
+        if(recording.length()>0)fx.watch(recording)
         bursts=recording.child("timeline").items("bursts")
         playing=recording.length()>0
         hits=recording.child("timeline").items("contacts")
@@ -551,7 +580,7 @@ class Session(engine: Engine) {
             val shown=engine.call("showAt",obj("t" to elapsed,"lane" to replayLane))
             if (!shown.optBoolean("pending")) {
                 val time=shown.num("t",elapsed)
-                if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced)}
+                if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced);fx.observe(shown)}
                 hits.filter { it.num("t")>previousTime && it.num("t")<=time }
                     .forEach { feedback("knock",it.num("strength",1.0)) }
                 for (burst in bursts) {
@@ -568,6 +597,7 @@ class Session(engine: Engine) {
                     pause=(if(mode==Mode.WATCH)2.4 else .8)/speed
                     val after=engine.call("need")
                     notice=after.child("last").str("short")
+                    fx.landed();settle(after)
                     verdict=Verdict.from(recording.child("result"),notice,viewer)?.copy(mode=after.optJSONObject("variant"))
                     changed()
                 }
@@ -641,6 +671,7 @@ class Session(engine: Engine) {
             applied++
         }
         checkpoint(null,engine.call("snapshotWithHash"))
+        owed=true
         refresh()
     }
 

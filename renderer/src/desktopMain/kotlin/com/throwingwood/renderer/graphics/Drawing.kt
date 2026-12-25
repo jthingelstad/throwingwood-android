@@ -11,6 +11,8 @@ typealias Join = PaintStrokeJoin
 typealias Cap = PaintStrokeCap
 typealias TileMode = FilterTileMode
 enum class Align { CENTER }
+object FillType { val WINDING = PathFillMode.WINDING; val EVEN_ODD = PathFillMode.EVEN_ODD }
+var Path.fillType by Path::fillMode
 object Direction { val CW = PathDirection.CLOCKWISE }
 object Color {
     const val BLACK = -0x1000000
@@ -24,6 +26,7 @@ val defaultBold by lazy {
 }
 
 fun Path.finishContour() = closePath()
+fun Path.quadTo(x:Float,y:Float,u:Float,v:Float) = quadTo(Point(x,y),Point(u,v))
 fun Path.addRect(l:Float,t:Float,r:Float,b:Float,dir:PathDirection) = addRect(Rect(l,t,r,b),dir)
 fun DashPathEffect(intervals:FloatArray, phase:Float) = PathEffect.makeDash(intervals,phase)
 fun LinearGradient(x:Float,y:Float,u:Float,v:Float,a:Int,b:Int,mode:TileMode) =

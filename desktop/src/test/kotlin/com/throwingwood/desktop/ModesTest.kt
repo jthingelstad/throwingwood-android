@@ -528,11 +528,9 @@ class ModesTest {
                 repeat(300) {if(s.busy)s.tick(.05)}
                 assertTrue(s.ready)
                 val move=s.variant.items("moves").first {it.optBoolean("ok")}
-                g.push(Page.MOVES)
                 picture(g,"power")
                 g.language.choose("es",g::persist)
                 picture(g,"power-spanish")
-                g.back()
                 s.act(obj("type" to "variant","act" to "buy","move" to move.str("id"),"frame" to s.variant.str("frame")))
                 assertTrue(s.variant.optBoolean("bought"),s.notice)
                 picture(g,"power-move")

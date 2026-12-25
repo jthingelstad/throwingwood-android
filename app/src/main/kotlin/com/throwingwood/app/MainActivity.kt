@@ -51,6 +51,11 @@ class MainActivity:ComponentActivity() {
         c.source=press.source
         val context=c.context(game)
         val input=press.resolve(context) ?: return
+        // a move being aimed over the pitch has the stick, the d-pad and the button
+        if(context==Context.MENU && game.page==Page.BOARD && game.meter?.aiming!=null) {
+            if(input.action==Action.SELECT) {game.meter?.choose();return}
+            if(input.action==Action.FOCUS) {game.meter?.nudge(input.direction);return}
+        }
         val scroll=when(input.action) {
             Action.NEXT -> true
             Action.PREVIOUS -> false
