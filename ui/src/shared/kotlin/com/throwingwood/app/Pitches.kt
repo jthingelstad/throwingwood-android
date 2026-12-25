@@ -32,11 +32,24 @@ fun Game.listPitches(filter:String="all",q:String="",cursor:String="",more:Strin
         pitches=result.put("asked",q)
     }
 }
+fun Game.watch(r:JSONObject) {
+    if(!r.has("start") && !r.has("setup")){error="Replay unavailable.";return}
+    replayLocal(r.put("names","check"))
+}
 fun Game.findPitch(input:String,filter:String="all",more:String="") {
     val raw=input.trim()
     val id=raw.substringAfterLast("/").substringBefore("?")
     if(id.startsWith("#") || "/t/" in raw) {byTag(id);return}
-    if("/p/" in raw) {pitchCard(id.substringBefore("#"));return}
+    if("/p/" in raw) {
+        val code=id.substringBefore("#")
+        val n=raw.substringAfter("#","").toIntOrNull()
+        // #n is that pitch's nth match, played back
+        if(n==null || !Transport.validCode(code))pitchCard(code)
+        else runTask {
+            try {watch(api.replay(code,n,"any").child("replay"))} catch(_:com.throwingwood.engine.EngineException) {error=NO_REPLAY_HERE} catch(_:com.throwingwood.engine.NotCarried) {error=EngineWords.OLD_REPLAY}
+        }
+        return
+    }
     // Ordinary names can also be syntactically valid codes. Search the directory
     // and only try the code when no name matches.
     val n=++pitchSearch.asks

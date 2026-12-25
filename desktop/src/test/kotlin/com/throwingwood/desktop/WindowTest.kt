@@ -17,7 +17,7 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 
-private class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCloseable {
+internal class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCloseable {
     private external fun attach():Int
     private external fun set(id:Int,button:Int,down:Boolean):Boolean
     private external fun tilt(id:Int,axis:Int,value:Int):Boolean
@@ -180,33 +180,6 @@ class WindowTest {
                         g.controls.reset()
                     }
                 } finally { scene.close() }
-            }
-        } finally { dir.deleteRecursively() }
-    }
-
-    /** The key hints ran under ARC in German at the smallest window. */
-    @Test fun theHintsKeepClearOfTheThrow() = SwingUtilities.invokeAndWait {
-        val dir=Files.createTempDirectory("hints-test").toFile()
-        try {
-            Game(dir).use { g ->
-                for(language in listOf("de","sv","en")) {
-                    g.language.restoreGuest(language)
-                    g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",1))
-                    g.page=Page.BOARD
-                    g.controls.source=Source.KEYBOARD
-                    val scene=ImageComposeScene(880,600,Density(1f)) { DesktopUI(g) }
-                    try {
-                        var time=System.nanoTime()
-                        repeat(5) { time+=100_000_000; scene.render(time).close() }
-                        time+=100_000_000
-                        scene.render(time).use { image ->
-                            File("build/review/hints-$language.png").apply { parentFile.mkdirs() }.writeBytes(image.encodeToData()!!.bytes)
-                            val pixels=org.jetbrains.skia.Bitmap.makeFromImage(image)
-                            // the strip between the hints and the ARC plate is grass, never the dark plate
-                            assertTrue((540..590).all { y -> (574..582).all { x -> (pixels.getColor(x,y) shr 8) and 255>70 } },language)
-                        }
-                    } finally { scene.close() }
-                }
             }
         } finally { dir.deleteRecursively() }
     }

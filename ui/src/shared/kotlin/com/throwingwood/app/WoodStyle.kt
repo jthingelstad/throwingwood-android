@@ -104,8 +104,9 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Text(t,Modifier.fillMaxWidth(),color=Paper,style=style)
     }
 }
-@Composable fun Quiet(t:String,id:String?=null,modifier:Modifier=Modifier,enabled:Boolean=true,action:()->Unit) {
-    Box(modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,id,action),Alignment.Center) {
+@Composable fun Quiet(t:String,id:String?=null,modifier:Modifier=Modifier,enabled:Boolean=true,back:Boolean=false,action:()->Unit) {
+    Row(modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).press(enabled,id,action),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+        if(back)BackMark()
         Text(t.uppercase(),fontFamily=Head,fontSize=19.sp,color=Ink.copy(if(enabled)1f else .55f),textDecoration=TextDecoration.Underline)
     }
 }

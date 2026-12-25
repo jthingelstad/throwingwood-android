@@ -69,10 +69,6 @@ internal fun Game.playTagged(replay:JSONObject)=runTask {
     if(r.modePitch)ModeLobby(g,r) {ctx.share(it);false}
     else KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.openPlayer(it)}) {FollowButton(g,r.code)})
 }
-fun Game.watch(r:JSONObject) {
-    if(!r.has("start") && !r.has("setup")){error="Replay unavailable.";return}
-    replay(r.put("names","check"))
-}
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
     val data=api.replay(code,n,"any")
     watch(data.child("replay"))

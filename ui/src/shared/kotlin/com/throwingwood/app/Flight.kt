@@ -19,8 +19,12 @@ import com.throwingwood.renderer.*
 // SKIP or the computer's speed and skip, WATCH in the button's place, and the verdict.
 
 /** A key's cap beside the word it does. */
-@Composable internal fun KeyCap(key:String) {
-    Box(Modifier.height(26.dp).widthIn(min=26.dp).background(Paper,Corners).border(2.dp,Ink,Corners).padding(3.dp)
+@Composable internal fun KeyCap(key:String,mod:Modifier=Modifier) {
+    keyPictures(key)?.let {pictures->
+        Row(mod) {for(picture in pictures)androidx.compose.foundation.Image(picture,key,Modifier.size(28.dp))}
+        return
+    }
+    Box(mod.height(26.dp).widthIn(min=26.dp).background(Paper,Corners).border(2.dp,Ink,Corners).padding(3.dp)
         .background(Ink,Corners).padding(horizontal=6.dp),Alignment.Center) {
         Text(key.uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=13.sp,lineHeight=14.sp,color=Paper,maxLines=1)
     }

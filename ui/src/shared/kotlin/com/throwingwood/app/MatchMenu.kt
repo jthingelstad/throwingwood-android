@@ -24,7 +24,7 @@ import org.json.JSONObject
     val over=s.kind=="over"
     val plays=s.mode==Session.Mode.BACKYARD || online && g.pitch?.playingSide!=null
     Heading(tx("Menu"))
-    BigGo(tx("Back to the pitch"),"back-to-the-pitch") {g.back()}
+    BigGo(tx("Back to the pitch"),"back-to-the-pitch",back=true) {g.back()}
     Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)) {
         MenuRow(tx("Settings"),id="settings") {g.push(Page.SETTINGS)}
         if(match && s.gameMode==KubbMode.KUBB)MenuRow(tx("Score sheet"),id="score-sheet") {g.openSheet()}
