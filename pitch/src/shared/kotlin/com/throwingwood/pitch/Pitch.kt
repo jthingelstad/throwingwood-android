@@ -524,7 +524,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(!canWrite || !mine)return
         val set=call("setOptions",obj("doc" to doc,"options" to options)) as? JSONObject
         val own=if(record.str("scene").isEmpty())null else call("setPitch",obj("doc" to (set ?: doc),"pitch" to obj("scene" to record.str("scene"),
-            "open" to (record.str("mode")=="open"),"name" to record.str("name").ifEmpty {null},"tag" to record.str("tag").ifEmpty {null}))) as? JSONObject
+            "open" to record.optBoolean("open",record.str("mode")=="open"),"name" to record.str("name").ifEmpty {null},"tag" to record.str("tag").ifEmpty {null}))) as? JSONObject
         (own ?: set)?.let {write(obj("t" to "set","base" to version,"doc" to it))}
     }
     /** The host's own fields of the document, which the engine's reducers keep as they are (the web's
@@ -558,7 +558,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         fun step(method:String,args:JSONObject)=(call(method,args.put("doc",d)) as? JSONObject)?.also {d=it}!=null
         fun bot(id:String)=id.startsWith("cpu:")
         // everyone off, then the bots to their places, in passes, since a full side frees a seat first
-        for(id in was.values.flatten())if(!bot(id))step("joinTeam",obj("id" to id,"side" to null))
+        for(id in was.values.flatten())if(!bot(id))step("joinTeam",obj("id" to id,"side" to JSONObject.NULL))
         var moved=true
         while(moved) {
             moved=false

@@ -407,7 +407,7 @@ private fun Game.seatCard(r:Pitch,id:String,door:LobbyDoor)=lobbyCard(r,LobbyVie
             }
             val to=s.side?.let(::other)
             if(to!=null && r.canWrite && r.n==0 && v.ids.getValue(to).size<LobbySeats.TEAM_MAX)MoveTo(v,to,"join-side") {move(to)}
-            if(s.side!=null)Last(tx(LobbyWords.SIT_OUT),"sit-out") {over=null;r.edit("joinTeam",obj("id" to id))}
+            if(s.side!=null)Last(tx(LobbyWords.SIT_OUT),"sit-out") {over=null;r.edit("joinTeam",obj("id" to id,"side" to JSONObject.NULL))}
         }
         else -> {
             WhoHead(v,s,listOf(s.about,s.tag,tx(if(s.guest)LobbyWords.GUEST else PitchSocial.throwLine(s.thrown)),withSide(v,s.side)).filter {it.isNotEmpty()}.joinToString(" · "))
