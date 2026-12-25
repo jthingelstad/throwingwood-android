@@ -9,5 +9,5 @@ fun Session.drawBoard(canvas: Canvas, pitch: PitchCanvas, density:Float) {
     else if (!paused) sceneryTime=(FrameClock.millis()-openedAt)/1000.0
     dress(pitch.stage)
     pitch.draw(canvas,picture,scene,state.str("set"),ready || kind=="punish",density,false,
-        cursor,sceneryTime,if(reduced) emptyList() else bursts,playback,reduced,parkAway,free,view,marks)
+        cursor,sceneryTime,if(reduced) emptyList() else bursts,playback,reduced,parkAway,free,view,marks,if(variant.str("id")=="power")fx else null)
 }

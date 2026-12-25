@@ -78,6 +78,15 @@ internal fun Game.keys(event:KeyEvent,keyboard:Keyboard):Boolean {
     // Normal text editing in any field, including letters bound to play.
     val editing=controls.typing!=null && event.keyCode !in
         listOf(KeyEvent.VK_ESCAPE,KeyEvent.VK_TAB,KeyEvent.VK_ENTER) && event.id!=KeyEvent.KEY_RELEASED
+    // Power Kubb's own keys on the board: P the tray, a number the nth move in it
+    if(!editing && page==Page.BOARD && event.id==KeyEvent.KEY_PRESSED && !event.isMetaDown && !event.isControlDown && !event.isAltDown) meter?.let {
+        val n=event.keyCode-KeyEvent.VK_1
+        if(it.canBuy && (event.keyCode==KeyEvent.VK_P || n in 0..7)) {
+            controls.source=Source.KEYBOARD
+            if(event.keyCode==KeyEvent.VK_P)it.toggle() else it.number(n)
+            return true
+        }
+    }
     return !editing && keyboard.dispatch(event,::press) { fullscreen=!fullscreen }
 }
 

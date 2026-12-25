@@ -204,6 +204,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
         }
     }
+    PowerHud(g)
 }
 
 /** A small arrow at each side of a plate: a click there steps it down or up. */

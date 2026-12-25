@@ -469,4 +469,9 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} and {1} more playing"]=Translation("{0} och {1} till spelar","{0} und {1} weitere spielen","{0} y {1} más jugando","{0} og {1} mere spiller","{0} et {1} autres en jeu","Nu op het veld: {0} en nog {1}")
     this["{0}'s pitch"]=Translation("Planen för {0}","Spielfeld von {0}","Campo de {0}","Banen hos {0}","Chez {0}","Het veld van {0}")
     this["{0} (you)"]=Translation("{0} (du)","{0} (du)","{0} (tú)","{0} (dig)","{0} (toi)","{0} (jij)")
+    this["{0} more"]=Translation("{0} till","noch {0}","{0} más","{0} mere","encore {0}","nog {0}")
+    this["leaves {0}"]=Translation("{0} kvar","{0} übrig","quedan {0}","{0} tilbage","reste {0}","{0} over")
+    this["{0} spent {1}"]=Translation("{0} använde {1}","{0} hat {1} eingesetzt","{0} gastó {1}","{0} brugte {1}","{0} a dépensé {1}","{0} gebruikte {1}")
+    this["{0}. Try again"]=Translation("{0}. Försök igen","{0}. Versuch es erneut","{0}. Vuelve a intentarlo","{0}. Prøv igen","{0}. Réessaie","{0}. Probeer opnieuw")
+    this["Power: you have {0}, they have {1}.{2}"]=Translation("Kraft: du har {0}, de har {1}.{2}","Kraft: Du hast {0}, die anderen haben {1}.{2}","Potencia: tú tienes {0} y tu rival {1}.{2}","Kraft: Du har {0}, modstanderen har {1}.{2}","Puissance : toi {0}, l’adversaire {1}.{2}","Kracht: jij hebt {0}, je tegenstander {1}.{2}")
 }

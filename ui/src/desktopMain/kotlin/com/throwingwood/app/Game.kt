@@ -214,6 +214,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             check!=null -> check=null
             error.isNotEmpty() -> error=""
             gift!=null -> giftChosen(gift!!,null)
+            page==Page.BOARD && meter?.back()==true -> Unit
             page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             page==Page.END || page==Page.LOBBY -> home()
             else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack() }
@@ -307,7 +308,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         when(event.action) {
             Action.BACK -> back()
             Action.MENU -> if(!overlay) controls.menu(this)
-            Action.SELECT -> {
+            Action.SELECT -> if(!overlay && page==Page.BOARD && meter?.aiming!=null)meter?.choose() else {
                 val selected=controls.select
                 if(selected==null) { if(page!=Page.BOARD || session.local || overlay)controls.move(Direction.FORWARD) }
                 else {
@@ -321,7 +322,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
                     controls.move(if(next)Direction.FORWARD else Direction.BACKWARD)
             }
             // The arrows and the left stick move a penalty kubb; the d-pad and Tab keep focus.
-            Action.FOCUS -> if(overlay || page!=Page.BOARD || p.control !in listOf(Control.ARROWS,Control.LEFT_STICK) ||
+            Action.FOCUS -> if(!overlay && page==Page.BOARD && meter?.nudge(event.direction)==true)Unit else if(overlay || page!=Page.BOARD || p.control !in listOf(Control.ARROWS,Control.LEFT_STICK) ||
                 !controls.placePenalty(session,event.direction)) controls.move(event.direction)
             else -> attempt { controls.play(this,event) }
         }

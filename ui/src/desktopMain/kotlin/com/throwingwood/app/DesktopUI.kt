@@ -284,7 +284,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
         }
     } else {
         Heading(tx("Menu"))
-        if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.push(Page.MOVES)}
+        if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.meterAsked=true}
         Act(tx("Back to the pitch"),color=Gold){g.back()}
         if(g.showEmotes)MenuRow(tx("Emotes")){g.back();g.push(Page.PICK)}
         MenuRow(tx("Settings")){g.push(Page.SETTINGS)}

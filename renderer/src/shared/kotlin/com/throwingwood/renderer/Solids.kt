@@ -5,18 +5,25 @@ import org.json.JSONObject
 import kotlin.math.*
 
 /** One kind of piece from the engine's wood.geometry, read once per engine. */
-internal class Profile(o: JSONObject) {
-    val h = o.num("h",o.num("length",.15))
+internal class Profile(private val o: JSONObject, private val long: Double = 1.0) {
+    private val own = o.num("h",o.num("length",.15))
+    val h = own*long
     val r = o.num("r",o.num("w",.07)*.5)
     val round = o.has("r")
     val notch = 1 - o.num("crownDepth",.073*h)/h
     val crown = o.optJSONArray("crownProfile")
     /** The rounded mesh's vertices, x y z in turn; an engine without them gets the box's corners. */
     val outline: DoubleArray = o.optJSONArray("outline")?.let { points ->
-        DoubleArray(points.length()*3) { points.getJSONArray(it/3).getDouble(it%3) }
+        // a longer one's ends go out as they are, and it is no thicker
+        DoubleArray(points.length()*3) { points.getJSONArray(it/3).getDouble(it%3).let { v ->
+            if (it%3==2) v+sign(v)*(h-own)/2 else v
+        } }
     } ?: DoubleArray(24) { val k=it/3
         when(it%3) { 0->if(k and 1>0) r else -r; 1->if(k and 2>0) r else -r; else->if(k and 4>0) h/2 else -h/2 }
     }
+    private val longer = mutableMapOf<Double,Profile>()
+    /** This piece [times] its length (Power Kubb's Giant Baton). */
+    fun times(times: Double) = if (times<=0 || times==1.0) this else longer.getOrPut(times) { Profile(o,times) }
 }
 
 /** A piece where it stands: its box (paint and depth order) and its rounded outline (silhouette

@@ -16,6 +16,8 @@ import kotlin.math.pow
 class PitchView {
     /** On by default where the screen has the room; V turns it off and on. */
     var on=false
+    /** Up for a moment on any screen: a move is being aimed, and may go anywhere. */
+    var asked=false
     private var key=""
     private var camera=JSONObject()
     private var mix=0.0
@@ -26,7 +28,7 @@ class PitchView {
         mix=if(on && planning)min(1.0,mix+step) else max(0.0,mix-step)
     }
     internal fun easing(planning:Boolean)=if(on && planning)mix<1 else mix>0
-    internal fun standsIn(c:JSONObject)=on && !c.has("kind")
+    internal fun standsIn(c:JSONObject)=(on || asked) && !c.has("kind")
     /** [w] x [h]: the room the pitch is drawn in, in dp. */
     internal fun shown(c:JSONObject,w:Double,h:Double):JSONObject {
         val k="$w:$h"

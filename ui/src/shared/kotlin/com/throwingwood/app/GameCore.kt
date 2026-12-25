@@ -28,6 +28,9 @@ abstract class GameCore(
     /** The newest engine: new solo, practice and local matches, the lobby's reducers. */
     val engine=engines.engine()
     val session=Session(engine)
+    /** Power Kubb's meter while its match is on the screen, and whether the pause menu asked for its moves. */
+    var meter by mutableStateOf<PowerMeter?>(null)
+    var meterAsked=false
     val scenes:List<JSONObject> = engine.call("scenes").items("scenes")
     /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
     fun useEngine(e:Engine) { session.use(e); drawWith(e) }
