@@ -34,6 +34,20 @@ android {
         keyAlias = DebugKeystore.ALIAS
         keyPassword = DebugKeystore.PASSWORD
     }
+    // Android lint, over the app and every module it uses (`./gradlew :app:lintDebug`).
+    // Linted together, a module's need for a permission is met by the app's manifest.
+    lint {
+        checkDependencies = true
+        warningsAsErrors = true
+        // A new release of somebody else's must not fail our build.
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion",
+            "OldTargetApi", "ObsoleteLintCustomCheck")
+        // Style, not faults.
+        disable += listOf("ModifierParameter", "UseKtx")
+        // allowBackup=false still lets Android 12+ copy the app's data from phone to phone.
+        // Whether it should is a product decision: docs/PORTING.md "Lint and warnings".
+        disable += "DataExtractionRules"
+    }
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     androidResources { noCompress += "wav" }
     buildTypes {

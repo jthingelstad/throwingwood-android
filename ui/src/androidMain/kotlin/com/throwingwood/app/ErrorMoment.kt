@@ -33,7 +33,7 @@ object ErrorMoment {
     /** Android's trim level as the report's `pressure`, or null for the app merely going out of sight. */
     fun pressureOf(level: Int): String? = when {
         level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> null
-        level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE || level == 15 -> "critical" // 15: RUNNING_CRITICAL
+        level >= 80 || level == 15 -> "critical" // 80: COMPLETE, 15: RUNNING_CRITICAL, both deprecated names
         else -> "warning"
     }
 

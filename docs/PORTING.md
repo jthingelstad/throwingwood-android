@@ -262,6 +262,23 @@ typed names, rewards, purchases, cross-client matches, screen readers and
 large type on real devices. Distribution, verified app links, push delivery
 and Play metadata require owner configuration.
 
+## Lint and warnings
+
+A Kotlin compiler warning fails the build, in every module and its tests
+(`build.gradle.kts`). `./gradlew :app:lintDebug` runs Android lint over the app and the
+modules it uses, and any finding fails it; CI's `lint` job runs it beside the build. Fix a
+finding, or put `@SuppressLint` on the declaration with the reason. What lint is told to skip
+everywhere is in `app/build.gradle.kts`, with why: newer versions of other people's
+libraries, and style.
+
+One skipped check is a question about the product. `allowBackup` is false, but on Android 12
+and later a phone-to-phone transfer still copies the app's data unless
+`dataExtractionRules` says not to.
+
+The workflows name each action by its commit, with its version beside it. GitHub's dependency
+alerts are on, and `.github/workflows/dependencies.yml` tells GitHub what Gradle resolves,
+since it cannot read a Gradle build by itself.
+
 ## Additional regression checks
 
 The two-player loopback test exercises sealed opening throws, simultaneous

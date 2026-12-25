@@ -143,7 +143,7 @@ class EngineCatalog(private val client: String, newest: EngineFiles,
             val manifest = JSONObject(from("engine.json").decodeToString())
             val files = manifest.getJSONObject("files")
             dir.deleteRecursively()
-            for (path in files.keys()) File(dir, path).apply { parentFile.mkdirs() }.writeBytes(from(path))
+            for (path in files.keys()) File(dir, path).apply { parentFile?.mkdirs() }.writeBytes(from(path))
             val lua = from("version.lua").decodeToString()
             val changed = lua.replace(Regex("local VERSION <const> = \"[^\"]+\""), "local VERSION <const> = \"$version\"")
             check(changed != lua) { "version.lua has no VERSION line" }
