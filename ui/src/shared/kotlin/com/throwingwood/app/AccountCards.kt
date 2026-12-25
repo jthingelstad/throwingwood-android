@@ -303,7 +303,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
 
     Label(tx("Your name"),Modifier.padding(top=12.dp,bottom=6.dp))
     if(typed) {
-        InkField(name,tx("Your name"),placeholder=tx("Type your name"),words=true,done=::save) {name=it.take(NAME_MAX);refused="";offers=emptyList()}
+        InkField(name,tx("Your name"),placeholder=tx("Type your name"),words=true,done={save()}) {name=it.take(NAME_MAX);refused="";offers=emptyList()}
         Note(tx(when {
             refused.isNotEmpty() -> refused
             shape==null -> "Your real name or a nickname. We check every name is kind."
@@ -326,7 +326,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
     CityPart(g,city) {city=it}
     Said(tx(if(said.isEmpty() && named && king.isEmpty())"Pick a king to save." else said))
     CardFoot(tx(if(g.card.length()==0)"LATER" else "BACK"),"card-back",{g.back()}) {
-        FootButton(tx("SAVE"),"card-save",go=king.isNotEmpty() && named,enabled=king.isNotEmpty() && !busy,onTap=::save)
+        FootButton(tx("SAVE"),"card-save",go=king.isNotEmpty() && named,enabled=king.isNotEmpty() && !busy) {save()}
     }
 }
 /** The faces in one row to swipe, or to drag with a mouse; the picked one ringed and in view. */

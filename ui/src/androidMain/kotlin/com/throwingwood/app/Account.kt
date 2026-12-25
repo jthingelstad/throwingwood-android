@@ -93,7 +93,10 @@ internal fun Game.avatars()=avatarChoices(context.assets.open("Art/manifest.json
         g.choose(tx("Throw side"),listOf("left" to tx("Left"),"right" to tx("Right")),if(g.left)"left" else "right") {g.left=it=="left";g.persist()}
     }
 }
-@Composable internal fun MethodsRow(g:Game,methods:String)=SettingRow(LocalPhrases.current("Sign-in methods"),methods,"sign-in-methods",open=null)
+@Composable internal fun MethodsRow(g:Game,methods:String) {
+    val tx=LocalPhrases.current
+    SettingRow(tx("Sign-in methods"),methods,"sign-in-methods") {g.show(tx("Sign-in methods")) {SignInMethods(g)}}
+}
 /** What this app has beside the web's Settings. */
 @Composable internal fun MoreRows(g:Game) {
     val tx=LocalPhrases.current
