@@ -42,10 +42,16 @@ internal fun Game.justWatch(r:Pitch) {
     if(r.modePitch)runTask {openInvitation(r.code,true,requireMode=r.mode)} else join(r.code,true)
 }
 
+/** JOIN THIS PITCH: the watcher leaves, and comes back to play (the web's joinPitch). */
+internal fun Game.joinToPlay(r:Pitch) {
+    r.leave(true)
+    if(r.modePitch)runTask {openInvitation(r.code,requireMode=r.mode)} else join(r.code)
+}
+
 /** In front of the lobby, which is dimmed. */
-@Composable internal fun Door(label:String,content:@Composable ColumnScope.()->Unit)=
+@Composable internal fun Door(label:String,width:Dp=440.dp,content:@Composable ColumnScope.()->Unit)=
     Box(Modifier.fillMaxSize().background(Color(0x7316130f)).pointerInput(Unit) {detectTapGestures {}}.safeDrawingPadding().imePadding(),Alignment.Center) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp,14.dp,18.dp,18.dp).widthIn(max=440.dp).fillMaxWidth()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp,14.dp,18.dp,18.dp).widthIn(max=width).fillMaxWidth()
             .semantics {paneTitle=label}.plateShadow(8,5).outline(Paper,8).padding(20.dp,14.dp,20.dp,14.dp),Arrangement.spacedBy(12.dp),content=content)
     }
 /** The pitch first: its picture, its name and a line, with a lock before PIN. */
