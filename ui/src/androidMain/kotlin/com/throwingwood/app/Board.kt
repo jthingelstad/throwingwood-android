@@ -119,6 +119,7 @@ import kotlin.math.*
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { press(SystemClock.uptimeMillis()/1000.0) } })
         var headerHeight by remember { mutableIntStateOf(0) }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
+        if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier)
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty())HandCue(s) {arm}}
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
             .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
@@ -201,15 +202,7 @@ import kotlin.math.*
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=760.dp),gap,Alignment.CenterHorizontally) {
             when {
-                s.mode==Session.Mode.REPLAY -> Line {
-                    Act(if(s.replayDone && !s.busy)tx("Again") else if(s.paused)tx("Play") else tx("Pause"),"replay-play",Modifier.weight(1f),Gold) {
-                        if(s.replayDone && !s.busy) g.replay() else {s.paused=!s.paused;g.revision++}
-                    }
-                    Speed(g)
-                    Act(tx("Back"),id="back",Modifier,enabled=!s.busy){s.replayBack()}
-                    Act(tx("Next"),id="next",Modifier){s.replayNext()}
-                    Act(tx("Done"),id="done",Modifier){g.runTask{g.finishReplay()}}
-                }
+                s.mode==Session.Mode.REPLAY -> Unit
                 s.isCpu || s.busy || s.kind=="over" -> Unit
                 s.baseball && s.variant.str("phase")=="choose" -> Unit
                 !s.local -> if(!s.gameMode.race || pitch?.observer==true)Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
@@ -220,7 +213,7 @@ import kotlin.math.*
         }
         val showKing by remember {derivedStateOf {kingTime<1f}}
         if(showKing)KingWord(still){kingTime}
-        if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && s.mode!=Session.Mode.WATCH) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
+        if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && !s.watchedWide) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
             .then(if(wide)Rail(maxHeight+16.dp).let {r->Modifier.padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp,bottom=r.pad-8.dp)} else Modifier.padding(bottom=8.dp)))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)
@@ -234,6 +227,7 @@ import kotlin.math.*
     PowerHud(g)
     BaseballOver(g)
     RaceHud(g)
+    ReplayEnd(g)
 }
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
 private val shakeX=floatArrayOf(0f,6f,-5f,4f,-3f,2f,0f)

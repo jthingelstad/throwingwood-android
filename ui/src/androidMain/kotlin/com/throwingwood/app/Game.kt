@@ -345,19 +345,6 @@ class Game(val context: Application,scope:CoroutineScope):
             tab(if (session.kind=="over") Page.END else Page.BOARD)
         }
     }
-    private var currentReplay=obj()
-    /**
-     * The bot's level in the replay on the board, as the web's botLevelOf reads its start:
-     * the side named "Computer", or the options' `computer`. Null when no bot played.
-     */
-    fun replayBot():String? = runCatching {
-        val start=JSONObject(currentReplay.str("start"))
-        val o=start.optJSONObject("opts") ?: start
-        listOf("A","B").firstNotNullOfOrNull { side ->
-            o.optJSONObject("teams")?.optJSONObject(side)?.takeIf { it.str("name")=="Computer" }
-                ?.optJSONArray("players")?.optJSONObject(0)?.str("level")?.ifBlank { null }
-        } ?: o.str("computer").ifBlank { null }
-    }.getOrNull()?.takeIf { it in ranks }
     var replayReturn=false
     fun finishReplay(){
         if(replayReturn) {
@@ -367,11 +354,10 @@ class Game(val context: Application,scope:CoroutineScope):
         } else home()
     }
     fun replayLocal(t:JSONObject)=replay(t)
-    fun replay(t:JSONObject=if(session.mode==Session.Mode.REPLAY)currentReplay else session.track) {
+    fun replay(t:JSONObject=session.track) {
         if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
         // on the engine it was recorded with; one this build does not carry is a record only
         val recorded=try { engines.engineFor(t.str("engine")) } catch(e:NotCarried) { error=EngineWords.OLD_REPLAY; return }
-        currentReplay=t
         useEngine(recorded)
         session.open(Session.Mode.REPLAY,t)
         tab(Page.BOARD)

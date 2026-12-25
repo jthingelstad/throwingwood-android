@@ -212,7 +212,6 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
     LaunchedEffect(Unit) { g.confirmed=Confirmation(question,detail,label,no,yes) }
 }
 
-@Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood $desktopVersion (${g.engine.version})",color=Muted,size=14)
 @Composable fun Version(g:Game) {
     val tx=LocalPhrases.current
     Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
@@ -262,7 +261,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
 @Composable fun GamePages(g:Game) {
     val tx=LocalPhrases.current
     val s=g.session
-    if(g.page==Page.GUIDE) {
+    run {
         if(s.variant.has("id"))ModeGuide(s.gameMode) else {
             Heading(tx("Knock down the king last"),23)
             Copy(tx("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose."))
@@ -279,41 +278,12 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
             Title(tx("Field kubbs"))
             Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Miss twice and your opponent places the kubb."))
         }
-    } else {
-        Heading(tx("Menu"))
-        if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.meterAsked=true}
-        Act(tx("Back to the pitch"),color=Gold){g.back()}
-        if(g.showEmotes)MenuRow(tx("Emotes")){g.back();g.push(Page.PICK)}
-        MenuRow(tx("Settings")){g.push(Page.SETTINGS)}
-        if(s.mode==Session.Mode.BACKYARD || s.mode==Session.Mode.WATCH)MenuRow(tx("Score sheet")){g.push(Page.SHEET)}
-        MenuRow(tx("How to throw")){g.push(Page.GUIDE)}
-        if(s.mode==Session.Mode.PRACTICE && !s.lesson) {
-            if(s.ready)ThrowRow(s.stroke.level) {
-                s.aim("setLevel",obj("level" to it))
-                s.stroke.level=it
-            }
-            ScenePlate(g,s.scene){g.chooseScene {g.practice(it)}}
-            Act(if(s.need.optBoolean("drill"))tx("Throw batons") else tx("Throw kubbs")) {
-                s.aim("setDrill",obj("on" to !s.need.optBoolean("drill")));g.back()
-            }
-        }
     }
 }
-@Composable fun MenuFoot(g:Game) {
-    val tx=LocalPhrases.current
-    val s=g.session
-    Line {
-        if(s.mode==Session.Mode.PRACTICE && !s.lesson) Quiet(tx("Reset")){g.practice(s.scene)}
-        else if((g.pitch==null || g.pitch?.canWrite==true && g.pitch?.playingSide!=null) && !s.lesson && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && s.kind!="over") Quiet(tx("Resign"),enabled=!s.busy) {
-            g.confirmed=Confirmation(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{}) {
-                g.back()
-                g.resign()
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Quiet(tx("Home")){g.home()}
-    }
-}
+/** The desktop's own rows of the menu: none. */
+@Composable internal fun MenuMore(g:Game) {}
+internal fun resigned(g:Game) {}
+internal val gameVersion get()=desktopVersion
 
 @Composable fun ScoreSheet(g:Game) {
     val tx=LocalPhrases.current

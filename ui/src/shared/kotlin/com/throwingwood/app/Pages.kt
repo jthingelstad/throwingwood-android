@@ -4,7 +4,7 @@ import com.throwingwood.engine.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, MODES, MOVES, BASEBALL, LEVELS, HOW, MODE_GAMES, SCENES, BOARD, END, MENU,
+enum class Page { PLAY, PITCHES, LOCKER, BADGES, YOU, SETTINGS, SETUP, MODES, MOVES, BASEBALL, LEVELS, HOW, MODE_GAMES, SCENES, BOARD, END, MENU, RESIGN, RULES,
     GUIDE, SHEET, FEEDBACK, TRANSLATION, NOTICES, ABOUT, ACCOUNT, EDIT, MAKE, PITCH, LOBBY, GAMES, LOOKUP, SHOP, PICK, ALERTS, DISPLAY }
 fun JSONArray.strings() = List(length()) { getString(it) }
 fun JSONObject.strings(key: String) = optJSONArray(key)?.strings().orEmpty()

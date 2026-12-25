@@ -122,8 +122,8 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
             GuestStrip(g)
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 val back=pitch?.let {obj("n" to it.n,"win" to winner)}
-                if(pitch==null)Act(tx("Play again"),"play-again",color=Gold) {g.again()}
-                else if(!pitch.observer)Act(tx("Play again"),"play-again",color=Gold) {pitch.edit("backToLobby",back!!.put("again",true))}
+                if(pitch==null)BigGo(tx("Play again"),"play-again") {g.again()}
+                else if(!pitch.observer)BigGo(tx("Play again"),"play-again") {pitch.edit("backToLobby",back!!.put("again",true))}
                 val pair=buildList<Triple<String,String,()->Unit>> {
                     if(pitch==null)add(Triple(tx("Replay"),"replay") {g.runTask {g.replayLocal(s.track)}})
                     share?.let {add(Triple(tx("Share"),"share",it))}

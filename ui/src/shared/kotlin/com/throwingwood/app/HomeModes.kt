@@ -450,7 +450,7 @@ private enum class TileIcon(vararg val paths:String) {
     }
 }
 /** Takes the presses beside a card: [close] them, and never what is under it. */
-@Composable private fun Scrim(color:Color,close:()->Unit,content:@Composable BoxScope.()->Unit) {
+@Composable internal fun Scrim(color:Color,close:()->Unit,content:@Composable BoxScope.()->Unit) {
     val go by rememberUpdatedState(close)
     Box(Modifier.fillMaxSize().background(color).pointerInput(Unit) { detectTapGestures {go()} },Alignment.Center,content=content)
 }
@@ -558,101 +558,6 @@ private enum class TileIcon(vararg val paths:String) {
 }
 
 // ---------- how a mode plays ----------
-
-private val counted=mapOf(6 to "six",7 to "seven",8 to "eight",9 to "nine")
-/** A mode's rules on one page (the web's src/modes/rules-page.js): its name on wood, the rules on
- * paper, and the button at the foot, always on the screen. The whole screen on a phone. */
-@Composable private fun HowItPlays(g:Game,screen:DpSize) {
-    val tx=LocalPhrases.current
-    val mode=g.homeMode
-    val card=screen.width>=700.dp && screen.height>=600.dp
-    val scroll=rememberScrollState()
-    DisposableEffect(scroll) {
-        g.controls.scrollPage={ forward ->
-            val step=scroll.viewportSize*.8f
-            scroll.dispatchRawDelta(if(forward) step else -step)!=0f
-        }
-        onDispose { g.controls.scrollPage=null }
-    }
-    Scrim(Color(0x7316130f),{if(card)g.back()}) {
-        val shape=if(card)Modifier.safeDrawingPadding().padding(24.dp).width(600.dp).plateShadow(10,6).outline(Paper,10)
-            else Modifier.fillMaxSize().background(Paper)
-        Column(shape.pointerInput(Unit) {detectTapGestures {}}) {
-            val edge=if(card)Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top))
-            Column(Modifier.fillMaxWidth().background(LocalSkin.current.header).then(edge).padding(16.dp,12.dp),Arrangement.spacedBy(5.dp)) {
-                Text(if(mode==HomeMode.SPEED)tx("King Race") else mode.title,Modifier.semantics {heading()},
-                    fontFamily=Head,fontSize=38.sp,lineHeight=39.sp,color=Ink)
-                when(mode) {
-                    HomeMode.BASEBALL -> Copy(tx("Kubb in turns, with innings and runs: not baseball with a bat. Same wood, same throw."))
-                    HomeMode.POWER -> Copy(tx("It is Kubb, and what you do on the pitch fills your meter. Spend it on a move before you throw."))
-                    else -> Unit
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Ink))
-            Column(Modifier.weight(1f,!card).verticalScroll(scroll).then(if(card)Modifier else Modifier.windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))).padding(16.dp,14.dp),Arrangement.spacedBy(12.dp)) {
-                when(mode) {
-                    HomeMode.BASEBALL -> BaseballRules(g.localGames?.innings ?: 6)
-                    HomeMode.POWER -> PowerRules()
-                    else -> SpeedRules()
-                }
-            }
-            Box(Modifier.fillMaxWidth().then(if(card)Modifier else Modifier.windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom))).padding(start=16.dp,end=20.dp,top=8.dp,bottom=18.dp)) {
-                BigGo(tx("Got it"),"how-go") {g.back()}
-            }
-        }
-    }
-}
-@Composable private fun Rule(title:String,words:String) {
-    Column { Text(title,fontFamily=Head,fontSize=20.sp,lineHeight=22.sp,color=Ink);Copy(words,color=Muted) }
-}
-@Composable private fun BaseballRules(innings:Int) {
-    val tx=LocalPhrases.current
-    val n=if(tx.language=="en")counted[innings] ?: "$innings" else "$innings"
-    Rule(tx("{0} innings",n).replaceFirstChar {it.uppercase()},tx("Away bats in the top of each inning, home in the bottom."))
-    Rule(tx("Six batons, three strikes"),tx("A half ends after six batons, or sooner on three misses."))
-    Rule(tx("A baseline kubb is a run"),tx("Clear the field kubbs first. One on the baseline is red, and is no run. A base that falls with the last one counts only if the baton hit the field kubb first."))
-    Rule(tx("King: a run and a reset"),tx("Once your targets are down, even on a rebound: a run, a king, the pitch stands again and your half goes on."))
-    Rule(tx("An early king gives a run away"),tx("Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."))
-    Rule(tx("No advantage line"),tx("The side that defended puts a field kubb left standing anywhere on its baseline."))
-    Rule(tx("The last inning never runs dry"),tx("Batons keep coming until three strikes. Tied after {0}? Most kings wins, then a throw-off: one baton each, away first.",n))
-}
-@Composable private fun PowerRules() {
-    val tx=LocalPhrases.current
-    Heading(tx("Earn"),23)
-    Column {
-        for((what,n) in listOf("Throw a baton" to 10,"Topple a field kubb" to 20,"Topple a baseline kubb" to 50,
-            "Each extra kubb with one baton" to 20,"Lose a baseline kubb" to 20))Line {
-            Copy(tx(what),Modifier.weight(1f))
-            Text("+$n",fontFamily=Head,fontSize=20.sp,color=Ink)
-        }
-    }
-    Copy(tx("One move a baton. The meter holds {0}. Topple the king early and you still lose, whatever knocked him over.",600))
-    Heading(tx("Spend"),23)
-    for((name,does) in listOf("Low G's" to "This throw floats at half gravity","Giant Baton" to "Twice as long, for one throw",
-        "Bonus Baton" to "One more baton this turn","Kubb Shield" to "Saves one of your kubbs once","Boulder" to "Blocks their next turn",
-        "Bomb Baton" to "Blows up where it stops","Baton Bandit" to "Take a baton from their next turn","Heal a Kubb" to "Stand a fallen kubb back up"))
-        Rule(tx(name),tx(does))
-}
-@Composable private fun SpeedRules() {
-    val tx=LocalPhrases.current
-    @Composable fun list(vararg rules:String)=rules.forEachIndexed {i,r->
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Strong("${i+1}.");Copy(r,Modifier.weight(1f)) }
-    }
-    list(tx("You and your opponent each get a pitch of your own, side by side, and as many batons as you can throw."),
-        tx("At GO, knock down your five baseline kubbs. Every throw is from your baseline."),
-        tx("Then the king. First king down wins."),
-        tx("Topple the king before your five are down and you are out."),
-        tx("After five minutes, the most kubbs down wins."))
-    Heading(tx("Last one standing of eight"),23)
-    list(tx("{0} players, each on their own pitch, all at once. The last one in wins.",8),
-        tx("A kubb you knock down flies to a rival, or stops one coming at you."),
-        tx("Kubbs sent to you stand in your field, with their sender's number. Take those first, then your five, then the king."),
-        tx("Your field holds {0}. One more and your pitch cracks. {1} cracks and you are out.",5,3),
-        tx("Clear it all, king too, to mend a crack and send more."),
-        tx("King down early and you are out. Later on, each kubb sends more."))
-}
 
 // ---------- before a game ----------
 

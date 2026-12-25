@@ -97,7 +97,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     /** The player who has just verified their email here, and so may link Steam. */
     var linkCandidate by mutableStateOf<String?>(null)
     private var making:Job?=null
-    fun replayBot():String?=null
+    /** A replay opened from a finished game's card goes back to it. */
+    var replayReturn=false
     var correction by mutableDoubleStateOf(config.lag)
     var reduced by mutableStateOf(config.reduced)
     var fullscreen by mutableStateOf(false)
@@ -258,8 +259,15 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             page=if(session.kind=="over")Page.END else Page.BOARD
         }
     }
+    fun finishReplay() {
+        session.abandon()
+        session.open(Session.Mode.BACKYARD,session.track)
+        page=Page.END
+    }
     fun replayLocal(t:JSONObject) {
+        val back=page==Page.END && session.mode==Session.Mode.BACKYARD
         home()
+        replayReturn=back
         useEngine(engines.engineFor(t.str("engine")))
         session.open(Session.Mode.REPLAY,t)
         page=Page.BOARD

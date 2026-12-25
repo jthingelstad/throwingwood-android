@@ -59,10 +59,15 @@ internal fun wideBox(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Doub
         "top" to (top+(if(h>w)132 else 70)-y)/k,"bottom" to (h-bottom-16-y)/k)
 }
 
-/** Watching: WIDE VIEW or THROWER'S VIEW, and in the wide one the watcher's own camera. One finger
- *  or the mouse turns it, two fingers or the wheel come closer, turn and move; the right button moves. */
-@Composable internal fun WatchView(g:Game,modifier:Modifier) {
-    val tx=LocalPhrases.current
+/** Whether somebody watching sees the whole pitch or stands behind the thrower. */
+internal val watchesThrower get()=thrower
+internal fun switchView() {thrower=!thrower}
+internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session.Mode.REPLAY
+
+/** The wide view and the watcher's own camera over it. One finger or the mouse turns it, two fingers
+ *  or the wheel come closer, turn and move; the right button moves. [below] is kept clear of the pitch. */
+@NonSkippableComposable @Composable internal fun WatchCamera(g:Game,below:Dp=0.dp,moved:(Boolean)->Unit) {
+    g.revision
     val s=g.session
     val density=LocalDensity.current
     val window=LocalWindowInfo.current.containerSize
@@ -70,50 +75,61 @@ internal fun wideBox(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Doub
     val turned=LocalLayoutDirection.current
     val box=with(density) { wideBox(window.width.toDp().value.toDouble(),window.height.toDp().value.toDouble(),
         edges.getLeft(this,turned).toDp().value.toDouble(),edges.getTop(this).toDp().value.toDouble(),
-        edges.getRight(this,turned).toDp().value.toDouble(),edges.getBottom(this).toDp().value.toDouble()) }
+        edges.getRight(this,turned).toDp().value.toDouble(),edges.getBottom(this).toDp().value.toDouble()+below.value) }
     val k=minOf(window.width/400.0,window.height/240.0).coerceAtLeast(.1)
-    val tall=window.height>window.width
-    var moved by remember { mutableStateOf(s.free.moved) }
-    var hint by remember { mutableStateOf(true) }
-    LaunchedEffect(s.openedAt,box.toString(),thrower) { s.look(if(thrower)null else box);moved=s.free.moved }
-    LaunchedEffect(Unit) { delay(HINT);hint=false }
-    Box(modifier.fillMaxSize()) {
-        if(!thrower)Box(Modifier.matchParentSize().pointerInput(k) {
-            awaitPointerEventScope { while(true) {
-                val event=awaitPointerEvent()
-                val free=s.free
-                val down=event.changes.filter { it.pressed && it.previousPressed }
-                when {
-                    event.type==PointerEventType.Scroll -> free.wheel(event.changes.first().scrollDelta.y*16.0)
-                    down.size>=2 -> {
-                        val (a,b)=down
-                        val was=b.previousPosition-a.previousPosition
-                        val now=b.position-a.position
-                        if(was.getDistance()>1 && now.getDistance()>1)free.zoom((was.getDistance()/now.getDistance()).toDouble())
-                        free.turn(FreeCam.turned(was.x,was.y,now.x,now.y),0.0)
-                        val by=(a.position+b.position-a.previousPosition-b.previousPosition)/2f
-                        free.drag(by.x/k,by.y/k)
-                    }
-                    down.size==1 -> {
-                        val by=down[0].position-down[0].previousPosition
-                        if(by.getDistance()==0f)continue
-                        if(event.buttons.isSecondaryPressed || event.buttons.isTertiaryPressed || event.keyboardModifiers.isShiftPressed)
-                            free.drag(by.x/k,by.y/k)
-                        else free.look((by.x/this@pointerInput.density).toDouble(),(by.y/this@pointerInput.density).toDouble())
-                    }
-                    else -> continue
+    LaunchedEffect(s.openedAt,box.toString(),thrower) { s.look(if(thrower)null else box);moved(s.free.moved) }
+    if(!thrower)Box(Modifier.fillMaxSize().pointerInput(k) {
+        awaitPointerEventScope { while(true) {
+            val event=awaitPointerEvent()
+            val free=s.free
+            val down=event.changes.filter { it.pressed && it.previousPressed }
+            when {
+                event.type==PointerEventType.Scroll -> free.wheel(event.changes.first().scrollDelta.y*16.0)
+                down.size>=2 -> {
+                    val (a,b)=down
+                    val was=b.previousPosition-a.previousPosition
+                    val now=b.position-a.position
+                    if(was.getDistance()>1 && now.getDistance()>1)free.zoom((was.getDistance()/now.getDistance()).toDouble())
+                    free.turn(FreeCam.turned(was.x,was.y,now.x,now.y),0.0)
+                    val by=(a.position+b.position-a.previousPosition-b.previousPosition)/2f
+                    free.drag(by.x/k,by.y/k)
                 }
-                event.changes.forEach { it.consume() }
-                if(free.moved) { moved=true;hint=false }
-            } }
-        })
+                down.size==1 -> {
+                    val by=down[0].position-down[0].previousPosition
+                    if(by.getDistance()==0f)continue
+                    if(event.buttons.isSecondaryPressed || event.buttons.isTertiaryPressed || event.keyboardModifiers.isShiftPressed)
+                        free.drag(by.x/k,by.y/k)
+                    else free.look((by.x/this@pointerInput.density).toDouble(),(by.y/this@pointerInput.density).toDouble())
+                }
+                else -> continue
+            }
+            event.changes.forEach { it.consume() }
+            if(free.moved)moved(true)
+        } }
+    })
+}
+/** What the camera answers to, for a few seconds or until it is moved, and the way back from where it went. */
+@Composable internal fun CameraHint(g:Game,moved:Boolean,modifier:Modifier,reset:()->Unit) {
+    val tx=LocalPhrases.current
+    var hint by remember { mutableStateOf(true) }
+    LaunchedEffect(moved) { if(moved)hint=false else {delay(HINT);hint=false} }
+    if(!thrower)Row(modifier,Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+        if(hint)Strong(tx(if(g.controls.source==Source.TOUCH)"Drag to look around. Pinch to zoom."
+            else "Drag to look around. Scroll to zoom."),Modifier.outline(Paper,4).padding(10.dp,6.dp),14)
+        if(moved)Act(tx("RESET VIEW"),"cam-reset",Modifier.width(IntrinsicSize.Max)) {g.session.free.reset(g.session.reduced);reset()}
+    }
+}
+/** Watching the bots: WIDE VIEW or THROWER'S VIEW, and in the wide one the watcher's own camera. */
+@Composable internal fun WatchView(g:Game,modifier:Modifier) {
+    val tx=LocalPhrases.current
+    val window=LocalWindowInfo.current.containerSize
+    val tall=window.height>window.width
+    var moved by remember { mutableStateOf(g.session.free.moved) }
+    Box(modifier.fillMaxSize()) {
+        WatchCamera(g) {moved=it}
         Act(tx(if(thrower)"WIDE VIEW" else "THROWER'S VIEW"),"view",(if(tall)Modifier.align(Alignment.TopStart).padding(top=112.dp)
-            else Modifier.align(Alignment.TopEnd)).width(IntrinsicSize.Max)) {thrower=!thrower}
-        if(!thrower)Row(Modifier.align(Alignment.BottomStart),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
-            if(hint)Strong(tx(if(g.controls.source==Source.TOUCH)"Drag to look around. Pinch to zoom."
-                else "Drag to look around. Scroll to zoom."),Modifier.outline(Paper,4).padding(10.dp,6.dp),14)
-            if(moved)Act(tx("RESET VIEW"),"cam-reset",Modifier.width(IntrinsicSize.Max)) {s.free.reset(s.reduced);moved=false}
-        }
+            else Modifier.align(Alignment.TopEnd)).width(IntrinsicSize.Max)) {switchView()}
+        CameraHint(g,moved,Modifier.align(Alignment.BottomStart)) {moved=false}
     }
 }
 

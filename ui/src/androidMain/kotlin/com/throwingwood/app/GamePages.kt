@@ -48,46 +48,17 @@ import org.json.JSONObject
             // a practice or a lesson is already open: this would throw it away
             if(g.pitch==null && !(g.overBoard && s.mode==Session.Mode.PRACTICE)) Act(tx("Go to practice"),id="go-to-practice",color=Gold){g.practice()}
         }
-        else -> {
-            val online=s.mode==Session.Mode.ONLINE
-            val practice=s.mode==Session.Mode.PRACTICE
-            Heading(tx("Menu"))
-            if(s.power && s.ready && s.stroke.phase==TimedThrow.Phase.THROW)Act(tx("Power moves")) {g.back();g.meterAsked=true}
-            Act(tx("Back to the pitch"),id="back-to-the-pitch",color=Gold){g.back()}
-            MenuRow(tx("Settings"),id="settings"){g.push(Page.SETTINGS)}
-            if(!practice)MenuRow(tx("Score sheet"),id="score-sheet"){g.openSheet()}
-            MenuRow(tx("How to throw"),id="how-to-throw"){g.push(Page.GUIDE)}
-            MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
-            if(online)MenuRow(tx("Invite"),id="invite"){ctx.share(if(g.pitch?.modePitch==true)g.baseballInvite(g.code) else "https://play.throwingwood.com/p/${g.code}")}
-            if(practice && !s.lesson) {
-                var level by remember {mutableStateOf(s.stroke.level)}
-                if(s.ready)ThrowRow(level) {
-                        s.aim("setLevel",obj("level" to it))
-                        s.stroke.level=it;level=it
-                }
-                Label(tx("Scene"))
-                ScenePlate(g,s.scene){g.chooseScene {g.practice(it)}}
-            }
-        }
+        else -> Unit
     }
 }
-@Composable fun MenuFoot(g:Game) {
+/** The phone's own rows of the menu. */
+@Composable internal fun MenuMore(g:Game) {
     val tx=LocalPhrases.current
-    val s=g.session
-    val online=s.mode==Session.Mode.ONLINE
-    val practice=s.mode==Session.Mode.PRACTICE
-    val end=s.kind=="over"
-    var resign by remember {mutableStateOf(false)}
-    Line {
-        if(!end && (s.mode==Session.Mode.BACKYARD || online && g.pitch?.playingSide!=null && g.pitch?.canWrite==true))Quiet(tx("Resign"),id="resign",enabled=!s.busy){resign=true}
-        if(practice && !s.lesson)Quiet(tx("Reset"),id="reset"){g.practice(s.scene)}
-        Spacer(Modifier.weight(1f))
-        Quiet(if(online && g.pitch?.observer==true)tx("Leave pitch") else tx("Home")){g.home()}
-    }
-    if(resign) Confirm(tx("Resign this game?"),tx("This cannot be undone."),tx("Resign"),{resign=false}){
-        g.back();g.counts.add(Event.RESIGN);g.resign()
-    }
+    val ctx=LocalContext.current
+    MenuRow(tx("Feedback"),id="feedback"){g.push(Page.FEEDBACK)}
+    if(g.session.mode==Session.Mode.ONLINE)MenuRow(tx("Invite"),id="invite"){ctx.share(if(g.pitch?.modePitch==true)g.baseballInvite(g.code) else "https://play.throwingwood.com/p/${g.code}")}
 }
+internal fun resigned(g:Game) {g.counts.add(Event.RESIGN)}
 
 fun Game.shareGame(ctx:android.content.Context) = runTask {
     val t=session.track

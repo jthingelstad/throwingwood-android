@@ -107,6 +107,15 @@ tasks.register<JavaExec>("live") {
     systemProperty("java.library.path", libraries.asPath)
     systemProperty("throwingwood.keyring", "off")
     nativeLibraries()
+    // it plays from a copy, so a build beside it does not take its classes away
+    val copy = File(providers.gradleProperty("dir").getOrElse("build/live"), "classes").absoluteFile
+    val home = rootDir.path
+    doFirst {
+        copy.deleteRecursively()
+        setClasspath(objects.fileCollection().from(classpath.files.filter { it.exists() }.mapIndexed { i, it ->
+            if (it.path.startsWith(home)) it.copyRecursively(File(copy, "$i-${it.name}")).let { _ -> File(copy, "$i-${it.name}") } else it
+        }))
+    }
 }
 
 // The packaged app: a self-contained app image per OS, what a Steam depot holds

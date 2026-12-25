@@ -42,7 +42,7 @@ class Controls(initial:Source) {
     fun reset() { row=0; clear?.invoke() }
 
     fun context(g:Game):Context = when {
-        g.page!=Page.BOARD || g.meter?.busy==true -> Context.MENU
+        g.page!=Page.BOARD || g.session.mode==Session.Mode.REPLAY || g.meter?.busy==true -> Context.MENU
         g.session.ready -> Context.PITCH
         g.session.busy || g.session.isCpu -> Context.PLAYBACK
         else -> Context.MENU

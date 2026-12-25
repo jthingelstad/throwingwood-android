@@ -592,4 +592,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} resigned"]=Translation("{0} gav upp","{0} hat aufgegeben","{0} se rindió","{0} gav op","{0} a abandonné","{0} gaf op")
     this["{0}'s bomb took the king"]=Translation("Bomben från {0} fällde kungen","Die Bombe von {0} hat den König umgeworfen","La bomba de {0} derribó al rey","Bomben fra {0} væltede kongen","{0} fait tomber le roi avec sa bombe","De bom van {0} gooide de koning om")
     this["{0}'s bomb took the king too soon"]=Translation("Bomben från {0} fällde kungen för tidigt","Die Bombe von {0} hat den König zu früh umgeworfen","La bomba de {0} derribó al rey antes de tiempo","Bomben fra {0} væltede kongen for tidligt","{0} fait tomber le roi trop tôt avec sa bombe","De bom van {0} gooide de koning te vroeg om")
+    this["TURN {0}  ·  THROW {1} OF {2}"]=Translation("OMGÅNG {0}  ·  KAST {1} AV {2}","ZUG {0}  ·  WURF {1} VON {2}","TURNO {0}  ·  LANZAMIENTO {1} DE {2}","TUR {0}  ·  KAST {1} AF {2}","TOUR {0}  ·  LANCER {1} SUR {2}","BEURT {0}  ·  WORP {1} VAN {2}")
+    this["{0} RAISES"]=Translation("{0} RESER KUBBAR","{0} STELLT AUF","{0} PONE LOS KUBBS DE PIE","{0} REJSER KUBBER","{0} REDRESSE","{0} ZET RECHT")
+    this["turn"]=Translation("omgång","Zug","turno","tur","tour","beurt")
+    this["turns"]=Translation("omgångar","Züge","turnos","ture","tours","beurten")
 }
