@@ -75,6 +75,8 @@ private suspend fun playSound(g:Game,sound:JSONObject,crowd:Boolean)=withContext
                     end+=delayNs
                     delay((end-System.nanoTime())/1_000_000)
                 }
+                // on a page it goes back to its still; over a pitch the whole bubble goes
+                if(role=="collection")withContext(Dispatchers.Main) {frame=null}
             }
         } catch(e:CancellationException) { throw e }
         catch(_:Exception) { frame=null }

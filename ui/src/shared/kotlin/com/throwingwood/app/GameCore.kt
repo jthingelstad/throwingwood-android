@@ -95,6 +95,8 @@ abstract class GameCore(
     var pitches by mutableStateOf(obj())
     /** The pitch opened from it. */
     var detail by mutableStateOf(obj())
+    /** The scene of the pitch being joined, until the pitch itself has said. */
+    val lobbyFallback get()=if(detail.str("code")==pitch?.code)detail.str("scene","day") else "day"
     /** The pitch cards open now (PitchCard.kt), and what the Pitches tab is looking for. */
     internal val pitchCards=PitchCards()
     internal val pitchSearch=Finding()

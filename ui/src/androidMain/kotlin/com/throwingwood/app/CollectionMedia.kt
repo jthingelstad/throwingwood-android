@@ -96,13 +96,21 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
         val file by produceState<File?>(null,id,animate){
             if(animate)value=runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
         }
-        if(file==null)Still(g,e.str("still"),tx(e.str("name")))
+        // on a page it goes back to its still; over a pitch the whole bubble goes
+        var played by remember(id) {mutableStateOf(false)}
+        if(file==null || played)Still(g,e.str("still"),tx(e.str("name")))
         else key(file) {
             AndroidView({context->ImageView(context).apply {
                 contentDescription=tx(e.str("name"))
                 val apng=APNGDrawable.fromFile(file!!.path)
+                if(role=="collection") {
+                    apng.setLoopLimit(1)
+                    apng.registerAnimationCallback(object:Animatable2Compat.AnimationCallback() {
+                        override fun onAnimationEnd(drawable:Drawable) {played=true}
+                    })
+                }
                 setImageDrawable(apng);apng.start()
-            }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.stop();it.setImageDrawable(null)})
+            }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.run {clearAnimationCallbacks();stop()};it.setImageDrawable(null)})
             val sound=g.soundIndex.child("emotes").child(id)
             if(g.sound && sound.str("animationRevision")==e.str("revision") &&
                 g.soundIndex.str("catalogRevision")==g.catalog.str("catalogRevision")) {
