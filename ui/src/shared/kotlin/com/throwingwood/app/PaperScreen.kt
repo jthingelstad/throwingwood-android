@@ -2,6 +2,7 @@ package com.throwingwood.app
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -70,7 +72,9 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BA
     CardBackdrop(g)
     // the card before a game stands on the mode's scenery, dimmed as Home's is
     if(page!=Page.BASEBALL)Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()
+        // the web's picker closes on a tap beside it, with no change
+        .then(if(page==Page.SCENES)Modifier.pointerInput(Unit) {detectTapGestures {g.back()}} else Modifier).safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
         // (the card before a game stands in the middle, as the web's)
         val portrait=maxHeight>maxWidth && maxHeight>540.dp && page!=Page.BASEBALL
         val scenePicker=page==Page.SCENES
@@ -88,6 +92,7 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BA
         }
         Column(Modifier.align(if(portrait)Alignment.TopCenter else Alignment.Center)
             .padding(top=top,bottom=16.dp).widthIn(max=width).fillMaxWidth()
+            .then(if(scenePicker)Modifier.pointerInput(Unit) {detectTapGestures {}} else Modifier)
             .appear().plateShadow(8,5).outline(Paper).padding(20.dp),Arrangement.spacedBy(12.dp)) {
             if(g.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             Box(Modifier.weight(1f,fill=false)) {
@@ -146,14 +151,14 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.MOVES,Page.BA
 }
 
 private val descriptions=mapOf(
-    "day" to ("forgiving" to "Forgiving and relaxed. A weekend pitch in the corner of the park."),
+    "day" to ("forgiving" to "Forgiving and relaxed: a weekend pitch in the corner of the park."),
     "beach" to ("casual" to "Casual. Kubbs are easy to place, and a kubb that has settled into the sand is hard to topple."),
     "night" to ("magical" to "Magical, and the trickiest of the everyday three."),
     "tournament" to ("fair" to "Fair. The pitch gives the least help and the least trouble."),
     "court" to ("hard but readable" to "The hardest real ground in the game, and the easiest to read."),
     "snow" to ("changes as you play" to "A pitch that is different at the end of the match from the start."),
     "bw" to ("the gentlest" to "Simple, even, friendly. The gentlest scene."),
-    "neon" to ("wild" to "Wild and unfamiliar. Nothing learned on grass carries over."),
+    "neon" to ("wild" to "Wild and unfamiliar: nothing learned on grass carries over."),
     "mars" to ("the hardest" to "The strangest place to throw, and the last one to master.")
 )
 @Composable fun ScenePlate(g:Game,id:String,onChange:()->Unit) {
@@ -168,24 +173,10 @@ private val descriptions=mapOf(
         Quiet(tx("Change"),id="change",action=onChange)
     }
 }
+internal fun sceneFeel(id:String)=descriptions[id]?.second.orEmpty()
 @Composable fun Scenes(g:Game,picked:String,select:(String)->Unit) {
-    val tx=LocalPhrases.current
-    Line {Heading(tx("Pick a scene"),30,Modifier.weight(1f));Quiet(tx("Cancel"),id="cancel"){g.back()}}
-    for((group,choices) in g.scenes.groupBy {it.str("group")}) {
-        Label(tx(group))
-        Line {
-            for(scene in choices) {
-                val id=scene.str("id")
-                val active=id==picked
-                Column(Modifier.weight(1f).semantics {selected=active}.press {select(id)}
-                    .outline(if(active)Gold else Paper,6,if(active)3 else 2),horizontalAlignment=Alignment.CenterHorizontally) {
-                    SceneArt(id,Modifier.fillMaxWidth().aspectRatio(1.72f))
-                    Heading(tx(scene.str("name")),16,Modifier.padding(vertical=4.dp),if(active)LocalSkin.current.onGold else Ink)
-                }
-            }
-        }
-    }
-    Copy(tx(descriptions[picked]?.second.orEmpty()),size=15)
+    Heading(LocalPhrases.current("Pick a scene"),34,Modifier.semantics {heading()})
+    SceneTiles(g,picked,select)
 }
 
 @Composable private fun RowScope.SmallAction(t:String,id:String?=null,action:()->Unit) {

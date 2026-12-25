@@ -48,10 +48,6 @@ class Game(val context: Application,scope:CoroutineScope):
     /** Made the first time the board or a preview draws, from the board's engine. */
     val drawing get()=canvas ?: PitchCanvas(session.engine).also { canvas=it }
     override fun drawWith(e:Engine) { canvas?.use(e) }
-    var draftName by mutableStateOf("")
-    var draftMode by mutableStateOf("quick")
-    var draftPin by mutableStateOf("")
-    var draftScene by mutableStateOf("")
     private var shownPage by mutableStateOf(Page.PLAY)
     /** The page shown; each change is an error report's `screen` breadcrumb. */
     override var page:Page
@@ -284,9 +280,6 @@ class Game(val context: Application,scope:CoroutineScope):
     override fun push(next:Page) {
         if(page==Page.BOARD && session.usesHand)session.stroke.cancel()
         if(next in collectionPages)refreshLists()
-        if(next==Page.MAKE) {
-            draftScene=backyard.scene;draftName="";draftMode=if(signed)"open" else "quick";draftPin=""
-        }
         error=""; pages.add(page); page=next }
     fun tab(next: Page) {
         pages.clear(); error=""; page=next
@@ -319,7 +312,6 @@ class Game(val context: Application,scope:CoroutineScope):
     var initialScene="day"
     fun chooseScene(onChosen:(String)->Unit) {
         initialScene=when(page) {
-            Page.MAKE->draftScene
             Page.PITCH->detail.str("scene","day")
             Page.MENU->session.scene
             else->backyard.scene

@@ -239,7 +239,7 @@ internal const val NO_SERVER="Could not reach the server. Check the connection a
 // ---------- the profile ----------
 
 /** Why a typed name will not do (the web's TYPED_WORDS, with the profile's own words for an unkind one). */
-private val nameWords=mapOf(
+internal val nameWords=mapOf(
     "short" to "That name is too short.","long" to "That name is too long.","handle" to "A name cannot be an email or a handle.",
     "link" to "A name cannot be a link.","character" to "Use letters, numbers, spaces and ' - . & only.","letter" to "A name needs a letter.",
     "digits" to "That is a lot of numbers for a name.","punctuation" to "Put ' - . & between letters.","clean" to "Take out the extra spaces.",
@@ -247,8 +247,8 @@ private val nameWords=mapOf(
     "staff" to "That name sounds like it runs the game.","game" to "That name sounds like the game itself.",
     "house" to "That is a house pitch's name.","unavailable" to "Names cannot be checked right now. Pick one instead.",
     "off" to "Pick a name the game makes.")
-private const val UNKIND="Pick another name. That one isn't kind."
-private const val NAME_MAX=24
+internal const val UNKIND="Pick another name. That one isn't kind."
+internal const val NAME_MAX=24
 
 /** "Snow king", "Techno kubb B". */
 internal fun Game.faceName(face:String,tx:Phrases):String {
@@ -310,10 +310,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
             named -> "Looks good. It is checked when you save."
             else -> nameWords[shape.str("why")] ?: UNKIND
         }),Modifier.padding(top=6.dp).semantics {liveRegion=LiveRegionMode.Polite})
-        if(offers.isNotEmpty())FlowRow(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),itemVerticalAlignment=Alignment.CenterVertically) {
-            Strong(tx("Try one of these:"),size=14)
-            for(offer in offers)Act(offer,"card-name-offer",Modifier) {name=offer;refused="";offers=emptyList()}
-        }
+        NameOffers(offers) {name=it;refused="";offers=emptyList()}
     } else Heading(name,24)
     // the game's own names, where nothing can be typed: with them alone, or on a controller
     if(!typed || g.controls.glyphs!=null)
@@ -323,10 +320,21 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
     KingRow(g,faces.map {it.str("id")},king) {king=it;if(said=="Pick a king to save.")said=""}
     Note(if(king.isEmpty())tx("{0} to pick from, swipe for more.",faces.size) else tx("{0}. {1} to pick from, swipe for more.",g.faceName(king,tx),faces.size),Modifier.padding(top=4.dp))
 
-    CityPart(g,city) {city=it}
+    CityPart(g,city,{Row(verticalAlignment=Alignment.CenterVertically) {
+        Label(tx("City"));Copy(" "+tx("(you can skip it)"),size=14)
+    }}) {city=it}
     Said(tx(if(said.isEmpty() && named && king.isEmpty())"Pick a king to save." else said))
     CardFoot(tx(if(g.card.length()==0)"LATER" else "BACK"),"card-back",{g.back()}) {
         FootButton(tx("SAVE"),"card-save",go=king.isNotEmpty() && named,enabled=king.isNotEmpty() && !busy) {save()}
+    }
+}
+/** The names the api offers in place of one it refused. */
+@Composable internal fun NameOffers(offers:List<String>,pick:(String)->Unit) {
+    if(offers.isEmpty())return
+    val tx=LocalPhrases.current
+    FlowRow(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+        Strong(tx("Try one of these:"),size=14)
+        for(offer in offers)Act(offer,"card-name-offer",Modifier) {pick(offer)}
     }
 }
 /** The faces in one row to swipe, or to drag with a mouse; the picked one ringed and in view. */
@@ -350,7 +358,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
     }
 }
 /** The city: only an answer picked from the api's search is kept, and it can be taken off. */
-@Composable private fun CityPart(g:Game,city:JSONObject?,pick:(JSONObject?)->Unit) {
+@Composable internal fun CityPart(g:Game,city:JSONObject?,name:@Composable ()->Unit,top:Dp=18.dp,pick:(JSONObject?)->Unit) {
     val tx=LocalPhrases.current
     var query by remember {mutableStateOf("")}
     var places by remember {mutableStateOf(emptyList<JSONObject>())}
@@ -364,10 +372,8 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
         } catch(e:CancellationException) {throw e}
         catch(e:Exception) {places=emptyList();said=(e as? Refusal)?.let {AccountWords.of(it)} ?: NO_SERVER}
     }
-    FlowRow(Modifier.fillMaxWidth().padding(top=18.dp),Arrangement.SpaceBetween,Arrangement.spacedBy(8.dp),itemVerticalAlignment=Alignment.CenterVertically) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Label(tx("City"));Copy(" "+tx("(you can skip it)"),size=14)
-        }
+    FlowRow(Modifier.fillMaxWidth().padding(top=top),Arrangement.SpaceBetween,Arrangement.spacedBy(8.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+        name()
         Column {
             if(city!=null)Row(verticalAlignment=Alignment.CenterVertically) {
                 Copy(cityWords(city),Modifier.weight(1f,false),size=16)

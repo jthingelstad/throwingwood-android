@@ -402,7 +402,7 @@ private enum class TileIcon(vararg val paths:String) {
     val offer=g.offer(mode)
     val tiles=buildList<Triple<TileIcon,Pair<String,String>,()->Unit>> {
         if(mode==HomeMode.KUBB) {
-            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.push(Page.MAKE)})
+            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.newPitch()})
             add(Triple(TileIcon.PRACTICE,"Practice" to "Throw at the King alone") {g.practice()})
             add(Triple(TileIcon.WATCH,"Watch bots" to "Sit back and watch a match") {g.watchBots()})
         } else if(offer==Offer.OPEN) {

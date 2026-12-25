@@ -35,6 +35,8 @@ abstract class GameCore(
     protected abstract fun drawWith(e:Engine)
 
     abstract var page:Page
+    /** What the Make your pitch card holds. */
+    var draft by mutableStateOf(PitchDraft("day"))
     abstract val signed:Boolean
     /** Whether a new pitch, match or rematch of [mode] may be made with others. */
     open fun modeAccess(mode:KubbMode)=false

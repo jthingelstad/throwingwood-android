@@ -16,36 +16,6 @@ import com.throwingwood.pitch.ACTIVE_LINE
 import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
-/** Deliberately loopback-only in this build. All code entry works on a D-pad. */
-@Composable internal fun ColumnScope.Join(g:Game) {
-    val tx=LocalPhrases.current
-    var code by remember { mutableStateOf("") }
-    Heading(tx("Play a friend"))
-    Copy(tx(LobbyWords.QUICK)+" · "+(if(g.signed)tx("signed in") else tx("guest")))
-    Act(if(g.busy)tx("Connecting…") else tx("Make a pitch"),color=Gold,enabled=!g.busy){g.make()}
-    if(g.signed)Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(bottom=3.dp),gap) {YourPitches(g,KubbMode.KUBB)}
-    Label(tx("Join by code"))
-    // a keyboard types or pastes the code or the whole link; a controller has the letters
-    val letters=g.controls.glyphs!=null
-    if(letters) {
-        Strong(code.uppercase().ifEmpty { tx("Enter a pitch code") })
-        for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8)) Line {
-            for(key in row) Act(key.toString(),mod=Modifier.weight(1f),enabled=!g.busy) {
-                if(code.length<24)code+=key
-            }
-        }
-    } else {
-        var input by remember { mutableStateOf(code) }
-        Field(tx("Pitch code or link"),input) { input=it.take(200);code=invitationCode(input).orEmpty() }
-    }
-    Line {
-        Quiet(tx("Back")){g.back()}
-        if(letters)Quiet(tx("Delete")){code=code.dropLast(1)}
-        Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code,watch=true)}}
-        Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy && Transport.validCode(code)){g.runTask {g.openInvitation(code)}}
-    }
-}
-
 @Suppress("DEPRECATION")
 @Composable internal fun ColumnScope.Lobby(g:Game) {
     val tx=LocalPhrases.current
@@ -104,10 +74,9 @@ import com.throwingwood.renderer.stamp
     Quiet(tx(if(r.observer)"Leave pitch" else "Home")){g.home()}
 }
 
-/** NEW PITCH: a quick one, its lobby holds the rest. */
-fun Game.newPitch()=make()
 /** This computer is not asked where it is: near means near the player card's city. */
-@Composable internal fun Nearby(g:Game,got:(org.json.JSONObject)->Unit) {
+internal const val LOCATES=false
+@Composable internal fun Nearby(g:Game,failed:(String)->Unit={g.error=it},got:(org.json.JSONObject)->Unit) {
     if(!g.card.has("city") || g.card.isNull("city"))Copy(LocalPhrases.current("No location yet. Try setting your city on your player card."))
 }
 /** A pitch's card, over the list it was opened from: what it is, and JOIN or WATCH. */

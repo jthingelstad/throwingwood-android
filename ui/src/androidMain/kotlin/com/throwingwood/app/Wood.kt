@@ -155,18 +155,19 @@ fun android.content.Context.share(t:String) {
             key(g.page){PaperScreen(g)}
         } else if(page in shellPages) Behind(page!=g.page,soft) {
             Shell(g,screen,Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).imePadding())
-        } else if(card) CardBackdrop(g,g.lobbyFallback)
+        } else if(page==Page.MAKE) Behind(card,Modifier) {MakePitch(g)}
+        else if(card) CardBackdrop(g,g.lobbyFallback)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier
                 Quiet(tx("‹ Back"),id="back",back){g.back()}
-                if(g.page!=Page.LOBBY)Heading(when(g.page){Page.MAKE->tx("New pitch");else->tx(g.page.name.lowercase().title())},27,Modifier.weight(1f))
+                if(g.page!=Page.LOBBY)Heading(tx(g.page.name.lowercase().title()),27,Modifier.weight(1f))
             }
             if(g.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             key(g.page) {
                 Column(Modifier.widthIn(max=740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
-                        Page.PITCH,Page.MAKE,Page.LOBBY,Page.LOOKUP,Page.DISPLAY -> Online(g)
+                        Page.PITCH,Page.LOBBY,Page.LOOKUP,Page.DISPLAY -> Online(g)
                         else -> Account(g)
                     }
                     Spacer(Modifier.height(12.dp))

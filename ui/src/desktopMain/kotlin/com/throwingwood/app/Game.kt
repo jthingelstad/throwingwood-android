@@ -211,7 +211,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             error.isNotEmpty() -> error=""
             gift!=null -> giftChosen(gift!!,null)
             page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
-            page==Page.END || page==Page.LOBBY || page==Page.MAKE -> home()
+            page==Page.END || page==Page.LOBBY -> home()
             else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack() }
         }
     }

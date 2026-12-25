@@ -68,7 +68,7 @@ val gap=Arrangement.spacedBy(10.dp)
 /** The web's text field: a white box with an ink edge, ringed while it is typed in. [label] is what a reader calls it, [type]
  *  the keyboard a phone shows for it, [words] starts each word with a capital, and [done] is its last key, and Enter. */
 @Composable fun InkField(value:String,label:String,modifier:Modifier=Modifier,placeholder:String="",lines:Int=1,
-                         type:KeyboardType=KeyboardType.Text,words:Boolean=false,done:(()->Unit)?=null,onChange:(String)->Unit) {
+                         type:KeyboardType=KeyboardType.Text,words:Boolean=false,find:Boolean=false,done:(()->Unit)?=null,onChange:(String)->Unit) {
     var focused by remember {mutableStateOf(false)}
     val ink=Ink
     val style=TextStyle(fontFamily=Body,fontSize=17.sp,lineHeight=23.sp,color=ink)
@@ -85,8 +85,12 @@ val gap=Arrangement.spacedBy(10.dp)
         decorationBox={field->
             Box(Modifier.fillMaxWidth().heightIn(min=48.dp).outline(LocalSkin.current.field,6).padding(13.dp,10.dp),
                 if(lines==1)Alignment.CenterStart else Alignment.TopStart) {
-                if(value.isEmpty() && placeholder.isNotEmpty())Text(placeholder,Modifier.clearAndSetSemantics {},style=style,color=Muted,maxLines=1)
-                field()
+                // the magnifier of a search
+                if(find)Drawing(listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13","M15.5 15.5L21 21"),22.dp)
+                Box(Modifier.padding(start=if(find)34.dp else 0.dp)) {
+                    if(value.isEmpty() && placeholder.isNotEmpty())Text(placeholder,Modifier.clearAndSetSemantics {},style=style,color=Muted,maxLines=1)
+                    field()
+                }
             }
         })
 }

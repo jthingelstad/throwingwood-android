@@ -44,9 +44,18 @@ fun Game.findPitch(input:String,filter:String="all",location:String="") {
         if(!g.signed && key in signedFilters)return
         if(key!="near" || coords.isNotBlank() || g.card.has("city") && !g.card.isNull("city"))load()
     }
+    // the list asks again by itself while it is open, as the web's; one read further with SHOW 20 MORE stays
+    var further by remember {mutableStateOf(false)}
+    LaunchedEffect(filter,query,coords) {
+        further=false
+        while(true) {
+            kotlinx.coroutines.delay(30_000)
+            if(g.page==Page.PITCHES && !g.busy && !further && query.isBlank() && (g.signed || filter !in signedFilters))load()
+        }
+    }
     TabPage(g,tx("Pitches"),wide,action={Act(tx("New pitch"),"new-pitch",Modifier,if(wide)Gold else LocalSkin.current.field) {g.newPitch()}}) {
         val find:@Composable (Modifier)->Unit={modifier->
-            Field(tx("Name, code or #tag"),query,modifier=modifier,done={g.findPitch(query,filter,if(filter=="near")coords else "")}) {query=it.take(40)}
+            InkField(query,tx("Name, code or #tag"),modifier,tx("Name, code or #tag"),find=true,done={g.findPitch(query,filter,if(filter=="near")coords else "")}) {query=it.take(40)}
         }
         val sort:@Composable (Modifier)->Unit={modifier->
             Row(modifier,Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
@@ -100,13 +109,29 @@ fun Game.findPitch(input:String,filter:String="all",location:String="") {
             Act(tx("Sign in"),"sign-in",Modifier.widthIn(min=180.dp),Gold) {g.push(Page.ACCOUNT)}
         } else if(rows.isEmpty() && !g.busy) Copy(tx("No pitches found."),color=Muted)
         Cells(cards,if(wide)4 else 1,14.dp,10.dp,even=wide) {card,modifier->card(modifier)}
-        if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){load(g.pitches.str("next"))}
+        if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){further=true;load(g.pitches.str("next"))}
         Row(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {
             if(g.signed)Quiet(tx("Your games"),"your-games") {g.openGames()}
-            Quiet(tx("Refresh"),"refresh") {load()}
+            // a controller has no keyboard for the search: it spells the code
+            if(g.controls.glyphs!=null)Quiet(tx("Join by code"),"join-by-code") {g.show(tx("Join by code"),tx("Join by code")) {SpelledCode(g)}}
             Spacer(Modifier.weight(1f))
             VersionLine(g)
         }
+    }
+}
+/** A pitch's code, spelled letter by letter. */
+@Composable private fun SpelledCode(g:Game) {
+    val tx=LocalPhrases.current
+    var code by remember {mutableStateOf("")}
+    fun go(watch:Boolean) {g.over=null;g.runTask {g.openInvitation(code,watch)}}
+    Strong(code.uppercase().ifEmpty {tx("Enter a pitch code")})
+    for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8))Line {
+        for(key in row)Act("$key","letter-$key",Modifier.weight(1f),enabled=!g.busy) {if(code.length<24)code+=key}
+    }
+    Line {
+        Quiet(tx("Delete"),"letter-delete") {code=code.dropLast(1)}
+        Act(tx("Watch"),"watch",Modifier.weight(1f),enabled=!g.busy && Transport.validCode(code)) {go(true)}
+        Act(tx("Join"),"join",Modifier.weight(1f),Gold,!g.busy && Transport.validCode(code)) {go(false)}
     }
 }
 private val signedFilters=setOf("yours","following","played")

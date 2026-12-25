@@ -32,60 +32,25 @@ import kotlin.random.Random
 @Composable fun Online(g:Game) {
     val tx=LocalPhrases.current
     when(g.page) {
-        Page.MAKE->Make(g)
         Page.PITCH->PitchPage(g,g.detail)
         Page.LOBBY->Lobby(g)
         Page.LOOKUP->Lookup(g)
         else->Unit
     }
 }
+/** This device can say where it is. */
+internal const val LOCATES=true
 @SuppressLint("MissingPermission")
-@Composable fun Nearby(g:Game,got:(JSONObject)->Unit) {
+@Composable fun Nearby(g:Game,failed:(String)->Unit={g.error=it},got:(JSONObject)->Unit) {
     val tx=LocalPhrases.current
     val location=g.context.getSystemService(LocationManager::class.java)
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){allowed->
         if(allowed) {
             val fix=location.getProviders(true).mapNotNull {runCatching {location.getLastKnownLocation(it)}.getOrNull()}.maxByOrNull{it.time}
-            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else g.error=tx("No location yet. Try setting your city on your player card.")
-        } else g.error=tx("Allow approximate location or set a city on your player card.")
+            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else failed("Your location could not be found just now. Try again, or pick a town.")
+        } else failed("Allow approximate location, or pick a town.")
     }
-    Act(tx("Use approximate location"),id="use-approximate-location"){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
-}
-/** NEW PITCH: its own page. */
-fun Game.newPitch()=push(Page.MAKE)
-@Composable fun Make(g:Game){
-    val tx=LocalPhrases.current
-    var title by g::draftName
-    val scene=g.draftScene
-    var mode by g::draftMode
-    var pin by g::draftPin
-    var point by remember {mutableStateOf(g.card.child("city"))}
-    Banner(scene,g.sceneName(scene))
-    Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene"){g.chooseScene {g.draftScene=it}}
-    CardBox {
-        Field(tx("Pitch name (optional)"),title){title=it.take(40)}
-        if(g.signed) Choice(tx("Who can join?"),mode,listOf("open","invite","nearby","quick")){mode=it}
-        if(mode=="nearby") {
-            Copy(tx("This pitch appears on the map. Pick a city or use your approximate location."))
-            if(point.has("lat")) Copy(point.str("name",tx("Location selected")))
-            Nearby(g){point=it}
-        }
-        if(mode=="quick") Copy(tx("{0} · {1}. Send friends the link to play.",tx(LobbyWords.QUICK),tx(LobbyWords.QUICK_LINE)))
-        else Field(tx("Four-digit PIN (optional)"),pin,type=KeyboardType.NumberPassword){pin=it.filter(Char::isDigit).take(4)}
-        Act(tx("Make pitch"),id="make-pitch",color=Gold,enabled=!g.busy && (mode!="nearby" || point.has("lat")) && (mode=="quick" || pin.isEmpty() || pin.length==4)){
-            val quick=mode=="quick"
-            val accessPin=pin
-            val data=obj("name" to if(title.isBlank())JSONObject.NULL else title.trim(),"scene" to scene,
-                "mode" to mode.takeUnless{quick},"quick" to true.takeIf{quick},"pin" to pin.takeIf{!quick && it.isNotEmpty()},
-                "point" to obj("lat" to point.num("lat"),"lon" to point.num("lon")).takeIf{mode=="nearby"})
-            g.beforeHosting {
-                g.runTask {
-                    val p=g.api.send("pitches","POST",data).getJSONObject("pitch")
-                    g.detail=p;g.join(p.getString("code"),pin=accessPin,make=true)
-                }
-            }
-        }
-    }
+    Act(tx("USE MY LOCATION"),"use-approximate-location",Modifier,LocalSkin.current.field){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
 }
 @Composable fun PitchPage(g:Game,p:JSONObject){
     val tx=LocalPhrases.current
