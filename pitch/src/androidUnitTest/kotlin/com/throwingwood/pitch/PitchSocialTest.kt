@@ -72,6 +72,11 @@ class PitchSocialTest {
         assertTrue(list[1].getBoolean("you"))
     }
 
+    @Test fun aPitchWithAPinIsPlayedBeforeItIsFollowed() {
+        assertEquals(PitchSocial.FOLLOW_PIN to false,PitchSocial.followNote(follows=false,hidden=true))
+        assertTrue(PitchSocial.followNote(follows=false,hidden=false).second)
+        assertTrue(PitchSocial.followNote(follows=true,hidden=true).second) // it can always be let go
+    }
     @Test fun followShowsOnlyOnAnotherPersonsOpenPitch() {
         fun rec(vararg kv:Pair<String,Any?>)=JSONObject().put("code","abc").apply { kv.forEach { (k,v)->put(k,v ?: JSONObject.NULL) } }
         assertTrue(PitchSocial.followShown(true,rec(),"abc"))
