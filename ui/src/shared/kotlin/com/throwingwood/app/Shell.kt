@@ -42,7 +42,8 @@ internal fun footBar(screen:DpSize)=!wideWindow(screen) && !shortWindow(screen)
 /** The tabs, PLAY in the middle: a signed-out player's are Pitches and PLAY. */
 internal fun Game.tabs():List<Page> = buildList {
     // in a mode its Games stand where Pitches do
-    if(modeWithGames!=null)add(Page.MODE_GAMES) else if(enabled("pitches"))add(Page.PITCHES)
+    // (before the site was first heard from, Pitches stands there and says it cannot be reached, as the web's)
+    if(modeWithGames!=null)add(Page.MODE_GAMES) else if(enabled("pitches") || friends && versions.length()==0)add(Page.PITCHES)
     if(signed && enabled("badges") && (enabled("chips") || chips.optBoolean("preview")))add(Page.LOCKER)
     add(Page.PLAY)
     if(signed && enabled("badges"))add(Page.BADGES)

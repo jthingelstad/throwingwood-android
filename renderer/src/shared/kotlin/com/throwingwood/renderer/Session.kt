@@ -342,6 +342,10 @@ class Session(engine: Engine) {
         Mode.ONLINE, Mode.PRACTICE, Mode.WATCH -> reportTrail
         Mode.REPLAY -> null
     }
+    /** The snapshot before the last action: feedback about a throw plays that throw again from it. */
+    var beforeLast: String? = null
+        private set
+    private fun keepBefore() { beforeLast=if (mode==Mode.BACKYARD) track.str("snap").ifEmpty { null } else reportTrail?.opt("now") as? String }
     /** The board's phase, as the web's: aim, play, raise, punish, over, wait or idle. */
     val phase get() = when {
         skipping || pending || playing || raise.lifting -> "play"
@@ -402,7 +406,9 @@ class Session(engine: Engine) {
     private var recording = JSONObject()
     private var hits = listOf<JSONObject>()
     internal var bursts=listOf<JSONObject>()
-        private set
+        private set(v) {field=v;waiting=v}
+    /** The bursts not started yet. */
+    private var waiting=listOf<JSONObject>()
     var verdict:Verdict?=null
         private set
     fun dismissVerdict() {
@@ -435,6 +441,7 @@ class Session(engine: Engine) {
         lessonResult=null
         this.guided=guided && mode==Mode.PRACTICE
         reportTrail=null
+        beforeLast=null
         applied=0; banterAt=-1; opened++
         stand=0.0; stoodAt=-1; stoodFor=null
         computer=args.str("computer").ifEmpty { null }
@@ -708,6 +715,7 @@ class Session(engine: Engine) {
         }
         val a=f.optJSONObject("action") ?: action
         if (a!=null && mode!=Mode.REPLAY) {
+            keepBefore()
             val snap=if (mode==Mode.BACKYARD && !remote || mode==Mode.ONLINE || mode==Mode.WATCH) engine.call("snapshotWithHash") else null
             if (!remote) when(mode) {
                 Mode.BACKYARD -> checkpoint(a,snap!!)
@@ -757,6 +765,7 @@ class Session(engine: Engine) {
         val f=engine.call("frame",input.put("now",at).put("plan",planning))
         val actions=f.items("actions")
         if(actions.isNotEmpty()) {
+            keepBefore()
             val snap=engine.call("snapshotWithHash")
             for((i,action) in actions.withIndex()) {
                 if(mode==Mode.ONLINE)commit(action,snap) else {
@@ -844,10 +853,16 @@ class Session(engine: Engine) {
             if (!shown.optBoolean("pending")) {
                 val time=shown.num("t",elapsed)
                 if (shown.has("items")) {picture=shown;playback.observe(shown,scene,reduced);fx.observe(shown)}
-                hits.filter { it.num("t")>previousTime && it.num("t")<=time }
-                    .forEach { feedback("knock",it.num("strength",1.0)) }
-                for (burst in bursts) {
-                    if(burst.num("start")<=previousTime || burst.num("start")>time)continue
+                // The recording can come after the baton has hit (a slow device). As the
+                // web's fillPlayback: of the knocks already shown the last sounds now, and
+                // a burst whose start is past starts now.
+                val (struck,ahead)=hits.partition {it.num("t")<=time}
+                val (late,due)=struck.partition {it.num("t")<=previousTime}
+                hits=ahead
+                (late.takeLast(1)+due).forEach { feedback("knock",it.num("strength",1.0)) }
+                val (begun,later)=waiting.partition {it.num("start")<=time}
+                waiting=later
+                for (burst in begun) {
                     if(!reduced)playback.hits.add(burst)
                     if (burst.str("kind")=="king" && !burst.optBoolean("takenBack") && kind!="togo") {
                         kingMoment++; feedback("king",1.0); changed()
@@ -979,6 +994,7 @@ class Session(engine: Engine) {
     }
     private fun skipped(r: JSONObject) {
         skipping=false
+        beforeLast=null // several actions at once: none has its own
         for (step in r.items("steps")) {
             track.getJSONArray("log").put(obj("a" to step.getJSONObject("a"),"h" to step.str("h")))
             acted(step.getJSONObject("a").str("type"))

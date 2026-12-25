@@ -285,13 +285,20 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
             WeekChoice(g,room)
         }
-        if(s.baseball)BaseballPills(g)
+        if(s.baseball) {
+            DisposableEffect(g) {onDispose {g.drawing.board=0f}}
+            Column(Modifier.onGloballyPositioned {
+                val foot=it.positionInRoot().y+it.size.height
+                if(foot!=g.drawing.board) {g.drawing.board=foot;s.changed()}
+            },Arrangement.spacedBy(9.dp)) {BaseballPills(g)}
+        }
         val turn=if(s.mode==Session.Mode.REPLAY)replayTurn(s,me,first,other,tx)
             else if(room!=null && s.mode==Session.Mode.ONLINE && !s.busy && !race)turnWords(room,n,tx)
             else if(s.local && !s.busy && s.kind=="variant" && s.hand==null && !race)tx("YOUR CHOICE") to true else null
         // Baseball's lines above already say the turn, so its pill stands alone: beside the map,
         // which would move down and up again with each slow motion under a row of its own
-        val status:@Composable ()->Unit={if(!race)Column(if(wide || broad)Modifier.widthIn(max=386.dp) else Modifier,Arrangement.spacedBy(6.dp)) {
+        // (one row, and a second only when they do not fit: the web's .strip-label)
+        val status:@Composable ()->Unit={if(!race)FlowRow(if(wide || broad)Modifier.widthIn(max=386.dp) else Modifier,Arrangement.spacedBy(6.dp),Arrangement.spacedBy(6.dp)) {
             val pill=if(s.slow)"SLOW MOTION" else if(turn!=null)turn.first else if(watch || s.isCpu)"WATCH" else ""
             val mine=s.slow || turn?.second!=false
             if(pill.isNotEmpty())Row(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp),Arrangement.spacedBy(5.dp),Alignment.CenterVertically) {

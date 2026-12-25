@@ -628,6 +628,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} pitches you made."]=Translation("{0} planer du skapat.","{0} von dir erstellte Spielfelder.","Creaste {0} campos.","{0} baner, du har lavet.","Tu as créé {0} terrains.","{0} velden die je hebt gemaakt.")
     this["{0} pitches you follow."]=Translation("{0} planer du följer.","{0} Spielfelder, denen du folgst.","Sigues {0} campos.","{0} baner, du følger.","Tu suis {0} terrains.","{0} velden die je volgt.")
     this["{0} pitches you played on."]=Translation("{0} planer du spelat på.","{0} Spielfelder, auf denen du gespielt hast.","Jugaste en {0} campos.","{0} baner, du har spillet på.","Tu as joué sur {0} terrains.","{0} velden waarop je hebt gespeeld.")
+    this["Today's {0} come with you."]=Translation("Dagens {0} följer med.","Deine heutigen {0} nimmst du mit.","Te llevas las {0} partidas de hoy.","Dagens {0} spil følger med dig.","Tes {0} parties du jour viennent avec toi.","Je {0} partijen van vandaag gaan met je mee.")
+    this["Pitch {0}"]=Translation("Plan {0}","Spielfeld {0}","Campo {0}","Bane {0}","Terrain {0}","Veld {0}")
     this["No pitch called \"{0}\"."]=Translation("Ingen plan heter ”{0}”.","Kein Spielfeld namens „{0}“.","No hay ningún campo llamado «{0}».","Ingen bane hedder \"{0}\".","Aucun terrain nommé « {0} ».","Geen veld met de naam “{0}”.")
     this["last game {0}"]=Translation("senaste spel {0}","letztes Spiel {0}","última partida {0}","seneste spil {0}","dernière partie : {0}","laatste partij {0}")
     this["needs {0} more"]=Translation("saknar {0} till","noch {0} nötig","necesita {0} más","mangler {0} til","encore {0} à trouver","nog {0} nodig")

@@ -46,6 +46,9 @@ class PitchCanvas(engine: Engine) {
     var left=false
     /** How much of the drawing's foot the panel of a kubb in hand covers, px. */
     var panel=0f
+    /** How far down the window Baseball's scoreboard and its lines reach, px; 0 without it. */
+    var board=0f
+    private var farAt:Double?=null
     var displayFont:Typeface=defaultBold
     private var from = engine
     private var geometry = shapes(engine)
@@ -852,7 +855,12 @@ class PitchCanvas(engine: Engine) {
                 fun at(fit:Fit)=Camera(raise.camera,width,height,fit=fit)
                 at(Raise.fit(raise,width,height,::at))
             }
-        } else Camera(camera,width,height,rail,left,aiming,wide=wide,whole=whole)
+        } else {
+            // the last aim's far line holds through the flight, so the picture keeps its size
+            if(aiming && !wide)farAt=farLine(camera)
+            Camera(camera,width,height,rail,left,aiming,wide=wide,whole=whole,
+                fit=if(wide || whole)null else boardFit(width,height,if(left)rail else 0f,width-rail,density,board,farAt))
+        }
         tuft=if(whole)PitchView.TUFT*density else 0.0
         val end=raise?.frame ?: frame.str("view","A")
         val turned=if(scene=="ballpark")end==parkAway else end=="B"
@@ -884,6 +892,40 @@ class PitchCanvas(engine: Engine) {
             field(race)
             pieces=race.pieces(pieces)
         }
+        // On the grass and under the wood, as the web draws it (render/world.ts): the flight's shadow
+        // and the target. The dots in the air come after the wood.
+        val aim = frame.child("aim")
+        val rim=if(night || neon)0xff02050a.toInt() else ink
+        val m = cursor ?: aim.child("marker")
+        val world = aim.items("arc").map { V(it) }
+        // (kubb-engine 3.3.0, aim.landing) a drill's marker is where the kubb first touches the
+        // ground: a landing spot, the dots never over it. A 3.2 drill keeps its target ring.
+        val spot = aim.optBoolean("landing") && m.has("x") && m.optBoolean("shown", true)
+        val ring = if (m.has("x")) V(m).let { at ->
+            val radius = m.num("r",.20)
+            (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
+        } else emptyList()
+        val spotRing = if (spot) ring else null
+        val climb = if (spot) world.indices.maxByOrNull { world[it].z } ?: 0 else 0
+        if (aiming && !wide && raise==null && hand==null) {
+            if (spot) flightShadow(world, V(m), m.num("r",.20), if (neon) NEON_SHADOW else SHADOW, density)
+            else if(world.size>1)flightShadow(world,world.last(),0.0,0x4716130f,density,3.0,5.0)
+            if (m.has("x")) {
+                val at = V(m)
+                val radius = m.num("r",.20)
+                if (spot) landingSpot(at, radius, rim, density) else {
+                    val sight=if(id=="bw")Color.WHITE else 0xfffff6c8.toInt()
+                    if(id!="bw")face((0 until 40).map {i->at+V(cos(i*PI/20),sin(i*PI/20))*radius},0x2efff6c8)
+                    // the cross in the middle, which the aim is put on
+                    val arm=radius*.45
+                    val cross=listOf(V(-arm,0.0) to V(arm,0.0),V(0.0,-arm) to V(0.0,arm)).map {(a,b)->cam.screen(at+a) to cam.screen(at+b)}
+                    for ((a,b) in ring.zipWithNext()) line(a,b,rim,5.2f*density)
+                    for ((a,b) in ring.zipWithNext()) line(a,b,sight,3*density)
+                    for ((a,b) in cross)line(a,b,rim,4.7f*density)
+                    for ((a,b) in cross)line(a,b,sight,2.5f*density)
+                }
+            }
+        }
         wood(pieces,marks.first)
         if(race?.many==true)numbers(race,pieces)
         fx?.art?.over(scenery,if(raise==null)frame else obj())
@@ -900,42 +942,10 @@ class PitchCanvas(engine: Engine) {
             if(raise.need!=null && near)numbers(raise,density)
             return
         }
-        val aim = frame.child("aim")
         if (aiming && !wide) {
-            val rim=if(night || neon)0xff02050a.toInt() else ink
-            val trajectory=aim.items("arc")
-            val m0 = cursor ?: aim.child("marker")
-            val drill = aim.optBoolean("landing") && m0.has("x") && m0.optBoolean("shown", true)
-            if (drill) flightShadow(trajectory.map { V(it) }, V(m0), m0.num("r",.20),
-                if (neon) NEON_SHADOW else SHADOW, density)
-            else if(trajectory.size>1)flightShadow(trajectory.map { V(it) },V(trajectory.last()),0.0,0x4716130f,density,3.0,5.0)
-            val m = cursor ?: aim.child("marker")
-            // (kubb-engine 3.3.0, aim.landing) a drill's marker is where the kubb first touches the
-            // ground: a landing spot, the dots never over it. A 3.2 drill keeps its target ring.
-            val spot = aim.optBoolean("landing") && m.has("x") && m.optBoolean("shown", true)
-            val spotRing = if (spot) {
-                val at = V(m)
-                val radius = m.num("r",.20)
-                (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
-            } else null
-            val world = trajectory.map { V(it) }
-            val climb = if (spot) world.indices.maxByOrNull { world[it].z } ?: 0 else 0
             throwDots(world.map { cam.screen(it) }, spotRing, rim, density, climb)
             if (m.has("x")) {
                 val at = V(m)
-                val radius = m.num("r",.20)
-                val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
-                if (spot) landingSpot(at, radius, rim, density) else {
-                    val sight=if(id=="bw")Color.WHITE else 0xfffff6c8.toInt()
-                    if(id!="bw")face((0 until 40).map {i->at+V(cos(i*PI/20),sin(i*PI/20))*radius},0x2efff6c8)
-                    // the cross in the middle, which the aim is put on
-                    val arm=radius*.45
-                    val cross=listOf(V(-arm,0.0) to V(arm,0.0),V(0.0,-arm) to V(0.0,arm)).map {(a,b)->cam.screen(at+a) to cam.screen(at+b)}
-                    for ((a,b) in ring.zipWithNext()) line(a,b,rim,5.2f*density)
-                    for ((a,b) in ring.zipWithNext()) line(a,b,sight,3*density)
-                    for ((a,b) in cross)line(a,b,rim,4.7f*density)
-                    for ((a,b) in cross)line(a,b,sight,2.5f*density)
-                }
                 if (lens) {
                     val x=cam.w*.50f
                     val y=cam.h*.26f

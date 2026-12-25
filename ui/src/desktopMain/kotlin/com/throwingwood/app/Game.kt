@@ -207,7 +207,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             page=Page.END
             if(session.mode!=Session.Mode.WATCH)
                 counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
-            pitch?.let { pitchPayment(it) }
+            pitch?.let { keepGuestPitch(it);pitchPayment(it) }
         }
     }
     /** Signed in: the page it was done on goes, and what waited for it still waits. */

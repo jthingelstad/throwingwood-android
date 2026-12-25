@@ -132,7 +132,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
                                 Quiet(tx("Back"),id="back"){g.back()}
                             }
                             when(page) {
-                                Page.FEEDBACK -> Account(g)
+                                Page.FEEDBACK -> Feedback(g)
                                 Page.TRANSLATION -> TranslationReport(g)
                                 Page.NOTICES -> NoticeList(notices())
                                 Page.ABOUT -> About(g)

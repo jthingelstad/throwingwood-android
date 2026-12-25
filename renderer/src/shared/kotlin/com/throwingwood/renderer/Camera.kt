@@ -18,6 +18,21 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
 internal class Fit(val k: Double, val ox: Double, val oy: Double)
 /** The whole frame in a [w] by [h] window, its middle in the middle, as the web's viewFor. */
 internal fun frameFit(w: Float, h: Float) = min(w/400.0,h/240.0).let { Fit(it,(w-400*it)/2,(h-240*it)/2) }
+/** A phone on its side under a tall scoreboard, Baseball's, its foot [under] px down (the web's layout.ts
+ *  boardFit): aimed at a near kubb, the camera has the far baseline as high as the board, which hid the kubbs on
+ *  it. The frame keeps its foot and shrinks until that line, frame y [line], stands clear. Null where nothing is
+ *  hidden or the window is not a short wide one. [left], [room]: the pitch's own part of the window, px. */
+internal fun boardFit(w:Float,h:Float,left:Float,room:Float,density:Float,under:Float,line:Double?):Fit? {
+    if(line==null || under<=0f || h>1.05*w || h>460*density)return null
+    val whole=min(room/400.0,h/240.0)
+    val foot=under+20.0*density
+    if((h-240*whole)/2+line*whole>=foot)return null
+    val k=max(whole*.7,(h-foot)/(240-line))
+    return Fit(k,left+(room-400*k)/2,h-240*k)
+}
+/** The far baseline's y in the 400 by 240 frame of [c], as the web's farFrameOf: above the frame for a near aim. */
+internal fun farLine(c:JSONObject):Double?=Camera(c,400f,240f).let {it.screen(V(0.0,8.0))}
+    .let {if(it.z<=.05)null else it.y}
 
 internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, val display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null, fit:Fit?=null) {
     val eye = V(c,"p")
