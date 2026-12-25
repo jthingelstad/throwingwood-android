@@ -154,17 +154,20 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+aimed(s.state,tx)+swing
         else -> "$me · ${tx(s.kind)}"
     }
+    ClearOfBars(g)
     // a wide screen's map stands at the top left, with everything else beside it
     val beside=wide && s.kind!="over" && !s.watchedWide
     val window=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.let {it.width.toDp() to it.height.toDp()}}
     val low=wide && window.second<=500.dp
+    // an upright tablet's plate is no wider than the web's, with MENU right beside it
+    val broad=!wide && window.first>=600.dp
     // the pitch seen close, to raise or to place a kubb, has no map and no turn over it
     val still=s.raise.lifting || !s.busy && (s.kind=="raise" || s.kind=="punish" || s.placing)
     Row(mod,Arrangement.spacedBy(12.dp)) {
     if(beside)if(still)Spacer(Modifier.width(mapWidth())) else PitchMap(s,mapWidth(),red)
     Column(if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),if(s.baseball)Alignment.Top else Alignment.CenterVertically) {
-            if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide).widthIn(max=330.dp))
+            if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide && !broad).widthIn(max=330.dp))
             // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
             // a race has its own words over the pitch (RaceHud): MENU at the edge of an upright screen, by the
             // map on a wide one, with the clock's or the rivals' place kept beside it on a phone held sideways
@@ -173,7 +176,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                 low -> Modifier.width(if(s.variant.isMany)min(340.dp,mapWidth()*5) else 116.dp)
                 else -> Modifier
             })
-            else Row(Modifier.weight(1f,fill=!wide).then(if(wide)Modifier.width(330.dp) else Modifier)
+            else Row(Modifier.weight(1f,fill=!wide && !broad).then(if(wide || broad)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(s.lesson) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
