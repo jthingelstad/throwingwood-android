@@ -20,6 +20,10 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 
+/** The scenery behind a mode's lobby is dimmed (Door). */
+private fun dimmed(c:Int)=listOf(16,8,0).fold(0) {a,s->a or (((c shr s and 255)*.55+(0x16130f shr s and 255)*.45).toInt() shl s)}
+private fun near(a:Int,b:Int)=listOf(16,8,0).all {kotlin.math.abs((a shr it and 255)-(b shr it and 255))<=3}
+
 /** Sample the exposed ground on either side of the card. A correct mode
  * title alone used to pass even with the Park behind every lobby and result.
  * Check the two field paints from PitchCanvas without pinning camera or text. */
@@ -34,7 +38,8 @@ internal fun assertModeGround(file:File,mode:KubbMode) {
     var field=0
     for(y in 0 until image.height step 12)for(x in 0 until image.width step 12) {
         if(x in image.width/4..3*image.width/4)continue
-        if((image.getRGB(x,y) and 0xffffff) in colors)field++
+        val seen=image.getRGB(x,y)
+        if(colors.any {near(seen,it) || near(seen,dimmed(it))})field++
     }
     assertTrue(field>20,"${file.name} did not show ${mode.scene} behind the card")
 }

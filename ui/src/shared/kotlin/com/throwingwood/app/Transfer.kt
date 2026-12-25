@@ -2,9 +2,12 @@ package com.throwingwood.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.Session
@@ -114,23 +117,46 @@ fun Game.takeEveryone(room:Pitch,target:KubbMode) {
     g.revision
     val tx=LocalPhrases.current
     if(g.moving===r) {Copy(tx("Taking everyone there…"));return}
-    val choices=g.transferChoices(r)
-    if(choices.isEmpty())return
-    var pick by remember(r,r.n) {mutableStateOf(false)}
-    Act(tx("Play something else"),"take-everyone",enabled=!g.busy){pick=true}
-    if(pick)AlertDialog({pick=false},title={Title(tx("Play something else"))},text={
-        Column(Modifier.verticalScroll(rememberScrollState()),gap) {
-            Copy(tx("Everyone here comes along."))
-            for(target in choices) {
-                val title=when(target) {
-                    KubbMode.SPEED -> "Speed Kubb · "+g.title(target)
-                    else -> g.title(target)
-                }
-                Act(title,"take-${target.id}") {
-                    pick=false
-                    if(g.pitch===r)g.takeEveryone(r,target)
-                }
+    if(g.transferChoices(r).isEmpty())return
+    Act(tx("Play something else"),"take-everyone",enabled=!g.busy){g.elseCard(r)}
+}
+/** Another game, for everybody here (the web's src/modes/other.js): the other modes, one tap each. Who cannot
+ *  come along is named before anybody leaves. */
+internal fun Game.elseCard(r:Pitch) {
+    var picked by mutableStateOf<KubbMode?>(null)
+    var staying by mutableStateOf<List<String>?>(null)
+    val choices=transferChoices(r)
+    fun go(target:KubbMode) {over=null;if(pitch===r)takeEveryone(r,target)}
+    show(phrases("Play something else"),phrases("Play something else")) {
+        revision
+        val tx=LocalPhrases.current
+        val names=staying.orEmpty()
+        if(names.isEmpty())Copy(tx("Everyone here comes along."))
+        if(pitch!==r)return@show
+        for(target in choices)ModeRow(HomeMode.of(target),"take-${target.id}",picked==null || staying!=null) {
+            picked=target
+            staying=null
+            runTask(false) {
+                val who=r.whoStays(target)
+                if(who.isEmpty())go(target) else staying=who
             }
         }
-    },confirmButton={Quiet(tx("Back")){pick=false}})
+        if(names.isNotEmpty()) {
+            Strong(tx("Cannot come along: {0}. That takes the newest version of the game and being signed in.",names.joinToString(", ")),
+                Modifier.semantics {liveRegion=LiveRegionMode.Polite},size=15)
+            LobbyButton(tx("GO WITHOUT THEM"),"take-without") {picked?.let(::go)}
+        }
+    }
+}
+/** A mode to pick: its picture, its name and its line. */
+@Composable private fun Game.ModeRow(mode:HomeMode,id:String,enabled:Boolean,onTap:()->Unit) {
+    val tx=LocalPhrases.current
+    Row(Modifier.graphicsLayer {alpha=if(enabled)1f else .5f}.fillMaxWidth().heightIn(min=72.dp).press(enabled,id,onTap)
+        .background(Ink.copy(alpha=.06f),RoundedCornerShape(12.dp)).padding(12.dp,6.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
+        Art("modes/${mode.id}.webp",Modifier.size(64.dp,48.dp))
+        Column(Modifier.weight(1f)) {
+            Strong(mode.title+if(beta(mode))" · "+tx("Beta") else "")
+            Copy(tx(mode.line))
+        }
+    }
 }

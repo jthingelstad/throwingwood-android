@@ -467,4 +467,5 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["Sign in to keep this game, earn badges and follow {0}."]=Translation("Logga in för att spara det här spelet, få märken och följa {0}.","Melde dich an, um das Spiel zu speichern, Abzeichen zu sammeln und {0} zu folgen.","Inicia sesión para guardar esta partida, ganar insignias y seguir el campo {0}.","Log ind for at beholde dette spil, optjene mærker og følge {0}.","Connecte-toi pour garder cette partie, gagner des badges et suivre {0}.","Log in om deze partij te bewaren, badges te verdienen en {0} te volgen.")
     this["{0} and {1} more playing"]=Translation("{0} och {1} till spelar","{0} und {1} weitere spielen","{0} y {1} más jugando","{0} og {1} mere spiller","{0} et {1} autres en jeu","Nu op het veld: {0} en nog {1}")
     this["{0}'s pitch"]=Translation("Planen för {0}","Spielfeld von {0}","Campo de {0}","Banen hos {0}","Chez {0}","Het veld van {0}")
+    this["{0} (you)"]=Translation("{0} (du)","{0} (du)","{0} (tú)","{0} (dig)","{0} (toi)","{0} (jij)")
 }

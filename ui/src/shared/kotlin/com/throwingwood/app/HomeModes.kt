@@ -68,7 +68,7 @@ internal fun Game.offer(mode:HomeMode)=homeModes().firstOrNull {it.first==mode}?
 val Game.modeWithGames get()=homeMode.takeIf {it!=HomeMode.KUBB && offer(it)!=Offer.LOCKED}
 /** Home in [mode]; one the player may open is there again the next time. */
 fun Game.pick(mode:HomeMode) { localGames?.show(mode,keep=offer(mode)!=Offer.LOCKED) }
-private fun Game.beta(mode:HomeMode)=mode==HomeMode.POWER || mode.games.any {localGames?.public?.beta(it)==true}
+internal fun Game.beta(mode:HomeMode)=mode==HomeMode.POWER || mode.games.any {localGames?.public?.beta(it)==true}
 
 /** The pages that open over Home, which stays behind them and takes no press. */
 internal val homeOver=setOf(Page.MODES,Page.LEVELS,Page.HOW)
@@ -406,10 +406,7 @@ private enum class TileIcon(vararg val paths:String) {
             add(Triple(TileIcon.PRACTICE,"Practice" to "Throw at the King alone") {g.practice()})
             add(Triple(TileIcon.WATCH,"Watch bots" to "Sit back and watch a match") {g.watchBots()})
         } else if(offer==Offer.OPEN) {
-            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {
-                g.localGames!!.selection=mode.games.first()
-                g.push(Page.BASEBALL_PITCH)
-            })
+            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.modeFriend(mode)})
             add(Triple(TileIcon.HOW,"How it plays" to "What changes from Kubb") {g.push(Page.HOW)})
         }
     }
