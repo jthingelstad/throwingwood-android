@@ -218,9 +218,15 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
     SettingRow(tx("Latency check"),"${(g.correction*1000).roundToInt()} ms","latency-check") {g.calibrate()}
     SettingRow(tx("Fullscreen"),tx(if(g.fullscreen)"On" else "Off"),"fullscreen") {g.onOff(tx("Fullscreen"),g.fullscreen){g.fullscreen=it}}
 }
-/** Steam is linked on the account page, where the sign-ins are. */
-@Composable internal fun MethodsRow(g:Game,methods:String)=
-    SettingRow(LocalPhrases.current("Sign-in methods"),methods,"sign-in-methods",open=if(g.steam!=null)({g.push(Page.ACCOUNT)}) else null)
+@Composable internal fun MethodsRow(g:Game,methods:String) {
+    val tx=LocalPhrases.current
+    SettingRow(tx("Sign-in methods"),methods,"sign-in-methods") {g.show(tx("Sign-in methods")) {
+        SignInMethods(g) {
+            // Steam is linked on the account page, where the sign-ins are
+            if(g.steam!=null && "steam" !in g.me.strings("linked"))Act(tx("Link Steam"),"link-steam") {g.push(Page.ACCOUNT)}
+        }
+    }}
+}
 @Composable internal fun MoreRows(g:Game) {
     val tx=LocalPhrases.current
     MotionRow(g,g.reduced) {g.reduced=it;g.persist()}
