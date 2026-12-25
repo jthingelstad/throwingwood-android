@@ -75,13 +75,16 @@ object PitchSocial {
         return listOf(quick)+rest.chunked(PAGE)
     }
 
+    /** A room's display, an Apple TV showing the pitch: on it as a member, and nobody who watches (`me.screen`). */
+    fun isScreen(member:JSONObject)=member.optJSONObject("me")?.optBoolean("screen")==true
+
     /**
      * The connected observers, in the members' order (the newest last): what the watchers'
      * row shows over a match. Each is `{ id, name, card, you }`.
      */
     fun watchers(members:JSONArray,you:String):List<JSONObject> =
         (0 until members.length()).mapNotNull { members.optJSONObject(it) }.filter {
-            it.optString("role")=="observer" && it.optBoolean("connected",true)
+            it.optString("role")=="observer" && it.optBoolean("connected",true) && !isScreen(it)
         }.map {
             val me=it.optJSONObject("me") ?: JSONObject()
             val id=it.optString("id")

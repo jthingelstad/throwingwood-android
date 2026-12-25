@@ -62,7 +62,11 @@ internal fun wideBox(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Doub
 /** Whether somebody watching sees the whole pitch or stands behind the thrower. */
 internal val watchesThrower get()=thrower
 internal fun switchView() {thrower=!thrower}
-internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session.Mode.REPLAY
+/** The throw tray's word for who does not throw (the web's hud.js hintFor). */
+@Composable internal fun WatchPlate(size:Int,modifier:Modifier=Modifier)=
+    Box(modifier.height(44.dp).background(Paper,Round),Alignment.Center) {Title(LocalPhrases.current("WATCH"),size,Ink)}
+
+internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session.Mode.REPLAY || observed
 
 /** The wide view and the watcher's own camera over it. One finger or the mouse turns it, two fingers
  *  or the wheel come closer, turn and move; the right button moves. [below] is kept clear of the pitch. */
@@ -119,16 +123,19 @@ internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session
         if(moved)Act(tx("RESET VIEW"),"cam-reset",Modifier.width(IntrinsicSize.Max)) {g.session.free.reset(g.session.reduced);reset()}
     }
 }
-/** Watching the bots: WIDE VIEW or THROWER'S VIEW, and in the wide one the watcher's own camera. */
+/** WIDE VIEW or THROWER'S VIEW, whichever is not on. */
+@Composable internal fun ViewButton(modifier:Modifier=Modifier)=
+    Act(LocalPhrases.current(if(thrower)"WIDE VIEW" else "THROWER'S VIEW"),"view",modifier.width(IntrinsicSize.Max)) {switchView()}
+/** Watching the bots, or a shared match: the two views, and in the wide one the watcher's own camera. An upright
+ *  screen's button for a shared match stands under the header's words (Hud). */
 @Composable internal fun WatchView(g:Game,modifier:Modifier) {
-    val tx=LocalPhrases.current
     val window=LocalWindowInfo.current.containerSize
     val tall=window.height>window.width
     var moved by remember { mutableStateOf(g.session.free.moved) }
     Box(modifier.fillMaxSize()) {
         WatchCamera(g) {moved=it}
-        Act(tx(if(thrower)"WIDE VIEW" else "THROWER'S VIEW"),"view",(if(tall)Modifier.align(Alignment.TopStart).padding(top=112.dp)
-            else Modifier.align(Alignment.TopEnd)).width(IntrinsicSize.Max)) {switchView()}
+        if(!tall)ViewButton(Modifier.align(Alignment.TopEnd))
+        else if(!g.session.observed)ViewButton(Modifier.align(Alignment.TopStart).padding(top=112.dp))
         CameraHint(g,moved,Modifier.align(Alignment.BottomStart)) {moved=false}
     }
 }

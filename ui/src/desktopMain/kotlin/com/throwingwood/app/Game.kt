@@ -98,7 +98,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var linkCandidate by mutableStateOf<String?>(null)
     private var making:Job?=null
     /** A replay opened from a finished game's card goes back to it. */
-    var replayReturn=false
     var correction by mutableDoubleStateOf(config.lag)
     var reduced by mutableStateOf(config.reduced)
     var fullscreen by mutableStateOf(false)
@@ -270,6 +269,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
     }
     fun finishReplay() {
+        if(leavePitchReplay())return
         session.abandon()
         session.open(Session.Mode.BACKYARD,session.track)
         page=Page.END
@@ -352,7 +352,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
 
     fun setAccount(account:JSONObject?) {
         if(retired)return
-        if(pitch?.modePitch==true && account?.str("id")!=accountId)home()
+        // (a guest who signs in keeps the place they came with)
+        if(pitch?.modePitch==true && signed && account?.str("id")!=accountId)home()
         generation++
         forgetRewards()
         player=account

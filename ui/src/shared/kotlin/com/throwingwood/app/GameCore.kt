@@ -604,6 +604,29 @@ abstract class GameCore(
     // Online play: joining and leaving a pitch (the web's backend/pitch-server/PROTOCOL.md)
     /** Replaces what is shown with [p], back to an empty history (a tab on Android). */
     abstract fun showPage(p:Page)
+    /** A replay opened over an end card goes back to it. */
+    var replayReturn=false
+    /** While a shared match is replayed its pitch stays joined, and its news waits. */
+    private var replaysPitch=false
+    /** The shared match on the end card, from its first throw. */
+    fun replayPitch() {
+        val r=pitch ?: return
+        val t=r.replay ?: return
+        val recorded=engines.engineFor(t.str("engine"))
+        replaysPitch=true;replayReturn=true
+        useEngine(recorded)
+        session.open(Session.Mode.REPLAY,t)
+        showPage(Page.BOARD)
+    }
+    /** Back from it: the match stands as the pitch has it now, or its lobby. False when no pitch was replayed. */
+    protected fun leavePitchReplay():Boolean {
+        val r=pitch
+        if(!replaysPitch || r==null)return false
+        replaysPitch=false
+        session.abandon()
+        r.showAgain()
+        return true
+    }
     /** Joined [r], before it connects. */
     protected open fun joined(r:Pitch,watch:Boolean,make:Boolean) {}
     /** A new match on [r] is on the board. */
@@ -624,10 +647,12 @@ abstract class GameCore(
     protected fun leavePitch() {
         quietEmotes()
         val left=pitch!=null
-        pitch?.leave(); pitch=null;arriving=null
+        pitch?.leave(); pitch=null;arriving=null;replaysPitch=false
+        // a card about the pitch that was left goes with it
+        if(left)over=null
         // a friend's link may have been a new player's first game: ask the account again
         if(left) {gamesOf="";findGames()}
-        session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
+        session.gate={true}; session.allowed={true}; session.observes={false}; session.theirAim={null}; session.aimComes={false}; session.letGo={}; session.hurry={false}; session.commit={_,_->}; session.held={}
         session.abandon(); session.stroke.cancel()
         useEngine(engine)
     }
@@ -635,21 +660,28 @@ abstract class GameCore(
     internal var moving by mutableStateOf<Pitch?>(null)
     /** Somebody who has never thrown, at a pitch by its link: the welcome stands in front of its lobby. */
     internal var arriving by mutableStateOf<Arriving?>(null)
+    /** Whether the welcome stands before the pitch, and its PLAY. */
+    val welcomed get()=arriving!=null
+    fun enter() {arriving=null;pitch?.sit()}
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
     fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null,moved:Boolean=false) {
-        if(invite!=null && (localGames==null || !signed || accountId!=invite.account)) {
-            error=ModePitch.SIGN_IN
+        if(invite!=null && (localGames==null || accountId!=invite.account)) {
+            error=NO_CONNECTION
             return
         }
         onlineRefusal()?.let { error=it; return }
         require(Transport.validCode(id))
+        if(pitch!=null)over=null
         pitch?.leave()
         if(moved)quietEmotes()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
         val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,invite)
-        r.modeAccess={modeAccess(r.mode) && invite?.account==accountId}
+        // (a guest who signs in here keeps the place they came with)
+        r.modeAccess={modeAccess(r.mode) && (invite?.account==accountId || invite?.account=="")}
+        r.welcoming={pitch===r && arriving!=null}
         pitch=r
-        r.available={session.mode!=Session.Mode.ONLINE || !session.busy}
+        // (a replay of its match holds the pitch's news until it is left: finishReplay)
+        r.available={!replaysPitch && (session.mode!=Session.Mode.ONLINE || !session.busy)}
         var remembered=false
         r.update={
             if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==invite?.account &&
@@ -661,7 +693,7 @@ abstract class GameCore(
             if((r.elsewhere || r.modePitch && r.stopped)
                 && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
             pitchChanged(r)
-            if(r.n==0 && r.connected && session.mode==Session.Mode.ONLINE && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
+            if(r.n==0 && r.connected && (session.mode==Session.Mode.ONLINE || replayReturn && session.mode==Session.Mode.REPLAY) && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
             revision++
         }
         if(localGames!=null) {
@@ -693,7 +725,7 @@ abstract class GameCore(
             // only while the pitch can take an action: none is waiting for its answer
             session.onlineClock=r::raceMillis
             session.canResign={pitch===r && r.canWrite && r.playingSide!=null}
-            session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.commit=r::act; session.held=r::remember
+            session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.observes={r.n>0 && r.playingSide==null}; session.commit=r::act; session.held=r::remember
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
@@ -712,8 +744,18 @@ abstract class GameCore(
         r.resignRefused={ if(pitch===r)toast=FAILED }
         r.startAgain={ startAgain(r) }
         r.onEmote=::showEmote
+        session.theirAim=r::aimNow
+        session.aimComes={r.aimComes}
+        session.letGo={if(pitch===r)r.castAim(it,release=true)}
+        r.onAim={if(pitch===r && page==Page.BOARD)session.changed()}
+        scope.launch {
+            while(pitch===r) {
+                delay(1000L/AimTune.HZ)
+                if(page==Page.BOARD)runCatching {session.aimState(FrameClock.millis()/1000.0)}.getOrNull()?.let {r.castAim(it)}
+            }
+        }
         counts.add(when{ make->Counts.Event.CREATED; watch->Counts.Event.WATCHED; else->Counts.Event.JOINED })
-        arriving=if(watch || make || moved || invite!=null)null else arriving?.takeIf {it.code==id}
+        arriving=if(watch || make || moved)null else arriving?.takeIf {it.code==id}
             ?: if(localGames?.progress?.newcomer==true)Arriving(id,signed) else null
         joined(r,watch,make)
         showPage(Page.LOBBY)

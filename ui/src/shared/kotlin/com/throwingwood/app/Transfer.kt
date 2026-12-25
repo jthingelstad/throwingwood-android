@@ -13,7 +13,6 @@ import com.throwingwood.pitch.*
 import com.throwingwood.renderer.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 internal const val OTHERS_LEFT="The others went to play something else"
@@ -23,7 +22,7 @@ private const val SLOW="You have made a lot of games just now. Try again in a wh
 /** One pitch has one game mode for life. A transfer creates a different
  * invitation, never edits the current pitch's document or match. */
 private fun GameCore.canChange(room:Pitch,mode:KubbMode)=localGames!=null && room===pitch &&
-    signed && accountId.isNotBlank() && api.signedIn && onlineRefusal()==null && room.connected &&
+    onlineRefusal()==null && room.connected &&
     !room.elsewhere && !room.oldMatch && room.doc.isNull("house") &&
     (room.n==0 || session.mode==Session.Mode.ONLINE && session.kind=="over") &&
     room.mode!=mode && mode!=KubbMode.MANY && modeAccess(mode)
@@ -39,18 +38,24 @@ fun GameCore.transferChoices(room:Pitch):List<KubbMode> {
 private fun destination(data:JSONObject,source:String,target:KubbMode):Boolean {
     val code=data.str("code")
     if(!Transport.validCode(code) || code==source || data.str("mode")!="invite")return false
-    if(listOf("pin","quick","faded","house").any {!data.isNull(it) && data.opt(it)!=false})return false
+    if(listOf("pin","faded","house").any {!data.isNull(it) && data.opt(it)!=false})return false
     return if(target==KubbMode.KUBB)data.isNull("variant") && data.str("scene")=="day"
         else target.validRecord(data)
 }
 
 /** Ordinary Kubb keeps its open team lists and explicit host Play action.
  * ModePitch opts into the separate two-seat automatic start. */
-private fun GameCore.transferJoin(owner:String,mode:KubbMode,code:String,observer:Boolean) {
-    val invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode)
-    val go={ join(code,watch=observer,make=!observer,invite=invite,moved=true) }
-    if(mode==KubbMode.KUBB)go() else withCard(go)
+private fun GameCore.transferJoin(owner:String,mode:KubbMode,record:JSONObject,observer:Boolean,host:Boolean) {
+    val code=record.str("code")
+    // who has not said yet whether they play is welcomed there
+    val moved=arriving==null
+    detail=record
+    join(code,watch=observer,make=!observer && (host || mode==KubbMode.KUBB),invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode),moved=moved)
 }
+/** Everyone loads the new pitch at once, and it seats whoever comes first: so those a move is heard by wait before
+ *  they follow (ms), whoever had a place a little, for the host to come first and stay the host, and one who had none
+ *  longer, for a seat still free then (the web's MOVE_AFTER; PROTOCOL.md section 5 "move"). */
+internal object MoveAfter {const val PLACED=1000L;const val UNPLACED=4000L}
 
 /** The host waits for the exact unsequenced move acknowledgement before
  * leaving. A stale creation, refusal, network loss or new match stays here. */
@@ -62,7 +67,8 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
     moving=source
     fun current()=owner==accountId && source.n==n && canChange(source,target) && source.mayMove
     try {
-        val body=obj("mode" to "invite")
+        // a lasting pitch for an account, a Quick Pitch for a guest
+        val body=if(signed)obj("mode" to "invite") else obj("quick" to true)
         if(target==KubbMode.KUBB)body.put("scene","day") else body.put("variant",target.id)
         val record=api.send("pitches","POST",body).getJSONObject("pitch")
         val code=record.str("code")
@@ -71,7 +77,7 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
             if(owner==accountId && pitch===source)toast=FAILED
             return null
         }
-        transferJoin(owner,target,code,false)
+        transferJoin(owner,target,record,observer=false,host=true)
         return code.takeIf {pitch?.code==it}
     } catch(e:CancellationException) {throw e}
       catch(e:Exception) {
@@ -93,23 +99,20 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
             toast=OTHERS_LEFT
             return
         }
-        transferJoin(owner,target,code,room.observer)
+        if(!room.observer) {
+            val placed=room.playingSide!=null || listOf("A","B").any {side->room.you in room.doc.child("teams").strings(side)}
+            show(phrases("Taking everyone there…")) {
+                val tx=LocalPhrases.current
+                Heading(tx("Taking everyone there…"),28,Modifier.padding(end=30.dp).semantics {heading();liveRegion=LiveRegionMode.Polite})
+                Quiet(tx("HOME"),"others-home") {over=null;(this@followHost as? Game)?.home()}
+            }
+            delay(if(placed)MoveAfter.PLACED else MoveAfter.UNPLACED)
+            if(room!==pitch || owner!=accountId)return
+        }
+        transferJoin(owner,target,record,room.observer,host=false)
     } catch(e:CancellationException) {throw e}
       catch(_:Exception) { if(room===pitch && owner==accountId)toast=OTHERS_LEFT }
       finally { if(moving===room)moving=null }
-}
-
-/** [moveEveryone], after the card a mode's pitch asks for: a host without one makes it, joins this pitch
- * again with it, and the move they chose goes on. */
-fun Game.takeEveryone(room:Pitch,target:KubbMode) {
-    if(!signed || card.length()>0) {runTask(false) {moveEveryone(target)};return}
-    withCard {
-        room.connect()
-        runTask(false) {
-            withTimeoutOrNull(15_000) {while(room===pitch && target !in transferChoices(room))delay(50)}
-            if(room===pitch && moveEveryone(target)==null && toast.isBlank())toast=FAILED
-        }
-    }
 }
 
 @NonSkippableComposable
@@ -126,7 +129,7 @@ internal fun Game.elseCard(r:Pitch) {
     var picked by mutableStateOf<KubbMode?>(null)
     var staying by mutableStateOf<List<String>?>(null)
     val choices=transferChoices(r)
-    fun go(target:KubbMode) {over=null;if(pitch===r)takeEveryone(r,target)}
+    fun go(target:KubbMode) {over=null;if(pitch===r)runTask(false) {moveEveryone(target)}}
     show(phrases("Play something else"),phrases("Play something else")) {
         revision
         val tx=LocalPhrases.current
@@ -142,7 +145,7 @@ internal fun Game.elseCard(r:Pitch) {
             }
         }
         if(names.isNotEmpty()) {
-            Strong(tx("Cannot come along: {0}. That takes the newest version of the game and being signed in.",names.joinToString(", ")),
+            Strong(tx("Cannot come along: {0}. That takes the newest version of the game.",names.joinToString(", ")),
                 Modifier.semantics {liveRegion=LiveRegionMode.Polite},size=15)
             LobbyButton(tx("GO WITHOUT THEM"),"take-without") {picked?.let(::go)}
         }

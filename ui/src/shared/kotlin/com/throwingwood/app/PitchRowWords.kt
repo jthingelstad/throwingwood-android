@@ -52,9 +52,10 @@ object PitchRowWords {
         val none=tx("no games yet")
         val why:List<String?> =when(p.str("why","open")) {
             "friends" -> listOf(friends(p).takeIf {it.isNotEmpty()}?.let {tx("{0} playing",it.joinToString(", "))} ?: people)
-            "need" -> listOf(tx("needs {0} more",maxOf(1,if(p.isNull("free"))1 else p.optInt("free"))),
+            // seats free beside a match under way: who plays, not how many it "needs"
+            "need" -> listOf(people.takeIf {p.str("state") in listOf("playing","match")} ?: tx("needs {0} more",maxOf(1,if(p.isNull("free"))1 else p.optInt("free"))),
                 if(p.optBoolean("house"))null else modes[p.str("mode")]?.let {tx(it)})
-            "busy" -> listOf(p.optInt("watchers").takeIf {it>0}?.let {tx("{0} watching",it)} ?: people)
+            "busy" -> listOf(people,p.optInt("watchers").takeIf {it>0}?.let {tx("{0} watching",it)})
             "played" -> listOf(tx("you played here"),time(p,"playedAt")?.let {agoWords(it,tx,now)})
             "yours","following" -> listOf(fades(p,tx,now) ?: people ?: last ?: none)
             "house" -> listOf(people)

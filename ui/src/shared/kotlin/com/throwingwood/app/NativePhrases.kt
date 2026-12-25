@@ -2,6 +2,23 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
+    // The turn card, the throw for first and a pass: the web's sentences with a name or a count in them.
+    this["ADVANTAGE LINE {0} M"]=Translation("FRAMFLYTTAD LINJE {0} M","VORDERLINIE {0} M","LÍNEA ADELANTADA {0} M","FREMRYKNINGSLINJE {0} M","LIGNE AVANCÉE {0} M","VOORSTE WERPLIJN {0} M")
+    this["{0} goes first"]=Translation("{0} börjar","{0} beginnt","Empieza {0}","{0} begynder","{0} commence","{0} begint")
+    this["{0} hit the king"]=Translation("{0} träffade kungen","{0} hat den König getroffen","{0} golpeó al rey","{0} ramte kongen","{0} a touché le roi","{0} raakte de koning")
+    this["Over to {0}"]=Translation("Över till {0}","Weiter an {0}","Le toca a {0}","Videre til {0}","À {0} de jouer","{0} is aan de beurt")
+    this["Place {0}."]=Translation("Placera {0}.","Platziere {0}.","Coloca {0}.","Placer {0}.","Place {0}.","Plaats {0}.")
+    this["Throw {0} into the other half."]=Translation("Kasta in {0} på andra planhalvan.","Wirf {0} in die andere Hälfte.","Lanza {0} a la mitad rival.","Kast {0} ind på den anden halvdel.","Relance {0} dans l’autre moitié.","Werp {0} terug naar de andere helft.")
+    this["{0} throws first"]=Translation("{0} kastar först","{0} wirft zuerst","{0} lanza primero","{0} kaster først","{0} lance en premier","{0} gooit eerst")
+    this["{0} to clear first."]=Translation("Fäll först {0}.","Zuerst {0} umwerfen.","Primero hay que derribar {0}.","Vælt først {0}.","{0} à renverser d’abord.","{0} eerst omgooien.")
+    this["{0}{1} turn"]=Translation("På tur: {0}","Am Zug: {0}","Turno de {0}","{0} har turen","À {0} de jouer","{0} is aan de beurt")
+    this["{0} throws {1}"]=Translation("{0} kastar {1}","{0} wirft {1}","{0} lanza {1}","{0} kaster {1}","{0} lance : {1}","{0} gooit {1}")
+    this["baton {0}"]=Translation("kastpinne {0}","Wurfholz {0}","palo {0}","kastepind {0}","bâton {0}","werpstok {0}")
+    this["batons {0} to {1}"]=Translation("kastpinnar {0} till {1}","Wurfhölzer {0} bis {1}","de {0} a {1} palos","kastepind {0} til {1}","bâtons {0} à {1}","werpstok {0} tot en met {1}")
+    // counts said in words, up to ten
+    this["six"]=Translation("sex","sechs","seis","seks","six","zes")
+    this["baton"]=Translation("kastpinne","Wurfholz","palo","kastepind","bâton","werpstok")
+    this["batons"]=Translation("kastpinnar","Wurfhölzer","palos","kastepinde","bâtons","werpstokken")
     this["Games you played stay in the other players' logs under your tag, {0}."]=Translation("Spel du deltagit i finns kvar i andras historik under din tagg, {0}.","Deine Spiele bleiben im Verlauf der anderen unter deinem Tag {0} erhalten.","Las partidas que jugaste seguirán en el historial de los demás con tu etiqueta, {0}.","Spil, du har deltaget i, bliver i de andre spilleres historik under dit tag, {0}.","Tes parties restent dans l’historique des autres joueurs sous ton tag, {0}.","Partijen die je speelde, blijven in het logboek van de andere spelers staan onder je tag, {0}.")
     this["{0} to pick from, swipe for more."]=Translation("Välj bland {0}, svep för fler.","{0} zur Auswahl, wische für mehr.","Hay {0} para elegir. Desliza para ver más.","{0} at vælge imellem, stryg for flere.","{0} rois au choix, balaie pour en voir plus.","Keuze uit {0}, veeg voor meer.")
     this["{0}. {1} to pick from, swipe for more."]=Translation("{0}. Välj bland {1}, svep för fler.","{0}. {1} zur Auswahl, wische für mehr.","{0}. Hay {1} para elegir. Desliza para ver más.","{0}. {1} at vælge imellem, stryg for flere.","{0}. {1} rois au choix, balaie pour en voir plus.","{0}. Keuze uit {1}, veeg voor meer.")

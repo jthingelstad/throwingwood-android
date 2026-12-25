@@ -56,7 +56,7 @@ internal const val PIN_PAD=true
 @Composable internal fun pitchDesk(g:Game):PitchDesk {
     val ctx=LocalContext.current
     val notify=rememberNotify(g)
-    return PitchDesk({ctx.share(it);false},g::findAccount,notify)
+    return PitchDesk({ctx.share(it);false},notify)
 }
 internal fun Game.playTagged(replay:JSONObject)=runTask {
     try {watch(replay)} catch(_:EngineException) {error=NO_REPLAY_HERE}

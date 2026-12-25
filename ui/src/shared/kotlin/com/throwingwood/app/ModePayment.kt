@@ -13,12 +13,12 @@ import org.json.JSONObject
 
 /** A guest at the end of a game: one wood strip, the web's and the iPhone's words. The game goes
  *  with them when it is waiting here (GameCore.retryResults); else only the next ones count. */
-@Composable internal fun GuestStrip(g:Game) {
+@Composable internal fun GuestStrip(g:Game,modifier:Modifier=Modifier.fillMaxWidth()) {
     if(!g.asksGuest())return
     val tx=LocalPhrases.current
     val kept=g.pitch==null && g.session.mode==Session.Mode.BACKYARD && g.queued(g.session.track.str("uuid"))
-    Row(Modifier.fillMaxWidth().boxed(Color(0xffecd09d)).padding(10.dp),gap,Alignment.CenterVertically) {
-        Copy(tx(if(kept)"Sign in to keep this game and earn badges." else "Sign in and games like this earn badges."),Modifier.weight(1f))
+    Column(modifier.boxed(Color(0xffecd09d)).padding(14.dp,10.dp),Arrangement.spacedBy(8.dp)) {
+        Strong(tx(if(kept)"Sign in to keep this game and earn badges." else "Sign in and games like this earn badges."),size=15)
         Act(tx("Sign in"),id="sign-in",Modifier) { g.push(Page.ACCOUNT) }
     }
 }

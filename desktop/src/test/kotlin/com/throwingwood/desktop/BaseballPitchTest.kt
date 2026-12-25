@@ -70,7 +70,7 @@ class BaseballPitchTest {
         assertEquals("",ModePitch.startRefused("away")) // the lobby shows who is there; never the bare code
         assertNull(ModePitch.startRefused("stale"))
         assertTrue(started.first().startsWith("Update the app")) // an app has nothing to reload
-        for(key in listOf(ModePitch.SIGN_IN,ModePitch.NO_CARD,ModePitch.UPDATE)+started)for(language in LanguagePreference.choices.filter {it!="en"})
+        for(key in listOf(ModePitch.NO_CARD,ModePitch.UPDATE)+started)for(language in LanguagePreference.choices.filter {it!="en"})
             assertNotEquals(key,Phrases(language)(key))
     }
 
@@ -303,7 +303,7 @@ class BaseballPitchTest {
                     paused.set("baseball")
                     a.refreshModes()
                     until("paused") {!a.modeAccess(KubbMode.BASEBALL)}
-                    for((account,words) in listOf(null to ModePitch.SIGN_IN,obj("id" to "a","card" to obj("name" to "Rapid Redwood")) to ModePitch.PAUSED)) {
+                    for((account,words) in listOf(null to ModePitch.PAUSED,obj("id" to "a","card" to obj("name" to "Rapid Redwood")) to ModePitch.PAUSED)) {
                         a.setAccount(account)
                         a.createBaseballPitch(9)
                         assertEquals(words,a.error)

@@ -66,6 +66,9 @@ val Game.homeMode get()=localGames?.home?.takeIf {at-> homeModes().any {it.first
 internal fun Game.offer(mode:HomeMode)=homeModes().firstOrNull {it.first==mode}?.second ?: Offer.OPEN
 /** The mode whose own Games stand in Pitches' place, or null in Kubb and for a locked one. */
 val Game.modeWithGames get()=homeMode.takeIf {it!=HomeMode.KUBB && offer(it)!=Offer.LOCKED}
+/** [mode]'s own Games, from its lobby and from a finished game, whatever Home showed before. */
+internal fun Game.modeGames(mode:HomeMode) { home();pick(mode);if(modeWithGames!=null)tab(Page.MODE_GAMES) }
+internal fun Game.matchGames()=modeGames(HomeMode.of(session.gameMode))
 /** Home in [mode]; one the player may open is there again the next time. */
 fun Game.pick(mode:HomeMode) { localGames?.show(mode,keep=offer(mode)!=Offer.LOCKED) }
 internal fun Game.beta(mode:HomeMode)=mode==HomeMode.POWER || mode.games.any {localGames?.public?.beta(it)==true}
@@ -372,7 +375,7 @@ private fun Game.hello(mode:HomeMode)=mode.hello?.let {phrases(it)} ?:
 /** The chip games left today, each mode's own count, or what signing in is for. */
 @Composable private fun ColumnScope.ChipLine(g:Game,mode:HomeMode) {
     val tx=LocalPhrases.current
-    if(g.accounts && !g.signed) {
+    if(g.accounts && g.enabled("accounts") && !g.signed) {
         Text(tx("Sign in to earn chips and badges"),Modifier.align(Alignment.CenterHorizontally).woodClick {g.push(Page.ACCOUNT)}.padding(8.dp,6.dp),
             fontFamily=Body,fontSize=15.sp,fontWeight=FontWeight.Bold,color=Ink,textAlign=TextAlign.Center,textDecoration=TextDecoration.Underline)
         return

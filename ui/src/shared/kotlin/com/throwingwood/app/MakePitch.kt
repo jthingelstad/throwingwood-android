@@ -39,10 +39,13 @@ class PitchDraft(scene:String) {
     var offers by mutableStateOf(emptyList<String>())
     var busy by mutableStateOf(false)
 }
-/** NEW PITCH. */
+/** NEW PITCH. A first host is given the lesson before the card, as on the web. */
 fun Game.newPitch() {
-    draft=PitchDraft(backyard.scene)
-    push(Page.MAKE)
+    fun card() {
+        draft=PitchDraft(backyard.scene)
+        push(Page.MAKE)
+    }
+    if(localGames?.needsLesson==true && onlineRefusal()==null)beforeHosting(create=::card) else card()
 }
 
 private const val BAD_PIN="A PIN is four numbers. Or turn it off."
@@ -122,7 +125,7 @@ private val makeWords=mapOf(
         }
         if(quick)Step(tx("Quick Pitch")) {
             Note(tx("For the friends you send the link to. It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others, nearby, or with a PIN."))
-            if(g.accounts)Act(tx("SIGN IN"),"make-sign-in",Modifier,LocalSkin.current.field) {g.push(Page.ACCOUNT)}
+            if(g.accounts && g.enabled("accounts"))Act(tx("SIGN IN"),"make-sign-in",Modifier,LocalSkin.current.field) {g.push(Page.ACCOUNT)}
         } else {
             Step(tx("Who can find it")) {
                 Segments(listOf("invite","open","nearby"),d.mode,Modifier.fillMaxWidth()) {d.mode=it;d.said=""}

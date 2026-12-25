@@ -344,7 +344,7 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
     if(!s.local) {
         ParkCard(low,340.dp,Alignment.CenterHorizontally) {
             Eyebrow(tx("The lag"))
-            Copy(tx("{0} is choosing to bat first or last.",g.batter(v.str("chooser","A"),tx)),color=BB_INK,size=16)
+            Text(tx("{0} is choosing to bat first or last.",g.batter(v.str("chooser","A"),tx)),fontFamily=Body,fontSize=16.sp,lineHeight=21.sp,textAlign=TextAlign.Center,color=BB_INK)
         }
         return
     }
@@ -428,7 +428,7 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
             Box(Modifier.fillMaxWidth().height(2.dp).background(BB_INK))
             Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Row(Modifier.weight(5.3f),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
-                    Art(g.batterFace(side),Modifier.size(30.dp).clip(CircleShape).border(3.dp,if(side=="A")BB_GOLD else BB_LILAC,CircleShape))
+                    WhoFace(g.batterFace(side),30.dp,if(side=="A")BB_GOLD else BB_LILAC)
                     Text(g.batter(side,tx),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=16.sp,color=BB_INK,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 for((k,_) in columns)cell("${v.child("box").child(side).optInt(k)}",k=="runs" || k=="kings" && decided==side,line=k=="kings" && decided==side)
@@ -437,13 +437,12 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
     }}
     Copy(tx("B batons thrown · H batons that toppled wood · R runs · K kings · SO halves ended by three strikes · LS field kubbs left standing"),color=BB_SOFT,size=14)
 }
-/** A side's picture: the player's own, a bot's by its level, or the member's. */
-internal fun Game.batterFace(side:String):String {
-    val room=pitch ?: return if(side=="A")"Art/avatars/$face-256.png" else "Art/bots/bot-${localGames?.bot ?: session.computer ?: "beginner"}-256.png"
+/** A side's picture: the player's own, a bot's by its level, the member's, or a guest's in grey. */
+internal fun Game.batterFace(side:String):Who {
+    val room=pitch ?: return if(side!="A")Who.bot(localGames?.bot ?: session.computer ?: "beginner") else if(signed)Who("Art/avatars/$face-256.png") else Who.GUEST
     val person=room.match.child("players").items(side).singleOrNull()
-    if(person?.str("id")==room.you)return "Art/avatars/$face-256.png"
-    if(person==null || person.optBoolean("cpu"))return "Art/bots/bot-${person?.str("level")?.ifEmpty {null} ?: room.computerLevel}-256.png"
-    return memberFace(room.members.objects().find {it.str("id")==person.str("id")})
+    if(person==null || person.optBoolean("cpu"))return Who.bot(person?.str("level")?.ifEmpty {null} ?: room.computerLevel)
+    return memberWho(room,person.str("id"))
 }
 /** A page of its own height on a wide screen, the whole screen on a phone. */
 @Composable private fun ParkPage(eyebrow:String,title:String,line:String,body:@Composable ColumnScope.()->Unit,foot:@Composable RowScope.()->Unit) {
@@ -498,11 +497,11 @@ internal fun Game.batterFace(side:String):String {
         OtherGames(g)
     }) {
         Quiet(tx("Home"),"home") {g.home()}
-        if(g.modeWithGames!=null)Act(tx("Games"),"end-games",Modifier) {g.home();g.push(Page.MODE_GAMES)}
+        Act(tx("Games"),"end-games",Modifier) {g.matchGames()}
         val room=g.pitch
         when {
             room==null -> Act(tx("Play again"),"play-again",Modifier.weight(1f),BB_GOLD) {g.again()}
-            room.playingSide==null -> Copy(tx("The players start the next game."),Modifier.weight(1f))
+            room.observer -> Copy(tx("The players start the next game."),Modifier.weight(1f))
             g.modeAccess(room.mode) -> Act(tx("Play again"),"play-again",Modifier.weight(1f),BB_GOLD,enabled=room.canWrite) {g.baseballAgain()}
             else -> Copy(tx(com.throwingwood.pitch.ModePitch.PAUSED),Modifier.weight(1f))
         }

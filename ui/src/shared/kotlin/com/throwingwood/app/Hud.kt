@@ -150,38 +150,43 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
     // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
-    fun side(k:String,fallback:String)=if(watch)tx(names.str(k,fallback)) else shownSide(names.str(k,fallback),level,tx)
-    val first=if(solo)g.name.ifBlank {tx("You")} else side("A",tx("Team A"))
-    val other=if(solo && s.power)tx.bot(opponent) else side("B",tx("Team B"))
-    val online=g.pitch?.match?.child("players")
-    val a=online?.items("A")?.firstOrNull()
-    val b=online?.items("B")?.firstOrNull()
-    fun face(person:JSONObject?,side:String):String{
-        val who=g.pitch?.members?.objects()?.find {it.str("id")==person?.str("id")}
-        if(who!=null && who.str("id")==g.pitch?.you || solo && side=="A")return "Art/avatars/${g.face}-256.png"
-        if(watch) return "Art/bots/bot-${s.computer}-256.png"
-        if(!solo && level!=null && names.str(side)=="Computer") return "Art/bots/bot-$level-256.png"
-        val bot=if(solo)opponent else person?.str("level","club")
-        return if(solo || person?.optBoolean("cpu")==true || person?.str("name")?.endsWith(" Bot")==true)
-            "Art/bots/bot-$bot-256.png" else memberFace(who)
-    }
-    // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
+    val left=s.leftSide
+    val right=if(left=="A")"B" else "A"
+    val sides=if(practice)emptyMap() else listOf("A","B").associateWith {g.sideLook(it,level,tx)}
+    val first=sides["A"]?.first ?: ""
+    val other=sides["B"]?.first ?: ""
+    // the thrower, as the iPhone's header names it: a bot partner by its level, and in a side of several
+    // the one who throws, not the side
     val thrower=setup.optJSONObject("thrower")
+    val up=hudSide(n)
+    val room0=g.pitch?.takeIf {s.mode==Session.Mode.ONLINE}
+    // (a replay has no players of its own to count: somebody not of their side's name throws for it)
+    val several=(room0?.match?.child("players")?.items(up)?.size ?: 0)>1 ||
+        s.mode==Session.Mode.REPLAY && thrower?.str("name").orEmpty().let {it.isNotBlank() && it!=n.child("teams").str(up)}
     val me=if(!watch && thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
-        else if(hudSide(n)=="B")other else first
+        else if(several && s.kind=="throw")thrower?.str("name").orEmpty().ifBlank {n.child("teams").str(up)}
+        else if(room0!=null)shownSide(n.child("teams").str(up),level,tx) else sides[up]?.first ?: first
     // a throw level other than Standard is said, as the web's header does
     val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
-    val label=when {
+    // the name as it is written, and what they are at in capitals after it
+    val named:String?=when {
+        s.lesson || practice || s.kind=="over" -> null
+        // only somebody whose own baton is next is named at the throw for first: both sides throw it
+        s.kind=="togo" -> if(n.str("side").isEmpty() || room0!=null && !s.ready)null
+            else n.child("throwers").child(n.str("side")).str("name").takeIf {room0!=null && it.isNotBlank()} ?: me
+        else -> me
+    }
+    val line=when {
         s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
         practice -> listOf(tx("Practice"),tx(if(n.optBoolean("drill"))"Kubbs" else "Batons"),practised(s.state,tx)).filter(String::isNotEmpty).joinToString(" · ")
         s.kind=="over" -> tx("Game over")
-        s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
-        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+aimed(s.state,tx)+swing
-        else -> "$me · ${tx(s.kind)}"
+        s.kind=="togo" -> tx(if(n.optBoolean("again"))"Throw to go again" else "Throw to go")+swing
+        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}","",n.optInt("turn"),tx(if(setup.optBoolean("rethrow"))"Rethrow" else setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of")).trimStart(' ','·')+aimed(s.state,tx)+swing
+        else -> tx(s.kind)
     }
     ClearOfBars(g)
     // a wide screen's map stands at the top left, with everything else beside it
-    val beside=wide && s.kind!="over" && !s.watchedWide
+    val beside=wide && s.kind!="over" && s.free.lens==null
     val window=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.let {it.width.toDp() to it.height.toDp()}}
     val low=wide && window.second<=500.dp
     // an upright tablet's plate is no wider than the web's, with MENU right beside it
@@ -207,12 +212,14 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Heading(tx("Practice"),16,Modifier.weight(1f))
                 } else {
-                    Art(face(a,"A"),Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
-                    Team(first,n.child("standing").optInt("A",5),Gold,Modifier.weight(1f))
+                    // this player's own side at the left, each in its own colour whichever side it stands
+                    val hues=mapOf("A" to Gold,"B" to Lilac)
+                    fun hue(k:String)=hues.getValue(k)
+                    WhoFace(sides.getValue(left).second,39.dp,hue(left))
+                    Team(sides.getValue(left).first,n.child("standing").optInt(left,5),hue(left),Modifier.weight(1f))
                     Title(tx("vs"),13)
-                    Team(other,n.child("standing").optInt("B",5),Lilac,Modifier.weight(1f),true)
-                    Art(face(b,"B"),
-                        Modifier.size(39.dp).border(2.dp,Lilac,CircleShape))
+                    Team(sides.getValue(right).first,n.child("standing").optInt(right,5),hue(right),Modifier.weight(1f),true)
+                    WhoFace(sides.getValue(right).second,39.dp,hue(right))
                 }
             }
             Box(Modifier.onGloballyPositioned {val at=it.positionInRoot();g.strip=IntSize((at.x+it.size.width).toInt(),(at.y+it.size.height).toInt())}.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
@@ -254,19 +261,23 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             else if(s.local && !s.busy && s.kind=="variant" && s.hand==null && !race)tx("YOUR CHOICE") to true else null
         // Baseball's lines above already say the turn, so its pill stands alone: beside the map,
         // which would move down and up again with each slow motion under a row of its own
-        val status:@Composable ()->Unit={if(!race)FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        val status:@Composable ()->Unit={if(!race)Column(if(wide || broad)Modifier.widthIn(max=386.dp) else Modifier,Arrangement.spacedBy(6.dp)) {
             val pill=if(s.slow)"SLOW MOTION" else if(turn!=null)turn.first else if(watch || s.isCpu)"WATCH" else ""
             val mine=s.slow || turn?.second!=false
-            if(pill.isNotEmpty())Box(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,if(mine)skin.onGold else Ink) }
+            if(pill.isNotEmpty())Row(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp),Arrangement.spacedBy(5.dp),Alignment.CenterVertically) {
+                if(!mine && room0!=null)g.turnWho(room0,owner=false)?.let {WhoFace(it,20.dp)}
+                Title(tx(pill),15,if(mine)skin.onGold else Ink)
+            }
             if(!s.baseball && !still)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
-            // the name as it is written, the rest in capitals
-            val name=label.substringBefore(" · ")
-            val said=if(name==label)label.uppercase() else name+label.removePrefix(name).uppercase()
-            Text(said,fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(named!=null && room0!=null)g.turnWho(room0,owner=true)?.let {WhoFace(it,22.dp)}
+                    Text(listOfNotNull(named,line.uppercase(tx.locale)).joinToString(" · "),fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
+                }
         } }}
         if(!s.baseball)status()
         // the map, and the throw's verdict, under King Race's clock and lanes
         if(race && !wide && !s.variant.isMany)Spacer(Modifier.height((raceClock(window.first)+8).dp))
+        if(s.observed && window.second>window.first)ViewButton()
         val waits=if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)
             else if(solo && s.kind=="togo" && n.str("resignPending").isNotEmpty())tx("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.") else null
         waits?.let {
@@ -274,6 +285,8 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
+                // beside the map, and nothing moves down for it
+                if(aiming && !wide)Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top,true).padding(end=8.dp),Alignment.TopEnd) {AdvLine(s)}
                 if(s.baseball)status()
                 if(practice && aiming && !s.lesson && !(wide && !low))PracticeTray(s)
                 // (a throw's words stand under the race, never on it)
@@ -282,7 +295,10 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                 val verdict=s.verdict
                 // clear of THROWER'S VIEW, which stands here while the bots are watched
                 if(verdict!=null && !wide && s.mode==Session.Mode.WATCH)Spacer(Modifier.height(50.dp))
+                // and under the advantage line's words, where they show (the web's verdictBox)
+                if(verdict!=null && !wide && aiming && s.state.child("aim").str("advText").isNotEmpty())Spacer(Modifier.height(24.dp))
                 if(verdict!=null && !wide)Verdicts(g,false,Modifier.fillMaxWidth().padding(end=8.dp))
+                if(!wide && g.onScreen==Page.BOARD)TurnCard(g,Modifier.fillMaxWidth().padding(end=8.dp))
                 if(aiming && !wide && !s.usesHand && verdict==null && !(race && (s.variant.isMany || window.first<400.dp))) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
@@ -293,12 +309,12 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                     }
                 }
                 if(aiming && verdict==null) {
-                    if(s.kind=="togo" && !s.baseball) Strong(tx("CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
                     val wind=s.state.child("aim").child("wind").str("text")
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
-                val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
-                if(msg!=null && verdict==null && !s.watchedWide)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
+                // what was refused; a throw's own word goes with its verdict
+                val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message && it!=n.child("last").str("short")}
+                if(msg!=null && verdict==null && (!s.watchedWide || s.observed))Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
             if(!wide && !still && s.free.lens==null) PitchMap(s,mapWidth(),red)
         }
@@ -308,9 +324,11 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
 @Composable private fun Team(name:String,n:Int,color:Color,mod:Modifier,end:Boolean=false){
     Column(mod,horizontalAlignment=if(end)Alignment.End else Alignment.Start) {
         Text(name,fontFamily=Head,fontSize=16.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            // a fifth each at most: on a narrow phone a kubb shrinks and none is cut off
-            repeat(5){Box(Modifier.weight(1f,fill=false).size(10.dp).outline(if(it<n)color else Paper,1))}
+        // every kubb that stands in that half: a field kubb is one more, and they stand closer
+        val all=maxOf(5,n)
+        Row(horizontalArrangement=Arrangement.spacedBy(if(all>5)2.dp else 3.dp)) {
+            // a share each at most: on a narrow phone a kubb shrinks and none is cut off
+            repeat(all){Box(Modifier.weight(1f,fill=false).size(if(all>5)7.dp else 10.dp,10.dp).outline(if(it<n)color else Paper,1))}
         }
     }
 }

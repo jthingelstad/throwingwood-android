@@ -36,6 +36,10 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     val modePitch get()=mode!=KubbMode.KUBB
     val race get()=mode==KubbMode.SPEED
     var modeAccess:()->Boolean={false}
+    /** The welcome stands in front of a mode's lobby: to play or only to watch is theirs to say first. */
+    var welcoming:()->Boolean={false}
+    /** They play: the free place in a mode's pitch is taken now. */
+    fun sit() {if(modePitch) {fillSeats();update()}}
     private var startedFor=-1
     private var retriedCard=false
     private val offered get()=if(modePitch) listOf(Supported.NEWEST) else engines.carries
@@ -218,8 +222,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     }
     private var page=0
     private var waiting=false
-    /** The frames not yet taken, each with when it arrived. */
-    private val inbound=ArrayDeque<Pair<JSONObject,Long>>()
+    /** The frames not yet taken, each with when it arrived and when it may be shown: a throw waits for its aim. */
+    private val inbound=ArrayDeque<Triple<JSONObject,Long,Long>>()
     /** The ids of this member's writes not yet answered: one at most. */
     internal val outbox get()=listOfNotNull(sent?.str("id"))
     val canWrite get()=live && !observer && moveReply==null
@@ -337,7 +341,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** Whose turn it is, for the header: who acts ([name], [mine] on this device), whose throw it is when
      *  another acts for them ([owner]), a computer player in a team ([bot]) and who still owes the throw to go. */
     data class Turn(val kind:String,val name:String,val mine:Boolean,val owner:String="",val cpu:Boolean=false,
-        val bot:String?=null,val many:Boolean=false,val owe:List<String> =emptyList())
+        val bot:String?=null,val many:Boolean=false,val owe:List<String> =emptyList(),
+        /** Whose picture goes with it, by member id or a bot's level: who acts, and whose throw it is. */
+        val actor:String="",val thrower:String="",val level:String="")
     @Volatile var turn:Turn?=null
         private set
     private fun turnNow(need:JSONObject):Turn? {
@@ -350,10 +356,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val actor=call("shownActor",obj("ctx" to context(),"need" to need)) as? String ?: return null
         val thrower=need.child("setup").child("thrower")
         if(actor=="cpu")return Turn(kind,"",false,cpu=true,bot=if(thrower.optBoolean("cpu") && match.str("cpu")!=need.str("side"))
-            nameOf(thrower.str("key")).ifBlank {thrower.str("name")}.ifBlank {null} else null)
+            nameOf(thrower.str("key")).ifBlank {thrower.str("name")}.ifBlank {null} else null,
+            level=thrower.str("level").ifBlank {doc.child("settings").str("computer","club")})
         val owner=if(kind=="throw")thrower.str("key") else ""
         return Turn(kind,nameOf(actor),shown,if(owner.isNotEmpty() && owner!=member)nameOf(owner) else "",
-            many=match.child("players").items(need.str("side")).size>1)
+            many=match.child("players").items(need.str("side")).size>1,actor=actor,thrower=owner)
     }
     /** Null when nobody is away, for the computer's turn and for the one who is. */
     private fun awayNow(need:JSONObject):Away? {
@@ -367,7 +374,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(gone==member)return null
         return Away(nameOf(gone),if(actor in here)nameOf(actor) else null,actor==member,kind)
     }
-    private fun nameOf(id:String):String {
+    fun nameOf(id:String):String {
         val players=match.child("players")
         return ((players.items("A")+players.items("B")).find { it.str("id")==id }?.str("name") ?: "")
             .ifBlank { members.objects().find { it.str("id")==id }?.child("me")?.str("name") ?: "" }
@@ -377,7 +384,6 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (left || elsewhere) return
         cancelMove()
         if(modePitch && !compatible)return stop(ModePitch.UPDATE)
-        if(modePitch && !api.signedIn)return stop(ModePitch.SIGN_IN)
         ended=null
         generation++
         val epoch=generation
@@ -401,7 +407,6 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     null
                 } catch (e: Exception) { null }
             if (epoch!=generation || left) return@launch
-            if(modePitch && card.isNullOrBlank())return@launch stop(ModePitch.NO_CARD)
             keepCard()
             val me=announcement().put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
@@ -425,7 +430,16 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     scope.launch {
                         if (epoch==generation && !left && text!="pong") runCatching {
                             require(text.length<1024*1024)
-                            inbound.addLast(JSONObject(text) to clock())
+                            val f=JSONObject(text)
+                            val at=clock()
+                            val ts=(f.opt("ts") as? Number)?.toDouble()
+                            // an aim is never queued: it is drawn when its time comes, or not at all
+                            if(f.str("t")=="cast") {
+                                if(f.str("m")!=member && aimIn.push(f.str("m"),f.child("d"),ts,at.toDouble()))onAim()
+                                return@runCatching
+                            }
+                            val swings=!race && f.str("t")=="act" && f.child("a").str("type")=="throw"
+                            inbound.addLast(Triple(f,at,at+if(swings)aimIn.holdFor(ts,at.toDouble()).toLong() else 0))
                             require(inbound.size<512)
                             drain()
                         }.onFailure { problem(it); stop("This match is out of step.") }
@@ -509,7 +523,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         waiting=true
         try {
             while(inbound.isNotEmpty()) {
-                val (f,at)=inbound.first()
+                val (f,at,due)=inbound.first()
+                if (due>clock()) {
+                    scope.launch { delay(due-clock()); drain() }
+                    break
+                }
                 if (!available() && f.str("t") !in listOf("emote","cast","ok","pong")) {
                     scope.launch { delay(35); drain() }
                     break
@@ -747,6 +765,22 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             connect() // a join carries a fresh card with every purchase
         }
     }
+    // The aim of whoever throws, seen by everybody on the pitch (PROTOCOL.md 5 "cast", the web's src/net/aim.js).
+    private val aimOut=AimSender()
+    private val aimIn=AimBuffer()
+    /** Another player's aim came in. */
+    var onAim: ()->Unit = {}
+    /** Their aim as it is to be drawn now, and whether there is more of it to come. */
+    fun aimNow()=aimIn.at(clock().toDouble())
+    val aimComes get()=aimIn.moving(clock().toDouble())
+    /** This player's aim to the others; [release]: as it stood when the throw went, which nobody misses. */
+    fun castAim(state:JSONObject?,release:Boolean=false) {
+        if(observer || race || !connected || rebuilding || n==0)return
+        aimOut.sample(state,clock().toDouble(),release)?.let {
+            socket?.send(obj("t" to "cast","d" to it).apply {if(release)put("all",true)}.toString())
+        }
+        if(release)aimOut.reset()
+    }
     fun emote(id: String) { if (api.signedIn && connected) send(obj("t" to "emote","id" to id)) }
     /** Only the player's own committed side can lose a reveal. In particular
      * there is no "lost" decision while the opponent can still change a throw. */
@@ -834,6 +868,18 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  [missed] while away, or heard just after the host changed ([Tunes.HOST_LATE_MS]), by every
      *  host of the match: a throw made for a player who was away can reach the pitch after they
      *  came back, and the pitch keeps it (the web's `hostsNow`). */
+    /** Every action of this match as this device saw it, for its replay (the web's replayHere). */
+    private val played=mutableListOf<JSONObject>()
+    private fun keep(f:JSONObject) {played+=obj("a" to f.opt("a"),"h" to f.opt("h"),"ts" to f.opt("ts"))}
+    /** The finished match from its first action, or null when any of it is missing. */
+    val replay:JSONObject? get() {
+        val meta=start.child("meta")
+        val engine=match.str("engine").ifEmpty {meta.str("engine")}
+        if(race || oldMatch || n==0 || engine.isEmpty() || start.str("snap").isEmpty() || played.isEmpty() || played.size!=seq)return null
+        return obj("engine" to engine,"start" to start.str("snap"),"h0" to start.opt("h0"),"log" to JSONArray(played),"names" to "check")
+    }
+    /** After a replay the board holds another state than the match: made again from the pitch's. */
+    fun showAgain() {if(n>0 && connected)resync() else if(n>0)connect()}
     private fun applyAct(f: JSONObject, missed: Boolean=false): Boolean {
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
         val any=missed || heardAt-hostAt<=Tunes.HOST_LATE_MS
@@ -847,7 +893,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         // (the host stood in at that seq while this client was away): ask for the whole pitch
         if (!taken && sent?.str("t")=="act") { resync(); return false }
         require(taken)
-        seq=f.optInt("seq"); controls(); onMove(result,f.getJSONObject("a"))
+        seq=f.optInt("seq"); keep(f); controls(); onMove(result,f.getJSONObject("a"))
         return true
     }
     /** The last action this client holds: the pitch's head as it has it, or its own sent action
@@ -918,7 +964,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             val state=engine.call("need").child("variant")
             if(!mode.validNeed(state,doc))return stop(ModePitch.UPDATE)
         }
-        seq=head.optInt("seq"); rebuilding=false; held=true; again(engine); controls(); installed()
+        seq=head.optInt("seq"); played.clear(); log.objects().forEach(::keep); rebuilding=false; held=true; aimIn.clear(); aimOut.reset(); again(engine); controls(); installed()
     }
     private var ownK=0
     private var raceEnded=false
@@ -1086,12 +1132,14 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                         val result=engine.call("apply",action)
                         if(!result.optBoolean("ok") || engine.call("hash").str("hash")!=packet.str("h"))return resync()
                         seq=packet.getInt("seq")
+                        keep(packet)
                         controls()
                         onMove(result,action)
                         update()
                         return
                     }
                     seq=maxOf(seq,if(race)f.getInt("seq") else packet.getInt("seq"))
+                    keep(packet)
                     if(race && packet.optBoolean("over"))raceEnded=true
                     if (packet.child("a").str("type")=="togoReveal") api.vault.put("$memberKey.$n."+packet.child("a").str("side"),null)
                     if (available()) controls() else controlsDue=true
@@ -1135,6 +1183,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     scope.launch {delay(3000);if(!left && generation==epoch)connect()}
                     return
                 }
+                if(f.str("re")=="cast")return // too many at once: the next goes when it may
                 if(f.str("re")=="emote") {
                     if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
                     return // never clear an unrelated throw in flight
@@ -1214,7 +1263,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      * takes a seat in a single write. A lost race to sit retries on the new doc. */
     private fun fillSeats() {
         val settings=invite ?: return
-        if(!canWrite || n!=0)return
+        if(!canWrite || n!=0 || welcoming())return
         if(modePitch && !modeAccess()) { status=ModePitch.PAUSED;return }
         val lobby=call("lobbyOf",obj("doc" to doc)) as JSONObject
         val sides=listOf("A","B")

@@ -96,6 +96,8 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
                         androidx.compose.ui.input.key.Key(0),androidx.compose.ui.input.key.KeyEventType.Unknown,c.code,
                         nativeEvent=KeyEvent(pane,KeyEvent.KEY_TYPED,System.currentTimeMillis(),0,KeyEvent.VK_UNDEFINED,c)))
                     "size"->{w=a[1].toInt();h=a[2].toInt();scene.close();scene=open();pauseUntil=System.currentTimeMillis()+400}
+                    // a pitch by its code, as a link brings a player to it
+                    "link"->game.pitchCard(a[1])
                     "wait"->pauseUntil=System.currentTimeMillis()+a[1].toLong()
                     "shot"->{
                         File(dir,a[1]+".png").writeBytes(image.encodeToData()!!.bytes)

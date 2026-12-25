@@ -52,15 +52,14 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
     fun faces(side:String)=when {
         pitch==null -> {
             val levels=if(side=="A")g.backyard.a else g.backyard.b
-            (if(side=="A")listOf("Art/avatars/${g.face}-256.png") else emptyList())+levels.map {"Art/bots/bot-$it-256.png"}
+            (if(side=="A")listOf(if(g.signed)Who("Art/avatars/${g.face}-256.png") else Who.GUEST) else emptyList())+levels.map(Who::bot)
         }
-        need.child("teams").str(side)=="Computer" -> listOf("Art/bots/bot-$bot-256.png")
+        need.child("teams").str(side)=="Computer" -> listOf(Who.bot(bot))
         else -> players?.items(side).orEmpty().map {person->
             val id=person.str("id")
             when {
-                id==pitch.you -> "Art/avatars/${g.face}-256.png"
-                person.optBoolean("cpu") || person.str("name").endsWith(" Bot") -> "Art/bots/bot-${person.str("level","club")}-256.png"
-                else -> memberFace(pitch.members.objects().find {it.str("id")==id})
+                person.optBoolean("cpu") || person.str("name").endsWith(" Bot") -> Who.bot(person.str("level","club"))
+                else -> g.memberWho(pitch,id)
             }
         }
     }
@@ -86,7 +85,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                 val how=endSentence(need,tx,me,::name)
                 val row:@Composable ()->Unit={
                     Row(horizontalArrangement=Arrangement.spacedBy((-12).dp)) {
-                        for((face,who) in shown)Art(face,Modifier.size(48.dp).border(3.dp,Gold,CircleShape),who)
+                        for((face,who) in shown)Art(face.art,Modifier.size(48.dp).then(if(face.guest)Modifier.greyed() else Modifier).border(3.dp,Gold,CircleShape).clip(CircleShape),who)
                     }
                 }
                 // four faces and more leave the sentence no room beside them
@@ -114,6 +113,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                 else if(!pitch.observer)BigGo(tx("Play again"),"play-again") {pitch.edit("backToLobby",back!!.put("again",true))}
                 val pair=buildList<Triple<String,String,()->Unit>> {
                     if(pitch==null)add(Triple(tx("Replay"),"replay") {g.runTask {g.replayLocal(s.track)}})
+                    else if(pitch.replay!=null)add(Triple(tx("Replay"),"replay") {g.runTask {g.replayPitch()}})
                     share?.let {add(Triple(tx("Share"),"share",it))}
                     if(pitch!=null && !pitch.observer)add(Triple(tx("Lobby"),"lobby") {pitch.edit("backToLobby",back!!)})
                 }
@@ -200,11 +200,11 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
                 FlowRow(Modifier.fillMaxWidth().padding(22.dp,10.dp,22.dp,22.dp),Arrangement.spacedBy(10.dp,Alignment.End),Arrangement.spacedBy(10.dp),
                     itemVerticalAlignment=Alignment.CenterVertically) {
                     Quiet(tx("Home"),"home") {g.home()}
-                    if(g.modeWithGames!=null)Act(tx("Games"),"end-games",Modifier) {g.home();g.push(Page.MODE_GAMES)}
+                    Act(tx("Games"),"end-games",Modifier) {g.matchGames()}
                     val wide=Modifier.weight(1f).widthIn(min=150.dp)
                     when {
                         room==null -> Act(tx("Play again"),"play-again",wide,Gold) {g.again()}
-                        room.playingSide==null -> Copy(tx("The players start the next game."),wide)
+                        room.observer -> Copy(tx("The players start the next game."),wide)
                         g.modeAccess(room.mode) -> Act(tx("Play again"),"play-again",wide,Gold,enabled=room.canWrite) {g.baseballAgain()}
                         else -> Copy(tx(ModePitch.PAUSED),wide)
                     }

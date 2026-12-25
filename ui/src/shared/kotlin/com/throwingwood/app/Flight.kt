@@ -26,7 +26,9 @@ import com.throwingwood.renderer.*
     }
 }
 /** Whether a throw or a raise can be cut short here. */
-internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!=Session.Mode.WATCH && (busy || isCpu && mode!=Session.Mode.ONLINE)
+internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!=Session.Mode.WATCH &&
+    // (once the verdict is up the throw has been seen: there is nothing left to skip)
+    (busy && verdict==null || isCpu && mode!=Session.Mode.ONLINE)
 /** SKIP; on the computer's turn in a match against it, how fast it is watched and a skip to the player's own throw. */
 @NonSkippableComposable
 @Composable internal fun SkipPlates(g:Game,key:String?,mod:Modifier=Modifier,skip:()->Unit) {
@@ -62,6 +64,19 @@ internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!
 private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""").find(text)?.let {
     tx("{0} AWAY",tx.decimal(it.groupValues[1].toDouble(),it.groupValues[1].substringAfter('.',"").length)+"\u00a0"+it.groupValues[2])
 } ?: text
+/** The throw for first: who goes first, or why it is thrown again, and how near each baton came to the king (the web's togoWords). */
+fun opened(r:org.json.JSONObject,tx:Phrases,name:(String)->String):Pair<String,String> {
+    val flag=if(r.str("how")=="again")tx(when(r.str("why")) {
+        "tie" -> "A TIE: THROW AGAIN"
+        "both king" -> "BOTH HIT THE KING: THROW AGAIN"
+        else -> "THROW AGAIN"
+    }) else tx("{0} goes first",name(r.str("first"))).uppercase(tx.locale)
+    fun near(k:String):String {
+        val x=r.child(k)
+        return if(x.optBoolean("toppled"))tx("{0} hit the king",name(k)) else if(x.has("mm"))name(k)+" "+tx.decimal(x.num("mm")/1000,2)+"\u00a0m" else name(k)
+    }
+    return flag to near("A")+" · "+near("B")
+}
 /** What came of the throw: the ruling on ink, what went wrong on ink too, what was right on paper, and how
  *  far off it came to rest. [row]: beside each other on a wide pitch, in one line round [middle] where it has the room. */
 @NonSkippableComposable
@@ -70,14 +85,19 @@ private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""
     val result=s.verdict ?: return
     val tx=LocalPhrases.current
     // Baseball says it over the pitch, and how far off only at the lag
-    val flag=if(s.baseball)"" else tx.verdict(result.flag)
+    val first=result.opening?.takeIf {!s.baseball}?.let {opened(it,tx) {k->
+        shownSide(s.need.child("teams").str(k).ifBlank {tx("Team {0}",k)},g.pitch?.computerLevel ?: s.computer,tx).let {n->if(s.power)g.sideLook(k,s.computer,tx).first else n}
+    }}
+    val flag=if(s.baseball)"" else first?.first ?: tx.verdict(result.flag)
+    val rest=first?.second ?: away(result.rest,tx)
     BoxWithConstraints(mod.appear().semantics(mergeDescendants=true) {liveRegion=LiveRegionMode.Polite}) {
         val small=maxWidth<260.dp
         val word:@Composable ()->Unit={
             if(flag.isNotBlank())Box(Modifier.drawBehind {
                 drawRoundRect(Color(0x7316130f),androidx.compose.ui.geometry.Offset(4.dp.toPx(),4.dp.toPx()),size,androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
             }.background(Ink,RoundedCornerShape(6.dp)).woodClick {s.dismissVerdict()}.padding(if(small)14.dp else 18.dp,if(small)4.dp else 6.dp)) {
-                Title(flag,if(small)26 else if(row)40 else 30,Paper)
+                val size=if(small)26 else if(row)40 else 30
+                Text(flag,fontFamily=Head,fontWeight=FontWeight.Black,fontSize=size.sp,lineHeight=(size+3).sp,color=Paper,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         val chips:@Composable ()->Unit={
@@ -86,7 +106,7 @@ private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""
                 Text(tx(v),fontFamily=Body,fontWeight=FontWeight.Black,fontSize=(if(small)15 else 18).sp,letterSpacing=.05.em,color=Paper,maxLines=1)
             }
             for(v in result.on)Chip(tx(v),Paper,small)
-            if(result.rest.isNotBlank())Chip(away(result.rest,tx),LocalSkin.current.header,small)
+            if(rest.isNotBlank())Chip(rest,LocalSkin.current.header,small,wrap=!row)
         }
         // the ruling and its chips beside each other; under it where the widest chip has no room there
         if(row)androidx.compose.ui.layout.Layout({
@@ -133,11 +153,19 @@ private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3
         }
     }
 }
-@Composable private fun Chip(words:String,color:Color,small:Boolean) {
+@Composable private fun Chip(words:String,color:Color,small:Boolean,wrap:Boolean=false) {
     Text(words,Modifier.background(color,RoundedCornerShape(4.dp)).border(2.dp,Ink,RoundedCornerShape(4.dp)).padding(if(small)7.dp else 9.dp,3.dp),
         fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=(if(small)12 else 14).sp,letterSpacing=.04.em,
-        color=Ink,maxLines=1)
+        color=Ink,softWrap=wrap,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
 }
+/** How far up the field the thrower may stand, while there is such a line. */
+@Composable internal fun AdvLine(s:Session) {
+    val words=advWords(s.state.child("aim").str("advText"),LocalPhrases.current)
+    if(words.isNotEmpty())Text(words,Modifier.outline(Paper,4,2).padding(10.dp,2.dp),fontFamily=Body,fontWeight=FontWeight.ExtraBold,
+        fontSize=14.sp,letterSpacing=.05.em,color=Ink,maxLines=1)
+}
+fun advWords(text:String,tx:Phrases)=Regex("^ADVANTAGE LINE\\s+(\\d+(?:\\.\\d+)?) M$").matchEntire(text)?.let {
+    tx("ADVANTAGE LINE {0} M",tx.decimal(it.groupValues[1].toDouble(),it.groupValues[1].substringAfter('.',"").length))} ?: text
 /** Over the whole board: the verdict and SKIP in the header's row of a wide pitch, SKIP over an upright
  *  one's buttons, and WATCH. [key]: what a controller or the keyboard skips with. */
 @NonSkippableComposable
@@ -154,6 +182,8 @@ private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3
         }
         val rail=Rail(minOf(maxWidth,maxHeight))
         val room=rail.width+rail.pad*2
+        // at the pitch's foot, in the middle of what the rail leaves
+        if(s.ready)Box(Modifier.align(if(g.drawing.left)Alignment.BottomEnd else Alignment.BottomStart).width(maxWidth-room).padding(bottom=14.dp),Alignment.Center) {AdvLine(s)}
         val top=if(maxHeight<460.dp)10.dp else 14.dp
         if(watching)WatchPlate(Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd)
             .padding(horizontal=rail.pad).padding(bottom=rail.pad+68.dp).width(rail.width))
@@ -172,6 +202,9 @@ private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3
         val race=g.raceTop(maxWidth,maxHeight)
         if(race>0.dp)Box(Modifier.width(if(s.variant.isMany)maxWidth-room else maxWidth).padding(top=race),Alignment.Center) {
             Verdicts(g,true,Modifier.widthIn(max=420.dp))
+        } else if(s.cue!=null && s.verdict==null) {
+            if(beside)TurnCard(g,Modifier.padding(top=top).offset(x=from).width(clear-from))
+            else TurnCard(g,Modifier.align(if(g.drawing.left)Alignment.BottomEnd else Alignment.BottomStart).width(maxWidth-room).padding(bottom=12.dp))
         } else if(beside) {
             // over the pitch's middle where that leaves it room
             Verdicts(g,true,Modifier.padding(top=top).offset(x=from).width(minOf(clear,if(s.canSkip)to-148.dp else to)-from),(maxWidth-room)/2-from)

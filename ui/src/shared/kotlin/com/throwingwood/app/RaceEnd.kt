@@ -168,7 +168,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
             else {
                 val card=LocalSkin.current
                 CompositionLocalProvider(LocalSkin provides card.copy(ink=SP_PAPER,muted=SP_PAPER)) {ModePayment(g,card) {row=it;waiting=false}}
-                GuestStrip(g)
+                GuestStrip(g,Modifier)
                 room?.status?.ifBlank {null}?.let {Copy(tx(it),color=SP_PAPER)}
             }
         }
@@ -177,19 +177,24 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
             // the end comes up in the middle of a throw: its presses were not for this page
             fun way(go:()->Unit) {if(System.nanoTime()-came<1_500_000_000L)return;if(early)g.raceAfter=go else go()}
             val free=!early || asked==null
-            Column(horizontalAlignment=Alignment.CenterHorizontally) {
+            val go:@Composable ()->Unit={
                 when {
                     room==null -> Pill(tx("Play again"),"play-again",low=low,enabled=free) {way {g.again()}}
-                    player==null -> Copy(tx("The players start the next game."),color=SP_PAPER)
+                    room.observer -> Copy(tx("The players start the next game."),color=SP_PAPER)
                     g.modeAccess(room.mode) -> Pill(tx("Play again"),"play-again",low=low,enabled=free && room.canWrite && !early) {way {g.baseballAgain()}}
                     else -> Copy(tx(ModePitch.PAUSED),color=SP_PAPER)
                 }
+            }
+            val links:@Composable ()->Unit={
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(room!=null && !early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {way {g.elseCard(room)}}
                     Link(tx("Home"),"home",free) {way {g.home()}}
-                    if(g.modeWithGames!=null)Link(tx("Games"),"end-games",free) {way {g.home();g.push(Page.MODE_GAMES)}}
+                    Link(tx("Games"),"end-games",free) {way {g.matchGames()}}
                 }
             }
+            // one row where there is room for it
+            if(wide)Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {go();links()}
+            else Column(horizontalAlignment=Alignment.CenterHorizontally) {go();links()}
         }
         if(low)Row(Modifier.align(Alignment.BottomCenter).padding(16.dp,10.dp),Arrangement.spacedBy(28.dp),Alignment.CenterVertically) {
             Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),Arrangement.spacedBy(2.dp),Alignment.CenterHorizontally) {title();paid()}

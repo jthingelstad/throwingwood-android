@@ -17,6 +17,7 @@ import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.stamp
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 
 /** How long a full lobby is about to start before its host is given START (the web's LATE_START_MS). */
 private const val LATE_START_MS=5_000L
@@ -39,12 +40,24 @@ private const val LATE_START_MS=5_000L
     val full=ids.all {it.isNotBlank()}
     val mine=!r.observer && r.you in ids
     val host=r.mine && r.canWrite && open
+    // until the pitch answers nobody is told to send its link: a running game may be on it
+    val opening=!r.connected && !r.observer && !mine && !r.stopped
     // a race starts with both there: who is missing, and the link to send them again
     val away=r.waitingFor
     var late by remember(r,full,away) {mutableStateOf(false)}
     LaunchedEffect(r,full,away) {if(full && away==null) {delay(LATE_START_MS);late=true}}
     var copied by remember(r) {mutableStateOf(false)}
     val shut=!open && r.connected && r.n==0
+    // whoever made it, or has a place on it, is no visitor
+    LaunchedEffect(r.connected,r.mine,mine,g.arriving) {if(g.arriving!=null && r.connected && (r.mine || mine)) g.enter()}
+    val hello=g.arriving?.takeIf {it.code==r.code && !r.elsewhere && !r.stopped && !r.observer && !shut}
+    if(hello!=null)return Door(tx("Jump in as a guest?")) {
+        val record=g.detail.takeIf {it.str("code")==r.code} ?: JSONObject()
+        Welcome(g,r,hello,DoorPitchView(tx.title(mode,false),"",mode.scene,record.optBoolean("pin") || r.pin.isNotEmpty(),
+            ids.filter {it.isNotBlank() && it!=r.you}.map(r::nameOf),r.nameOf(r.host).takeIf {it.isNotBlank() && !r.mine},home))
+    }
+    // a guest's pitch, and a Quick Pitch, is in nobody's Games
+    val listed=g.signed && !(g.detail.str("code")==r.code && g.detail.optBoolean("quick"))
     Door(g.title(mode)) {
         Column(Modifier.padding(top=6.dp),Arrangement.spacedBy(6.dp)) {
             val beta=g.beta(home)
@@ -57,6 +70,7 @@ private const val LATE_START_MS=5_000L
                 r.settingOut->tx("Setting out the pitch...")
                 away!=null->tx("Waiting for {0}",away)
                 full->tx("Here we go")
+                opening->tx("Opening pitch…")
                 mine || !r.connected && !r.observer->tx("Send the link to a friend")
                 else->tx("You are watching")
             },31,Modifier.semantics {heading()})
@@ -65,15 +79,17 @@ private const val LATE_START_MS=5_000L
                 shut || r.settingOut->""
                 r.status==ModePitch.NO_CARD->"Check your connection, then try again."
                 r.status=="Reconnecting…"->"Connecting again…"
+                opening->""
                 away!=null->"The race starts when you are both here."
                 full->"The game is about to start."
-                mine || !r.connected && !r.observer->"The game starts when they open it and sign in. Leave any time: it waits in Games."
+                mine || !r.connected && !r.observer->if(listed)"The game starts when they open it. Leave any time: it waits in Games."
+                    else "The game starts when they open it. The link ends a day after everyone leaves."
                 else->"The game shows here when it starts."
             }
             if(line.isNotEmpty())Copy(tx(line))
         }
         if(!r.elsewhere) {
-            Column(Modifier.padding(vertical=2.dp),Arrangement.spacedBy(8.dp)) {for(id in ids)Place(r,id)}
+            if(!opening)Column(Modifier.padding(vertical=2.dp),Arrangement.spacedBy(8.dp)) {for(id in ids)Place(g,r,id)}
             if(mode==KubbMode.BASEBALL && r.doc.length()>0) {
                 val count=r.doc.child("variantOptions").optInt("innings",6)
                 if(host && !full)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
@@ -103,7 +119,7 @@ private const val LATE_START_MS=5_000L
                 !full || away!=null->LobbyButton(m("sharePitch.modeShare"),"mode-share",enabled=r.live) {copied=share(g.baseballInvite(r.code))}
                 (late || r.startRefused) && host->LobbyButton(tx("START THE GAME"),"mode-start") {g.runTask {r.start(stamp())}}
             }
-            if(!r.elsewhere)LobbyButton(tx("GAMES"),"mode-games",go=false) {g.home();g.pick(home);if(g.modeWithGames!=null)g.tab(Page.MODE_GAMES)}
+            if(!r.elsewhere)LobbyButton(tx("GAMES"),"mode-games",go=false) {g.modeGames(home)}
         }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(24.dp)) {
             if(!full && g.moving!==r && g.transferChoices(r).isNotEmpty())Quiet(tx("Play something else"),"take-everyone",enabled=!g.busy) {g.elseCard(r)}
@@ -113,7 +129,7 @@ private const val LATE_START_MS=5_000L
     }
 }
 /** Who has a side, or the ring where their face comes. */
-@Composable private fun Place(r:Pitch,id:String) {
+@Composable private fun Place(g:Game,r:Pitch,id:String) {
     val tx=LocalPhrases.current
     val who=r.members.objects().find {it.str("id")==id}
     Row(Modifier.heightIn(min=36.dp).semantics(mergeDescendants=true) {},Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
@@ -125,7 +141,7 @@ private const val LATE_START_MS=5_000L
             }
             Copy(tx("An open place"),color=Muted)
         } else {
-            Art(memberFace(who),Modifier.size(36.dp).clip(CircleShape).border(2.dp,Ink,CircleShape))
+            WhoFace(g.memberWho(r,id),36.dp,Ink)
             val name=(who?.child("card")?.str("name").orEmpty()).ifEmpty {who?.child("me")?.str("name").orEmpty()}.ifEmpty {tx("A friend")}
             Strong(if(id==r.you)tx("{0} (you)",name) else name)
         }

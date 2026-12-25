@@ -332,16 +332,33 @@ internal class PowerArt(private val fx:PowerFx):Painter() {
                 if(s.z>.05)dot(SMOKE,s.x,s.y,(.03+age*.11)*cam.focal/s.z,.8*(1-age/.75))
             }
         } else {
+            // one ribbon (the web's `ribbon`): neighbours share their edge, so nothing is painted twice
             val wide=if(f.move=="giant").1 else .05
-            f.trail.zipWithNext {a,b->
-                val age=now-b.born
-                val from=cam.screen(a.at);val to=cam.screen(b.at)
-                if(age<.45 && from.z>.05 && to.z>.05) {
-                    edge(if(f.move=="lowg")PAPER else GOLD,(wide*cam.focal/to.z).toFloat())
-                    p.strokeCap=Cap.ROUND;p.alpha=(255*.6*(1-age/.45)).toInt()
-                    c.drawLine(from.x.toFloat(),from.y.toFloat(),to.x.toFloat(),to.y.toFloat(),p)
-                }
+            val at=f.trail.map {cam.screen(it.at)}
+            var nx=0.0;var ny=1.0
+            val edges=at.mapIndexed {i,s->
+                if(s.z<=.05)return@mapIndexed null
+                val a=at.getOrNull(i-1)?.takeIf {it.z>.05} ?: s
+                val b=at.getOrNull(i+1)?.takeIf {it.z>.05} ?: s
+                val long=hypot(b.x-a.x,b.y-a.y)
+                if(long>.01) {nx=(a.y-b.y)/long;ny=(b.x-a.x)/long}
+                val half=wide*cam.focal/s.z/2
+                doubleArrayOf(s.x+nx*half,s.y+ny*half,s.x-nx*half,s.y-ny*half)
             }
+            p.style=Style.FILL;p.color=if(f.move=="lowg")PAPER else GOLD
+            for(i in 1 until edges.size) {
+                val a=edges[i-1] ?: continue
+                val b=edges[i] ?: continue
+                val age=now-f.trail[i].born
+                if(age>=.45)continue
+                p.alpha=(255*.6*(1-age/.45)).toInt()
+                path.rewind()
+                path.moveTo(a[0].toFloat(),a[1].toFloat());path.lineTo(b[0].toFloat(),b[1].toFloat())
+                path.lineTo(b[2].toFloat(),b[3].toFloat());path.lineTo(a[2].toFloat(),a[3].toFloat())
+                path.finishContour()
+                c.drawPath(path,p)
+            }
+            p.alpha=255
         }
         if(f.move!="bomb" && f.move!="bonus")return
         val body=Solid(it,fx.shape())

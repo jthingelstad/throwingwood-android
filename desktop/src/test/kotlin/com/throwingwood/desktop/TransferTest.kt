@@ -82,7 +82,7 @@ class TransferTest {
         exercise()
     }
 
-    /** The host picks where to go, is asked for a card, and saving it goes on to there. */
+    /** The host has no profile yet, and is asked for none. */
     @Test fun aHostWithoutACardStillTakesEveryone() {
         reverse=true;cardless=true
         exercise()
@@ -136,11 +136,9 @@ class TransferTest {
                     if(reverse) {
                         if(cardless) {
                             a.setAccount(obj("id" to "actor-0"))
-                            a.takeEveryone(source,KubbMode.KUBB)
-                            assertEquals(Page.EDIT,a.page)
-                            assertTrue(posts.isEmpty())
-                            a.saveCard("Rapid Redwood","day-king")
-                        } else assertEquals(second,a.moveEveryone(KubbMode.KUBB))
+                            // no profile yet: nobody is asked for one
+                        }
+                        assertEquals(second,a.moveEveryone(KubbMode.KUBB))
                         waitUntil {games.all {it.pitch?.code==second && it.pitch?.live==true}}
                         assertTrue(games.all {it.page==Page.LOBBY && it.pitch!!.invite==null && it.pitch!!.n==0})
                         assertTrue(moves.single().isNull("variant"))

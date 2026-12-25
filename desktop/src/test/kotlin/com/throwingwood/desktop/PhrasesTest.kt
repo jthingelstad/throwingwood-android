@@ -27,8 +27,8 @@ class PhrasesTest {
             for(tx in listOf(sv,de,es)) {
                 val translated=tx(key)
                 assertTrue(translated.isNotBlank(),key)
-                // a slot joined to an English word is its ending ("land{1}"): another language may need none
-                val ending=Regex("""(?<=[a-z])\{[0-9]+}""").findAll(key).map {it.value}.toSet()
+                // a slot joined to an English word or a name is its ending ("land{1}", "{0}{1} turn"): another language may need none
+                val ending=Regex("""(?<=[a-z}])\{[0-9]+}""").findAll(key).map {it.value}.toSet()
                 val said=slot.findAll(translated).map {it.value}.toList()
                 assertEquals(slot.findAll(key).map {it.value}.filter {it !in ending || it in said}.sorted().toList(),said.sorted(),key)
             }

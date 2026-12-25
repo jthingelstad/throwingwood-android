@@ -142,14 +142,62 @@ class Session(engine: Engine) {
     val lane get()=need.str("lane",viewer ?: "A")
     val laneState get()=variant.child("lanes").child(lane)
     val ready get() = local && !moving && (kind=="throw" || kind=="togo") &&
-        (!racing || !paused && raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
+        (!racing || !paused && (counting || raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo")))
+    /** The count to a race's GO: the aim may be set, and nothing is thrown yet. */
+    private val counting get()=racing && variant.str("phase")=="countdown"
     /** A mode's kubb this player puts down by hand now (see [Placement]), or null. */
     val hand get() = if(local && !busy)Placement.of(need) else null
     /** A kubb waits for this player to place it: Kubb's punishment kubb, or a mode's. */
     val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
     /** Someone is about to throw, a bot or another player too: the ring shows where they stand. */
-    private val stands get() = (kind=="throw" || kind=="togo") && !playing && !telling && !raise.lifting
+    private val stands get() = (kind=="throw" || kind=="togo" && ready) && !playing && !telling && !raise.lifting
     val marks get() = Marks(hand,mustFallFirst(need),raise.scene,stands)
+    /** The ring, the arc and the cross are the thrower's, whoever throws: seen before every throw, as on the web. */
+    /** Somebody else's throw, or the computer's, seen from behind them: WATCH stands in THROW's place. */
+    val watchesThrow get()=mode!=Mode.REPLAY && !racing && !local && !moving && !busy && (kind=="throw" || kind=="togo") && free.lens==null
+    val showsAim get()=ready || kind=="punish" || mode!=Mode.REPLAY && !racing && kind=="throw" && !moving
+    /** Another player's aim as it comes in, online, and whether there is more of it to draw (Pitch.aimNow). */
+    var theirAim:()->JSONObject?={null}
+    var aimComes:()->Boolean={false}
+    /** This player's aim, just before a throw of theirs went. */
+    var letGo:(JSONObject)->Unit={}
+    private var followed:JSONObject?=null
+    private val follows get()=mode==Mode.ONLINE && !racing && !local && !isCpu && !busy && kind=="throw"
+    private fun follow() {
+        val at=theirAim() ?: return
+        if(at===followed)return
+        followed=at
+        val shown=engine.call("showAim",at)
+        if(!shown.has("aim"))return
+        for(k in listOf("aim","camera","dial"))if(shown.has(k))state.put(k,shown.get(k))
+        picture=state
+        changed()
+    }
+    /** The aim the others see while this player is up on a shared pitch, or null. [t]: seconds, the stroke's clock. */
+    fun aimState(t:Double):JSONObject? {
+        if(mode!=Mode.ONLINE || racing || !ready || kind!="throw")return null
+        val at=engine.call("aimState")
+        if(stroke.phase!=TimedThrow.Phase.THROW) {
+            val arm=stroke.arm(t)
+            val winding=stroke.phase==TimedThrow.Phase.POWER
+            at.put("arm",arm).put("phase",if(winding)"winding" else "swinging")
+                .put("back",if(winding)-arm else if(stroke.hand.timing!=null)stroke.hand.back else stroke.armed)
+        }
+        return at
+    }
+    /** The card at the start of a turn (the engine's need.card, and the throw for first's own baton): each said once. */
+    var cue:JSONObject?=null
+        private set
+    private val cued=mutableSetOf<String>()
+    fun dropCue() {if(cue!=null) {cue=null;changed()}}
+    private fun cueUp() {
+        val key=when {
+            mode==Mode.PRACTICE || mode==Mode.REPLAY || racing || busy || verdict!=null -> return
+            kind=="togo" -> if(need.str("side").isEmpty() || !ready)return else "togo:${need.optInt("round")}:${need.str("side")}"
+            else -> "${need.optInt("turn")}:${need.optInt("throws")}:$kind:"+(need.optJSONObject("card") ?: return).str("kind")
+        }
+        if(cued.add(key))cue=need
+    }
     val raise=Raise(this,::act)
     val moving get() = pending || playing || pause > 0 || skipping || raise.lifting
     val busy get() = moving || telling
@@ -159,7 +207,7 @@ class Session(engine: Engine) {
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
     private val turnsPaused get()=mode==Mode.REPLAY && !busy && movingCamera
-    val wantsFrame get() = if(frozen)free.easing || view.easing(planning) || turnsPaused else raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+    val wantsFrame get() = if(frozen)free.easing || view.easing(planning) || turnsPaused else raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || follows && aimComes() || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !frozen
     var paused = false
@@ -233,6 +281,10 @@ class Session(engine: Engine) {
     var gate: () -> Boolean = { true }
     /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
     var allowed: () -> Boolean = { true }
+    /** Nobody of this device plays in the shared match that is on. */
+    var observes:()->Boolean={false}
+    /** A shared match is watched here: the whole pitch, and the watcher's own camera. */
+    val observed get()=mode==Mode.ONLINE && observes()
     var changed: () -> Unit = {}
     /** Online: a watcher with actions waiting behind this one (Pitch.behind). Its playback
      *  and the rest after it end at once; a player is never hurried. */
@@ -330,10 +382,11 @@ class Session(engine: Engine) {
         private set
     fun dismissVerdict() {
         if(verdict==null)return
-        verdict=null;notice="";changed()
+        verdict=null;notice="";cueUp();changed()
     }
     private var previousTime = -1.0
     private var completed = false
+    private var own=false
 
     fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null,guided:Boolean=false) {
         viewer=when(mode) {
@@ -341,6 +394,7 @@ class Session(engine: Engine) {
             Mode.ONLINE -> viewerSide
             else -> null
         }
+        cue=null;cued.clear();followed=null
         raise.clear();settling=false;telling=false
         playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
@@ -469,6 +523,8 @@ class Session(engine: Engine) {
             save(track)
         }
         if(!playing && !pending)settle(need)
+        if(kind=="over")cue=null
+        cueUp()
         changed()
     }
     private fun checkpoint(action: JSONObject?, snap: JSONObject) {
@@ -479,7 +535,11 @@ class Session(engine: Engine) {
     fun aim(method: String, args: JSONObject = obj()) {
         if (lesson || !ready || telling || stroke.phase!=TimedThrow.Phase.THROW) return
         dismissVerdict()
+        cue=null
         engine.call(method,args)
+        // the pitch set out again, or batons again: an end kubb first, as at the start
+        if(mode==Mode.PRACTICE && (method=="reset" || method=="setDrill" && !args.optBoolean("on")))
+            engine.call("setTarget",obj("x" to 2,"y" to 8,"snap" to true))
         refresh()
     }
     var releasedBaton:(Boolean)->Unit={}
@@ -493,13 +553,16 @@ class Session(engine: Engine) {
     fun tap(seconds: Double, lag: Double = 0.0) {
         // a word or a card over the pitch: the press ends it, and the next one throws
         if(telling)return hush()
-        if (!ready || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
+        if (!ready || counting || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
         dismissVerdict()
+        cue=null
         planning=false
         val before=stroke.phase
+        val aimed=if(before==TimedThrow.Phase.RELEASE)aimState(seconds) else null
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
         if(liveHand && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
         notice=stroke.message
+        if(frame!=null && aimed!=null)letGo(aimed)
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
     var canResign:()->Boolean={false}
@@ -633,8 +696,10 @@ class Session(engine: Engine) {
             replayed=replay
             replayDone=replay.optBoolean("done")
         }
-        verdict=null
+        verdict=null;cue=null
         recording=f.child("recording")
+        // a word on how it was thrown is for whoever threw it
+        own=!remote && a?.optBoolean("cpu")!=true && !isCpu && mode!=Mode.REPLAY && mode!=Mode.WATCH
         if(!remote && liveHand && a?.str("type")=="throw" && a.str("how")=="baton" &&
             !a.optBoolean("cpu") && !a.optBoolean("scripted")) {
             val result=recording.child("result")
@@ -730,6 +795,7 @@ class Session(engine: Engine) {
             return
         }
         if(playing || pause>0)playback.hits.tick(seconds)
+        if(follows)follow()
         if (movingCamera) {
             begin("frame",obj("dt" to if(reduced) .4 else seconds,"plan" to planning))
             return
@@ -770,7 +836,7 @@ class Session(engine: Engine) {
                     val after=engine.call("need")
                     notice=after.child("last").str("short")
                     fx.landed();settle(after)
-                    verdict=Verdict.from(recording.child("result"),notice,viewer)?.copy(mode=after.optJSONObject("variant"))
+                    verdict=Verdict.from(recording.child("result"),notice,viewer,own)?.copy(mode=after.optJSONObject("variant"))
                     changed()
                 }
             }
