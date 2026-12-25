@@ -109,6 +109,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         }
                         AccountCard(g)
                     }
+                    g.basePage==Page.PITCH -> WithOver(g) {
+                        PitchPage(g,pitchDesk(g))
+                        AccountCard(g)
+                    }
                     g.page==Page.LOBBY -> Lobby(g)
                     g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
                         val tray=g.page==Page.PICK

@@ -21,7 +21,8 @@ class Phrases(language:String) {
     val locale:Locale=Locale.forLanguageTag(this.language)
 
     operator fun invoke(source:String,vararg args:Any?):String {
-        val text=if(language=="en")source else translated(source)
+        // "OPEN (action)": what stands in brackets tells two words apart, and is never shown
+        val text=if(language=="en")source.removeSuffix(" (action)") else translated(source)
         if(args.isEmpty())return text
         return slot.replace(text) { match ->
             args.getOrNull(match.groupValues[1].toInt())?.toString() ?: match.value

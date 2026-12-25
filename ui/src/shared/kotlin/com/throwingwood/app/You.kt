@@ -105,11 +105,16 @@ internal fun Game.kingLine(tx:Phrases):String {
     else Row(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {face();who(Modifier.weight(1f))}
 }
 /** A player's tag with COPY, which says COPIED for a moment (the web's src/ui/tag-line.jsx). */
-@Composable internal fun TagLine(tag:String) {
+@Composable internal fun TagLine(tag:String,chip:Boolean=false) {
     val tx=LocalPhrases.current
     val clipboard=LocalClipboardManager.current
     var copied by remember(tag) {mutableStateOf(0)}
     LaunchedEffect(copied) {if(copied>0) {kotlinx.coroutines.delay(1600);copied=0}}
+    if(chip)return Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(tag,Modifier.outline(LocalSkin.current.field,6,2).padding(7.dp,5.dp),fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=16.sp,color=Ink)
+        Quiet(tx(if(copied>0)"COPIED" else "COPY"),"copy-tag",Modifier.semantics {contentDescription=tx("Copy")+" "+tag}) {clipboard.setText(AnnotatedString(tag));copied++}
+    }
     val color=if(copied>0)Ink else Muted
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(tag,fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=13.sp,letterSpacing=.52.sp,color=Muted)

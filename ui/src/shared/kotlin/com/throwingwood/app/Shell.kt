@@ -294,11 +294,13 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         Drawing(listOf("M9 18l6-6-6-6"),24.dp)
     }
 
-/** A small card over the page: [label] is what a screen reader calls it, [title] is written on it. With [foot] it has no cross and stands at a phone's foot. */
-class Over(internal val page:Page,internal val label:String,internal val title:String?,internal val foot:Boolean=false,internal val content:@Composable ColumnScope.()->Unit)
+/** A small card over the page: [label] is what a screen reader calls it, [title] is written on it. With [foot] it has no cross and stands at a phone's foot. A [sheet] stands on the window's foot and draws all of itself. [from] is the card it was opened from. */
+class Over(internal val page:Page,internal val label:String,internal val title:String?,internal val foot:Boolean=false,internal val sheet:Boolean=false,
+           internal val from:Over?=null,internal val content:@Composable ColumnScope.()->Unit)
 /** The card open over this page now. One left open on a page that has gone is closed. */
 internal val GameCore.overNow get()=over?.takeIf {it.page==page}
-internal fun GameCore.show(label:String,title:String?=null,foot:Boolean=false,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,title,foot,content) }
+internal fun GameCore.show(label:String,title:String?=null,foot:Boolean=false,from:Over?=null,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,title,foot,from=from,content=content) }
+internal fun GameCore.sheet(label:String,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,null,sheet=true,content=content) }
 
 /** The whole window: while a card is over it, it is seen and takes no press. */
 @Composable internal fun WithOver(g:Game,content:@Composable ()->Unit) {
@@ -312,6 +314,14 @@ internal fun GameCore.show(label:String,title:String?=null,foot:Boolean=false,co
 }
 @Composable private fun OverCard(g:Game,card:Over) {
     val tx=LocalPhrases.current
+    if(card.sheet)return Box(Modifier.fillMaxSize().background(Color(0x7316130f)).pointerInput(Unit) {detectTapGestures {g.back()}}
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).padding(start=14.dp,end=14.dp,top=14.dp),Alignment.BottomCenter) {
+        val round=RoundedCornerShape(topStart=12.dp,topEnd=12.dp)
+        // its lower edge is off the screen
+        Column(Modifier.widthIn(max=480.dp).fillMaxWidth().pointerInput(Unit) {detectTapGestures {}}.semantics {paneTitle=card.label}.appear()
+            .clip(round).background(Ink).padding(start=3.dp,end=3.dp,top=3.dp).clip(RoundedCornerShape(topStart=9.dp,topEnd=9.dp)).background(Paper)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {card.content(this)}
+    }
     if(card.foot)return BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x7316130f)).pointerInput(Unit) {detectTapGestures {g.back()}}) {
         val low=maxWidth<600.dp
         // on a phone its lower edge is off the screen

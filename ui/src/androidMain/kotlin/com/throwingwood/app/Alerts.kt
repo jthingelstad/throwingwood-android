@@ -165,6 +165,27 @@ class PitchNotifications:FirebaseMessagingService() {
 }
 fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWith("sdk_") || Build.HARDWARE in listOf("ranchu","goldfish")
 
+/** After a follow: asks for notifications where they are not allowed yet, registers the device and says how it went (null: there are none to have). */
+@Composable internal fun rememberNotify(g:Game):((Boolean?)->Unit)->Unit {
+    val ctx=LocalContext.current
+    var said by remember { mutableStateOf<(Boolean?)->Unit>({}) }
+    fun registered(push:Boolean) {
+        val say=said
+        if(!push) return say(false)
+        g.runTask(false) { runCatching { g.enablePush() }.onFailure { say(null) }.onSuccess { say(true) } }
+    }
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { registered(it) }
+    return { say->
+        said=say
+        when {
+            !g.pushConfigured -> say(null)
+            // a token kept from before counts only while notifications are still allowed
+            !ctx.allowed() -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            g.api.vault.read("push")!=null -> say(true)
+            else -> registered(true)
+        }
+    }
+}
 /**
  * FOLLOW / FOLLOWING in a pitch lobby's head (web 3.2.24, API.md "Watch a pitch"): shown
  * signed in on another person's open pitch (PitchSocial.followShown). The first follow asks
@@ -173,18 +194,12 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
 @Composable fun FollowButton(g:Game,code:String) {
     val tx=LocalPhrases.current
     var following by remember(code) { mutableStateOf<Boolean?>(null) }
-    val ctx=LocalContext.current
     LaunchedEffect(code,g.signed) {
         if(g.signed) g.runTask(false) {
             following=g.api.send("account/watch").items("watching").any { it.str("code")==code && !it.optBoolean("auto") }
         }
     }
-    fun said(push:Boolean?) { g.toast=PitchSocial.followSaid(push) }
-    fun registered(push:Boolean) {
-        if(!push) return said(false)
-        g.runTask(false) { runCatching { g.enablePush() }.onFailure { said(null) }.onSuccess { said(true) } }
-    }
-    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { registered(it) }
+    val notify=rememberNotify(g)
     fun failed(e:Throwable) {
         g.toast=PitchSocial.followRefused((e as? Refusal)?.payload?.str("error"))
     }
@@ -197,13 +212,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
                 } else {
                     g.api.send("account/watch/$code","PUT"); following=true
                     g.counts.add(com.throwingwood.pitch.Counts.Event.FOLLOWED)
-                    when {
-                        !g.pushConfigured -> said(null)
-                        // a token kept from before counts only while notifications are still allowed
-                        !ctx.allowed() -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        g.api.vault.read("push")!=null -> said(true)
-                        else -> registered(true)
-                    }
+                    notify { g.toast=PitchSocial.followSaid(it) }
                 }
             } catch(e:CancellationException) { throw e } catch(e:Exception) { failed(e) }
         }

@@ -283,16 +283,17 @@ class Game(val context: Application,scope:CoroutineScope):
         if(next in collectionPages)refreshLists()
         error=""; pages.add(page); page=next }
     fun tab(next: Page) {
-        pages.clear(); error=""; page=next
+        pages.clear(); pitchCards.open.clear(); error=""; page=next
         when(next) {
-            Page.PITCHES -> { findAccount(); listPitches() }
+            Page.PITCHES -> { pitchSearch.clear();findAccount();listPitches() }
             Page.LOCKER,Page.BADGES,Page.YOU -> refreshAccount()
             Page.PLAY -> cameBack()
             else -> findAccount()
         }
     }
     fun back() {
-        if(overNow!=null) {over=null;return}
+        overNow?.let {over=it.from;return}
+        if(page==Page.PITCH && pitchCards.back())return
         error="";afterCard=null
         when (page) {
             Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
@@ -313,7 +314,6 @@ class Game(val context: Application,scope:CoroutineScope):
     var initialScene="day"
     fun chooseScene(onChosen:(String)->Unit) {
         initialScene=when(page) {
-            Page.PITCH->detail.str("scene","day")
             Page.MENU->session.scene
             else->backyard.scene
         }
@@ -400,27 +400,6 @@ class Game(val context: Application,scope:CoroutineScope):
     }
     /** The app is in front again: what a return asks for. */
     fun cameBack() { findAccount(); loadNews(); if(signed)retryResults() }
-    internal suspend fun openCode(id:String,reportMissing:Boolean) {
-        try {
-            detail=pitchRecord(id)
-            push(Page.PITCH)
-        } catch(e:Refusal) {
-            if(e.status!=404)throw e
-            val house=api.send("pitches/list?filter=house").items("pitches")
-                .find { it.optBoolean("house") && it.str("code")==id }
-            if(house!=null) { detail=house;join(id) }
-            else if(reportMissing) throw e
-        }
-    }
-    fun pitchCard(id:String) {
-        if(!Transport.validCode(id)) { error="Check the pitch code."; return }
-        runTask { openCode(id,true) }
-    }
-    fun byTag(tag:String) {
-        val id=tag.trim().removePrefix("#").uppercase()
-        if(!id.matches(Regex("[A-Z0-9]{8}"))) { error="Check the tag.";return }
-        runTask { lookup=tagRecord(id); push(Page.LOOKUP) }
-    }
     fun link(uri:Uri?) {
         if (uri?.scheme!="https" || uri.host !in listOf("play.throwingwood.com","throwingwood.com")) return
         if (!settingsLoaded) { openingLink=uri; return }
@@ -431,7 +410,7 @@ class Game(val context: Application,scope:CoroutineScope):
         if(here!=null && path.first()=="p" && path.last()==here.code && uri.fragment==null) {
             if(uri.getQueryParameter("from")=="push")counts.add(Event.PUSH_OPENED)
             if(page !in listOf(Page.BOARD,Page.END,Page.LOBBY))
-                tab(if(here.n<1 || session.mode!=Session.Mode.ONLINE)Page.LOBBY else if(session.kind=="over" && !session.busy)Page.END else Page.BOARD)
+                standOn(here)
             return
         }
         if(page==Page.BOARD || pitch!=null) { pendingPitch=uri.toString();return }
@@ -465,7 +444,7 @@ class Game(val context: Application,scope:CoroutineScope):
                             val actual=KubbMode.of(p.str("variant","kubb"),p.str("game"))
                             if(actual==null || expected!=null && actual!=expected || actual!=KubbMode.KUBB && !actual.validRecord(p))
                                 error=ModePitch.UPDATE
-                            else {detail=p;push(Page.PITCH)}
+                            else openPitch(PitchOpen(code).also {it.record=p})
                         }
                     }
                     return@runTask
