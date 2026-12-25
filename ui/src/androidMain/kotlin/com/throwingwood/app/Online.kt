@@ -61,12 +61,12 @@ internal const val PIN_PAD=true
 }
 /** A game found by its tag: who played and its replay. */
 internal fun Game.openTaggedGame(found:JSONObject) {lookup=found;push(Page.LOOKUP)}
-/** The lobby: a Kubb pitch's fills the window, another mode's is a card. */
+/** The lobby: a Kubb pitch's fills the window, another mode's is a card in front of its scenery. */
 @Composable fun Lobby(g:Game) {
     g.revision
     val r=g.pitch ?: return
     val ctx=LocalContext.current
-    if(r.modePitch)CardBox { BaseballLobby(g,r) {ctx.share(it)} }
+    if(r.modePitch)ModeLobby(g,r) {ctx.share(it);false}
     else KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.openPlayer(it)}) {FollowButton(g,r.code)})
 }
 @Composable fun Lookup(g:Game) {

@@ -73,21 +73,31 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      * and gameplay writes. An unanswered move is never replayed. */
     var onTransfer:((String,KubbMode?)->Unit)?=null
     private val moves get()=compatible && onTransfer!=null
-    private var moveReply:Pair<String,CompletableDeferred<Boolean>>?=null
+    private var moveReply:Pair<String,CompletableDeferred<JSONObject?>>?=null
     private var watchAttempts=0
     fun waitForPlayers() {if(observer)watchAttempts=11}
-    private fun cancelMove() {moveReply?.second?.complete(false)}
+    private fun cancelMove() {moveReply?.second?.complete(null)}
     val mayMove get()=moves && mine && !observer && canWrite && !oldMatch && !elsewhere &&
         doc.isNull("house") && available() && (n==0 || matchEngine?.call("need")?.str("kind")=="over")
     suspend fun transfer(code:String,target:KubbMode):Boolean {
         if(!mayMove || target==KubbMode.MANY || target==mode || this.code==code || !Transport.validCode(code))return false
+        return askMove(target,obj("to" to code))!=null
+    }
+    /** Who here cannot go to a pitch in [target], by name, asked before anybody leaves (server 70). None when
+     *  it is not known: then everybody who can goes, as before. */
+    suspend fun whoStays(target:KubbMode):List<String> {
+        if(!mayMove || target==KubbMode.MANY || target==mode)return emptyList()
+        val who=askMove(target,obj("ask" to true))?.optJSONArray("who") ?: return emptyList()
+        return (0 until who.length()).map {nameOf(who.optString(it))}
+    }
+    private suspend fun askMove(target:KubbMode,ask:JSONObject):JSONObject? {
         val id=UUID.randomUUID().toString()
-        val frame=obj("t" to "move","id" to id,"to" to code)
+        val frame=ask.put("t","move").put("id",id)
         target.variant?.let {frame.put("variant",it)}
-        val reply=CompletableDeferred<Boolean>()
+        val reply=CompletableDeferred<JSONObject?>()
         moveReply=id to reply
         return try {
-            socket?.send(frame.toString())==true && withTimeoutOrNull(12000){reply.await()}==true
+            if(socket?.send(frame.toString())==true)withTimeoutOrNull(12000){reply.await()} else null
         } finally {
             moveReply=null
             if(!left)update()
@@ -633,6 +643,10 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
     }
     private var pruning:Job?=null
+    /** What refused the last start, said until a seat empties. */
+    private var startRefusal=""
+    /** A start was refused and its seats are as they were: the host may try it again. */
+    val startRefused get()=startRefusal.isNotEmpty() && status==startRefusal
     fun start(clock: JSONObject) {
         if (!mine || !canWrite) return
         // the pitch's engine: the match is made on it, by its own pitch calls (docs/PITCH.md
@@ -651,7 +665,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val asPlayers=callOn(lua,"speakAs",obj("members" to members,"engine" to mm))
         val args=obj("doc" to doc,"players" to lineup.get("players"),"members" to asPlayers,"host" to member,"lenient" to false)
         val check=callOn(lua,"startCheck",args) as JSONObject
-        if (!check.optBoolean("ok")) return say(check.str("text",EngineWords.NO_SHARED_ENGINE))
+        if (!check.optBoolean("ok")) {startRefusal=check.str("text",EngineWords.NO_SHARED_ENGINE);return say(startRefusal)}
         val setup=callOn(lua,"matchOptions",obj("doc" to doc,"lineup" to lineup,"seed" to Random.nextInt(Int.MAX_VALUE),"start" to clock)) as JSONObject
         for(side in listOf("A","B")) {
             if(lineup.child("players").items(side).size>1){
@@ -928,7 +942,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun receive(f: JSONObject) {
         val type=f.str("t")
         if(f.str("re")=="move" && type in listOf("ok","error")) {
-            moveReply?.takeIf {it.first==f.str("id")}?.second?.complete(type=="ok")
+            moveReply?.takeIf {it.first==f.str("id")}?.second?.complete(f.takeIf {type=="ok"})
             return
         }
         if(type=="move") {
@@ -1191,6 +1205,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             write(obj("t" to "set","base" to version,"doc" to next))
             return
         }
+        if(empty>=0 && startRefused) {status="";startRefusal=""}
         val round=lobby.optInt("n",0)
         if(!mine || empty>=0 || startedFor==round)return
         // a race needs both at once: it starts by itself when the other is back

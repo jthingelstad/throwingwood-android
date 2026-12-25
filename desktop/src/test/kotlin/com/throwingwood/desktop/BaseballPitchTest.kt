@@ -314,10 +314,8 @@ class BaseballPitchTest {
                     a.refreshModes()
                     until("open again") {a.modeAccess(KubbMode.BASEBALL)}
                     a.pick(HomeMode.BASEBALL)
-                    // At 1120x760, click Home's Play a friend, nine innings and Invite.
+                    // At 1120x760, click Home's Play a friend: the pitch is made at once.
                     picture(a,"solo-and-friend",listOf(Offset(900f,620f)))
-                    assertEquals(Page.BASEBALL_PITCH,a.page)
-                    picture(a,"invitation",listOf(Offset(722f,315f),Offset(560f,377f)))
                     assertEquals(Page.BOARD,a.page)
                     assertTrue(a.session.guided && a.session.lesson)
                     assertNull(a.pitch)
@@ -337,7 +335,7 @@ class BaseballPitchTest {
                     // invitation. A fresh scene would hide stale lobby controls.
                     picture(a,"waiting",listOf(Offset(610f,283f))) {
                         joinGate.countDown()
-                        until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
+                        until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings",6)==6}
                     }
                     until("choose eight") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==8}
                     picture(a,"change-innings",listOf(Offset(710f,283f)))

@@ -479,14 +479,6 @@ private fun Game.changeScene(r:Pitch,scene:String)=runTask(false) {
     } catch(e:CancellationException) {throw e}
     catch(e:Exception) {toast=if((e as? Refusal)?.payload?.str("error")=="not-owner")"Only the player who made this pitch can change its scene." else "Couldn't change the scene. Try again."}
 }
-/** Another game, for everybody here. */
-private fun Game.elseCard(r:Pitch)=lobbyCard(r,phrases("Play something else")) {v->
-    Copy(v.tx("Everyone here comes along."),color=Muted)
-    for(target in transferChoices(r))BigAct(if(target==KubbMode.SPEED)"Speed Kubb · "+title(target) else title(target),"take-${target.id}",go=false) {
-        over=null
-        if(pitch===r)takeEveryone(r,target)
-    }
-}
 private val gameChoices=mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
     "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"stacking" to listOf("off","on"))
 /** This game's options, the host's to set, everyone else's to read. */
