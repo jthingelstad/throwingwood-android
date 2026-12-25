@@ -1,5 +1,6 @@
 package com.throwingwood.renderer
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.*
 import android.media.*
@@ -8,6 +9,8 @@ import com.throwingwood.engine.*
 import com.throwingwood.input.Touch
 import com.throwingwood.input.Action
 
+// ViewConstructor: made in code only, never from a layout file.
+@SuppressLint("ViewConstructor")
 class BoardView(context: Context, val session: Session, private val pitch: PitchCanvas) : View(context) {
     var running = false
         set(value) {

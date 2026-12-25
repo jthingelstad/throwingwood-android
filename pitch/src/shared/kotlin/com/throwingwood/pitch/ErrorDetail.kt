@@ -394,7 +394,7 @@ object ErrorDetail {
             if (actions == null || actions.length() > ACTIONS) return "`game.actions` is a list"
             for (i in 0 until actions.length()) {
                 val a = actions.opt(i) as? JSONObject ?: return "an action is an object"
-                if (a.opt("type") == "thrower" && !PLACEHOLDER_ID.matches(a.opt("id").toString()))
+                if (a.opt("type") == "thrower" && !PLACEHOLDER_ID.matches("${a.opt("id")}"))
                     return "a thrower action names a player's id"
             }
         } else if (g.has("start")) return "`game.start` goes with its `actions`"
@@ -404,13 +404,13 @@ object ErrorDetail {
     private fun snapshotNamesProblem(snap: JSONObject): String? {
         for (teams in teamsOf(snap)) for (side in listOf("A", "B")) {
             val t = teams.optJSONObject(side) ?: continue
-            if (t.has("name") && !PLACEHOLDER_NAME.matches(t.opt("name").toString())) return "a team's name is not a placeholder"
+            if (t.has("name") && !PLACEHOLDER_NAME.matches("${t.opt("name")}")) return "a team's name is not a placeholder"
             val players = t.optJSONArray("players") ?: JSONArray()
             for (i in 0 until players.length()) {
                 val p = players.optJSONObject(i) ?: continue
-                if (p.has("name") && !PLACEHOLDER_NAME.matches(p.opt("name").toString())) return "a player's name is not a placeholder"
-                if (p.has("id") && !PLACEHOLDER_ID.matches(p.opt("id").toString())) return "a player's id is not a placeholder"
-                if (p.has("key") && !PLACEHOLDER_KEY.matches(p.opt("key").toString())) return "a member id is not a placeholder"
+                if (p.has("name") && !PLACEHOLDER_NAME.matches("${p.opt("name")}")) return "a player's name is not a placeholder"
+                if (p.has("id") && !PLACEHOLDER_ID.matches("${p.opt("id")}")) return "a player's id is not a placeholder"
+                if (p.has("key") && !PLACEHOLDER_KEY.matches("${p.opt("key")}")) return "a member id is not a placeholder"
             }
         }
         return null
