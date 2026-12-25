@@ -22,7 +22,7 @@ class Phrases(language:String) {
 
     operator fun invoke(source:String,vararg args:Any?):String {
         // "OPEN (action)": what stands in brackets tells two words apart, and is never shown
-        val text=if(language=="en")source.removeSuffix(" (action)") else translated(source)
+        val text=if(language=="en")source.removeSuffix(" (action)").removeSuffix(" (baseball)") else translated(source)
         if(args.isEmpty())return text
         return slot.replace(text) { match ->
             args.getOrNull(match.groupValues[1].toInt())?.toString() ?: match.value

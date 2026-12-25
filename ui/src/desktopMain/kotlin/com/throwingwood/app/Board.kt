@@ -125,8 +125,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             if(s.wantsFrame || !s.reduced) frame++
         }
     }
-    LaunchedEffect(s.verdict,s.busy) {
-        if(s.verdict!=null && !s.busy) { kotlinx.coroutines.delay(3500); s.dismissVerdict() }
+    LaunchedEffect(s.verdict,s.moving) {
+        if(s.verdict!=null && !s.moving) { kotlinx.coroutines.delay(3500); s.dismissVerdict() }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LaunchedEffect(maxWidth,maxHeight,s.matchKey()) {s.frame(maxWidth.value.toDouble(),maxHeight.value.toDouble())}
@@ -215,7 +215,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
                     "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
             }
-        } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
+        } else if(!s.busy && !s.local && g.pitch?.modePitch==true && !(s.baseball && s.kind=="variant" && s.variant.str("phase")=="choose")) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
                 Strong(if(g.pitch?.observer==true)tx("Watching") else waitingWord(g,tx),
                     Modifier.outline(Paper,6).padding(10.dp))
@@ -233,12 +233,12 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 s.hand!=null -> PlacePanel(g,foot,first)
                 s.kind=="raise" -> RaisePanel(g,foot,touch=false,keys=!pointing,first)
                 s.kind=="punish" -> PunishPanel(g,foot,first)
-                s.kind=="variant" && s.baseball -> Row(foot,gap) {BaseballChoice(s,Modifier.focusRequester(first))}
             }
         }
     }
     FlightPlates(g,c.glyphs?.south ?: tx("Space").takeIf {c.source==Source.KEYBOARD}) {s.skip()}
     PowerHud(g)
+    BaseballOver(g)
 }
 
 fun Game.calibrate() { check=LatencyCheck(now()) }

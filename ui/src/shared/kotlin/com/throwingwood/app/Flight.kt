@@ -68,8 +68,8 @@ private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""
     val s=g.session;g.revision
     val result=s.verdict ?: return
     val tx=LocalPhrases.current
-    val call=result.mode?.takeIf {it.str("id")=="baseball"}?.let {baseballCall(it,tx,messages())}
-    val flag=listOfNotNull(tx.verdict(result.flag).ifBlank {null},call).joinToString(" · ")
+    // Baseball says it over the pitch, and how far off only at the lag
+    val flag=if(s.baseball)"" else tx.verdict(result.flag)
     BoxWithConstraints(mod.appear().semantics(mergeDescendants=true) {liveRegion=LiveRegionMode.Polite}) {
         val small=maxWidth<260.dp
         val word:@Composable ()->Unit={

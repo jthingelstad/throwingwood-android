@@ -31,6 +31,8 @@ abstract class GameCore(
     /** Power Kubb's meter while its match is on the screen, and whether the pause menu asked for its moves. */
     var meter by mutableStateOf<PowerMeter?>(null)
     var meterAsked=false
+    /** Closes a card open over the board, or null: Back closes it before it opens the menu. */
+    var closeCard:(()->Unit)?=null
     val scenes:List<JSONObject> = engine.call("scenes").items("scenes")
     /** The board plays and draws from [e]: the newest, or a pitch's, kept match's or replay's own. */
     fun useEngine(e:Engine) { session.use(e); drawWith(e) }

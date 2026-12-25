@@ -23,38 +23,70 @@ class BaseballHandTest {
     @Test fun preview()=run(reference)
     @Test fun staged()=run(companion)
 
-    /** What the throws of a real game meant, as its result cards say it. */
+    /** What the throws of a real game meant, as it is said over the pitch. */
     @Test fun theResultIsInBaseballsWords()=catalog(companion.str("engine")).use { all ->
         val e=all.engine()
         e.call("restore",obj("snap" to companion.str("start"),"strict" to true,"names" to "check"))
-        val said=mutableListOf<String?>()
+        val said=mutableListOf<String>()
         for(entry in reference.items("log")) {
             e.call("apply",entry.child("a"))
             if(entry.child("a").str("type")!="throw")continue
             val need=e.call("need")
-            said+=baseballCall(need.child("variant"),Phrases("es"),Messages("es"))
+            said+=said("es",need.child("variant")).joinToString(" ") {it.word}
         }
-        assertEquals(listOf<String?>("1 carrera!","1 carrera!","1 carrera!","Strike 1","1 carrera!","1 carrera!"),said)
+        assertEquals(listOf("1 carrera!","1 carrera!","1 carrera!","Strike 1","1 carrera!","1 carrera!"),said)
     }
 
+    /** What is said over the pitch for a throw's events, one after another. */
+    private fun said(language:String,view:JSONObject)=BaseballWords(Phrases(language),Messages(language)) {if(it=="A")"Ada" else "Bo"}.let {w->
+        view.items("events").mapNotNull {w.flash(it,view)}
+    }
     @Test fun everyEventHasItsWords() {
         fun call(language:String,vararg events:JSONObject)=
-            baseballCall(obj("events" to JSONArray(events.toList())),Phrases(language),Messages(language))
+            said(language,obj("away" to "A","events" to JSONArray(events.toList()))).map {it.word}
         fun event(kind:String,vararg more:Pair<String,Any?>)=obj("kind" to kind,*more)
         val early=event("early","side" to "A","to" to "B")
-        assertEquals("Early king",call("en",event("returned","why" to "base"),early,event("half","why" to "early")))
-        assertEquals("Rey antes de tiempo",call("es",early))
-        assertEquals("King!",call("en",event("run","count" to 2),event("king","rebound" to true)))
-        assertEquals("Run!",call("en",event("run","count" to 1)))
-        assertEquals("3 runs!",call("en",event("field","count" to 1),event("run","count" to 3)))
-        assertEquals("1 Run!",call("de",event("run","count" to 1)))
-        assertEquals("Walk-off!",call("en",event("run","count" to 1),event("half","why" to "walkoff")))
-        assertEquals("Strike 2",call("sv",event("returned"),event("strike","n" to 2,"why" to "miss")))
-        assertEquals("No run",call("en",event("returned","why" to "order")))
-        assertEquals("Demasiado pronto",call("es",event("returned")))
-        assertNull(call("en",event("throwoff","round" to 1,"result" to "hit"),event("throwoff","round" to 2)))
-        assertNull(call("en",event("field","count" to 2)))
-        assertNull(call("en"))
+        assertEquals(listOf("Early king"),call("en",early,event("half","why" to "early")))
+        assertEquals(listOf("Rey antes de tiempo"),call("es",early))
+        assertEquals(listOf("2 runs!","King!"),call("en",event("run","side" to "A","count" to 2),event("king","rebound" to true)))
+        assertEquals(listOf("Run!"),call("en",event("run","side" to "A","count" to 1)))
+        assertEquals(listOf("3 runs!"),call("en",event("field","count" to 1),event("run","side" to "A","count" to 3)))
+        assertEquals(listOf("1 Run!"),call("de",event("run","side" to "A","count" to 1)))
+        assertEquals(listOf("Run!","Walk-off!"),call("en",event("run","side" to "A","count" to 1),event("half","side" to "A","why" to "walkoff")))
+        // with a strike, the strike says why the base stands again
+        assertEquals(listOf("Strike 2"),call("sv",event("returned"),event("strike","n" to 2,"why" to "miss")))
+        assertEquals(listOf("No run"),call("en",event("returned","why" to "order")))
+        assertEquals(listOf("Demasiado pronto"),call("es",event("returned")))
+        assertEquals(listOf("Hit!","Round 2"),call("en",event("throwoff","side" to "A","round" to 1,"result" to "hit"),event("throwoff","round" to 2)))
+        assertEquals(emptyList(),call("en",event("field","count" to 2)))
+        assertEquals(emptyList(),call("en"))
+    }
+    @Test fun theLineTheCardAndTheFinalSayWhatTheWebSays() {
+        val w=BaseballWords(Phrases("en"),Messages("en")) {if(it=="A")"Ada" else "Bo"}
+        fun line(a:Int,b:Int,ka:Int=0,kb:Int=0)=obj("A" to obj("R" to a,"K" to ka),"B" to obj("R" to b,"K" to kb))
+        val play=obj("phase" to "play","away" to "A","half" to "bottom","inning" to 4,"innings" to 6,"strikes" to 0)
+        assertEquals("The lag · closest to the king wins it",w.status(obj("phase" to "lag","away" to "A"),null))
+        assertEquals("Bottom 4th · Bo at bat",w.status(play,obj("kind" to "throw","setup" to obj("projectile" to "baton"))))
+        assertEquals("Bottom 4th · Bo inkasts, 2 of 3",w.status(play,obj("kind" to "throw","setup" to obj("kind" to "toss","n" to 2,"of" to 3))))
+        assertEquals("Bottom 4th · Ada raises",w.status(play,obj("kind" to "raise","side" to "A")))
+        assertEquals("Bottom 4th · Bo, one strike to go",w.status(JSONObject(play.toString()).put("strikes",2),null))
+        // the top of the 5th is on: Bo's half, the bottom of the 4th, is over
+        val half=obj("kind" to "half","side" to "B","runs" to 2,"why" to "strikes")
+        val next=JSONObject(play.toString()).put("half","top").put("inning",5).put("events",JSONArray(listOf(half)))
+        val card=assertNotNull(w.between(half,next,obj("setup" to obj("kind" to "toss","of" to 3))))
+        assertEquals("Three strikes",card.eyebrow)
+        assertEquals("End of the 4th",card.title)
+        assertEquals("Top of the 5th",card.go)
+        assertEquals(listOf("Two runs for Bo this half.","Ada inkasts three kubbs, then bats."),card.rows.map {it.text})
+        val over=obj("phase" to "over","away" to "A","half" to "bottom","inning" to 6,"innings" to 6,"line" to line(4,4,1,2),"how" to "kings")
+        w.finish(over,"B","B").let {
+            assertEquals("You win on kings",it.title)
+            assertEquals("Tied 4 to 4 after six. Two kings to one settles it.",it.line)
+        }
+        w.finish(JSONObject(over.toString()).put("line",line(7,3)).put("how","runs"),"A","B").let {
+            assertEquals("Ada wins 7 to 3",it.title)
+            assertEquals("Six full innings.",it.line)
+        }
     }
 
     private fun run(game:JSONObject) {

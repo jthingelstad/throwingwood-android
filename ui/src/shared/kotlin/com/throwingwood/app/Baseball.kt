@@ -30,86 +30,12 @@ import org.json.JSONObject
     Copy(tx("The last inning never runs dry: batons keep coming until three strikes."))
 }
 
-@Composable internal fun BaseballChoice(s:Session,first:Modifier=Modifier) {
-    val tx=LocalPhrases.current
-    fun choose(bat:String) {
-        if(s.local && !s.busy && s.kind=="variant" && s.need.child("variant").str("phase")=="choose")
-            s.act(obj("type" to "variant","act" to "choose","bat" to bat))
-    }
-    Act(tx("Bat first"),id="bat-first",mod=first,color=Gold){choose("first")}
-    Act(tx("Bat last"),id="bat-last",mod=Modifier){choose("last")}
-}
-
-/** What a throw meant in Baseball, in the web's words (src/modes/baseball/words.js `flash`),
- * from the [mode]'s events: it goes beside what the throw knocked down. The engine's own short
- * text is Kubb's, which ends the game on an early king. Null when there is nothing to add. */
-fun baseballCall(mode:JSONObject,tx:Phrases,m:Messages):String? {
-    val events=mode.items("events")
-    fun event(kind:String)=events.firstOrNull {it.str("kind")==kind}
-    if(event("half")?.str("why")=="walkoff")return tx("Walk-off!")
-    if(event("early")!=null)return tx("Early king")
-    if(event("king")!=null)return tx("King!")
-    event("run")?.let {
-        val n=it.optInt("count",1)
-        return if(n==1 && tx.language=="en")tx("Run!") else m("baseball.runs","count" to n)+"!"
-    }
-    event("strike")?.let {return tx("Strike {0}",it.optInt("n"))}
-    event("returned")?.let {return tx(if(it.str("why")=="order")"No run" else "Too soon")}
-    return null
-}
-
 /** Names supplied by other players must pass through verbatim. */
 internal fun Game.baseballName(side:String,tx:Phrases):String {
     val room=pitch ?: return if(side=="A")tx("You") else tx.bot(localGames?.bot ?: session.computer ?: "beginner")
     if(room.playingSide==side)return tx("You")
     return room.match.child("players").items(side).singleOrNull()?.str("name")?.takeIf {it.isNotBlank()}
         ?: session.need.child("teams").str(side,tx("Team {0}",side))
-}
-
-@NonSkippableComposable
-@Composable internal fun BaseballScore(g:Game) {
-    g.revision
-    val s=g.session
-    val mode=s.need.child("variant")
-    val tx=LocalPhrases.current
-    val lines=mode.child("line")
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true) {},verticalArrangement=Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(g.baseballName("A",tx),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink)
-            Title("${lines.child("A").optInt("R")}  –  ${lines.child("B").optInt("R")}",24)
-            Text(g.baseballName("B",tx),Modifier.weight(1f),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Ink,
-                textAlign=androidx.compose.ui.text.style.TextAlign.End)
-        }
-        val inning=tx.inning(mode.optInt("inning",1))
-        val half=if(mode.str("half")=="top")tx("Top") else tx("Bottom")
-        val detail=when(mode.str("phase")) {
-            "lag" -> tx("Throw for first")
-            "choose" -> if(!s.local)tx("Waiting for the other side") else tx("Choose the batting order")
-            "throwoff" -> tx("Throw-off")
-            "place" -> tx("{0} · {1} places a kubb",tx.half(half,mode.optInt("inning",1)),g.placerName(mode.child("place").str("side"),tx))
-            else -> "$half $inning / ${mode.optInt("innings",6)}   ·   ${tx("Strikes")} ${mode.optInt("strikes")}/3"
-        }
-        Copy(detail,size=14)
-    }
-}
-
-@Composable internal fun BaseballFinal(g:Game) {
-    g.revision
-    val v=g.session.need.child("variant")
-    val line=v.child("line")
-    val tx=LocalPhrases.current
-    val m=messages()
-    Title(g.title(KubbMode.BASEBALL),22)
-    if(g.session.kind=="over")Heading(m("baseball.final","a" to line.child("A").optInt("R"),"b" to line.child("B").optInt("R")),27)
-    for(side in listOf("A","B")) {
-        val team=line.child(side)
-        val name=g.baseballName(side,tx)
-        val values=team.optJSONArray("innings")
-        Line {
-            Strong(name,Modifier.weight(1f))
-            if(values!=null) Copy((0 until values.length()).joinToString("  "){if(values.isNull(it))"–" else values.optInt(it).toString()})
-        }
-    }
 }
 
 /** The side that puts a kubb down, by its own name: "You" takes another verb. */
@@ -130,12 +56,6 @@ fun firstLine(s:Session,tx:Phrases):String? {
     val n=mustFallFirst(s.need).size
     if(!s.baseball || s.busy || n==0 || s.kind!="throw" || s.need.child("setup").str("projectile")!="baton")return null
     return tx(if(n==1)"Hit the red kubb first" else "Hit the red kubbs first")
-}
-@Composable internal fun FirstPill(s:Session) {
-    val words=firstLine(s,LocalPhrases.current) ?: return
-    Box(Modifier.background(Color(0xffa92d26),Round).padding(11.dp,4.dp)) {
-        Text(words,fontFamily=Head,fontSize=16.sp,lineHeight=18.sp,color=Color.White)
-    }
 }
 
 /** Launch a new game only after the live field shot lands, or Skip. The first hit

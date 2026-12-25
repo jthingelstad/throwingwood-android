@@ -697,8 +697,21 @@ private val counted=mapOf(6 to "six",7 to "seven",8 to "eight",9 to "nine")
         else -> {
             if(g.beta(mode))Copy(tx("Moves and balance may change."))
             if(mode==HomeMode.BASEBALL) {
-                Strong(tx("Innings"))
-                Segments((6..9).map {it.toString()},games.innings.toString(),Modifier.fillMaxWidth()){games.pickInnings(it.toInt())}
+                Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
+                    Strong(tx("Innings"))
+                    val shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                    Row(Modifier.weight(1f).height(48.dp).clip(shape).border(2.dp,Ink,shape)) {
+                        for(n in 6..9) {
+                            val on=n==games.innings
+                            if(n>6)Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(if(on)Ink else Color.Transparent).semantics {
+                                selected=on;contentDescription=tx("{0} innings",n)
+                            }.woodClick {games.pickInnings(n)},Alignment.Center) {
+                                Text("$n",Modifier.clearAndSetSemantics {},fontFamily=Head,fontSize=20.sp,color=if(on)Paper else Ink)
+                            }
+                        }
+                    }
+                }
             }
             BigGo(tx(mode.go),"${mode.id}-play",enabled=!g.busy) {start(mode.games.first())}
         }

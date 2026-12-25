@@ -76,6 +76,25 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         else -> tx("{0} {1}S FOR THEM.",actor.uppercase(),act)
     }
 }
+/** Whose turn it is on a shared pitch, and whether it is this player's (the web's whoWords). */
+internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolean>? {
+    val turn=room.turn ?: return null
+    val up=turn.name.uppercase(tx.locale)
+    fun team(side:String)=need.child("teams").str(side).ifBlank {tx("Team {0}",side)}.uppercase(tx.locale)
+    return when {
+        turn.kind=="togo" -> if(turn.mine)tx("YOUR THROW TO GO") to true
+            else turn.owe.takeIf {it.isNotEmpty()}?.let {tx("WAITING FOR {0}",it.joinToString(tx(" AND "),transform=::team)) to false}
+        turn.bot!=null -> tx("{0} THROWS",turn.bot!!.uppercase(tx.locale)) to false
+        turn.cpu -> tx("COMPUTER THROWS") to false
+        turn.kind=="throw" -> if(!turn.mine)tx("{0} THROWS",up) to false
+            else if(turn.owner.isNotEmpty())tx("YOUR THROW FOR {0}",turn.owner.uppercase(tx.locale)) to true else tx("YOUR THROW") to true
+        else -> {
+            val choice=turn.kind=="variant" && Placement.of(need)==null
+            if(turn.mine)tx(if(choice)"YOUR CHOICE" else if(turn.kind=="raise")"YOUR RAISE" else "PLACE YOUR KUBB") to true
+            else (if(turn.many)team(need.str("side")) else up)+" "+tx(if(choice)"IS CHOOSING" else if(turn.kind=="raise")"RAISES" else "PLACES A KUBB") to false
+        }
+    }
+}
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean,cue:@Composable ()->Unit={}) {
     val tx=LocalPhrases.current
     val skin=LocalSkin.current
@@ -90,6 +109,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val red=mustFallFirst(n)
     val phase=s.stroke.phase
     val watch=s.mode==Session.Mode.WATCH
+    val race=s.gameMode.race
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
     // a bot's side by its level ("Club Bot"), in a match, on a pitch and in a replay, as the web's
     val level=if(solo)opponent else replayBot ?: g.pitch?.takeIf { s.mode==Session.Mode.ONLINE }?.computerLevel
@@ -110,17 +130,12 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     }
     // the thrower, as the iPhone's header names it: a bot partner by its level, not "You"
     val thrower=setup.optJSONObject("thrower")
-    val me=if(s.baseball)g.baseballName(n.str("side",setup.str("side")),tx)
-        else if(!watch && thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
+    val me=if(!watch && thrower?.optBoolean("cpu")==true) tx.botName(thrower.str("name"),thrower.str("level","club"))
         else if(hudSide(n)=="B")other else first
     // a throw level other than Standard is said, as the web's header does
     val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
     val label=when {
         s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
-        s.baseball && s.kind=="throw" && setup.str("projectile")=="baton" -> tx("{0} · {1} · {2} {3}",me,
-            tx(if(setup.optBoolean("kingShot"))"King Shot" else "At bat"),if(n.child("variant").optBoolean("unlimited"))"∞" else n.child("variant").optInt("batonsLeft"),
-            tx(if(!s.variant.optBoolean("unlimited") && s.variant.optInt("batonsLeft")==1)"Baton" else "Batons"))
-        s.baseball && s.kind=="throw" -> tx("{0} · {1} {2}/{3}",me,tx("Kubb"),setup.optInt("n"),setup.optInt("of"))
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
@@ -132,15 +147,15 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     Row(mod,Arrangement.spacedBy(12.dp)) {
     if(beside)PitchMap(s,mapWidth(),red)
     Column(if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
-        Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),if(s.baseball)Alignment.Top else Alignment.CenterVertically) {
+            if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide).widthIn(max=330.dp))
             // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
-            Row(Modifier.weight(1f,fill=!wide || s.gameMode.race || s.baseball).then(if(wide)Modifier.width(330.dp) else Modifier)
+            else Row(Modifier.weight(1f,fill=!wide || s.gameMode.race).then(if(wide)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(s.lesson) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Heading(tx("Practice"),16,Modifier.weight(1f))
                 } else if(s.gameMode.race) RaceScore(g)
-                else if(s.baseball) BaseballScore(g)
                 else if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
@@ -182,21 +197,28 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
             WeekChoice(g,room)
         }
-        if(!s.gameMode.race && (!practice || s.lesson) && !(s.baseball && s.kind in listOf("variant","togo")))FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            val pill=if(s.slow)"SLOW MOTION" else if(watch || s.isCpu)"WATCH" else ""
-            if(pill.isNotEmpty())Box(Modifier.background(Gold,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,skin.onGold) }
-            Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
+        if(s.baseball)BaseballPills(g)
+        val turn=if(room!=null && s.mode==Session.Mode.ONLINE && !s.busy && !race)turnWords(room,n,tx)
+            else if(s.local && !s.busy && s.kind=="variant" && s.hand==null && !race)tx("YOUR CHOICE") to true else null
+        // Baseball's lines above already say the turn, so its pill stands alone: beside the map,
+        // which would move down and up again with each slow motion under a row of its own
+        val status:@Composable ()->Unit={if(!race && (!practice || s.lesson))FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            val pill=if(s.slow)"SLOW MOTION" else if(turn!=null)turn.first else if(watch || s.isCpu)"WATCH" else ""
+            val mine=s.slow || turn?.second!=false
+            if(pill.isNotEmpty())Box(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,if(mine)skin.onGold else Ink) }
+            if(!s.baseball)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             // the name as it is written, the rest in capitals
             val name=label.substringBefore(" · ")
             val said=if(name==label)label.uppercase() else name+label.removePrefix(name).uppercase()
             Text(said,fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
-        } }
-        FirstPill(s)
+        } }}
+        if(!s.baseball)status()
         if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
             Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
+                if(s.baseball)status()
                 if(practice && aiming && !s.lesson) {
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         val drill=n.optBoolean("drill")
@@ -221,8 +243,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
                     }
                 }
                 if(aiming && verdict==null) {
-                    if(s.kind=="togo") Strong(tx(if(s.baseball)"The closest throw to the king gets to choose who bats first."
-                        else "CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
+                    if(s.kind=="togo" && !s.baseball) Strong(tx("CLOSEST TO THE KING THROWS FIRST"),Modifier.outline(Paper,6,2).padding(6.dp),14)
                     val wind=s.state.child("aim").child("wind").str("text")
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }

@@ -815,8 +815,15 @@ class PitchCanvas(engine: Engine) {
                 val radius = m.num("r",.20)
                 val ring = (0..40).map { i -> cam.screen(at+V(cos(i*PI/20),sin(i*PI/20))*radius) }
                 if (spot) landingSpot(at, radius, rim, density) else {
-                    for ((a,b) in ring.zipWithNext()) line(a,b,rim,4*density)
-                    for ((a,b) in ring.zipWithNext()) line(a,b,0xfffff6dd.toInt(),1.8f*density)
+                    val sight=if(id=="bw")Color.WHITE else 0xfffff6c8.toInt()
+                    if(id!="bw")face((0 until 40).map {i->at+V(cos(i*PI/20),sin(i*PI/20))*radius},0x2efff6c8)
+                    // the cross in the middle, which the aim is put on
+                    val arm=radius*.45
+                    val cross=listOf(V(-arm,0.0) to V(arm,0.0),V(0.0,-arm) to V(0.0,arm)).map {(a,b)->cam.screen(at+a) to cam.screen(at+b)}
+                    for ((a,b) in ring.zipWithNext()) line(a,b,rim,5.2f*density)
+                    for ((a,b) in ring.zipWithNext()) line(a,b,sight,3*density)
+                    for ((a,b) in cross)line(a,b,rim,4.7f*density)
+                    for ((a,b) in cross)line(a,b,sight,2.5f*density)
                 }
                 if (lens) {
                     val x=cam.w*.50f

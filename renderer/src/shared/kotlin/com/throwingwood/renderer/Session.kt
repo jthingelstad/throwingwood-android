@@ -69,11 +69,24 @@ class Session(engine: Engine) {
     private var owed=false
     private fun settle(need:JSONObject) {
         val view=need.child("variant")
+        if(view.str("id")=="baseball") {
+            if(owed && view.items("events").isNotEmpty() && mode!=Mode.REPLAY && !(mode==Mode.ONLINE && hurry()))telling=tell(view)
+            owed=false
+            return
+        }
         if(view.str("id")!="power")return
         powerView=view
         fx.sync(view,need.optInt("turn"))
         if(owed) {owed=false;fx.caused(view);paid++}
     }
+    /** Baseball's page says what a throw did: a word over the pitch, the card between halves. It returns
+     *  true when it has something to say, and the game waits until it calls [told] (the web's mode host). */
+    var tell:(JSONObject)->Boolean={false}
+    /** Ends what is being said early. */
+    var hush:()->Unit={}
+    var telling=false
+        private set
+    fun told() {if(telling) {telling=false;changed()}}
     var viewer:String?=null
         private set
     /** The side this device plays (the Backyard's A; online its seat's), or null. */
@@ -114,7 +127,7 @@ class Session(engine: Engine) {
     val raceTime get()=if(mode==Mode.ONLINE)onlineClock() else localClock.toLong()
     val lane get()=need.str("lane",viewer ?: "A")
     val laneState get()=variant.child("lanes").child(lane)
-    val ready get() = local && !busy && (kind=="throw" || kind=="togo") &&
+    val ready get() = local && !moving && (kind=="throw" || kind=="togo") &&
         (!racing || !paused && raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
     /** A mode's kubb this player puts down by hand now (see [Placement]), or null. */
     val hand get() = if(local && !busy)Placement.of(need) else null
@@ -122,7 +135,8 @@ class Session(engine: Engine) {
     val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
     val marks get() = Marks(hand,mustFallFirst(need),raise.scene)
     val raise=Raise(this,::act)
-    val busy get() = pending || playing || pause > 0 || skipping || raise.lifting
+    private val moving get() = pending || playing || pause > 0 || skipping || raise.lifting
+    val busy get() = moving || telling
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
     var planning=false
@@ -288,7 +302,7 @@ class Session(engine: Engine) {
             Mode.ONLINE -> viewerSide
             else -> null
         }
-        raise.clear();settling=false
+        raise.clear();settling=false;telling=false
         playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
         localClock=args.optDouble("raceMS",-3000.0)
@@ -419,7 +433,7 @@ class Session(engine: Engine) {
         save(track)
     }
     fun aim(method: String, args: JSONObject = obj()) {
-        if (lesson || !ready || stroke.phase!=TimedThrow.Phase.THROW) return
+        if (lesson || !ready || telling || stroke.phase!=TimedThrow.Phase.THROW) return
         dismissVerdict()
         engine.call(method,args)
         refresh()
@@ -433,6 +447,8 @@ class Session(engine: Engine) {
         return missed
     }
     fun tap(seconds: Double, lag: Double = 0.0) {
+        // a word or a card over the pitch: the press ends it, and the next one throws
+        if(telling)return hush()
         if (!ready || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
         dismissVerdict()
         planning=false
@@ -668,6 +684,7 @@ class Session(engine: Engine) {
             }
         } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
         else if (mode==Mode.WATCH && standing(seconds)) return
+        else if (telling) return
         else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
             begin("frame", obj("dt" to seconds,"speed" to speed))
     }
@@ -713,11 +730,12 @@ class Session(engine: Engine) {
         if(busy)skip()
         else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
     }
-    fun abandon() { skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel();opened++ }
+    fun abandon() { telling=false;skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel();opened++ }
     fun skip() {
         if (skipping) return
         dismissVerdict()
         if(raise.lifting)return raise.skip()
+        if(telling)return hush()
         if (pending) accept(engine.call("finish"))
         playing=false; slow=false; pause=0.0; stand=0.0
         if (isCpu && mode==Mode.BACKYARD) {
