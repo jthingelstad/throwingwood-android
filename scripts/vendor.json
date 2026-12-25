@@ -491,9 +491,9 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
-    "pitch/src/androidUnitTest/resources/platforms.json": "196a9fc9eecad1c9d757265b7cb00694a0b6350d07e0a7d688957952f6cf8b84",
+    "pitch/src/androidUnitTest/resources/platforms.json": "baf698f32edac596c96d27e4cd864d5c0062175e1d1f0585aab98d8c8e574322",
     "pitch/src/androidUnitTest/resources/references/API.md": "49c04f9fc8da9f41ca983198480b52e8e2f4fdd7b96a5f994ea4c5b5b4c041d8",
-    "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "d20b2627671b8b54a0a16827f7b8ed10aadc3ed3242302c20341ee49f956f04d",
+    "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "20236f7e4f0eca600999b726c305650b36f083ec3874562feeca65d92308686a",
     "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "f86adb48159621e4db39874499382f094bcadbcd62e53342cd3571ef094dfc69",
     "pitch/src/androidUnitTest/resources/references/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "pitch/src/androidUnitTest/resources/references/pitch-transition.json": "871090bc8d116c7fe51a79daa76eb3fecf4941023781d2a2c9bb5fe6005f830c",
@@ -627,5 +627,5 @@
     "v3.2.2"
   ],
   "reference": "v4.0.18",
-  "web": "a8f7fc2fe36a31841af3ebb33b38b23eb3125a02"
+  "web": "dbc6f7825758170faebe0108f5e6484d7310c396"
 }

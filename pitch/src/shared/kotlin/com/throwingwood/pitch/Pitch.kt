@@ -42,6 +42,18 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     var welcoming:()->Boolean={false}
     /** They play: the free place in a mode's pitch is taken now. */
     fun sit() {if(modePitch) {fillSeats();update()}}
+    private var sitsLate=(invite?.sitAfter ?: 0)>0
+    private var sitting:Job?=null
+    /** The host who only watched the pitch they brought everybody from came first, to stay the host: the players sit
+     *  first, and they take a place after that, if one is still free (the web's `seatsLate`). */
+    private fun waitsToSit():Boolean {
+        if(sitsLate && sitting==null)sitting=scope.launch {
+            delay(checkNotNull(invite).sitAfter)
+            sitsLate=false
+            if(!left) {fillSeats();update()}
+        }
+        return sitsLate
+    }
     private var startedFor=-1
     private var retriedCard=false
     private val offered get()=if(modePitch) listOf(Supported.NEWEST) else engines.carries
@@ -1467,6 +1479,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val seats=sides.map {ModePitch.seats(lobby,it)}
         val empty=seats.indexOfFirst {it.isBlank()}
         if(member !in seats && empty>=0) {
+            if(waitsToSit())return
             var next=call("joinTeam",obj("doc" to doc,"id" to member,"side" to sides[empty])) as? JSONObject ?: return
             if(mode==KubbMode.BASEBALL && make && mine && lobby.optInt("n")==0 && settings.innings!=6)
                 next=call("setOptions",ModePitch.options(settings.innings).put("doc",next)) as? JSONObject ?: next
@@ -1489,7 +1502,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val a=teams.ids("A");val b=teams.ids("B")
         if(member in a || member in b)return
         val side=if(b.size<a.size)"B" else "A"
-        if((if(side=="A")a else b).size>=mode.seats)return
+        if((if(side=="A")a else b).size>=mode.seats || waitsToSit())return
         var next=call("joinTeam",obj("doc" to doc,"id" to member,"side" to side)) as? JSONObject ?: return
         val level=invite?.level.orEmpty()
         if(make && mine && lobby.optInt("n")==0 && level in KubbMode.LEVELS.drop(1))
