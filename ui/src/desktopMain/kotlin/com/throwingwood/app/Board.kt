@@ -24,11 +24,32 @@ import kotlin.math.*
 
 private fun now()=System.nanoTime()*1e-9
 
+/** THROW: a click on it is the throw's next step. */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press) {
+private fun Modifier.throwClick(g:Game) = onPointerEvent(PointerEventType.Press) {
     val event=it.nativeEvent as? MouseEvent
     if(event?.button==MouseEvent.BUTTON1 && (g.check!=null || g.session.ready))
         g.press(mouse(event.`when`))
+}
+
+/** The mouse on the pitch, as the web's: it aims, and only once a swing runs is a click anywhere POWER, then
+ *  RELEASE. The lesson's whole pitch is its button, and a word over the pitch goes with a click on it. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.pitchClick(g:Game,aim:PitchMouse):Modifier {
+    val s=g.session
+    return onPointerEvent(PointerEventType.Press) {
+        val event=it.nativeEvent as? MouseEvent
+        if(it.button!=PointerButton.Primary || !s.ready)return@onPointerEvent
+        val at=it.changes.first()
+        if(s.lesson || s.telling || s.stroke.phase!=TimedThrow.Phase.THROW) {if(event!=null)g.press(mouse(event.`when`))}
+        else aim.down(g.drawing,at.position.x,at.position.y,density,at.uptimeMillis)
+    }.onPointerEvent(PointerEventType.Move) {
+        val at=it.changes.first()
+        if(at.pressed && it.buttons.isPrimaryPressed)aim.move(at.position.x,at.position.y,density,at.uptimeMillis)
+    }.onPointerEvent(PointerEventType.Release) {
+        val at=it.changes.first().position
+        if(it.button==PointerButton.Primary)aim.up(g.drawing,at.x,at.y)
+    }
 }
 
 /** The mouse on the pitch while a kubb waits for this player: it goes, or stands, where they click or drag. */
@@ -141,7 +162,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             g.revision++
             onDispose {s.planning=false}
         }
-        Canvas(Modifier.matchParentSize().pitchClick(g).placeClick(g)) {
+        val aiming=remember(s) {PitchMouse(s)}
+        Canvas(Modifier.matchParentSize().pitchClick(g,aiming).placeClick(g)) {
             frame
             g.revision
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
@@ -182,7 +204,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
                 Box(Modifier.fillMaxWidth().then(if(s.usesHand)Modifier.height(44.dp).clip(Round)
                         .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase)
-                    else Modifier.height(54.dp).plateShadow().outline(Gold)).pitchClick(g),Alignment.Center) {
+                    else Modifier.height(54.dp).plateShadow().outline(Gold)).throwClick(g),Alignment.Center) {
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                         button?.let {KeyCap(it)}
                         Title(s.stepLabel(phase),24,if(!s.usesHand || phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
@@ -250,7 +272,7 @@ fun Game.calibrate() { check=LatencyCheck(now()) }
         g.controls.clear?.invoke()
         if(done && g.controls.source!=Source.MOUSE)g.controls.move(Direction.FORWARD)
     }
-    Box(Modifier.fillMaxSize().background(Ink).then(if(done)Modifier else Modifier.pitchClick(g)),Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Ink).then(if(done)Modifier else Modifier.throwClick(g)),Alignment.Center) {
         Column(Modifier.width(450.dp),Arrangement.spacedBy(16.dp),Alignment.CenterHorizontally) {
             Heading(tx("Latency check"),36,color=Paper)
             if(done) {

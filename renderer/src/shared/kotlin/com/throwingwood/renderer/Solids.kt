@@ -66,6 +66,15 @@ internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = fa
         }
         return b
     }
+    /** Whether its silhouette is over a point of the screen. */
+    fun covers(cam: Camera, x: Double, y: Double): Boolean {
+        val points = outline.map(cam::screen)
+        if (points.any { it.z < .05 }) return false
+        val ring = hull(points).map(points::get)
+        if (ring.size < 3) return false
+        val sides = ring.indices.map { i -> ring[i].let { a -> ring[(i+1)%ring.size].let { b -> (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x) } } }
+        return sides.all { it >= 0 } || sides.all { it <= 0 }
+    }
     private companion object { val SIDES = doubleArrayOf(-1.0,1.0) }
 }
 

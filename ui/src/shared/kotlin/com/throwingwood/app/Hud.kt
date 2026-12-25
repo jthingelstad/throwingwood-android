@@ -220,7 +220,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             }
             if(practice && aiming && !s.lesson && wide && !low) {
                 Spacer(Modifier.weight(1f))
-                PracticeTray(s)
+                Box(Modifier.onGloballyPositioned {g.tray=it.positionInRoot().x.toInt()}) {PracticeTray(s)}
             }
         }
         if(s.kind=="over")return@Column

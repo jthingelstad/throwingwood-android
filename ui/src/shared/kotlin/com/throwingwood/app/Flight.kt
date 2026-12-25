@@ -161,7 +161,10 @@ private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3
         val strip=with(androidx.compose.ui.platform.LocalDensity.current) {g.strip.width.toDp() to g.strip.height.toDp()}
         val from=strip.first+8.dp-safe.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
         val to=if(g.drawing.left)maxWidth-12.dp else maxWidth-room-12.dp
-        val beside=!g.drawing.left && to-from>=148.dp+300.dp
+        // a throw's words end short of practice's buttons, also while those are away for the flight
+        val clear=if(s.mode==Session.Mode.PRACTICE && g.tray!=Int.MAX_VALUE)minOf(to,with(androidx.compose.ui.platform.LocalDensity.current) {g.tray.toDp()}
+            -safe.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)-12.dp) else to
+        val beside=!g.drawing.left && to-from>=148.dp+300.dp && clear-from>=300.dp
         val under=!beside && to-from<148.dp
         if(s.canSkip)SkipPlates(g,key,Modifier.align(if(g.drawing.left)Alignment.TopStart else Alignment.TopEnd)
             .padding(top=if(under || !beside)strip.second+6.dp else top)
@@ -171,7 +174,7 @@ private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3
             Verdicts(g,true,Modifier.widthIn(max=420.dp))
         } else if(beside) {
             // over the pitch's middle where that leaves it room
-            Verdicts(g,true,Modifier.padding(top=top).offset(x=from).width(to-from-if(s.canSkip)148.dp else 0.dp),(maxWidth-room)/2-from)
+            Verdicts(g,true,Modifier.padding(top=top).offset(x=from).width(minOf(clear,if(s.canSkip)to-148.dp else to)-from),(maxWidth-room)/2-from)
         } else Box(Modifier.align(if(g.drawing.left)Alignment.BottomEnd else Alignment.BottomStart).width(maxWidth-room).padding(bottom=12.dp),Alignment.Center) {
             Verdicts(g,true,Modifier.widthIn(max=420.dp))
         }

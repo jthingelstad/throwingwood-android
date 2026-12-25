@@ -281,7 +281,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
         Title(tx("Make a throw"))
         Copy(tx("Press THROW, set POWER at the white stripes and RELEASE at the gold mark. Use the same button for all three."))
         val keys=g.controls.playing
-        Copy(if(keys==null) tx("Click the pitch, press Space or press Enter to throw. Use arrows to aim, WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback.")
+        Copy(if(keys==null) tx("Press THROW, Space or Enter to throw. Click a kubb, drag the target or use arrows to aim. Use WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback.")
             else if(keys.trigger.isBlank()) tx("Throw with {0}. Aim with the left stick, step targets with {1} and stand with the right stick. D-pad up and down pick a row, left and right change it. {2} switches view.",keys.south,keys.shoulders,keys.north)
             else tx("Throw with {0} or {1}. Aim with the left stick, step targets with {2} and stand with the right stick. D-pad up and down pick a row, left and right change it. {3} switches view.",keys.south,keys.trigger,keys.shoulders,keys.north))
         if(!s.baseball && !s.gameMode.race) {
