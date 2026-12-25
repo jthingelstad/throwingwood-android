@@ -98,6 +98,8 @@ fun Game.pitchCard(code:String) {
     if(!Transport.validCode(code)) {error="Check the pitch code.";return}
     openPitch(PitchOpen(code))
 }
+/** The card of a pitch already read: a link's or a tag's. */
+fun Game.showPitch(p:JSONObject)=openPitch(PitchOpen(p.str("code")).also {it.record=p})
 internal fun Game.openPitch(c:PitchOpen) {
     over=null
     pitchCards.open.add(c)
