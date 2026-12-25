@@ -41,7 +41,8 @@ private const val LATE_START_MS=5_000L
     val mine=!r.observer && r.you in ids
     val host=r.mine && r.canWrite && open
     // until the pitch answers nobody is told to send its link: a running game may be on it
-    val opening=!r.connected && !r.observer && !mine && !r.stopped
+    // (nor is a friend told that they watch while the place that is free is being given to them)
+    val opening=!r.observer && !mine && !r.stopped && (!r.connected || open && r.n==0 && !full)
     // a race starts with both there: who is missing, and the link to send them again
     val away=r.waitingFor
     var late by remember(r,full,away) {mutableStateOf(false)}

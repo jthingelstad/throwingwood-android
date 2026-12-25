@@ -98,6 +98,13 @@ class RaceTest {
             assertEquals(set,at(),1e-9)
             s.tap(10.0)
             assertNotEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+            // thrown: the hand is still the racer's while the baton is down the lane, and no menu takes the keys
+            assertFalse(s.between)
+            s.tap(11.4);s.tap(11.9)
+            var clock=11.9
+            while(s.ready && clock<16) {clock+=.02;s.tick(.02)}
+            assertFalse(s.ready)
+            assertTrue(s.between)
         }
     }
 }

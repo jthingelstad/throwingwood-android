@@ -99,7 +99,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
         // (the menu and the card before a game stand in the middle, as the web's)
         val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN,Page.SETUP)
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP->if(setupIsWide())1040.dp else 420.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->if(maxHeight<500.dp && maxWidth>680.dp && g.localGames?.let {HomeMode.of(it.selection).games.size>1}==true)660.dp else 420.dp;Page.SETUP->if(setupIsWide())1040.dp else 420.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()

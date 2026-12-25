@@ -593,13 +593,23 @@ private enum class TileIcon(vararg val paths:String) {
             if(mode.games.any(g::mayStart))Act(tx("NEW GAME"),"new-game") {fresh=true}
         }
         mode.games.none(g::mayStart) -> Copy(tx(ModePitch.PAUSED))
-        mode.games.size>1 -> mode.games.filter(g::mayStart).forEachIndexed {i,which->
-            Column(Modifier.fillMaxWidth().border(2.dp,Ink.copy(alpha=.2f),androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(10.dp),
-                Arrangement.spacedBy(8.dp)) {
-                val name=g.title(which)
-                Act(name,"game-${which.name.lowercase()}",color=if(i==0)Gold else Paper,enabled=!g.busy) {start(which)}
-                Copy(tx(if(which==KubbMode.SPEED)"First to clear five and the king" else "Last one standing of eight"),Modifier.padding(top=2.dp))
-                LevelRow(tx("{0}: how well the computer plays",name),games.level(which)) {games.setLevel(which,it)}
+        // beside each other on a phone held sideways, where the second would be under the fold
+        mode.games.size>1 -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val beside=maxWidth>=560.dp
+            val choice:@Composable (Int,KubbMode,Modifier)->Unit={i,which,modifier->
+                Column(modifier.border(2.dp,Ink.copy(alpha=.2f),androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(10.dp,if(beside)7.dp else 10.dp),
+                    Arrangement.spacedBy(if(beside)3.dp else 8.dp)) {
+                    val name=g.title(which)
+                    Act(name,"game-${which.name.lowercase()}",color=if(i==0)Gold else Paper,enabled=!g.busy) {start(which)}
+                    Copy(tx(if(which==KubbMode.SPEED)"First to clear five and the king" else "Last one standing of eight"),Modifier.padding(top=2.dp))
+                    LevelRow(tx("{0}: how well the computer plays",name),games.level(which)) {games.setLevel(which,it)}
+                }
+            }
+            val open=mode.games.filter(g::mayStart)
+            if(beside)Row(Modifier.height(IntrinsicSize.Max),Arrangement.spacedBy(12.dp)) {
+                open.forEachIndexed {i,which->choice(i,which,Modifier.weight(1f).fillMaxHeight())}
+            } else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                open.forEachIndexed {i,which->choice(i,which,Modifier.fillMaxWidth())}
             }
         }
         else -> {

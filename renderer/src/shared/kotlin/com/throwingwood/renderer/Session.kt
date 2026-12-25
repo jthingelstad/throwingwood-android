@@ -143,6 +143,8 @@ class Session(engine: Engine) {
     val laneState get()=variant.child("lanes").child(lane)
     val ready get() = local && !moving && (kind=="throw" || kind=="togo") &&
         (!racing || !paused && (counting || raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo")))
+    /** A racer's own baton is down the lane and the next throw is a moment off: the hand is theirs still, no menu's. */
+    val between get()=racing && local && kind=="throw" && !ready && !raceHeld
     /** The count to a race's GO: the aim may be set, and nothing is thrown yet. */
     private val counting get()=racing && variant.str("phase")=="countdown"
     /** A mode's kubb this player puts down by hand now (see [Placement]), or null. */
