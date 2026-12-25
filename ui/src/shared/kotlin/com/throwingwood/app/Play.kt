@@ -45,12 +45,22 @@ private val Seam=Color(0xffecd09a)
     fun save(next:Backyard) {g.backyard=next;g.persist()}
     fun scene()=g.chooseScene {save(g.backyard.copy(scene=it))}
     val wide=setupIsWide()
-    Quiet(tx("Back"),id="back"){g.back()}
-    Line {
-        SceneArt(b.scene,Modifier.size(88.dp,56.dp).outline(Paper,5,2).woodClick {scene()})
-        Column(Modifier.weight(1f)){Heading(tx("Backyard"),32);Copy(g.sceneName(b.scene),size=14)}
+    @Composable fun picture(size:DpSize)=SceneArt(b.scene,Modifier.size(size).outline(Paper,5,2).woodClick {scene()})
+    @Composable fun change()=Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene",Modifier){scene()}
+    // a phone on its side: one line, or the heading alone would fill the card
+    if(with(LocalDensity.current) {LocalWindowInfo.current.containerSize.height.toDp()<480.dp})Line {
+        Quiet(tx("Back"),id="back"){g.back()}
+        picture(DpSize(66.dp,42.dp))
+        Column(Modifier.weight(1f)){Heading(tx("Backyard"),26);Copy(g.sceneName(b.scene),size=14)}
+        change()
+    } else {
+        Quiet(tx("Back"),id="back"){g.back()}
+        Line {
+            picture(DpSize(88.dp,56.dp))
+            Column(Modifier.weight(1f)){Heading(tx("Backyard"),32);Copy(g.sceneName(b.scene),size=14)}
+        }
+        change()
     }
-    Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene",Modifier){scene()}
     HorizontalDivider(thickness=3.dp,color=Ink)
     // a bot joins the shorter team, theirs when they are level
     val add=if(b.a.size+1<Backyard.MOST || b.b.size<Backyard.MOST)({
