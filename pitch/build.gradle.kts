@@ -1,5 +1,6 @@
 plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.multiplatform) }
 kotlin {
+    compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     androidTarget()
     jvm("desktop")
     sourceSets {
