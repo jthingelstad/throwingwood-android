@@ -97,6 +97,18 @@ tasks.test {
     nativeLibraries()
 }
 
+// The real app with no window, played by hand from a terminal (Live.kt).
+tasks.register<JavaExec>("live") {
+    dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads", "testClasses")
+    mainClass.set("com.throwingwood.desktop.LiveKt")
+    classpath = sourceSets.test.get().runtimeClasspath
+    args(providers.gradleProperty("dir").getOrElse("build/live"), providers.gradleProperty("size").getOrElse("1280x800"),
+        providers.gradleProperty("scale").getOrElse("1"), if (providers.gradleProperty("local").isPresent) "local" else "")
+    systemProperty("java.library.path", libraries.asPath)
+    systemProperty("throwingwood.keyring", "off")
+    nativeLibraries()
+}
+
 // The packaged app: a self-contained app image per OS, what a Steam depot holds
 // (docs/DESKTOP.md "The packaged app", docs/STEAM.md "The depots").
 // ./gradlew :desktop:packageAppImage writes desktop/build/depot/<os>/.

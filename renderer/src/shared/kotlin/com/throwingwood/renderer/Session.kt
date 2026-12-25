@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.time.ZonedDateTime
+import kotlin.math.*
 import kotlin.random.Random
 
 fun stamp(): JSONObject = ZonedDateTime.now().run {
@@ -128,6 +129,33 @@ class Session(engine: Engine) {
         private set
     var sceneryTime=0.0
         internal set
+    private var dressedAt=0.0
+    private var dressed=JSONObject()
+    /** Tells the mode's own place what stands on the board now: the fires, the clock, the crowd. */
+    internal fun dress(stage:Stage) {
+        val dt=(sceneryTime-dressedAt).coerceIn(0.0,.1)
+        dressedAt=sceneryTime
+        val v=variant
+        stage.variant=v
+        stage.terrain=terrain
+        stage.lane=lane
+        stage.clock=if(v.str("id")=="speed" && mode!=Mode.REPLAY)laneState.optLong("time",raceTime) else null
+        val power=v.optJSONObject("power")
+        for((side,fire) in stage.fires) {
+            if(power==null) {fire.burn(0.0,dt);continue}
+            val had=dressed.optJSONObject("power")
+            val got=power.num(side)-(had?.num(side) ?: power.num(side))
+            if(!reduced && had!=null) {
+                if(got>0)fire.flare=max(fire.flare,if(got>=100)1.0 else .35)
+                if(got<0)fire.roar=min(1.0,-got/200)
+            }
+            val full=power.num(side)/v.num("cap",600.0)
+            fire.burn(if(reduced)full else fire.level+(full-fire.level)*(1-exp(-dt*5)),dt)
+        }
+        fun runs(of:JSONObject)=listOf("A","B").sumOf {of.child("line").child(it).optInt("R")}
+        if(!reduced && dressed.has("line") && runs(v)>runs(dressed))stage.cheeredAt=sceneryTime
+        dressed=v
+    }
     var gate: () -> Boolean = { true }
     /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
     var allowed: () -> Boolean = { true }
@@ -290,8 +318,18 @@ class Session(engine: Engine) {
         }
         refresh()
     }
+    private var terrain:Terrain?=null
+    private var groundOf:List<Any?>?=null
+    /** The match's ground is made from its seed, scene and surface, so it is read once for each. */
+    private fun readGround() {
+        val of=listOf(engine,opened,scene,state.str("tag"),state.opt("seed"))
+        if(of==groundOf)return
+        groundOf=of
+        terrain=runCatching {Terrain.of(engine.call("ground"))}.getOrNull()
+    }
     fun refresh() {
         state=engine.call("view")
+        readGround()
         picture=state
         cursor=need.optJSONObject("cursor") ?: Placement.of(need)?.at
         // The bands are the current thrower's (the web's activeThrowLevel), so the arm's speed is too.
