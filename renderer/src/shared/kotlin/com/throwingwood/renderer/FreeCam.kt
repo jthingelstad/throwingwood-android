@@ -19,11 +19,14 @@ class FreeCam {
             if(value==null) { ease=null;orbit=null } else orbit=orbit?.let(::clamp)
         }
     internal var orbit:Orbit?=null
-        private set(value) { field=value;shown=null }
+        private set(value) { if(field!=value) { field=value;shown=null;stirred=true;onMove() } }
+    /** Moved since the last frame, which a still or paused pitch draws for it. */
+    private var stirred=false
+    internal var onMove:()->Unit={}
     private var ease:Pair<Orbit,Double>?=null
     private var shown:JSONObject?=null
     val moved get()=orbit!=null
-    val easing get()=ease!=null
+    val easing get()=ease!=null || stirred
 
     internal fun camera(base:JSONObject):JSONObject {
         val o=orbit ?: return base
@@ -47,9 +50,10 @@ class FreeCam {
         orbit=clamp(o.copy(x=o.x-sin(o.yaw)*right-cos(o.yaw)*ahead,y=o.y+cos(o.yaw)*right-sin(o.yaw)*ahead))
     }
     /** RESET VIEW: eased back, at once with reduced motion. */
-    fun reset(still:Boolean) { val o=orbit ?: return;if(still || lens==null)home() else ease=o to 0.0 }
+    fun reset(still:Boolean) { val o=orbit ?: return;if(still || lens==null)home() else {ease=o to 0.0;onMove()} }
     fun home() { ease=null;orbit=null }
     internal fun tick(seconds:Double) {
+        stirred=false
         val (from,was)=ease ?: return
         val t=min(1.0,was+seconds/.45)
         if(t>=1)return home()

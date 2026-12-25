@@ -47,11 +47,11 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))
             // While the meter moves the pitch is still. Only redraw it for camera
             // motion and simulation. Compose invalidates the overlay separately.
-            if (session.wantsFrame && !session.paused) {
+            if (session.wantsFrame) {
                 session.tick(dt)
                 invalidate()
             }
-            if ((session.wantsFrame && !session.paused) || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
+            if (session.wantsFrame || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
             else {
                 previous=0L
                 if(!session.paused && !session.reduced && session.ready && session.scene!="bw" && session.scene!="court")
@@ -75,6 +75,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         session.feedback=::knock
+        session.free.onMove=::wake
         wake()
     }
     override fun onDetachedFromWindow() {
@@ -83,7 +84,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         Choreographer.getInstance().removeFrameCallback(callback)
         super.onDetachedFromWindow()
     }
-    fun dispose() { audio.release(); session.feedback={_,_->} }
+    fun dispose() { audio.release(); session.feedback={_,_->}; session.free.onMove={} }
     override fun onDraw(canvas: Canvas) {
         if(session.reduced)session.sceneryTime=0.0
         else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0

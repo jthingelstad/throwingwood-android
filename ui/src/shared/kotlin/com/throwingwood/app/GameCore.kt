@@ -579,7 +579,7 @@ abstract class GameCore(
         Page.PLAY->ErrorMode.HOME
         Page.SETTINGS->ErrorMode.SETTINGS
         Page.LOBBY->if(pitch?.observer==true)ErrorMode.OBSERVE else ErrorMode.PITCH
-        Page.BOARD,Page.END,Page.MENU,Page.SHEET->when(session.mode) {
+        Page.BOARD,Page.END,Page.MENU,Page.RESIGN,Page.RULES,Page.SHEET->when(session.mode) {
             Session.Mode.PRACTICE->ErrorMode.PRACTICE
             Session.Mode.BACKYARD->ErrorMode.SOLO
             Session.Mode.REPLAY,Session.Mode.WATCH->ErrorMode.WATCH
@@ -719,12 +719,13 @@ abstract class GameCore(
      */
     fun resign() {
         if(resigning?.isActive==true)return
+        if(pitch==null && !session.racing)return try {session.resign("A")} catch(e:Exception) {report(e);toast=FAILED}
         val room=pitch
         val match=room?.n
         val opened=session.matchKey()
         // not another match, nor one the player has left meanwhile; a pitch may open its match again
         fun current()=pitch===room && room?.n==match && (room!=null || session.matchKey()==opened) &&
-            page in listOf(Page.BOARD,Page.MENU) && session.kind!="over"
+            page in listOf(Page.BOARD,Page.MENU,Page.RESIGN) && session.kind!="over"
         resigning=scope.launch(start=CoroutineStart.UNDISPATCHED) {
             try {
                 val ready=withTimeoutOrNull(RESIGN_WAIT_MS) {

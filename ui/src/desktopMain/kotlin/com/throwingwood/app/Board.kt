@@ -147,17 +147,12 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
+        if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier.padding(14.dp))
         var header by remember {mutableIntStateOf(0)}
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
         HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
-        if(s.mode==Session.Mode.REPLAY) {
-            Column(Modifier.align(Alignment.TopEnd).padding(18.dp).width(180.dp),gap) {
-                if(!s.replayDone)Act(tx(if(s.paused)"Play" else "Pause")){s.paused=!s.paused;g.revision++}
-                Act(tx("Home")){g.home()}
-            }
-        }
         // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
-        if(g.showEmotes && s.mode!=Session.Mode.WATCH && !s.lesson && !swinging)
+        if(g.showEmotes && !s.watchedWide && !s.lesson && !swinging)
             EmoteButton(g,Modifier.align(Alignment.BottomEnd).padding(parts.pad))
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
@@ -240,6 +235,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
     PowerHud(g)
     BaseballOver(g)
     RaceHud(g)
+    ReplayEnd(g)
 }
 
 fun Game.calibrate() { check=LatencyCheck(now()) }

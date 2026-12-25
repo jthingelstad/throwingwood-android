@@ -22,7 +22,7 @@ import com.throwingwood.renderer.*
 
 /** Pages of reading a controller scrolls (controls.scrollPage): nothing on them takes focus. */
 internal val scrolledPages=setOf(Page.GUIDE,Page.SHEET,Page.NOTICES)
-internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
+internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.SETUP,Page.BASEBALL,Page.GUIDE,Page.SHEET,Page.FEEDBACK,Page.TRANSLATION,Page.NOTICES,Page.ABOUT)
 
 @Composable internal fun Modifier.appear():Modifier {
     if(LocalStill.current)return this
@@ -70,15 +70,19 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page
     var replace by remember { mutableStateOf(false) }
     var selection by remember {mutableStateOf(g.initialScene)}
     CardBackdrop(g)
+    if(page==Page.RULES) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {HowItPlays(g,DpSize(maxWidth,maxHeight),s.variant)}
+        return
+    }
     // the card before a game stands on the mode's scenery, dimmed as Home's is
     if(page!=Page.BASEBALL)Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
     BoxWithConstraints(Modifier.fillMaxSize()
         // the web's picker closes on a tap beside it, with no change
         .then(if(page==Page.SCENES)Modifier.pointerInput(Unit) {detectTapGestures {g.back()}} else Modifier).safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
-        // (the card before a game stands in the middle, as the web's)
-        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page!=Page.BASEBALL
+        // (the menu and the card before a game stand in the middle, as the web's)
+        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN)
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP->460.dp;Page.MENU->400.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP->460.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
@@ -99,7 +103,8 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll),
                     Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
                     when(page) {
-                        Page.MENU -> GamePages(g)
+                        Page.MENU -> MatchMenu(g)
+                        Page.RESIGN -> ResignCard(g)
                         Page.SHEET -> if(g.session.gameMode.race) {RaceSheet(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {Scores(g,g.session.variant);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
                         Page.SETUP -> Setup(g)
                         Page.BASEBALL -> BeforeGame(g)
@@ -118,7 +123,6 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page
                             }
                         }
                     }
-                    if(compact && page==Page.MENU)VersionLine(g)
                 }
                 if(scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
@@ -131,16 +135,6 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page
                         g.startLocal(LocalGames.Target.PRACTICE,scene="day",teach=true)
                     }
                 Page.SHEET -> if(!g.session.baseball && !g.session.gameMode.race) SheetActions(g)
-                Page.MENU -> {
-                    // A controller's confirm press is THROW on the field. Offer Skip
-                    // from the menu, where focus and confirm select a button.
-                    if(s.lesson && !s.busy) Act(messages()("timedHand.skip"),"skip-lesson") {
-                        g.back()
-                        g.runTask { g.localGames?.finishLesson(g,skip=true) }
-                    }
-                    MenuFoot(g)
-                    if(!compact)VersionLine(g)
-                }
                 else->Unit
             }
         }

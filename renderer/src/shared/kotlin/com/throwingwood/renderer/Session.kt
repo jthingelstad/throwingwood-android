@@ -142,10 +142,17 @@ class Session(engine: Engine) {
     var planning=false
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
-    val wantsFrame get() = raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
+    private val turnsPaused get()=mode==Mode.REPLAY && !busy && movingCamera
+    val wantsFrame get() = if(frozen)free.easing || view.easing(planning) || turnsPaused else raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
-        mode == Mode.REPLAY && !replayDone && !paused
+        mode == Mode.REPLAY && !replayDone && !frozen
     var paused = false
+    /** A paused replay stands still but for the one throw NEXT THROW asked for. */
+    private var single=false
+    private val frozen get()=paused && !single
+    /** Where a replay is: its turn, its throws and how many have been thrown. */
+    var replayed=JSONObject()
+        private set
     /** A race against the computer, stopped while the app was away: it goes on when the player says
      *  so, not mid-swing the moment they are back (the web's pausedCard). A shared one never stops. */
     val raceHeld get()=racing && paused
@@ -323,6 +330,7 @@ class Session(engine: Engine) {
         rushing=false
         replayLane=null
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
+        single=false;replayed=JSONObject()
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
         lesson=mode==Mode.PRACTICE && args.str("lesson")=="field"
@@ -333,7 +341,7 @@ class Session(engine: Engine) {
         stand=0.0; stoodAt=-1; stoodFor=null
         computer=args.str("computer").ifEmpty { null }
         when (mode) {
-            Mode.REPLAY -> engine.call("replayLoad",args)
+            Mode.REPLAY -> {track=args;replayed=engine.call("replayLoad",args).child("replay")}
             Mode.ONLINE -> Unit
             Mode.WATCH -> engine.call("new",args)
             Mode.BACKYARD -> {
@@ -516,6 +524,46 @@ class Session(engine: Engine) {
         accept(result,action,watch=watch)
         return true
     }
+    /** Against the computer a resignation ends the match at once (the web's Game.resign): what plays is
+     *  cut, and what stands between it and this side's own turn is made with nothing to watch. */
+    fun resign(side:String) {
+        if(mode==Mode.BACKYARD && !racing) {
+            stroke.cancel()
+            if(skipping)skipped(engine.call("finish"))
+            if(pending)accept(engine.call("finish"))
+            still()
+            refresh()
+            still()
+        }
+        if(act(obj("type" to "resign","side" to side)))resignOn()
+    }
+    private fun still() {
+        playing=false;slow=false;pause=0.0;stand=0.0;telling=false;settling=false
+        if(raise.lifting)raise.finish()
+        dismissVerdict()
+    }
+    private fun resignOn() {
+        if(mode!=Mode.BACKYARD || racing)return
+        for(i in 0 until 200) {
+            still()
+            if(kind=="over" || need.str("resignPending").isEmpty())return
+            val made=when {
+                kind=="throw" && isCpu -> {
+                    val f=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
+                    if(f.optBoolean("inFlight")) {skipping=true;changed();return}
+                    val steps=f.items("steps").isNotEmpty()
+                    skipped(f)
+                    return if(steps)resignOn() else Unit
+                }
+                kind=="raise" -> act(obj("type" to "raise","kubb" to need.opt("kubb").takeIf {need.has("lying")}))
+                kind=="punish" -> need.optJSONObject("cursor")?.let {
+                    act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),"frame" to need.str("frame").ifEmpty {null}))
+                } ?: false
+                else -> false
+            }
+            if(!made)return
+        }
+    }
     private fun begin(method: String, args: JSONObject) {
         val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
         if (f.has("action") || f.has("held") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
@@ -561,7 +609,7 @@ class Session(engine: Engine) {
         if (mode==Mode.REPLAY) {
             replayLane=a?.str("lane")?.ifBlank {null}
             val replay=f.child("replay")
-            require(!replay.optBoolean("differs")) { "Replay differs" }
+            replayed=replay
             replayDone=replay.optBoolean("done")
         }
         verdict=null
@@ -630,10 +678,10 @@ class Session(engine: Engine) {
             // a frame's slice, never the whole turn on the main thread: a long computer
             // turn would stop the app answering touches (an ANR) in one call
             val f=engine.call("advance",obj("budgetMs" to 12))
-            if (!f.optBoolean("inFlight")) skipped(f)
+            if (!f.optBoolean("inFlight")) {skipped(f);resignOn()}
             return
         }
-        if (paused) return
+        if (frozen && !turnsPaused) return
         if(racing) {
             if(kind=="over")return
             if(rushing && variant.optBoolean("computersOnly") && raceTime>=laneState.optLong("known")) {
@@ -704,7 +752,9 @@ class Session(engine: Engine) {
                     changed()
                 }
             }
-        } else if (mode==Mode.REPLAY && !replayDone) begin("replayStep",obj())
+        } else if (mode==Mode.REPLAY && !replayDone) {
+            if(single && paused) {single=false;changed()} else if(!waits(seconds))begin("replayStep",obj())
+        }
         else if (mode==Mode.WATCH && standing(seconds)) return
         else if (telling) return
         else if (isCpu && gate() && (mode!=Mode.ONLINE || need.optBoolean("local")))
@@ -740,17 +790,61 @@ class Session(engine: Engine) {
     fun look(box:JSONObject?) {
         free.lens=engine.call("setWide",if(box==null)obj() else obj("box" to box)).optJSONObject("camera")
         if(!busy)refresh()
+        // a throw stopped in the air is seen from the new place too
+        else if(frozen && recording.length()>0 && !pending) {
+            val shown=engine.call("showAt",obj("t" to (if(playing)previousTime else elapsed).coerceAtLeast(0.0),"lane" to replayLane))
+            if(shown.has("items"))picture=shown
+            changed()
+        }
     }
+    /** The kind of the replay's next action, or "" at its end. */
+    private val nextUp get()=track.items("log").getOrNull(replayed.optInt("i"))?.child("a")?.str("type").orEmpty()
+    // The web's replay player: a person stands a moment before each throw, the computer aims as it
+    // did, and a raise or a kubb to place comes sooner.
+    private var waitedFor=-1
+    private var wait=0.0
+    private fun waits(seconds:Double):Boolean {
+        val i=replayed.optInt("i")
+        val swings=need.optBoolean("cpu") && nextUp=="throw"
+        if(waitedFor!=i) {waitedFor=i;wait=if(swings)6.0 else if(nextUp in listOf("throw","togo"))1.2 else .8}
+        if(wait<=0)return false
+        wait-=seconds*speed
+        if(!swings || engine.call("replayInfo").optBoolean("held")) {if(swings)wait=0.0;return wait>0}
+        begin("frame",obj("dt" to seconds,"speed" to speed))
+        return true
+    }
+    /** Back to the start of the turn before, or of the match. */
     fun replayBack(){
-        if(mode!=Mode.REPLAY || busy)return
-        engine.call("replayBack")
+        if(mode!=Mode.REPLAY)return
+        if(busy)skip()
+        if(raise.lifting)raise.finish()
+        single=false;verdict=null;notice="";waitedFor=-1
+        replayed=engine.call("replayBack").child("replay")
         replayDone=false
         refresh()
     }
+    /** What plays now goes to its end and the next throw is thrown, with no raise watched on the way.
+     *  Paused, that one throw plays and the replay stands again. */
     fun replayNext(){
         if(mode!=Mode.REPLAY)return
         if(busy)skip()
-        else if(!replayDone){begin("replayStep",obj());if(paused)skip()}
+        if(raise.lifting)raise.finish()
+        while(!replayDone) {
+            val up=nextUp
+            begin("replayStep",obj())
+            if(up=="throw" || pending || playing)break
+            if(raise.lifting)raise.finish() else if(busy)skip()
+        }
+        single=paused && busy
+        changed()
+    }
+    fun replayPause() {single=false;paused=!paused;changed()}
+    /** The last action has played. A replay that went another way ends as the match did. */
+    fun replayEnds() {
+        if(mode!=Mode.REPLAY || !replayDone || !replayed.optBoolean("differs") && kind=="over" || track.str("snap").isEmpty())return
+        engine.call("replayEnd")
+        engine.call("restore",obj("snap" to track.str("snap"),"strict" to true,"names" to "check"))
+        refresh()
     }
     fun abandon() { telling=false;skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel();opened++ }
     fun skip() {

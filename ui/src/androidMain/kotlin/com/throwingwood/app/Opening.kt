@@ -25,7 +25,7 @@ import com.github.penfeizhou.animation.apng.APNGDrawable
 import kotlin.math.pow
 import com.throwingwood.pitch.Crumbs
 
-@Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood ${AndroidBuild.VERSION_NAME} (${g.engine.version})",color=Muted,size=14)
+internal val gameVersion get()=AndroidBuild.VERSION_NAME
 @Composable fun Version(g:Game) {
     val tx=LocalPhrases.current
     Column {

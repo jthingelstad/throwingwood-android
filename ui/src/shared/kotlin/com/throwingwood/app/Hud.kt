@@ -97,6 +97,17 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
         }
     }
 }
+/** Who acts in a replay, as the web's player says it. */
+private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pair<String,Boolean>? {
+    val team=(if(s.need.str("side")=="B")b else a).uppercase(tx.locale)
+    return when {
+        s.gameMode.race || s.kind=="over" -> null
+        s.kind=="throw" -> tx("{0} THROWS",thrower.uppercase(tx.locale)) to false
+        s.kind=="raise" -> tx("{0} RAISES",team) to false
+        s.kind=="punish" -> tx("{0} PLACES A KUBB",team) to false
+        else -> null
+    }
+}
 @Composable fun Score(g:Game,mod:Modifier,wide:Boolean,aiming:Boolean,cue:@Composable ()->Unit={}) {
     val tx=LocalPhrases.current
     val skin=LocalSkin.current
@@ -138,18 +149,19 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
     val swing=when(if(s.kind=="togo")n.child("throwers").child(n.str("side")).str("throw") else if(s.kind=="throw")thrower?.str("throw") else null) {"easy"->" · "+tx("Easy throw");"hard"->" · "+tx("Hard throw");else->""}
     val label=when {
         s.lesson -> tx("Practice")+" · "+messages()(if(s.guided)"timedHand.guided" else "timedHand.field")
-        s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
         s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+aimed(s.state,tx)+swing
         else -> "$me · ${tx(s.kind)}"
     }
     // a wide screen's map stands at the top left, with everything else beside it
-    val beside=wide && s.kind!="over" && !watch
+    val beside=wide && s.kind!="over" && !s.watchedWide
     val window=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.let {it.width.toDp() to it.height.toDp()}}
     val low=wide && window.second<=500.dp
+    // the pitch seen close, to raise or to place a kubb, has no map and no turn over it
+    val still=s.raise.lifting || !s.busy && (s.kind=="raise" || s.kind=="punish" || s.placing)
     Row(mod,Arrangement.spacedBy(12.dp)) {
-    if(beside)PitchMap(s,mapWidth(),red)
+    if(beside)if(still)Spacer(Modifier.width(mapWidth())) else PitchMap(s,mapWidth(),red)
     Column(if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),if(s.baseball)Alignment.Top else Alignment.CenterVertically) {
             if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide).widthIn(max=330.dp))
@@ -208,7 +220,8 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
             WeekChoice(g,room)
         }
         if(s.baseball)BaseballPills(g)
-        val turn=if(room!=null && s.mode==Session.Mode.ONLINE && !s.busy && !race)turnWords(room,n,tx)
+        val turn=if(s.mode==Session.Mode.REPLAY)replayTurn(s,me,first,other,tx)
+            else if(room!=null && s.mode==Session.Mode.ONLINE && !s.busy && !race)turnWords(room,n,tx)
             else if(s.local && !s.busy && s.kind=="variant" && s.hand==null && !race)tx("YOUR CHOICE") to true else null
         // Baseball's lines above already say the turn, so its pill stands alone: beside the map,
         // which would move down and up again with each slow motion under a row of its own
@@ -216,7 +229,7 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
             val pill=if(s.slow)"SLOW MOTION" else if(turn!=null)turn.first else if(watch || s.isCpu)"WATCH" else ""
             val mine=s.slow || turn?.second!=false
             if(pill.isNotEmpty())Box(Modifier.background(if(mine)Gold else Paper,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,if(mine)skin.onGold else Ink) }
-            if(!s.baseball)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
+            if(!s.baseball && !still)Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             // the name as it is written, the rest in capitals
             val name=label.substringBefore(" · ")
             val said=if(name==label)label.uppercase() else name+label.removePrefix(name).uppercase()
@@ -262,9 +275,9 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
-                if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
+                if(msg!=null && verdict==null && !s.watchedWide)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
-            if(!wide && s.free.lens==null) PitchMap(s,mapWidth(),red)
+            if(!wide && !still && s.free.lens==null) PitchMap(s,mapWidth(),red)
         }
     }
     }
