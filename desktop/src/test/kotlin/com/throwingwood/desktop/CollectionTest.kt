@@ -38,7 +38,9 @@ class CollectionTest {
         @Volatile var badges=JSONArray()
         @Volatile var owner="first"
         @Volatile var bought=false
-        @Volatile var favorite=false
+        /** As the last save left them: none saved is the first eight. */
+        @Volatile var saved=emptyList<String>()
+        val favorite get()=saved==listOf("wave-73")
         @Volatile var leakedCookie=false
         @Volatile var result:JSONObject?=null
         val results=CopyOnWriteArrayList<JSONObject>()
@@ -46,7 +48,7 @@ class CollectionTest {
         private fun inventory(mine:Boolean):JSONObject {
             val owns=mine && bought
             return obj("owned" to JSONArray((1..8).map { "wave-$it" }+if(owns)listOf("wave-73") else emptyList()),
-                "fav" to JSONArray(if(owns && favorite)listOf("wave-73") else emptyList()),
+                "fav" to JSONArray(if(mine)saved else emptyList()),
                 "prices" to obj("club" to 8),"balance" to if(owns)12 else 20)
         }
         @Synchronized override fun dispatch(request:RecordedRequest):MockResponse {
@@ -105,7 +107,7 @@ class CollectionTest {
                     inventory(mine)
                 }
                 "/api/account/emotes/fav" -> {
-                    favorite=mine && JSONObject(request.body.readUtf8()).strings("fav")==listOf("wave-73")
+                    if(mine)saved=JSONObject(request.body.readUtf8()).strings("fav")
                     inventory(mine)
                 }
                 "/api/game" -> {
@@ -166,7 +168,7 @@ class CollectionTest {
     @Test fun soloModesUseTheSamePrivatePicker()=local(taught=true) {site,g->
         site.count=73
         site.bought=true
-        site.favorite=true
+        site.saved=listOf("wave-73")
         val player=assertNotNull(g.login).verify("player@example.test","123456")
         g.setAccount(player)
         until {g.showEmotes && "wave-73" in g.favorites && g.known.size==73}
