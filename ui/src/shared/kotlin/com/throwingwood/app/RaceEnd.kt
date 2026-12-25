@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
@@ -26,32 +27,43 @@ import kotlin.math.*
 
 private class Column99(val head:String,val start:Boolean=false,val cells:List<Pair<String,Color?>>,val glyph:Int=-1)
 /** Columns as wide as their widest word, on lines that run through them all. */
-@Composable private fun Table(columns:List<Column99>,size:Float,color:Color,row:Dp) {
+/** A table as wide as it is, made smaller where it has less room, down to seven tenths. */
+@Composable internal fun Fits(content:@Composable ()->Unit)=Layout({Box {content()}}) {all,room->
+    val p=all.single().measure(Constraints())
+    val by=if(room.hasBoundedWidth && p.width>room.maxWidth)max(.7f,room.maxWidth/p.width.toFloat()) else 1f
+    layout((p.width*by).roundToInt(),(p.height*by).roundToInt()) {
+        p.placeWithLayer(0,0) {scaleX=by;scaleY=by;transformOrigin=TransformOrigin(0f,0f)}
+    }
+}
+@Composable private fun Table(columns:List<Column99>,size:Float,color:Color,row:Dp,head:Dp=row,name:Dp=(size*9).dp) {
     val n=columns.maxOf {it.cells.size}
     Row(Modifier.drawBehind {
-        for(i in 1 until n)drawLine(color.copy(.25f),Offset(0f,(row*(i+1)).toPx()),Offset(this.size.width,(row*(i+1)).toPx()),1.dp.toPx())
+        for(i in 1 until n)drawLine(color.copy(.25f),Offset(0f,(head+row*i).toPx()),Offset(this.size.width,(head+row*i).toPx()),1.dp.toPx())
     }) {
         for((i,c) in columns.withIndex())Column(Modifier.width(IntrinsicSize.Max).padding(end=if(i==columns.lastIndex)0.dp else (size*.62f).dp),
             horizontalAlignment=if(c.start)Alignment.Start else Alignment.End) {
-            Box(Modifier.height(row).widthIn(min=10.dp),Alignment.CenterEnd) {
+            Box(Modifier.height(head).widthIn(min=10.dp),Alignment.CenterEnd) {
                 if(c.glyph>=0)RaceGlyph(c.glyph,c.head)
                 else Text(c.head,fontFamily=Body,fontWeight=FontWeight.Medium,fontSize=size.sp,color=color,maxLines=1,softWrap=false)
             }
             for((t,tint) in c.cells)Box(Modifier.height(row).fillMaxWidth(),if(c.start)Alignment.CenterStart else Alignment.CenterEnd) {
-                Text(t,Modifier.widthIn(max=(size*9).dp),fontFamily=Body,fontWeight=if(c.start || tint!=null)FontWeight.Bold else FontWeight.Medium,
-                    fontSize=size.sp,color=tint ?: color,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,style=androidx.compose.ui.text.TextStyle(fontFeatureSettings="tnum"))
+                Text(t,Modifier.widthIn(max=name),fontFamily=Body,fontWeight=if(c.start || tint!=null)FontWeight.Bold else FontWeight.Medium,
+                    fontSize=size.sp,color=tint ?: color,maxLines=if(row>head)2 else 1,softWrap=row>head && c.start,lineHeight=(size*1.15f).sp,overflow=TextOverflow.Ellipsis,style=androidx.compose.ui.text.TextStyle(fontFeatureSettings="tnum"))
             }
         }
     }
 }
 /** Each lane's time at every kubb and the king, the faster of the two marked, and its batons. */
-@Composable internal fun Splits(v:JSONObject,side:String,words:RaceWords,size:Float,color:Color,fast:Color) {
+@Composable internal fun Splits(v:JSONObject,side:String,words:RaceWords,size:Float,color:Color,fast:Color,room:Dp=360.dp) {
     val tx=LocalPhrases.current
     val lanes=listOf(side)+v.laneIds().filter {it!=side}
     val splits=lanes.map {id->words.splits(v.lane(id),v.lane(lanes.first {it!=id}))}
+    // a whole name, on two lines where one is too short for it
+    val name=(room.value*.16f).coerceIn(size*4.6f,size*9)
+    val two=lanes.any {val n=words.name(it);' ' in n && n.length*size*.58f>name}
     Table(listOf(Column99("",true,lanes.map {words.name(it) to null}))+
         List(6) {i->Column99(if(i<5)tx("Kubb {0}",i+1) else tx("King"),cells=splits.map {s->s[i].first to fast.takeIf {_->s[i].second}},glyph=min(i,5)/5)}+
-        Column99(tx("Batons"),cells=lanes.map {"${v.lane(it).optInt("batons")}" to null},glyph=2),size,color,(size*2).dp)
+        Column99(tx("Batons"),cells=lanes.map {"${v.lane(it).optInt("batons")}" to null},glyph=2),size,color,(size*if(two)2.9f else 2f).dp,(size*2).dp,name.dp)
 }
 /** Every lane of Kubb 99 in the order it finished. [held]: the last two are still being checked. */
 @Composable internal fun Standings(v:JSONObject,me:String?,words:RaceWords,early:Boolean,held:Boolean,size:Float,color:Color) {
@@ -74,7 +86,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
     val v=g.session.variant
     val words=g.raceWords()
     Heading(LocalPhrases.current("Final standings"),21)
-    Box(Modifier.horizontalScroll(rememberScrollState())) {
+    Fits {
         if(v.isMany)Standings(v,g.racer,words,g.session.kind!="over",false,13f,Ink) else Splits(v,g.racer ?: "A",words,12f,Ink,Color(0xff1d7a3e))
     }
 }
@@ -123,6 +135,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
             best=(if(before==null)tx("Your first King Race time") else tx("New best, {0} faster",words.finish(before-mine))) to true
         } else best=(if(before==null)"" else tx("Your best {0}",words.finish(before))) to false
     }
+    val came=remember {System.nanoTime()}
     val seen=remember {Animatable(if(still)1f else 0f)}
     LaunchedEffect(Unit) {seen.animateTo(1f,tween(250))}
     val safe=WindowInsets.safeDrawing.asPaddingValues()
@@ -145,32 +158,34 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
         val table:@Composable ()->Unit={
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 if(many && !early)Text(tx("Final standings"),fontFamily=Body,fontSize=type.sp,color=SP_PAPER)
-                Box(Modifier.horizontalScroll(rememberScrollState())) {
-                    if(many)Standings(v,player,words,early,waiting || close,type,SP_PAPER) else Splits(v,side,words,type,SP_PAPER,SP_AHEAD)
+                Fits {
+                    if(many)Standings(v,player,words,early,waiting || close,type,SP_PAPER) else Splits(v,side,words,type,SP_PAPER,SP_AHEAD,W)
                 }
             }
         }
         val paid:@Composable ()->Unit={
             if(early)Text(tx(if(asked==null)"The others finish the race." else "Finishing the race…"),fontFamily=Body,fontWeight=FontWeight.SemiBold,fontSize=15.sp,color=SP_PAPER)
             else {
-                CompositionLocalProvider(LocalSkin provides LocalSkin.current.copy(ink=SP_PAPER,muted=SP_PAPER)) {ModePayment(g) {row=it;waiting=false}}
+                val card=LocalSkin.current
+                CompositionLocalProvider(LocalSkin provides card.copy(ink=SP_PAPER,muted=SP_PAPER)) {ModePayment(g,card) {row=it;waiting=false}}
                 GuestStrip(g)
                 room?.status?.ifBlank {null}?.let {Copy(tx(it),color=SP_PAPER)}
             }
         }
         val ways:@Composable ()->Unit={
             // a way out is taken once the race is over, so that the finished game is sent before the next begins
-            fun way(go:()->Unit) {if(early)g.raceAfter=go else go()}
+            // the end comes up in the middle of a throw: its presses were not for this page
+            fun way(go:()->Unit) {if(System.nanoTime()-came<1_500_000_000L)return;if(early)g.raceAfter=go else go()}
             val free=!early || asked==null
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 when {
                     room==null -> Pill(tx("Play again"),"play-again",low=low,enabled=free) {way {g.again()}}
                     player==null -> Copy(tx("The players start the next game."),color=SP_PAPER)
-                    g.modeAccess(room.mode) -> Pill(tx("Play again"),"play-again",low=low,enabled=free && room.canWrite && !early) {g.baseballAgain()}
+                    g.modeAccess(room.mode) -> Pill(tx("Play again"),"play-again",low=low,enabled=free && room.canWrite && !early) {way {g.baseballAgain()}}
                     else -> Copy(tx(ModePitch.PAUSED),color=SP_PAPER)
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(room!=null && !early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {g.elseCard(room)}
+                    if(room!=null && !early && g.transferChoices(room).isNotEmpty())Link(tx("Play something else"),"take-everyone",!g.busy) {way {g.elseCard(room)}}
                     Link(tx("Home"),"home",free) {way {g.home()}}
                     if(g.modeWithGames!=null)Link(tx("Games"),"end-games",free) {way {g.home();g.push(Page.MODE_GAMES)}}
                 }

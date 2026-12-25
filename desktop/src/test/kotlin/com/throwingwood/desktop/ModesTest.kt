@@ -484,6 +484,12 @@ class ModesTest {
                 picture(g,mode.name)
                 release(s,10.0)
                 assertTrue(s.track.items("log").isNotEmpty())
+                // the baton is in the air: a press for the next throw comes too soon and does nothing
+                assertFalse(s.ready)
+                g.press(Press(Control.SPACE,Source.KEYBOARD,10.0))
+                assertEquals(Page.BOARD,g.page)
+                assertNull(g.controls.select)
+                assertEquals(Context.PLAYBACK,g.controls.context(g))
                 val save=Checkpoints(root).read()
                 val h=s.engine.call("hash").str("hash")
                 s.open(Session.Mode.BACKYARD,save)

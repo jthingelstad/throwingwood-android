@@ -106,19 +106,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                     Strong(tx.count(g.prize.optInt("balance")),size=14,color=Color(0xff16130f))
                 }
             val earned=g.newBadges
-            if(earned.isNotEmpty())Column(Modifier.fillMaxWidth().outline(LocalSkin.current.field,10).padding(14.dp,10.dp),Arrangement.spacedBy(8.dp)) {
-                Line {
-                    Strong(tx("New badge levels"),Modifier.weight(1f),15,Muted)
-                    Copy(earned.size.toString(),size=14,color=Muted)
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
-                    for(badge in earned)Column(Modifier.width(72.dp),Arrangement.spacedBy(3.dp),Alignment.CenterHorizontally) {
-                        BadgeImage(g,badge.id,badge.level,Modifier.size(60.dp))
-                        Text(tx(badge.name),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=17.sp,textAlign=TextAlign.Center,color=Ink)
-                        Copy(tx.level(badge.level),size=14,color=Muted)
-                    }
-                }
-            }
+            if(earned.isNotEmpty())EarnedCard(earned.map {b->EarnedBadge(b.name,b.level) {BadgeImage(g,b.id,b.level,Modifier.size(60.dp))}})
             GuestStrip(g)
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 val back=pitch?.let {obj("n" to it.n,"win" to winner)}
@@ -135,6 +123,31 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
             }
         }
     }
+}
+
+internal class EarnedBadge(val name:String,val level:String,val coin:@Composable ()->Unit)
+/** The badge levels a game brought: how many, and each with its name and level. */
+@Composable internal fun EarnedCard(earned:List<EarnedBadge>) {
+    val tx=LocalPhrases.current
+    Column(Modifier.fillMaxWidth().outline(LocalSkin.current.field,10).padding(14.dp,10.dp),Arrangement.spacedBy(8.dp)) {
+        Line {
+            Strong(tx("New badge levels"),Modifier.weight(1f),15,Muted)
+            Copy(earned.size.toString(),size=14,color=Muted)
+        }
+        Row(Modifier.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
+            for(badge in earned)Column(Modifier.width(72.dp),Arrangement.spacedBy(3.dp),Alignment.CenterHorizontally) {
+                badge.coin()
+                Text(tx(badge.name),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=17.sp,textAlign=TextAlign.Center,color=Ink)
+                Copy(if(badge.level=="one")tx("Earned") else tx.level(badge.level),size=14,color=Muted)
+            }
+        }
+    }
+}
+/** What a mode's game paid. */
+@Composable internal fun PaidCard(words:String)=Row(Modifier.outline(Color(0xffecd09d),10).padding(start=12.dp,end=16.dp,top=6.dp,bottom=6.dp),
+    Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
+    Chip(40.dp)
+    Text(words,fontFamily=Head,fontSize=21.sp,color=Color(0xff16130f))
 }
 
 /** Who won, what each side earned and spent, and the move that did the most (the web's modes/power/pages.js). */

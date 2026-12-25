@@ -45,7 +45,15 @@ class Controls(initial:Source) {
         g.page!=Page.BOARD || g.session.mode==Session.Mode.REPLAY || g.meter?.busy==true -> Context.MENU
         g.session.ready -> Context.PITCH
         g.session.busy || g.session.isCpu -> Context.PLAYBACK
+        // a racer whose baton is in the air: a press too soon for the next throw picks nothing on the page
+        racing(g) -> Context.PLAYBACK
         else -> Context.MENU
+    }
+
+    private fun racing(g:Game):Boolean {
+        val s=g.session
+        val me=g.racer ?: return false
+        return s.racing && s.mode!=Session.Mode.WATCH && !s.raceHeld && s.kind!="over" && s.variant.lane(me).let {it.isNull("out") && it.isNull("time")}
     }
 
     fun move(direction:Direction) {
