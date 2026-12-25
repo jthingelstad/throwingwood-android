@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.Transport
 import java.time.*
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -8,6 +9,8 @@ import org.json.JSONObject
 
 /** The words of a pitch in the list, as the web's src/net/pitch-list.js has them. */
 object PitchRowWords {
+    /** The house Need players offers when it found none: one row, not a list. */
+    fun house(answer:JSONObject)=listOfNotNull(answer.optJSONObject("fallback")).filter {Transport.validCode(it.str("code"))}
     private val modes=mapOf("open" to "Open","nearby" to "Nearby","invite" to "Invite")
     /** A time the api sends: milliseconds, or a date as text. */
     private fun time(p:JSONObject,key:String):Instant? = when(val v=if(p.isNull(key))null else p.opt(key)) {

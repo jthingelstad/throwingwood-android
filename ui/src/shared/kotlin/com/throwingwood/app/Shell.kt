@@ -310,7 +310,8 @@ class Over(internal val page:Page,internal val label:String,internal val title:S
 /** The card open over this page now. One left open on a page that has gone is closed. */
 internal val GameCore.overNow get()=over?.takeIf {it.page==page}
 internal fun GameCore.show(label:String,title:String?=null,foot:Boolean=false,from:Over?=null,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,title,foot,from=from,content=content) }
-internal fun GameCore.sheet(label:String,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,null,sheet=true,content=content) }
+/** A sheet; closed, one opened from another goes back to it. */
+internal fun GameCore.sheet(label:String,content:@Composable ColumnScope.()->Unit) { over=Over(page,label,null,sheet=true,from=overNow?.takeIf {it.sheet},content=content) }
 
 /** The whole window: while a card is over it, it is seen and takes no press. */
 @Composable internal fun WithOver(g:Game,content:@Composable ()->Unit) {

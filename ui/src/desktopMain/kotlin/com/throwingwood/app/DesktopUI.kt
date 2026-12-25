@@ -77,13 +77,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             Box(modifier.fillMaxSize().background(Sky)) {
                 when {
                     g.check!=null -> Latency(g,g.check!!)
-                    g.error.isNotEmpty() -> CenterCard {
-                        Heading(tx("Game paused"))
-                        Copy(tx(g.error))
-                        Act(tx("Back"),color=Gold) { g.back() }
-                    }
                     else -> {
-                        val asking=g.botMenu!=null || confirm!=null || g.gift!=null
+                        val asking=g.error.isNotEmpty() || g.botMenu!=null || confirm!=null || g.gift!=null
                         Box(if(asking)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalInert provides asking) { Pages(g) }
                         }
@@ -155,6 +150,10 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     // the page under it keeps nothing the focus could go back to
     val focus=LocalFocusManager.current
     LaunchedEffect(Unit) {focus.clearFocus(true)}
+    if(g.error.isNotEmpty())return AccountOver(g,false) {
+        Copy(tx(g.error),size=17)
+        Box(Modifier.align(Alignment.End).padding(top=16.dp)) {FootButton(tx("OK"),"error-ok") {g.back()}}
+    }
     if(bot==null && confirm==null)return Box(Modifier.fillMaxSize().background(Color(0x7316130f))
         .pointerInput(Unit) {detectTapGestures {g.gift?.let {g.giftChosen(it,null)}}},Alignment.Center) {
         if(gift!=null)GiftPaper(g,gift,Modifier.padding(16.dp).pointerInput(Unit) {detectTapGestures {}}.appear())
@@ -228,13 +227,6 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.java.getResourceAsStream("/Art/manifest.json"))
     .bufferedReader().use {it.readText()}).items("avatars"))
-
-@Composable internal fun CenterCard(content:@Composable ColumnScope.()->Unit) {
-    Box(Modifier.fillMaxSize(),Alignment.Center) {
-        CardBackdrop(LocalGame.current)
-        CardBox(Modifier.width(440.dp),content)
-    }
-}
 
 @Composable fun Confirm(question:String,detail:String,label:String,no:()->Unit,yes:()->Unit) {
     val g=LocalGame.current

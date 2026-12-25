@@ -45,8 +45,6 @@ internal const val PIN_PAD=false
     val clipboard=LocalClipboardManager.current
     return PitchDesk({clipboard.setText(androidx.compose.ui.text.AnnotatedString(it));true})
 }
-/** A game found by its tag: its replay. */
-internal fun Game.openTaggedGame(found:org.json.JSONObject) {
-    val replay=found.child("replay")
-    if(replay.has("start") || replay.has("setup"))attempt {replayLocal(replay.put("names","check"))} else error="Check the tag."
+internal fun Game.playTagged(replay:org.json.JSONObject)=attempt {
+    try {replayLocal(replay)} catch(e:com.throwingwood.engine.EngineException) {report(e);error=NO_REPLAY_HERE}
 }

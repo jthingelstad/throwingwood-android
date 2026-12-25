@@ -152,10 +152,15 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         // production asks at once (until it answers, the floor keeps the build offline); the
         // loopback builds as before, with Steam or with the rewards
         if(production || steam!=null && login!=null) scope.launch {
-            val settings=withContext(Dispatchers.IO) { runCatching {
-                JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText())
-            }.getOrNull() }
-            if(!retired && settings!=null)versions=settings
+            while(!retired) {
+                val settings=withContext(Dispatchers.IO) { runCatching {
+                    JSONObject(api.file(art,"versions.json",validate={it.optInt("schema")==1}).readText())
+                }.getOrNull() }
+                if(!retired && settings!=null)versions=settings
+                // started with no connection: asked again until there is one
+                if(settings!=null || !production)break
+                delay(60_000)
+            }
         }
         if(production) scope.launch { while(isActive) { delay(180_000); counts.flush() } }
         if (steam!=null && login!=null && login.hasSession) restoreLogin()
@@ -217,10 +222,10 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
         afterCard=null
         when {
+            error.isNotEmpty() -> error=""
             botMenu!=null -> botMenu=null
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
             check!=null -> check=null
-            error.isNotEmpty() -> error=""
             gift!=null -> giftChosen(gift!!,null)
             page==Page.BOARD && meter?.back()==true -> Unit
             page==Page.BOARD && closeCard!=null -> closeCard?.invoke()
@@ -292,6 +297,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     fun attempt(block:()->Unit) {
         try { block() }
         catch(e:NotCarried) { error=EngineWords.OLD_REPLAY }
+        // what the engine says of itself is for the report, never for a player
+        catch(e:EngineException) { report(e); error="The game couldn’t make that move." }
         catch(e:Exception) { report(e); error=e.message ?: "Could not open the game." }
     }
 

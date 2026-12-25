@@ -609,4 +609,7 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["fades in {0} days"]=Translation("försvinner om {0} dagar","verschwindet in {0} Tagen","caduca en {0} días","forsvinder om {0} dage","disparaît dans {0} jours","verdwijnt over {0} dagen")
     this["{0} seats free"]=Translation("{0} lediga platser","{0} Plätze frei","{0} plazas libres","{0} ledige pladser","{0} places libres","{0} plaatsen vrij")
     this["{0} days ago"]=Translation("för {0} dagar sedan","vor {0} Tagen","Hace {0} días","for {0} dage siden","Il y a {0} jours","{0} dagen geleden")
+    this["{0} won"]=Translation("{0} vann","{0} hat gewonnen","{0} ganó","{0} vandt","{0} a gagné","{0} heeft gewonnen")
+    this["{0} turns"]=Translation("{0} omgångar","{0} Züge","{0} turnos","{0} ture","{0} tours","{0} beurten")
+    this["Game {0}"]=Translation("Spel {0}","Spiel {0}","Partida {0}","Spil {0}","Partie {0}","Partij {0}")
 }

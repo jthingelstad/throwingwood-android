@@ -40,8 +40,9 @@ fun Game.findPitch(input:String,filter:String="all",more:String="") {
     // Ordinary names can also be syntactically valid codes. Search the directory
     // and only try the code when no name matches.
     val n=++pitchSearch.asks
+    pitchSearch.sent=raw
     runTask {
-        val data=api.send(listed(filter,raw,more))
+        val data=try {api.send(listed(filter,raw,more))} finally {if(n==pitchSearch.asks)pitchSearch.sent=null}
         if(n!=pitchSearch.asks)return@runTask
         pitches=data.put("asked",raw)
         if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase())) {
@@ -56,6 +57,8 @@ internal class Finding {
     var coords by mutableStateOf("")
     /** How many times the list was asked for: only the last question's answer is shown. */
     var asks=0
+    /** What was sent with the key and has no answer yet: the search as it is typed leaves that one alone. */
+    var sent:String?=null
     /** The tile picked under By scene. */
     var scene by mutableStateOf("")
     /** What the filter adds to the list's address. */
@@ -84,7 +87,7 @@ internal class Finding {
     LaunchedEffect(query) {
         kotlinx.coroutines.delay(300)
         val words=query.trim().let {if(it.startsWith("#") || "/p/" in it || "/t/" in it)"" else it}
-        if(g.pitches.has("asked") && words!=g.pitches.str("asked") && !search.open && (g.signed || filter !in signedFilters))g.listPitches(filter,words,more=search.more,quiet=true)
+        if(g.pitches.has("asked") && words!=g.pitches.str("asked") && words!=g.pitchSearch.sent && !search.open && (g.signed || filter !in signedFilters))g.listPitches(filter,words,more=search.more,quiet=true)
     }
     LaunchedEffect(filter,query,coords,search.scene) {
         further=false
@@ -118,7 +121,7 @@ internal class Finding {
                 }
             }
         }
-        if(wide)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {find(Modifier.weight(1f));sort(Modifier.weight(1f))}
+        if(wide)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {find(Modifier.weight(1f));sort(Modifier.width(392.dp))}
         else {find(Modifier);sort(Modifier.fillMaxWidth())}
         val ask=!g.signed && filter in signedFilters
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
@@ -128,7 +131,7 @@ internal class Finding {
             if(filter=="all" && query.isEmpty())add {modifier->
                 PitchRow(g.backyard.scene,tx("Backyard"),g.sceneName(g.backyard.scene)+tx(" · you vs ")+tx.bot(g.backyard.b.first()),tx("PLAY"),wide,modifier) {g.play()}
             }
-            val house=if(rows.isEmpty() && !ask && !search.open)g.pitches.items("fallback").filter {Transport.validCode(it.str("code"))} else emptyList()
+            val house=if(rows.isEmpty() && !ask && !search.open)PitchRowWords.house(g.pitches) else emptyList()
             for(p in rows+house)add {modifier->
                 val scene=p.str("scene","day")
                 val line=PitchRowWords.line(p,g.sceneName(scene),tx,filter)
