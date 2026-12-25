@@ -115,115 +115,13 @@ internal const val LOCATES=true
         g.runTask {g.api.send("pitch/$code","DELETE");g.tab(Page.PITCHES)}
     }
 }
+/** The lobby: a Kubb pitch's fills the window, another mode's is a card. */
 @Composable fun Lobby(g:Game) {
-    val tx=LocalPhrases.current
-    val r=g.pitch ?: return
     g.revision
+    val r=g.pitch ?: return
     val ctx=LocalContext.current
-    if(r.modePitch) {
-        CardBox { BaseballLobby(g,r) {ctx.share(it)} }
-        return
-    }
-    val doc=r.doc
-    val info=g.detail
-    val teams=doc.child("teams")
-    val seats=doc.child("computers")
-    val houseLevel=doc.child("house").str("level",info.str("level").takeIf {info.optBoolean("house")}.orEmpty())
-    val opts=doc.child("settings")
-    val people=r.members.objects()
-    val scene=r.sceneOf(g.lobbyFallback)
-    PopTitle(info.label(tx),39,Modifier.fillMaxWidth().padding(horizontal=4.dp))
-    val facts=listOfNotNull(g.sceneName(scene),tx(info.str("mode").title()).ifBlank {null},
-        "PIN".takeIf{info.optBoolean("pin")},info.str("tag").ifBlank {null})
-    Strong(facts.joinToString(" · "),Modifier.outline(Paper,20).padding(13.dp,7.dp))
-    // the pitch's record, for FOLLOW, when the lobby was reached without its card
-    LaunchedEffect(r.code,g.signed) {
-        if(g.signed && info.str("code")!=r.code) g.runTask(false) {
-            val record=g.api.send("pitch/${r.code}").getJSONObject("pitch")
-            if(g.pitch===r) g.detail=record
-        }
-    }
-    if(r.elsewhere) {
-        // one device in use (API.md "The device in use"): this one may take it back
-        CardBox {
-            Title(tx(ACTIVE_TITLE))
-            Copy(tx(if(r.status==ACTIVE_FAILED) ACTIVE_FAILED else ACTIVE_LINE))
-            Act(tx(ACTIVE_USE_HERE),id="use-here",color=Gold,enabled=!g.busy) { g.runTask { r.useHere() } }
-            Act(tx(ACTIVE_HOME),id="home") { g.home() }
-        }
-        return
-    }
-    if(PitchSocial.followShown(g.signed,info,r.code)) FollowButton(g,r.code)
-    if(r.status.isNotBlank()) Copy(tx(r.status))
-    if(r.status==ModePitch.PIN) return CardBox { PinAgain(g,r) }
-    if(!r.connected) { Act(tx("Reconnect"),id="reconnect"){r.connect()};return }
-
-    AgainWaits(r)
-    val play=r.canWrite && !r.settingOut
-    CardBox {
-        Line {
-            Copy(tx("{0} · {1} here",g.sceneName(scene),r.here),Modifier.weight(1f))
-            Act(tx("Invite"),id="invite",Modifier){ctx.share("https://play.throwingwood.com/p/${r.code}")}
-        }
-        if(!r.observer) LobbyWords.tapSeat(r.you,teams.strings("A")+teams.strings("B"))?.let { Copy(tx(it)) }
-        for(side in listOf("A","B")){
-            HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
-            val mine=if(r.you in teams.strings("B"))"B" else "A"
-            Heading(tx(if(side==mine)LobbyWords.US else LobbyWords.THEM),24)
-            teams.strings(side).forEach {id->
-                val bot=seats.child(id)
-                val member=people.find{it.str("id")==id}
-                val who=member?.child("me")
-                val level=bot.str("level","club")
-                val name=who?.str("name") ?: tx.botName(bot.str("name"),level)
-                Line {
-                    Art(if(bot.length()>0)"Art/bots/bot-$level-256.png" else memberFace(member),Modifier.size(40.dp))
-                    Column(Modifier.weight(1f)) {
-                        Strong(name+if(id==r.you)" · "+tx("you") else if(id==r.host)" · "+tx("host") else "")
-                        // each person's throw on a line of its own, live with each `member`
-                        if(who!=null) Copy(tx(PitchSocial.throwLine(who.str("throw"))),color=Muted,size=13)
-                    }
-                    if(bot.length()>0 && r.mine) {
-                        if(houseLevel.isEmpty()) Act(tx(level),"computer-level",Modifier,enabled=play){r.edit("setComputerLevel",obj("id" to id,"level" to ranks[(ranks.indexOf(level)+1)%3]))}
-                        Act("−","remove-computer",Modifier,enabled=play){r.edit("removeComputer",obj("id" to id))}
-                    }
-                }
-            }
-            if(!r.observer) Line {
-                if(r.you !in teams.strings(side))Act(tx(LobbyWords.SIT),id="tap-to-sit",Modifier.weight(1f),Mint,play){r.edit("joinTeam",obj("id" to r.you,"side" to side))}
-                if(r.mine && g.enabled("bots"))Act(tx("+ Bot"),id="bot",Modifier.weight(1f),Paper,play){
-                    r.edit("addComputer",obj("side" to side,"level" to houseLevel.ifEmpty{"club"},"seed" to Random.nextInt(Int.MAX_VALUE)))
-                }
-            }
-        }
-    }
-    if(!r.observer) CardBox { ThrowRow(g.backyard.level,g.throwLocked){g.chooseThrow(it)} }
-    // a newer setting this game cannot play, and why (docs/ENGINES.md)
-    NewerOff(r)
-    NewerSettings(r)
-    if(r.settingOut) Strong(tx("Setting out the pitch..."),Modifier.outline(Paper,20).padding(12.dp))
-    else if(r.mine) {
-        Act(tx("Play"),id="play",color=Gold,enabled=play){g.runTask{r.start(stamp())}}
-        val options=r.call("optionsOf",obj("doc" to doc)) as JSONObject
-        CardBox {
-            val choices=mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
-                "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"stacking" to listOf("off","on"))
-            // in the web's lobby order; Kubb Stacking (engine 3.3.0) only while the next game's
-            // engine has it (otherwise NewerSettings says it is not on this pitch)
-            for(key in LobbyWords.ORDER.filter { it in choices && (it!="stacking" || r.unavailable(it,r.sceneOf())==null) }){
-                val values=choices.getValue(key)
-                // no Games row: every start is one game, as on the web and the iPhone
-                // (their HIDDEN_ROWS, since 2.1.2)
-                Label(tx(LobbyWords.ROWS[key] ?: key))
-                Segments(values,options.str(key),Modifier.fillMaxWidth()){v->
-                    r.edit("setOptions",obj("options" to JSONObject(options.toString()).put(key,v)))
-                }
-                LobbyWords.NOTES[key]?.get(options.str(key))?.let { Copy(tx(it),color=Muted,size=13) }
-            }
-        }
-    } else Strong(tx(LobbyWords.HOST_STARTS),Modifier.outline(Paper,20).padding(12.dp))
-    TransferPicker(g,r)
-    Act(tx(if(r.observer)"Leave pitch" else "Home"),id="leave-pitch"){g.home()}
+    if(r.modePitch)CardBox { BaseballLobby(g,r) {ctx.share(it)} }
+    else KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.byTag(it)}) {FollowButton(g,r.code)})
 }
 @Composable fun Lookup(g:Game) {
     val tx=LocalPhrases.current

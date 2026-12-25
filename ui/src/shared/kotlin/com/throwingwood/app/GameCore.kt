@@ -176,6 +176,8 @@ abstract class GameCore(
 
     // The player's choices for solo play
     var backyard by mutableStateOf(Backyard())
+    /** What the host last chose in a pitch's options: a new pitch starts with them. */
+    var pitchOptions=emptyMap<String,String>()
 
     // The account and its rewards (the web's backend/api/API.md "Badges")
     abstract val api:Transport
@@ -761,13 +763,15 @@ data class Preferences(
     /** Desktop: the display's measured lag, seconds, 0 to 0.25. */
     val lag:Double=0.0,
     val guestLanguage:String?=null,
+    /** What the host last chose for a pitch, by option. */
+    val pitchOptions:Map<String,String> =emptyMap(),
 ) {
     fun json():JSONObject {
         val b=backyard
         return obj("throws" to throws,"guest" to guest,"guestLanguage" to guestLanguage,"sound" to sound,"haptics" to haptics,"left" to left,
             "reduced" to reduced,"lag" to lag,"scene" to b.scene,"level" to b.level,"opening" to b.opening,
             "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"stacking" to b.stacking,
-            "a" to JSONArray(b.a),"b" to JSONArray(b.b))
+            "a" to JSONArray(b.a),"b" to JSONArray(b.b),"pitchOptions" to JSONObject(pitchOptions))
     }
     companion object {
         fun of(config:JSONObject)=Preferences(
@@ -777,7 +781,8 @@ data class Preferences(
                 stacking=config.optBoolean("stacking")),
             guest=config.str("guest"),sound=config.optBoolean("sound",true),reduced=config.optBoolean("reduced"),
             throws=config.optInt("throws"),haptics=config.optBoolean("haptics",true),left=config.optBoolean("left"),
-            lag=config.num("lag").coerceIn(0.0,.25),guestLanguage=LanguagePreference.supported(config.str("guestLanguage")))
+            lag=config.num("lag").coerceIn(0.0,.25),guestLanguage=LanguagePreference.supported(config.str("guestLanguage")),
+            pitchOptions=config.child("pitchOptions").let {o->o.keys().asSequence().associateWith {o.str(it)}})
     }
 }
 

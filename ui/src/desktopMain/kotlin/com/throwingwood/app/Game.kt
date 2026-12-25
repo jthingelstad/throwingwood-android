@@ -150,6 +150,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         language.restoreGuest(config.guestLanguage)
         loadCheckpoints(dir)
         localGames?.progress?.recognize(config.throws>0 || threwBefore())
+        pitchOptions=config.pitchOptions
         backyard=if(localGames!=null && !settings.exists)config.backyard.copy(level="easy") else config.backyard
         session.save=::saveSolo
         persist()
@@ -180,7 +181,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     internal fun saveGuestLanguage()=write()
     fun persist()=saver.save()
     private fun write() {
-        settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest).json())
+        settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest,pitchOptions=pitchOptions).json())
     }
     override fun push(next:Page) {
         if(page==Page.BOARD)session.stroke.cancel()

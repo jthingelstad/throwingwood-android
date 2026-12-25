@@ -127,7 +127,7 @@ class Game(val context: Application,scope:CoroutineScope):
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
     private val settings=Saver(scope,::report) {
-        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest).json()
+        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest,pitchOptions=pitchOptions).json()
         context.preferences.edit { it[configKey]=data.toString() }
     }
     /**
@@ -200,6 +200,7 @@ class Game(val context: Application,scope:CoroutineScope):
             haptics=config.haptics
             reduced=config.reduced
             left=config.left
+            pitchOptions=config.pitchOptions
             backyard=if(localGames!=null && !saved.has("level"))config.backyard.copy(level="easy") else config.backyard
             session.reduced=reduced
             loaded=true

@@ -109,7 +109,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         }
                         AccountCard(g)
                     }
-                    g.page==Page.LOBBY -> CenterCard { Lobby(g) }
+                    g.page==Page.LOBBY -> Lobby(g)
                     g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
                         val tray=g.page==Page.PICK
                         val under=tray || g.page in accountPages
@@ -199,7 +199,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.java.getResourceAsStream("/Art/manifest.json"))
     .bufferedReader().use {it.readText()}).items("avatars"))
 
-@Composable private fun CenterCard(content:@Composable ColumnScope.()->Unit) {
+@Composable internal fun CenterCard(content:@Composable ColumnScope.()->Unit) {
     Box(Modifier.fillMaxSize(),Alignment.Center) {
         CardBackdrop(LocalGame.current)
         CardBox(Modifier.width(440.dp),content)

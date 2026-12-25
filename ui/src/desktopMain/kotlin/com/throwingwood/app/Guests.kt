@@ -17,61 +17,19 @@ import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
 @Suppress("DEPRECATION")
-@Composable internal fun ColumnScope.Lobby(g:Game) {
-    val tx=LocalPhrases.current
+/** The lobby: a Kubb pitch's fills the window, another mode's is a card. A computer has no share sheet, so the link is copied. */
+@Composable internal fun Lobby(g:Game) {
     g.revision
     val r=g.pitch ?: return
-    if(r.modePitch) {
-        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
-            BaseballLobby(g,r)
-        }
-        return
+    if(r.modePitch)return CenterCard {
+        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {BaseballLobby(g,r)}
     }
-    Heading(tx(LobbyWords.QUICK))
-    Line {
-        Strong(r.code.uppercase())
-        // a friend who came by the link and has not sat yet is in no team below
-        if(r.connected && !r.elsewhere)Copy(tx("{0} · {1} here",g.sceneName(r.sceneOf("day")),r.here))
-    }
-    if(r.status.isNotBlank())Copy(tx(r.status))
-    AgainWaits(r)
-    if(r.elsewhere) {
-        Copy(tx(ACTIVE_LINE))
-        Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask { r.useHere() }}
-    } else if(r.status==ModePitch.PIN) PinAgain(g,r)
-    else if(!r.connected) Act(tx("Reconnect")){r.connect()}
-    else if(r.settingOut) Copy(tx("Setting out the pitch..."))
-    else {
-        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
-            for(side in listOf("A","B")) {
-                Label(tx("Team {0}",side))
-                val team=r.doc.child("teams").strings(side)
-                for(id in team) {
-                    val player=r.members.objects().find { it.str("id")==id }?.child("me")
-                    Copy(player?.str("name") ?: r.doc.child("computers").child(id).let { tx.botName(it.str("name"),it.str("level","club")) })
-                    // each person's throw on a line of its own, live with each `member`
-                    if(player!=null) Copy(tx(com.throwingwood.pitch.PitchSocial.throwLine(player.str("throw"))),color=Muted,size=13)
-                }
-                if(!r.observer && r.you !in team) Act(tx("Join team {0}",side),enabled=r.canWrite) {
-                    g.attempt { r.edit("joinTeam",obj("id" to r.you,"side" to side)) }
-                }
-            }
-        }
-        // the link the friend opens, as a mode's lobby gives it
-        val clipboard=LocalClipboardManager.current
-        var copied by remember(r) { mutableStateOf(false) }
-        if(!r.observer) Act(if(copied)tx("Copied the link.") else tx("Copy link")) {
-            clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
-            copied=true
-        }
-        // a newer setting this game cannot play, and why (docs/ENGINES.md)
-        NewerOff(r)
-        NewerSettings(r)
-        TransferPicker(g,r)
-        if(r.mine) Act(tx("Play"),color=Gold,enabled=r.canWrite){g.attempt {r.start(stamp())}}
-        else Copy(tx(LobbyWords.HOST_STARTS))
-    }
-    Quiet(tx(if(r.observer)"Leave pitch" else "Home")){g.home()}
+    val clipboard=LocalClipboardManager.current
+    CardBackdrop(g,"day")
+    KubbLobby(g,r,LobbyDoor({
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
+        g.toast="Copied the link."
+    }))
 }
 
 /** This computer is not asked where it is: near means near the player card's city. */

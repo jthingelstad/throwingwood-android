@@ -99,8 +99,9 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     Box(Modifier.fillMaxWidth().heightIn(min=50.dp).press(id=id,onClick=action).outline(Paper).padding(15.dp,9.dp),
         Alignment.CenterStart) {Strong(t,size=17)}
 }
-/** Equal shares, or with [fitted] each word's own width: a translated one is not broken or cut. */
-@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,fitted:Boolean=false,change:(String)->Unit) {
+/** Those in [off] are shown and cannot be picked; [words] is what a value reads as. Equal shares, or with [fitted] each word's own width: a translated one is not broken or cut. */
+@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,fitted:Boolean=false,off:Set<String> =emptySet(),
+                        words:(String)->String={it.replaceFirstChar {c->c.uppercase()}},change:(String)->Unit) {
     val skin=LocalSkin.current
     val style=TextStyle(fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
     val measurer=rememberTextMeasurer()
@@ -109,11 +110,11 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         values.forEachIndexed {i,v->
             if(i>0)Spacer(Modifier.fillMaxHeight().width(2.dp).background(Ink))
             val isOn=selected==v
-            val label=LocalPhrases.current(v.replaceFirstChar {it.uppercase()})
+            val label=LocalPhrases.current(words(v))
             val wide=v=="standard" || values.size==3 && label.length>10
             val share=if(fitted)with(density) {measurer.measure(label,style).size.width.toDp().value}+18f else if(wide)1.62f else 1f
             Box(Modifier.weight(share).fillMaxHeight().background(if(isOn)Ink else skin.field)
-                .semantics { this.selected=isOn }.woodClick {change(v)}.padding(if(fitted)8.dp else 3.dp,3.dp),Alignment.Center) {
+                .semantics { this.selected=isOn;if(v in off)disabled() }.then(if(v in off)Modifier.alpha(.4f) else Modifier.woodClick {change(v)}).padding(if(fitted)8.dp else 3.dp,3.dp),Alignment.Center) {
                 Text(label,style=style,color=if(isOn)Paper else Ink)
             }
         }
@@ -146,11 +147,11 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         if(maxWidth<280.dp || LocalDensity.current.fontScale>1.14f) {
             Column(verticalArrangement=gap) {
                 Label(tx("Throw"))
-                Segments(values,level,Modifier.fillMaxWidth(),fitted=true,pick)
+                Segments(values,level,Modifier.fillMaxWidth(),fitted=true,change=pick)
             }
         } else Line {
             Label(tx("Throw"),Modifier.weight(1f))
-            Segments(values,level,Modifier.widthIn(min=211.dp).width(IntrinsicSize.Max),fitted=true,pick)
+            Segments(values,level,Modifier.widthIn(min=211.dp).width(IntrinsicSize.Max),fitted=true,change=pick)
         }
     }
     if(locked) Copy(tx(com.throwingwood.pitch.PitchSocial.THROW_LOCKED),color=Muted,size=14)

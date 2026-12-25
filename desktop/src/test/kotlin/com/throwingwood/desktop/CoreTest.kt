@@ -128,7 +128,8 @@ class CoreTest {
         assertEquals(listOf("beginner"),empty.backyard.b)
         assertTrue(empty.sound && empty.haptics && empty.backyard.togo)
         val chosen=Preferences(Backyard("beach","hard","2-4-6","hand","on",false,listOf("club"),listOf("pro"),
-            stacking=true),"Ada",sound=false,reduced=true,throws=4,haptics=false,left=true,lag=.1)
+            stacking=true),"Ada",sound=false,reduced=true,throws=4,haptics=false,left=true,lag=.1,
+            pitchOptions=mapOf("wind" to "light","togo" to "off"))
         assertEquals(chosen,Preferences.of(chosen.json()))
         assertEquals(.25,Preferences.of(obj("lag" to 3)).lag)
         assertEquals(0.0,Preferences.of(obj("lag" to -1)).lag)

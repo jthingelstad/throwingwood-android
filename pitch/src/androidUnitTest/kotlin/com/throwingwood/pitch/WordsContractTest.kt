@@ -27,25 +27,35 @@ class WordsContractTest {
         "unfollowed" to PitchSocial.UNFOLLOWED, "followTooMany" to PitchSocial.FOLLOW_TOO_MANY,
         "followPin" to PitchSocial.FOLLOW_PIN, "followOff" to PitchSocial.FOLLOW_OFF,
         "followFailed" to PitchSocial.FOLLOW_FAILED, "newerValue" to LobbyWords.NEWER_VALUE,
+        "away" to LobbyWords.AWAY, "back" to LobbyWords.BACK, "bot" to LobbyWords.BOT, "card" to LobbyWords.CARD,
+        "cardLine" to LobbyWords.CARD_LINE, "change" to LobbyWords.CHANGE, "done" to LobbyWords.DONE, "edit" to LobbyWords.EDIT, "fill" to LobbyWords.FILL, "fillTitle" to LobbyWords.FILL_TITLE, "guest" to LobbyWords.GUEST,
+        "host" to LobbyWords.HOST, "house" to LobbyWords.HOUSE, "level" to LobbyWords.LEVEL, "menu" to LobbyWords.MENU, "noProfile" to LobbyWords.NO_PROFILE, "noShuffle" to LobbyWords.NO_SHUFFLE, "options" to LobbyWords.OPTIONS, "optionsSub" to LobbyWords.OPTIONS_SUB, "optionsTitle" to LobbyWords.GAME, "orBot" to LobbyWords.OR_BOT, "pin" to LobbyWords.PIN, "pinLine" to LobbyWords.PIN_LINE, "pinOn" to LobbyWords.PIN_ON,
+        "play" to LobbyWords.PLAY, "profile" to LobbyWords.PROFILE, "quickNote" to LobbyWords.QUICK_NOTE, "remove" to LobbyWords.REMOVE, "removeBot" to LobbyWords.REMOVE_BOT, "share" to LobbyWords.SHARE, "shuffle" to LobbyWords.SHUFFLE, "shuffleGo" to LobbyWords.SHUFFLE_GO, "shuffleName" to LobbyWords.NEW_NAME, "shuffled" to LobbyWords.SHUFFLED, "sitHere" to LobbyWords.SIT_HERE, "sitOut" to LobbyWords.SIT_OUT, "tellTag" to LobbyWords.TELL_TAG, "view" to LobbyWords.VIEW, "you" to LobbyWords.YOU, "yourThrow" to LobbyWords.YOUR_THROW,
+        "ready" to LobbyWords.READY, "isReady" to LobbyWords.IS_READY,
     )
     /** Web words the Android and desktop lobby does not show yet, and why. */
     private val notHere=mapOf(
-        "the Android and desktop lobby has no such control or line yet (it is smaller than the web's and the iPhone's)" to setOf(
-            "away","back","bot","card","cardLine","change","done","edit","emptySide","fill","fillTitle","followNoPush",
-            "games","guest","host","house","invite","lastGame","level","madeBy","menu","more","moveTo",
-            "noProfile","noShuffle","open","openSeats","options","optionsLine","optionsSub","optionsTitle","orBot","pin",
-            "pinLine","pinOn","play","profile","quickNote","remove","removeBot","replay","replayLine","setBy","share",
-            "shareGo","shareLine","shuffle","shuffleGo","shuffleName","shuffled","sitHere","sitOut","starts","teamName",
-            "tellTag","view","watchNone","watchingTitle","withSide","you","yourThrow","line","modes","notes","owner"),
-        "READY is the web's alone (Jamie, 2026-12-15)" to setOf("ready","notReady","isReady","readyCount"),
-        "Sides is the web's alone (Jamie, 2026-12-15)" to setOf("sidesChoice"),
+        "the pitch menu's last game and its replay are not in the app's menu yet" to setOf("games","lastGame","replay","replayLine","watchNone"),
+        "the app does not show it: PLAY says who is the owner's, and READY turns off by its own button" to setOf("owner","notReady"),
+        "said by the share sheet's own words, or in the app's sense of the word (NativePhrases)" to setOf("invite","shareGo","open"),
+        "sentences the lobby builds itself, in the languages' own templates (PhrasesTest holds them)" to setOf("emptySide","madeBy","more",
+            "moveTo","openSeats","optionsLine","setBy","shareLine","starts","teamName","watchingTitle","withSide","readyCount","sidesChoice"),
         "the web's line sends a player to the browser's site settings; an app's to its own notification " +
-            "settings (PitchSocial.FOLLOW_DENIED, as the iPhone's)" to setOf("followDenied"),
-        "checked below" to setOf("rows","values","throwLine","newerNote","newerOff"),
+            "settings (PitchSocial.FOLLOW_DENIED, as the iPhone's)" to setOf("followDenied","followNoPush"),
+        "checked below" to setOf("line","modes","notes","rows","values","throwLine","newerNote","newerOff"),
     )
 
     /** Rows newer than the contract vendored at `WEB`: none while `WEB` is current. */
     private val newerThanContract=setOf<String>()
+
+    @Test fun theOptionsNotesAndModesAreTheWebs() {
+        val notes=lobby.getJSONObject("notes")
+        assertEquals(notes.keys().asSequence().toSet(),LobbyWords.NOTES.keys)
+        for((key,mine) in LobbyWords.NOTES)for((value,note) in mine)assertEquals("$key $value",notes.getJSONObject(key).getString(value),note)
+        val modes=lobby.getJSONObject("modes")
+        for((key,mine) in LobbyWords.MODES)assertEquals(key,modes.getString(key),mine)
+        for((value,mine) in LobbyWords.VALUES.getValue("opening"))assertEquals(value,lobby.getJSONObject("line").getJSONObject("opening").getString(value),mine)
+    }
 
     @Test fun theStackingWordsAreTheWebs() {
         if (!lobby.getJSONObject("rows").has("stacking")) return
