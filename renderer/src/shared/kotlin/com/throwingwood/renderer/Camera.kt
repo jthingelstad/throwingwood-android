@@ -14,7 +14,7 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
     fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
 }
 
-internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null) {
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, val display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null) {
     val eye = V(c,"p")
     val front = V(c,"f")
     val right = V(c,"r")

@@ -25,6 +25,8 @@ internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = fa
     val kind = body.str("kind")
     val team = body.str("team")
     val center = V(body)
+    /** Where its own grain comes from (the web's hashStr). */
+    val seed = body.str("id").ifEmpty { "x" }.fold(-2128831035) { h,c -> (h xor c.code)*16777619 }
     private val q = V(body,"q")
     private val qw = body.num("qw",1.0)
     private fun turn(v: V): V { val t = q.cross(v)*2.0; return v + t*qw + q.cross(t) }
@@ -168,6 +170,7 @@ internal class Light(toward: V, val shadowX: Double, val shadowY: Double, val sh
     companion object {
         private val sun = V(-.55,.3,1.0)
         private val day = Light(sun,.55,-.3)
+        private val forge = Light(sun,.55,-.3,0xff2b2329.toInt())
         private val court = Light(sun,.23,-.13,0x7a233733)
         private val snow = Light(V(.78,.52,1.0),-.78,-.52,0xff3d4c66.toInt())
         private val night = Light(V(-.1,.62,1.0),.09,-.558,0x8001030a.toInt(),-.8,.72)
@@ -177,7 +180,7 @@ internal class Light(toward: V, val shadowX: Double, val shadowY: Double, val sh
         private val mars = mars(1.0)
         private val marsTurned = mars(-1.0)
         fun of(scene: String, turned: Boolean = false) = when(scene) {
-            "court"->court; "snow"->snow; "night"->night; "neon"->neon
+            "court"->court; "forge"->forge; "snow"->snow; "night"->night; "neon"->neon
             "mars"->if (turned) marsTurned else mars
             else->day
         }
