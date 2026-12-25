@@ -6,7 +6,9 @@ import org.json.JSONObject
 /** Recording.words puts the reason for a miss first. Display only what
  * the engine scored. In a throw for first each side sees its own grades. [mode] is the
  * game mode's state the throw left, with what it caused there; null in Kubb. */
-data class Verdict(val flag:String,val off:List<String>,val on:List<String>,val mode:JSONObject?=null) {
+data class Verdict(val flag:String,val off:List<String>,val on:List<String>,val mode:JSONObject?=null,
+    /** How far from its target it came to rest, the engine's words. */
+    val rest:String="") {
     companion object {
         fun from(result:JSONObject,fallback:String,viewer:String?=null):Verdict? {
             val own=if(result.optBoolean("togo"))viewer?.let(result::child) else result
@@ -22,7 +24,7 @@ data class Verdict(val flag:String,val off:List<String>,val on:List<String>,val 
             grade("steady","STEADY")
             grade("side","STRAIGHT")
             val flag=result.str("flag").ifBlank {result.child("ruling").str("short",fallback)}
-            return if(flag.isBlank() && on.isEmpty() && off.isEmpty())null else Verdict(flag,off,on)
+            return if(flag.isBlank() && on.isEmpty() && off.isEmpty())null else Verdict(flag,off,on,rest=if(result.optBoolean("togo"))own?.str("rest").orEmpty() else result.str("restText"))
         }
     }
 }

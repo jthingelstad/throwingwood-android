@@ -47,8 +47,10 @@ fun onLine(free:List<JSONObject>,x:Double,from:Double?=null):JSONObject {
     return obj("x" to best,"y" to near.y)
 }
 
-/** What the pitch shows beside its pieces: a kubb in hand on a line, and those to hit first. */
-class Marks(val hand:Placement?=null,val first:Set<String> = emptySet())
+/** What the pitch shows beside its pieces: a kubb in hand on a line, those to hit first, and a raise in its place. */
+class Marks internal constructor(val hand:Placement?,val first:Set<String>,internal val raise:RaiseScene?) {
+    constructor(hand:Placement?=null,first:Set<String> = emptySet()):this(hand,first,null)
+}
 
 /** Where the web's punishment camera stands (scenes.js punishCamera): over the near half. */
 internal val placeCamera by lazy {PitchView.look(V(0.0,-2.6,5.4),V(0.0,1.05),300.0,200.0,120.0)}

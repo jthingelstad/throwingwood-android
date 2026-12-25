@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.Pitch
@@ -47,6 +47,13 @@ val DarkPlate:Color @Composable get()=LocalSkin.current.plate
     }
 }
 
+/** What a thrower aims at when it is not the kubbs the plates count: " · 2 field kubbs", " · at the king". */
+private fun aimed(state:JSONObject,tx:Phrases):String {
+    val at=state.child("aim").child("rail").str("r1")
+    if(at=="KING")return " · "+tx("AT THE KING")
+    val n=at.removePrefix("FIELD ").takeIf {it!=at}?.toIntOrNull() ?: return ""
+    return " · "+tx("{0} FIELD {1}",n,tx(if(n==1)"KUBB" else "KUBBS"))
+}
 @NonSkippableComposable
 /** Under the turn: a side that has resigned while it waits for its turn, else the player whose
  *  turn it is and who has gone, in the web's words (its src/net/away-words.js). */
@@ -117,7 +124,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         s.mode==Session.Mode.REPLAY -> tx("Replay · Turn {0}",n.optInt("turn"))
         s.kind=="over" -> tx("Game over")
         s.kind=="togo" -> tx("{0} · Throw for first",me)+swing
-        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+swing
+        s.kind=="throw" -> tx("{0} · Turn {1} · {2} {3} of {4}",me,n.optInt("turn"),tx(setup.str("projectile","baton")),setup.optInt("n"),setup.optInt("of"))+aimed(s.state,tx)+swing
         else -> "$me · ${tx(s.kind)}"
     }
     // a wide screen's map stands at the top left, with everything else beside it
@@ -146,7 +153,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
                         Modifier.size(39.dp).border(2.dp,Lilac,CircleShape))
                 }
             }
-            Box(Modifier.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
+            Box(Modifier.onGloballyPositioned {val at=it.positionInRoot();g.strip=IntSize((at.x+it.size.width).toInt(),(at.y+it.size.height).toInt())}.size(48.dp).plateShadow(24).outline(Paper,24).woodClick {g.push(Page.MENU)}.semantics{contentDescription=tx("Menu")},Alignment.Center){
                 Canvas(Modifier.size(18.dp)){ for(i in 1..3)drawLine(Ink,Offset(0f,size.height*i/4),Offset(size.width,size.height*i/4),2.7.dp.toPx()) }
             }
         }
@@ -175,8 +182,9 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
             WeekChoice(g,room)
         }
-        if(!s.gameMode.race && (!practice || s.lesson) && !(s.baseball && s.kind in listOf("variant","togo")))Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            if(watch)Box(Modifier.background(Gold,Round).padding(11.dp,4.dp)) { Title(tx("WATCH"),15,skin.onGold) }
+        if(!s.gameMode.race && (!practice || s.lesson) && !(s.baseball && s.kind in listOf("variant","togo")))FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            val pill=if(s.slow)"SLOW MOTION" else if(watch || s.isCpu)"WATCH" else ""
+            if(pill.isNotEmpty())Box(Modifier.background(Gold,Round).padding(11.dp,4.dp)) { Title(tx(pill),15,skin.onGold) }
             Box(Modifier.background(if(skin.dark)Ink else DarkPlate,Round).padding(11.dp,4.dp)){
             // the name as it is written, the rest in capitals
             val name=label.substringBefore(" · ")
@@ -202,7 +210,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
                 }
                 if(!wide)Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.TopCenter) {cue()}
                 val verdict=s.verdict
-                if(verdict!=null) ThrowResult(verdict,s,wide)
+                if(verdict!=null && !wide)Verdicts(g,false,Modifier.fillMaxWidth().padding(end=8.dp))
                 if(aiming && !wide && !s.usesHand && verdict==null) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),

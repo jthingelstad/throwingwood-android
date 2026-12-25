@@ -768,7 +768,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         // Each racer has a pitch of their own and throws from A's end of it, on lane B too
         // (the web's applySideView takes the thrower's side).
         val side=if(race)"A" else viewSide(control,need,shown)
-        engine.call("setView",obj("side" to side,"watch" to "tv"))
+        engine.look(side,"tv")
         if (!canWrite || need.str("kind")!="togo") return
         val current=n
         val epoch=generation

@@ -138,40 +138,6 @@ fun firstLine(s:Session,tx:Phrases):String? {
     }
 }
 
-/** A mode's kubb to place on a line (the web's cards.js placePanel). It slides along the free
- *  stretches only, so there is never a wrong spot to explain. */
-@Composable internal fun PlacePanel(g:Game,mod:Modifier=Modifier,first:FocusRequester?=null) {
-    g.revision
-    val s=g.session
-    val hand=s.hand ?: return
-    val tx=LocalPhrases.current
-    val team=g.placerName(hand.side,tx).uppercase()
-    val kicker=if(hand.left>1)tx("{0}  {1} KUBBS TO PLACE",team,hand.left) else tx("{0}  ONE KUBB TO PLACE",team)
-    val put:@Composable ()->Unit={
-        Act(tx("PLACE IT"),"place",Modifier.widthIn(min=88.dp).then(if(first==null)Modifier else Modifier.focusRequester(first)),Gold) {s.putDown()}
-    }
-    // the pitch keeps the baseline over the panel, however tall the words make it
-    DisposableEffect(g) { onDispose {g.drawing.panel=0f} }
-    // a phone on its side has no room for the button under the words
-    val low=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.height.toDp()}<460.dp
-    val words:@Composable (Modifier)->Unit={m->
-        Column(m,Arrangement.spacedBy(6.dp)) {
-            Text(kicker,fontFamily=Body,fontWeight=androidx.compose.ui.text.font.FontWeight.ExtraBold,fontSize=14.sp,lineHeight=17.sp,color=Muted)
-            Strong(tx("Drag or tap along your baseline. It can’t touch another kubb."))
-        }
-    }
-    Box(mod.widthIn(max=if(low)760.dp else 520.dp).fillMaxWidth().onGloballyPositioned {
-        val covered=it.findRootCoordinates().size.height-it.positionInRoot().y
-        if(covered!=g.drawing.panel) {g.drawing.panel=covered;s.changed()}
-    }.plateShadow(8,5).boxed(Paper).padding(14.dp,if(low)8.dp else 12.dp)) {
-        if(low)Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {words(Modifier.weight(1f));put()}
-        else Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp)) {
-            words(Modifier)
-            Box(Modifier.align(Alignment.End)) {put()}
-        }
-    }
-}
-
 /** Launch a new game only after the live field shot lands, or Skip. The first hit
  * and the live repeat use independent practice fields. No match action is consumed. */
 /** The lesson's way out, small at the bottom left as the web's; a second miss offers the guided throw again. */

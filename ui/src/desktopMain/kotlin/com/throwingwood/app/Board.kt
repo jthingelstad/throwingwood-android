@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.layout.onSizeChanged
@@ -30,31 +31,70 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
         g.press(mouse(event.`when`))
 }
 
-/** The mouse on the pitch while a kubb waits for this player to place it: it goes where they click or drag. */
+/** The mouse on the pitch while a kubb waits for this player: it goes, or stands, where they click or drag. */
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.placeClick(g:Game):Modifier {
     fun to(at:Offset) {
         if(g.session.placing)g.drawing.spot(at.x,at.y)?.let {spot->g.session.place(spot.num("x"),spot.num("y"))}
     }
+    val raise=g.session.raise
     return onPointerEvent(PointerEventType.Press) {
-        if(it.button==PointerButton.Primary)to(it.changes.first().position)
+        val at=it.changes.first().position
+        if(it.button==PointerButton.Primary && !raise.down(g.drawing,at.x,at.y,density))to(at)
     }.onPointerEvent(PointerEventType.Move) {
         // held: a drag that began here
-        if(it.changes.first().pressed && it.buttons.isPrimaryPressed)to(it.changes.first().position)
+        val at=it.changes.first().position
+        if(it.changes.first().pressed && it.buttons.isPrimaryPressed) {raise.move(at.x,at.y,density);to(at)}
+    }.onPointerEvent(PointerEventType.Release) {
+        val at=it.changes.first().position
+        if(it.button==PointerButton.Primary)raise.up(g.drawing,at.x,at.y,density)
     }
 }
 
-/** The mouse on the ARC or TILT plate: its left half and the wheel down take one step off, its right
- *  half and the wheel up add one, as F and R or Q and E do. During a swing a press is the throw's. */
+/** The mouse on a closed plate, as the web's tray: a click opens its slider, a drag along its way sets
+ *  it in one stroke, and the wheel takes a step. During a swing a press is the throw's. */
+@Composable private fun Modifier.planDrag(g:Game,id:String,opened:()->String,open:(String)->Unit):Modifier {
+    val s=g.session
+    val arc=id=="arc"
+    return pointerInput(id) {
+        val span=(Rail(1000.dp).open(arc).let {if(arc)it.height-planBand-4.dp-36.dp else it.width-4.dp-32.dp}).toPx()
+        awaitEachGesture {
+            val from=awaitFirstDown().position
+            val was=opened()==id
+            var base=0f
+            var slid=false
+            while(true) {
+                val c=awaitPointerEvent().changes.first()
+                val along=if(arc)from.y-c.position.y else c.position.x-from.x
+                if(!slid && abs(along)>8.dp.toPx()) {slid=true;base=s.control(id).fraction().toFloat()-(if(along>0)8 else -8).dp.toPx()/span;open(id)}
+                if(slid)s.setPlan(id,s.control(id).at((base+along/span).coerceIn(0f,1f).toDouble()))
+                c.consume()
+                if(!c.pressed)break
+            }
+            if(slid) {if(!was)open("")} else open(if(was)"" else id)
+        }
+    }.onScroll {y->g.stepPlan(arc,if(y>0)-1 else 1)}
+}
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.stepClick(g:Game,arc:Boolean)=
-    onPointerEvent(PointerEventType.Press) {
-        if((it.nativeEvent as? MouseEvent)?.button==MouseEvent.BUTTON1)
-            g.stepPlan(arc,if(it.changes.first().position.x<size.width/2)-1 else 1)
-    }.onPointerEvent(PointerEventType.Scroll) {
-        val y=it.changes.first().scrollDelta.y
-        if(y!=0f)g.stepPlan(arc,if(y>0)-1 else 1)
+private fun Modifier.onScroll(turn:(Float)->Unit)=onPointerEvent(PointerEventType.Scroll) {
+    it.changes.first().scrollDelta.y.takeIf {y->y!=0f}?.let(turn)
+}
+/** The mouse on an open plate's track: the knob goes where it is pressed. */
+@Composable private fun Modifier.planTrack(s:Session,id:String)=pointerInput(id) {
+    val arc=id=="arc"
+    awaitEachGesture {
+        var c=awaitFirstDown()
+        while(true) {
+            val inset=(if(arc)18 else 16).dp.toPx()
+            val run=(if(arc)size.height else size.width)-inset*2
+            val f=if(arc)1-(c.position.y-inset)/run else (c.position.x-inset)/run
+            s.setPlan(id,s.control(id).at(f.coerceIn(0f,1f).toDouble()))
+            c.consume()
+            if(!c.pressed)break
+            c=awaitPointerEvent().changes.first()
+        }
     }
+}
 
 private fun Game.stepPlan(arc:Boolean,step:Int) {
     if(session.ready && session.stroke.phase==TimedThrow.Phase.THROW)
@@ -89,7 +129,18 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         if(s.verdict!=null && !s.busy) { kotlinx.coroutines.delay(3500); s.dismissVerdict() }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        LaunchedEffect(maxWidth,maxHeight,s.matchKey()) {s.frame(maxWidth.value.toDouble(),maxHeight.value.toDouble())}
         val rail=minOf(if(maxHeight>=520.dp)280.dp else 236.dp,maxWidth*.32f)
+        val parts=Rail(minOf(maxWidth,maxHeight))
+        var opened by remember(s.ready,s.kind,s.scene) {mutableStateOf("")}
+        val swinging=s.stroke.phase!=TimedThrow.Phase.THROW
+        LaunchedEffect(swinging,g.page,g.meter?.busy) {opened=""}
+        DisposableEffect(opened) {
+            if(opened.isNotEmpty())s.dismissVerdict()
+            s.planning=opened=="arc"
+            g.revision++
+            onDispose {s.planning=false}
+        }
         Canvas(Modifier.matchParentSize().pitchClick(g).placeClick(g)) {
             frame
             g.revision
@@ -105,8 +156,9 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 Act(tx("Home")){g.home()}
             }
         }
-        if(g.showEmotes && s.mode!=Session.Mode.WATCH && s.stroke.phase==TimedThrow.Phase.THROW)
-            Act(tx("Emotes"),mod=Modifier.align(Alignment.CenterStart).padding(14.dp).widthIn(min=116.dp)){g.push(Page.PICK)}
+        // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
+        if(g.showEmotes && s.mode!=Session.Mode.WATCH && !s.lesson && !swinging)
+            EmoteButton(g,Modifier.align(Alignment.BottomEnd).padding(parts.pad))
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
@@ -127,36 +179,32 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
                     .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,tx("{0} M",dist)){ arm }
             }
-            Column(Modifier.align(Alignment.BottomEnd).padding(14.dp).width(rail),gap) {
-                val button=when {
-                    keys!=null -> keys.throws+"   "
-                    keyboard -> tx("Space   ")
-                    else -> ""
-                }
+            // a press anywhere else closes an open plate first
+            if(opened.isNotEmpty())Box(Modifier.matchParentSize().pointerInput(Unit) {detectTapGestures(onPress={opened=""})})
+            Column(Modifier.align(Alignment.BottomEnd).padding(parts.pad).width(parts.width),Arrangement.spacedBy(12.dp)) {
+                val button=keys?.throws ?: tx("Space").takeIf {keyboard}
                 if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
-                Box(Modifier.fillMaxWidth().then(if(s.usesHand)Modifier.height(48.dp).clip(Round)
+                Box(Modifier.fillMaxWidth().then(if(s.usesHand)Modifier.height(44.dp).clip(Round)
                         .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase)
                     else Modifier.height(54.dp).plateShadow().outline(Gold)).pitchClick(g),Alignment.Center) {
-                    Title(button+s.stepLabel(phase),24,if(!s.usesHand || phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
-                        else if(phase==TimedThrow.Phase.POWER)Color(0xff17140f) else Ink)
-                }
-                // the web shows neither while the hand swings, nor in the lesson
-                if(s.usesHand && (running || s.lesson))Spacer(Modifier.height(48.dp))
-                else Row(Modifier.fillMaxWidth(),gap) {
-                    val side=if(s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill"))"spin" else "tilt"
-                    listOf("arc",side).forEachIndexed { i,key ->
-                        val v=s.control(key).value
-                        val value=if(key=="spin")tx.decimal(v,2) else "${v.roundToInt()}°"
-                        Column(Modifier.weight(1f).background(DarkPlate,Corners)
-                            .border(2.dp,if(keys!=null && c.row==i)Gold else Paper,Corners)
-                            .then(if(running)Modifier.pitchClick(g) else Modifier.stepClick(g,i==0))
-                            .then(if(c.source==Source.MOUSE && !running)Modifier.stepArrows() else Modifier).padding(5.dp),
-                            horizontalAlignment=Alignment.CenterHorizontally) {
-                            Title(tx(key),14,LocalSkin.current.plateText)
-                            Title(value,20,LocalSkin.current.plateText)
-                        }
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        button?.let {KeyCap(it)}
+                        Title(s.stepLabel(phase),24,if(!s.usesHand || phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
+                            else if(phase==TimedThrow.Phase.POWER)Color(0xff17140f) else Ink)
                     }
                 }
+                // the web shows neither while the hand swings, nor in the lesson
+                if(running || s.lesson)Spacer(Modifier.height(56.dp))
+                else Row(Modifier.height(56.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {FixedType {
+                    listOf("arc",s.sidePlan).forEachIndexed {i,id->
+                        PlanPlate(s,id,parts.plate,{opened=it},Modifier.alpha(if(opened==id)0f else 1f).planDrag(g,id,{opened},{opened=it}),
+                            if(keys!=null && c.row==i)Gold else LocalSkin.current.plateText)
+                    }
+                }}
+            }
+            if(opened.isNotEmpty())parts.open(opened=="arc").let {size->
+                PlanOpen(s,opened,size,{opened=it},Modifier.planTrack(s,opened),
+                    Modifier.align(Alignment.BottomEnd).padding(end=parts.pad*2+parts.width+8.dp,bottom=parts.pad+2.dp),mirror=true)
             }
             // clear of the throw on the right, whatever the language
             val position=Modifier.align(Alignment.BottomStart).padding(14.dp).widthIn(max=this@BoxWithConstraints.maxWidth-rail-42.dp)
@@ -166,13 +214,6 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                     "D-pad" to tx("Plan"),keys.north to tx("View"),keys.menu to tx("Menu"))
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
                     "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
-                else -> Plate(tx("Click the pitch to throw"),position)
-            }
-        } else if((s.busy || s.isCpu) && g.pitch==null && s.mode!=Session.Mode.WATCH) {
-            Row(Modifier.align(Alignment.BottomStart).padding(14.dp),gap) {
-                Act(when { keys!=null -> tx("{0}  Skip",keys.south);keyboard -> tx("Space  Skip");else -> tx("Skip") },
-                    mod=Modifier.width(175.dp)){s.skip()}
-                if(s.isCpu && s.engine.minor==Supported.NEWEST)Speed(g)
             }
         } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
@@ -187,38 +228,17 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             LaunchedEffect(key,pointing) {
                 if(!pointing && s.kind in listOf("raise","punish","variant")) runCatching { first.requestFocus() }
             }
-            if(s.hand!=null)PlacePanel(g,Modifier.align(Alignment.BottomCenter).padding(12.dp),first)
-            else Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
-                when(s.kind) {
-                    "variant" -> if(s.baseball) BaseballChoice(s,Modifier.focusRequester(first))
-                    "raise" -> {
-                        Act(tx("Auto"),mod=Modifier.focusRequester(first),color=Gold){s.act(obj("type" to "raise","at" to stamp()))}
-                        for(k in s.need.items("lying")) for(choice in k.items("choices")) {
-                            Act("${k.str("id")} · ${choice.str("which")}",mod=Modifier) {
-                                s.act(obj("type" to "raise","kubb" to k.str("id"),"which" to choice.optInt("which"),"at" to stamp()))
-                            }
-                        }
-                    }
-                    "punish" -> Act(tx("Confirm placement"),mod=Modifier.focusRequester(first),color=Gold) { s.putDown() }
-                }
+            val foot=Modifier.align(Alignment.BottomCenter).padding(12.dp)
+            when {
+                s.hand!=null -> PlacePanel(g,foot,first)
+                s.kind=="raise" -> RaisePanel(g,foot,touch=false,keys=!pointing,first)
+                s.kind=="punish" -> PunishPanel(g,foot,first)
+                s.kind=="variant" && s.baseball -> Row(foot,gap) {BaseballChoice(s,Modifier.focusRequester(first))}
             }
         }
     }
+    FlightPlates(g,c.glyphs?.south ?: tx("Space").takeIf {c.source==Source.KEYBOARD}) {s.skip()}
     PowerHud(g)
-}
-
-/** A small arrow at each side of a plate: a click there steps it down or up. */
-@Composable private fun Modifier.stepArrows():Modifier {
-    val color=LocalSkin.current.plateText
-    return drawBehind {
-        for(side in listOf(-1,1)) {
-            val tip=if(side<0)8.dp.toPx() else size.width-8.dp.toPx()
-            val base=tip-side*7.dp.toPx()
-            drawPath(androidx.compose.ui.graphics.Path().apply {
-                moveTo(tip,center.y);lineTo(base,center.y-6.dp.toPx());lineTo(base,center.y+6.dp.toPx());close()
-            },color)
-        }
-    }
 }
 
 fun Game.calibrate() { check=LatencyCheck(now()) }

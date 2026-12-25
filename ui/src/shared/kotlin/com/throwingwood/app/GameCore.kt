@@ -62,6 +62,8 @@ abstract class GameCore(
         afterCard=go
     }
     var revision by mutableIntStateOf(0)
+    /** The right end and the foot of the header's row on the board, px: SKIP and a wide pitch's verdict keep off it. */
+    var strip by mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var toast by mutableStateOf("")

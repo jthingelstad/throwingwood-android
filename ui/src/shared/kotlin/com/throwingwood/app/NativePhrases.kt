@@ -232,7 +232,6 @@ private fun MutableMap<String,Translation>.nativePart2() {
     this["Skip opening"]=Translation("Hoppa över introt","Intro überspringen","Omitir apertura","Spring introen over","Passer l’intro","Intro overslaan")
     this["Slow down and try again."]=Translation("Ta det lugnt och försök igen.","Warte kurz und versuche es erneut.","Tómate un momento y vuelve a intentarlo.","Vent lidt, og prøv igen.","Attends un peu, puis réessaie.","Rustig aan en probeer het opnieuw.")
     this["Something went wrong. Please try again."]=Translation("Något gick fel. Försök igen.","Etwas ist schiefgegangen. Versuche es erneut.","Algo salió mal. Vuelve a intentarlo.","Noget gik galt. Prøv igen.","Un problème est survenu. Réessaie.","Er ging iets mis. Probeer het opnieuw.")
-    this["Space  Skip"]=Translation("Mellanslag  Hoppa över","Leertaste  Überspringen","Espacio  Omitir","Mellemrum  Spring over","Espace  Passer","Spatie  Overslaan")
     this["Space or click"]=Translation("Mellanslag eller klicka","Leertaste oder Klick","Espacio o clic","Mellemrum eller klik","Espace ou clic","Spatiebalk of klik")
     this["Spend {0} from your Locker."]=Translation("Använd {0} från ditt skåp.","Gib {0} aus deinem Spind aus.","Gasta {0} de tu Casillero.","Brug {0} fra dit skab.","Dépense {0} de ton Casier.","Geef {0} uit je Kluisje uit.")
     this["Stand {0} on end {1}"]=Translation("Res {0} på ände {1}","Stelle {0} auf Ende {1}","Pon de pie {0} sobre el extremo {1}","Rejs {0} på ende {1}","Poser {0} sur le bout {1}","Zet {0} recht op kant {1}")
@@ -474,4 +473,10 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} spent {1}"]=Translation("{0} använde {1}","{0} hat {1} eingesetzt","{0} gastó {1}","{0} brugte {1}","{0} a dépensé {1}","{0} gebruikte {1}")
     this["{0}. Try again"]=Translation("{0}. Försök igen","{0}. Versuch es erneut","{0}. Vuelve a intentarlo","{0}. Prøv igen","{0}. Réessaie","{0}. Probeer opnieuw")
     this["Power: you have {0}, they have {1}.{2}"]=Translation("Kraft: du har {0}, de har {1}.{2}","Kraft: Du hast {0}, die anderen haben {1}.{2}","Potencia: tú tienes {0} y tu rival {1}.{2}","Kraft: Du har {0}, modstanderen har {1}.{2}","Puissance : toi {0}, l’adversaire {1}.{2}","Kracht: jij hebt {0}, je tegenstander {1}.{2}")
+    this["{0}  PUNISHMENT KUBB {1} OF {2}"]=Translation("{0}  STRAFFKUBB {1} AV {2}","{0}  STRAFKUBB {1} VON {2}","{0}  KUBB DE CASTIGO {1} DE {2}","{0}  STRAFKUBB {1} AF {2}","{0}  KUBB DE PÉNALITÉ {1} SUR {2}","{0}  STRAFKUBB {1} VAN {2}")
+    this["{0}  RAISE {1} OF {2}"]=Translation("{0}  RES {1} AV {2}","{0}  AUFSTELLEN {1} VON {2}","{0}  PON DE PIE EL KUBB {1} DE {2}","{0}  REJS {1} AF {2}","{0}  REDRESSE {1} SUR {2}","{0}  RECHTZETTEN {1} VAN {2}")
+    this["END {0}"]=Translation("ÄNDE {0}","ENDE {0}","EXTREMO {0}","ENDE {0}","BOUT {0}","KANT {0}")
+    this["END {0}: {1}"]=Translation("ÄNDE {0}: {1}","ENDE {0}: {1}","EXTREMO {0} · {1}","ENDE {0}: {1}","BOUT {0} : {1}","KANT {0}: {1}")
+    this["{0} AWAY"]=Translation("{0} BORT","{0} ENTFERNT","A {0} DE DISTANCIA","{0} VÆK","À {0}","{0} ERVANDAAN")
+    this["{0} FIELD {1}"]=Translation("{0} {1} PÅ PLANEN","{0} {1} IM FELD","{0} {1} DE CAMPO","{0} {1} I FELTET","{0} {1} DE CHAMP","{0} {1} IN HET VELD")
 }

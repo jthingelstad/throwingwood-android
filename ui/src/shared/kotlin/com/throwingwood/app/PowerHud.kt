@@ -509,7 +509,7 @@ class PowerMeter(private val g:Game) {
         if(meter.open)PowerTray(meter,W,H,tall,low,Modifier.layout {m,c->
             val d=density.density
             val x=meter.dock.right+6*d
-            val wide=if(low)min(600*d,meter.size.width-x-20*d) else min(330*d,meter.size.width-122*d)
+            val wide=if(low)min(600*d,meter.size.width-x-20*d) else min(330*d,min(meter.size.width-122*d,meter.size.width-x-10*d))
             val bottom=if(low)10*d else max(10*d,meter.size.height-meter.dock.bottom+4*d)
             val most=if(!tall && !low)meter.size.height-24*d else meter.size.height-bottom-(if(tall)78 else 10)*d
             val p=m.measure(Constraints(minWidth=wide.toInt(),maxWidth=wide.toInt(),maxHeight=max(0,most.toInt())))
@@ -612,7 +612,7 @@ private fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").s
                     .press(ok,"power-${m.str("id")}") {meter.buy(m)}
                     .background(if(on)ME else if(ok)Color(0xf53a2832) else Color(0xf0181416),RoundedCornerShape(27.dp)).padding(3.dp,3.dp,12.dp,3.dp),
                     Arrangement.spacedBy(9.dp),Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp),Alignment.Center) {MoveIcon(m.str("id"),if(ok)Modifier.fillMaxSize() else Modifier.size(36.dp).alpha(.55f))}
+                    Box(Modifier.size(46.dp),Alignment.Center) {MoveIcon(m.str("id"),if(ok)Modifier.fillMaxSize() else Modifier.size(36.dp).grey().alpha(.8f))}
                     Column(Modifier.weight(1f)) {
                         Text(tx(m.str("name")),fontFamily=Head,fontSize=21.sp,lineHeight=21.5.sp,color=text)
                         Text(does(m,tx),fontFamily=Body,fontSize=13.sp,lineHeight=15.6.sp,color=if(on)POWER_INK else Color(0xffeadfc6))
@@ -628,4 +628,9 @@ private fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").s
             if(low && pair.size==1)Spacer(Modifier.weight(1f))
         }}
     }
+}
+/** Drawn without its colours: a move that cannot be bought now. */
+private fun Modifier.grey()=drawWithContent {
+    val pen=Paint().apply {colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply {setToSaturation(0f)})}
+    drawIntoCanvas {it.saveLayer(Rect(Offset.Zero,size),pen);drawContent();it.restore()}
 }

@@ -93,7 +93,22 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             session.sceneryTime,
             if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view,session.marks,if(session.variant.str("id")=="power")session.fx else null)
     }
+    /** A finger on a fallen kubb, or anywhere while a raise is watched. */
+    private fun raising(e:MotionEvent):Boolean {
+        val d=resources.displayMetrics.density
+        when(e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if(!session.raise.down(pitch,e.x,e.y,d))return false
+            MotionEvent.ACTION_MOVE -> session.raise.move(e.x,e.y,d)
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                session.raise.up(pitch,e.x,e.y,d,e.actionMasked==MotionEvent.ACTION_CANCEL)
+                if(e.actionMasked==MotionEvent.ACTION_UP)performClick()
+            }
+        }
+        wake();invalidate()
+        return true
+    }
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (running && (session.raise.lifting || session.raise.mine) && raising(event)) return true
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false
         if (session.planning) return false
         val move=touch.read(event,resources.displayMetrics.density,session.placing)
