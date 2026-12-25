@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.layout.layout
@@ -59,8 +60,8 @@ internal fun Game.kingLine(tx:Phrases):String {
     }
     val acts:@Composable ()->Unit={
         if(made)Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Act(tx("EDIT"),"edit-player-card",Modifier.weight(1f)) {g.push(Page.EDIT)}
-            Act(tx("SHARE"),"share-card",Modifier.weight(1f),onTap=desk.share)
+            Act(tx("EDIT"),"edit-player-card",Modifier.weight(1f),Color.White) {g.push(Page.EDIT)}
+            Act(tx("SHARE"),"share-card",Modifier.weight(1f),Color.White,onTap=desk.share)
         }
     }
     val links:@Composable ColumnScope.()->Unit={

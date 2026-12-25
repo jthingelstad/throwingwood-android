@@ -76,13 +76,14 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     return focusRequester(here)
 }
 @Composable internal fun Modifier.press(enabled:Boolean=true,id:String?=null,onClick:()->Unit):Modifier {
+    val held=rememberHeld()
     if(LocalInert.current)return this
     val source=remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val down=pressed && !LocalStill.current
     val y by animateFloatAsState(if(down)2f else 0f,tween(75),label="Press")
     return graphicsLayer {translationX=y*density;translationY=y*density}
-        .leads(id).ring(onClick).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
+        .leads(id).ring(held,onClick).focusRequester(held.focus).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
             if(id!=null) Crumbs.add("tap",id)
             onClick()
         }

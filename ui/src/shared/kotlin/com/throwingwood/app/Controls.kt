@@ -25,12 +25,18 @@ class Controls(initial:Source) {
     val playing get()=source.glyphs?.let { steamPlaying ?: it }
     /** The labels of the controller in use, or null for touch, mouse and keyboard. */
     val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
+    /** The desktop names the keys in a strip at the window's foot, while they are in use: a page ends above it. */
+    var namesKeys=false
+    val strip get()=namesKeys && (glyphs!=null || source==Source.KEYBOARD)
     var row by mutableIntStateOf(0)
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
     /** Puts the focus on the page's main way on, where the first move from nowhere goes. */
     var lead: (() -> Boolean)? = null
     var focus: ((FocusDirection) -> Boolean)? = null
+    /** The button that had the focus last, and the one a card that just went was opened from. */
+    internal var held:Held?=null
+    internal var opener:Held?=null
     /** What left and right do on a focused control that has a use for them (Home's modes). */
     var sideways: ((Int) -> Unit)? = null
     var clear: (() -> Unit)? = null
@@ -57,7 +63,12 @@ class Controls(initial:Source) {
     }
 
     fun move(direction:Direction) {
-        if (select==null && lead?.invoke()==true) return
+        if (select==null) {
+            val back=opener
+            opener=null
+            if(back!=null && runCatching {back.focus.requestFocus()}.getOrDefault(false)) return
+            if(lead?.invoke()==true) return
+        }
         if ((direction==Direction.DOWN || direction==Direction.UP) &&
             scrollPage?.invoke(direction==Direction.DOWN)==true) return
         val turn=sideways
@@ -146,7 +157,20 @@ class Controls(initial:Source) {
 
 internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
 
-@Composable internal fun Modifier.ring(action:()->Unit):Modifier {
+/** A button's focus. A card over its page takes the page's buttons away for as long as it stands:
+ *  the one it was opened from has the focus again when the card goes, so the page keeps its place. */
+internal class Held {val focus=FocusRequester();var under=false}
+@Composable internal fun rememberHeld():Held {
+    val controls=LocalControls.current
+    val inert=LocalInert.current
+    val held=remember {Held()}
+    SideEffect {
+        if(inert) {if(controls?.held===held) {held.under=true;controls.held=null}}
+        else if(held.under) {held.under=false;controls?.opener=held}
+    }
+    return held
+}
+@Composable internal fun Modifier.ring(held:Held,action:()->Unit):Modifier {
     val controls=LocalControls.current ?: return this
     val current by rememberUpdatedState(action)
     val invoke=remember { { current() } }
@@ -156,7 +180,7 @@ internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
     }
     return onFocusChanged {
         focused=it.isFocused
-        if (focused) controls.select=invoke
+        if (focused) {controls.select=invoke;controls.held=held}
         else if (controls.select===invoke) controls.select=null
     }.drawWithContent {
         drawContent()
@@ -170,4 +194,7 @@ internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
         }
     }
 }
-@Composable internal fun Modifier.woodClick(onClick:()->Unit) = if(LocalInert.current)this else ring(onClick).clickable(onClick=onClick)
+@Composable internal fun Modifier.woodClick(onClick:()->Unit):Modifier {
+    val held=rememberHeld()
+    return if(LocalInert.current)this else ring(held,onClick).focusRequester(held.focus).clickable(onClick=onClick)
+}
