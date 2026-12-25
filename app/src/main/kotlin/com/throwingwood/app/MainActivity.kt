@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -21,6 +22,8 @@ class WoodApplication : android.app.Application() {
     }
 }
 
+// RestrictedApi: lint takes Activity.dispatchKeyEvent for androidx.core's own override of it.
+@SuppressLint("RestrictedApi")
 class MainActivity:ComponentActivity() {
     private val model by viewModels<GameModel>()
     private val game get()=model.game

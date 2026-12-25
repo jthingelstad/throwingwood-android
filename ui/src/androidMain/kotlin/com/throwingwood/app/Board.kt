@@ -5,6 +5,7 @@ import com.throwingwood.ui.R
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.throwingwood.input.*
+import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -35,6 +36,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlin.math.*
 
 @OptIn(ExperimentalComposeUiApi::class)
+// ConfigurationScreenWidthHeight: the meter is sized by the screen without its system bars,
+// which the window's own size would count in.
+@SuppressLint("ConfigurationScreenWidthHeight")
 @Composable fun Board(g:Game) {
     val s=g.session
     val revision=g.revision

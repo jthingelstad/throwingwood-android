@@ -105,9 +105,9 @@ class ErrorReportsTest {
             other.call("new", JSONObject(game.getJSONObject("opts").toString()))
             for (i in 0 until ops.length()) assertTrue(other.call("apply", ops.getJSONObject(i)).optBoolean("ok", true))
             // practice has no snapshot or hash: the pieces stand where they stood
-            val items = engine.call("view").optJSONArray("items")
-            assertTrue(items != null && items.length() > 0)
-            assertEquals(items.toString(), other.call("view").optJSONArray("items").toString())
+            val items = engine.call("view").getJSONArray("items")
+            assertTrue(items.length() > 0)
+            assertEquals(items.toString(), other.call("view").getJSONArray("items").toString())
         }
     }
 
