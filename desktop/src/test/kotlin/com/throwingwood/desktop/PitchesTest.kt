@@ -30,6 +30,7 @@ class PitchesTest {
             val data=when {
                 path.startsWith("pitches/list?filter=all&q=&cursor=two") -> obj("pitches" to JSONArray(listOf(pitch("bbbbcccc","Second"),pitch("ccccdddd","Third"))))
                 path=="pitches/list?filter=all&q=" -> obj("pitches" to JSONArray(listOf(pitch("aaaabbbb","First"),pitch("bbbbcccc","Second"))),"next" to "two")
+                path.startsWith("pitches/list?filter=broken") -> return MockResponse().setResponseCode(503).setBody("{}")
                 path.startsWith("pitches/list?filter=house") -> obj("pitches" to JSONArray(listOf(pitch("hhhhkkkk","Clubhouse Green").put("house",true))))
                 path.startsWith("pitches/list") -> obj("pitches" to JSONArray())
                 path.startsWith("pitch/ccccdddd") || path.startsWith("pitch/ddddeeee") -> obj("pitch" to pitch(path.substring(6,14),"Third"))
@@ -41,12 +42,17 @@ class PitchesTest {
             return MockResponse().setBody(data.toString())
         }
     }
-    private fun local(test:suspend (Game)->Unit) {
+    private fun local(session:String?=null,test:suspend (Game)->Unit) {
         val dir=Files.createTempDirectory("pitches").toFile()
+        val vault=object:Credentials {
+            private val values=mutableMapOf<String,String?>("account" to session)
+            override fun read(key:String)=values[key]
+            override fun put(key:String,value:String?) {values[key]=value}
+        }
         val server=MockWebServer().apply { dispatcher=site;start(InetAddress.getByName("127.0.0.1"),0) }
         try {
             val http="http://127.0.0.1:${server.port}"
-            runBlocking { withContext(Dispatchers.Main) { Game(dir,Endpoints(http,http.replace("http","ws"),http,true),true).use { test(it) } } }
+            runBlocking { withContext(Dispatchers.Main) { Game(dir,Endpoints(http,http.replace("http","ws"),http,true),true,localCredentials=vault).use { test(it) } } }
         } finally { server.shutdown();dir.deleteRecursively() }
     }
     private suspend fun until(check:()->Boolean)=withTimeout(20_000) { while(!check())delay(10) }
@@ -60,13 +66,10 @@ class PitchesTest {
         assertEquals(listOf("First","Second","Third"),g.names())
     }
 
-    @Test fun aCodeOrATagOpensThePitchsCard()=local {g->
+    @Test fun aTagOpensThePitchsCard()=local {g->
         g.tab(Page.PITCHES)
         until { g.names().isNotEmpty() && !g.busy }
         fun shut() {g.back();assertEquals(Page.PITCHES,g.page)}
-        g.findPitch("DDDDEEEE")
-        until { g.page==Page.PITCH }
-        shut()
         g.findPitch("#abcd2345")
         until { g.page==Page.PITCH }
         shut()
@@ -76,6 +79,28 @@ class PitchesTest {
         assertNull(g.over);assertEquals(Page.PITCHES,g.page)
         g.findPitch("#short")
         assertEquals("Check the tag.",g.error)
+    }
+
+    /** A typed code goes where its link does; one no pitch has says so and stays. */
+    @Test fun aTypedCodeOpensItsPitch()=local {g->
+        g.tab(Page.PITCHES)
+        until { g.names().isNotEmpty() && !g.busy }
+        g.findPitch("k7q2xbm49hft")
+        until { asked.any { "filter=house" in it } && !g.busy }
+        assertEquals("",g.error);assertEquals(Page.PITCHES,g.page)
+        g.findPitch("DDDDEEEE")
+        until { g.page==Page.LOBBY }
+        assertEquals("ddddeeee",g.pitch?.code)
+        g.home()
+        g.findPitch("https://play.throwingwood.com/p/ccccdddd")
+        until { g.page==Page.LOBBY }
+        assertEquals("ccccdddd",g.pitch?.code)
+    }
+
+    /** A code typed in whole is offered as a pitch; a name that could be one is searched for. */
+    @Test fun aWholeCodeIsReadAsItIsTyped() {
+        assertEquals("k7q2xbm49hft",madeCode("K7Q2 XBM4 9HFT"))
+        assertNull(madeCode("sunny bay"));assertNull(madeCode("backyard 2"));assertNull(madeCode(""))
     }
 
     private fun moved(g:Game)=true.also { g.controls.focus?.invoke(FocusDirection.Next) }
@@ -121,10 +146,27 @@ class PitchesTest {
         assertEquals("hhhhkkkk",g.pitch?.code)
     }
     /** YOUR GAMES asks for them first: nothing else has. */
-    @Test fun yourGamesComeWithTheirPage()=local {g->
+    @Test fun yourGamesComeWithTheirPage()=local("tw_session=local") {g->
         g.tab(Page.PITCHES)
         g.openGames()
         until { g.page==Page.GAMES }
         assertEquals(listOf("PLAY2345"),g.games.items("games").map {it.str("tag")})
+    }
+    /** A guest's are on this device: the page opens at once, and no account is asked for. */
+    @Test fun aGuestsGamesAreThisDevices()=local {g->
+        g.guestGames!!.keep(obj("kind" to "device","uuid" to "a","won" to true))
+        g.tab(Page.PITCHES)
+        g.openGames()
+        assertEquals(Page.GAMES,g.page)
+        assertEquals(listOf("a"),g.guestGames!!.today().map {it.str("uuid")})
+        assertFalse(asked.any {it.startsWith("account/games")})
+    }
+    /** A list that cannot be read says so on the page, and not over it. */
+    @Test fun aListThatCannotBeReadSaysSo()=local {g->
+        g.listPitches(filter="broken")
+        until { asked.any {"filter=broken" in it} && !g.busy }
+        assertEquals("",g.error)
+        g.listPitches()
+        until { g.names().size==2 }
     }
 }

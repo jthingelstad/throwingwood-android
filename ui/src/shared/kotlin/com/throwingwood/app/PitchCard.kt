@@ -106,17 +106,15 @@ internal fun Game.openPitch(c:PitchOpen) {
     push(Page.PITCH)
     if(c.code.isNotEmpty())loadPitch(c)
 }
-/** The pitch [code] names, looked for from the list's field. A house is a lobby with no card of its own. */
-internal suspend fun Game.openCode(code:String,reportMissing:Boolean) {
-    val from=page
-    val c=PitchOpen(code)
-    try {c.record=pitchRecord(code)} catch(e:Refusal) {
+/** The pitch a typed [code] names, entered as its link is. A house has no record; false when no pitch has it. */
+internal suspend fun Game.openCode(code:String,watch:Boolean=false):Boolean {
+    try {openInvitation(code,watch)} catch(e:Refusal) {
         if(e.status!=404)throw e
         val house=api.send("pitches/list?filter=house").items("pitches").find {it.optBoolean("house") && it.str("code")==code}
-        if(house!=null) {detail=house;join(code)} else if(reportMissing)error="Check the pitch code."
-        return
+            ?: return false
+        detail=house;join(code,watch)
     }
-    if(page==from)openPitch(c)
+    return true
 }
 internal fun Game.loadPitch(c:PitchOpen,again:Boolean=false)=runTask(false) {
     c.owner=accountId.takeIf {signed}.orEmpty()

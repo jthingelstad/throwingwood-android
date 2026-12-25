@@ -179,7 +179,7 @@ fun android.content.Context.share(t:String) {
                 Column(Modifier.widthIn(max=740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
                         Page.LOBBY,Page.DISPLAY -> Online(g)
-                        else -> Account(g)
+                        else -> Alerts(g)
                     }
                     Spacer(Modifier.height(12.dp))
                 }

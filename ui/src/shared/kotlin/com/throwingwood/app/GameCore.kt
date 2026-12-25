@@ -112,6 +112,9 @@ abstract class GameCore(
     // Remote settings (the web's versions.json, docs/VERSIONS.md)
     var versions by mutableStateOf(obj())
         protected set
+    /** Read versions.json again after an opening with no signal: until then nobody can sign in. */
+    protected open fun readSettings()=Unit
+    fun settingsIfMissing() {if(versions.length()==0)readSettings()}
     /** A social switch: on only for a JSON true (ReleaseSettings.social). */
     open fun enabled(key:String)=ReleaseSettings.social(versions,key)
     /** versions.json's `features` switch for a riskier way in: off hides it, never stops what is under way. */
@@ -448,7 +451,11 @@ abstract class GameCore(
     }
     // Legacy Kid pitches count nothing toward hand milestones or hit bins.
     internal fun canTrackHand()=pitch?.computerLevel!="kid" && session.computer!="kid"
+    /** A guest's games of today, for Your games. */
+    var guestGames:GuestGames?=null
+        private set
     protected fun loadCheckpoints(root:File) {
+        guestGames=GuestGames(root)
         if(engines.newest==Supported.NEWEST) {
             localGames=LocalGames(root,counts::add,::canTrackHand){gameOwner}
             session.releasedBaton={hit-> localGames?.progress?.released(hit)}
@@ -512,6 +519,12 @@ abstract class GameCore(
         // a guest's waits for whoever signs in here; one too long to send could never be theirs
         if(t.str("owner").isNotEmpty() || SoloGame.fits(g))try { results.add(t.str("uuid"),entry) }
         catch(e:Exception) { t.remove("submitted"); throw e }
+        if(t.str("owner").isEmpty() && guestHere && (staged==null || staged.target?.mode==KubbMode.KUBB)) {
+            val winner=session.need.child("winner").str("winner")
+            guestGames?.keep(obj("kind" to "device","uuid" to t.str("uuid"),"scene" to t.str("scene",backyard.scene),
+                "vs" to JSONArray(backyard.b.map(phrases::bot)),"with" to JSONArray(backyard.a.map(phrases::bot)))
+                .also {if(winner=="A" || winner=="B")it.put("won",winner=="A")})
+        }
         if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
         saveExists=checkpoints.exists
         retryResults()
@@ -523,6 +536,7 @@ abstract class GameCore(
     protected fun retryResults() {
         claimGames()
         val owner=accountId
+        if(owner.isNotEmpty())guestGames?.clear()
         for(uuid in results.recent()) {
             if(uuid in submitting) continue
             if(owner.isEmpty()) continue

@@ -198,7 +198,6 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
     val tx=LocalPhrases.current
     Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
 }
-@Composable fun Account(g:Game)=FeedbackForm(g)
 @Composable internal fun DeviceRows(g:Game) {
     val tx=LocalPhrases.current
     if(g.friends)SettingRow(tx("Emote sounds"),tx(if(g.sound)"On" else "Off"),"sound") {g.onOff(tx("Emote sounds"),g.sound){g.sound=it;g.persist()}}

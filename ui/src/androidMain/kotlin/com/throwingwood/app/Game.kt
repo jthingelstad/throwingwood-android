@@ -289,6 +289,7 @@ class Game(val context: Application,scope:CoroutineScope):
                     val proof="throwing-wood seat ${r.code} ${r.n} $key".encodeToByteArray().sha()
                     claims.keep(r.code,r.n,proof)
                 }
+                r?.let(::keepGuestPitch)
                 refreshAccount()
                 if(r!=null) pitchPayment(r)
             }
@@ -387,8 +388,14 @@ class Game(val context: Application,scope:CoroutineScope):
             if(claims.send(account.str("id")) { api.send("account/claim","POST",it) }>0)loadRewards()
         }
     }
+    override fun readSettings() {
+        scope.launch {
+            val data=runCatching { withContext(Dispatchers.IO) { JSONObject(api.file(art,"versions.json").readText()) } }.getOrNull()
+            if (data?.opt("schema")==1) { versions=data;refreshAccount() }
+        }
+    }
     /** The app is in front again: what a return asks for. */
-    fun cameBack() { findAccount(); loadNews(); if(signed)retryResults() }
+    fun cameBack() { settingsIfMissing(); findAccount(); loadNews(); if(signed)retryResults() }
     fun link(uri:Uri?) {
         if (uri?.scheme!="https" || uri.host !in listOf("play.throwingwood.com","throwingwood.com")) return
         if (!settingsLoaded) { openingLink=uri; return }

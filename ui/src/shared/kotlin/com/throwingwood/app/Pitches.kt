@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
+import kotlinx.coroutines.CancellationException
 import org.json.*
 
 private fun encoded(words:String)=java.net.URLEncoder.encode(words,"UTF-8")
@@ -25,7 +26,15 @@ private fun listed(filter:String,q:String,more:String)=
 fun Game.listPitches(filter:String="all",q:String="",cursor:String="",more:String="",quiet:Boolean=false) {
     val n=++pitchSearch.asks
     runTask(!quiet) {
-        val result=api.send(listed(filter,q,more)+if(cursor.isBlank()) "" else "&cursor=${encoded(cursor)}")
+        val result=try {api.send(listed(filter,q,more)+if(cursor.isBlank()) "" else "&cursor=${encoded(cursor)}")}
+            catch(e:CancellationException) {throw e} catch(e:Exception) {
+                // with no list to leave standing, the page itself says so and tries again
+                if(pitches.has("pitches"))throw e
+                if(n==pitchSearch.asks)pitchSearch.failed=true
+                return@runTask
+            }
+        pitchSearch.failed=false
+        settingsIfMissing()
         // a slower answer to an older question says nothing
         if(n!=pitchSearch.asks)return@runTask
         if(cursor.isNotBlank()) result.put("pitches",JSONArray(PitchList.append(pitches.items("pitches"),result.items("pitches"))))
@@ -41,10 +50,11 @@ fun Game.findPitch(input:String,filter:String="all",more:String="") {
     val id=raw.substringAfterLast("/").substringBefore("?")
     if(id.startsWith("#") || "/t/" in raw) {byTag(id);return}
     if("/p/" in raw) {
-        val code=id.substringBefore("#")
+        // one game's link (#3) plays that match back; a friend's goes in, to watch when it says so
+        val code=id.substringBefore("#").lowercase()
         val n=raw.substringAfter("#","").toIntOrNull()
-        // #n is that pitch's nth match, played back
-        if(n==null || !Transport.validCode(code))pitchCard(code)
+        if(!Transport.validCode(code))pitchCard(code)
+        else if(n==null)runTask {if(!openCode(code,"observe=1" in raw))error=NO_CODE}
         else runTask {
             try {watch(api.replay(code,n,"any").child("replay"))} catch(_:com.throwingwood.engine.EngineException) {error=NO_REPLAY_HERE} catch(_:com.throwingwood.engine.NotCarried) {error=EngineWords.OLD_REPLAY}
         }
@@ -58,11 +68,10 @@ fun Game.findPitch(input:String,filter:String="all",more:String="") {
         val data=try {api.send(listed(filter,raw,more))} finally {if(n==pitchSearch.asks)pitchSearch.sent=null}
         if(n!=pitchSearch.asks)return@runTask
         pitches=data.put("asked",raw)
-        if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase())) {
-            openCode(id.lowercase(),false)
-        }
+        if(data.items("pitches").isEmpty() && Transport.validCode(id.lowercase()) && !openCode(id.lowercase()))pitchSearch.missing=raw
     }
 }
+private const val NO_CODE="No pitch with that code. Check the letters, or paste the whole link."
 /** What the Pitches tab looks for. It stands while a pitch's card is open over the list. */
 internal class Finding {
     var query by mutableStateOf("")
@@ -72,6 +81,10 @@ internal class Finding {
     var asks=0
     /** What was sent with the key and has no answer yet: the search as it is typed leaves that one alone. */
     var sent:String?=null
+    /** The code typed that no pitch has: the list says so while it stands in the field. */
+    var missing by mutableStateOf("")
+    /** The list could not be read and none came before it. */
+    var failed by mutableStateOf(false)
     /** The tile picked under By scene. */
     var scene by mutableStateOf("")
     /** What the filter adds to the list's address. */
@@ -166,15 +179,23 @@ internal class Finding {
         if(ask) {
             Copy(tx(when(filter){"yours"->"Sign in to keep pitches.";"following"->"Sign in to follow pitches.";else->"Sign in to see where you played."}),size=17)
             Act(tx("Sign in"),"sign-in",Modifier.widthIn(min=180.dp),Gold) {g.push(Page.ACCOUNT)}
+        } else if(search.failed && !g.pitches.has("pitches") && !search.open)Column(Modifier.padding(vertical=10.dp),Arrangement.spacedBy(10.dp)) {
+            Heading(tx("Can't reach the pitches right now."),22)
+            Act(tx("Try again"),"pitches-retry",Modifier.widthIn(min=180.dp),enabled=!g.busy) {load()}
         } else if(rows.isEmpty() && !search.open && g.pitches.has("pitches")) {
             // why first, then the house's pitches the api sends to fill it
             val asked=g.pitches.str("asked")
-            val (why,then)=if(asked!="")tx("No pitch called \"{0}\".",asked) to "A pitch with a PIN opens from its link or #tag. Ask its maker."
+            val code=madeCode(asked)
+            val gone=asked!="" && asked==search.missing
+            val (why,then)=if(gone)tx(NO_CODE) to ""
+                else if(code!=null)tx("Pitch {0}",code.uppercase()) to ""
+                else if(asked!="")tx("No pitch called \"{0}\".",asked) to "A pitch with a PIN opens from its link or #tag. Ask its maker."
                 else if(filter=="scene")tx("No {0} pitches right now.",g.sceneName(search.scene)) to ""
                 else (emptyLines[filter] ?: ("No pitches right now." to "")).let {(a,b)->tx(a) to b}
             Column(Modifier.padding(vertical=10.dp),Arrangement.spacedBy(4.dp)) {
                 Heading(why,22)
                 if(then!="")Copy(tx(then),color=Muted,size=15)
+                if(code!=null && !gone)Act(tx("JOIN"),"code-join",Modifier.padding(top=6.dp),Gold,!g.busy) {g.findPitch(code,filter,search.more)}
                 if(filter=="yours" && asked=="")Act(tx("New pitch"),"empty-new",Modifier.padding(top=6.dp)) {g.newPitch()}
             }
         }
@@ -182,7 +203,7 @@ internal class Finding {
         if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){further=true;load(g.pitches.str("next"))}
         else if(!ask && rows.isNotEmpty())countLine(tx,filter,g.pitches.str("asked"),if(g.pitches.isNull("total"))rows.size else g.pitches.optInt("total"))?.let {Copy(it,color=Muted,size=14)}
         Row(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {
-            if(g.signed)Quiet(tx("Your games"),"your-games") {g.openGames()}
+            if(g.signed || g.guestHere)Quiet(tx("Your games"),"your-games") {g.openGames()}
             // a controller has no keyboard for the search: it spells the code
             if(g.controls.glyphs!=null)Quiet(tx("Join by code"),"join-by-code") {g.show(tx("Join by code"),tx("Join by code")) {SpelledCode(g)}}
             Spacer(Modifier.weight(1f))
@@ -205,6 +226,10 @@ internal class Finding {
         Act(tx("Join"),"join",Modifier.weight(1f),Gold,!g.busy && Transport.validCode(code)) {go(false)}
     }
 }
+/** A friend's code typed in whole, twelve letters and digits as the api makes them: the pitch the list
+ * offers to open (the web's madeCode). "Sunny Bay" could be a code and is likelier a name. */
+fun madeCode(text:String)=text.replace(Regex("[\\s-]+"),"").lowercase()
+    .takeIf {it.length==12 && it.any(Char::isDigit) && Transport.validCode(it)}
 private val signedFilters=setOf("yours","following","played")
 private val moreFilters=listOf("need" to "Need players","following" to "Following","played" to "Played on","house" to "House","near" to "Near me","new" to "New","scene" to "By scene")
 /** What a filter with nothing in it says, and the line under that (the web's emptyWords). */

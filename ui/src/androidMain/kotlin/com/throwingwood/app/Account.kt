@@ -2,7 +2,6 @@ package com.throwingwood.app
 
 import com.throwingwood.pitch.Counts.Event
 import com.throwingwood.pitch.KubbMode
-import com.throwingwood.pitch.feedback
 
 import android.content.Intent
 import android.net.Uri
@@ -27,14 +26,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@Composable fun Account(g:Game) {
-    val tx=LocalPhrases.current
-    val ctx=LocalContext.current
-    when(g.page) {
-        Page.FEEDBACK -> FeedbackForm(g)
-        else -> Alerts(g)
-    }
-}
 /** Signed in, a player without a profile is asked for one. */
 @Composable internal fun ColumnScope.SignInCard(g:Game) {
     val steps=remember {EmailSteps(g) {account->
