@@ -811,6 +811,12 @@ class PitchCanvas(engine: Engine) {
     /** Where a place on the pitch is in the drawing, px, or null behind the eye. */
     fun point(x:Double,y:Double,z:Double=0.0):Pair<Float,Float>? = if(!::cam.isInitialized)null
         else cam.screen(V(x,y,z)).let {if(it.z<.05)null else it.x.toFloat() to it.y.toFloat()}
+    /** The standing kubb or king whose wood is under a point of the drawing, the nearest to the eye: where it stands. */
+    internal fun woodAt(x:Float,y:Float):V? {
+        val eye=seen ?: return null
+        return paintOrder(standing.filter {(it.kind=="kubb" || it.kind=="king") && it.axes[2].z>.7 && it.covers(eye,x.toDouble(),y.toDouble())},eye)
+            .lastOrNull()?.center
+    }
     /** The spot of the pitch under a point of the drawing, as { x, y }. */
     fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,

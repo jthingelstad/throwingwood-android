@@ -124,9 +124,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                 }
                 // a kubb in hand goes where the finger is, dragged or tapped
                 Action.AIM -> if(session.placing) pitch.hit(x,y)?.let { at -> session.place(at.x,at.y) }
-                else if(move.snap) pitch.hit(x,y)?.let { at ->
-                    session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
-                } else {
+                else if(move.snap)session.aimAt(pitch,x,y) else {
                     val before=pitch.hit(move.fromX,move.fromY)
                     val at=pitch.hit(x,y)
                     val target=session.state.child("aim").child("marker")

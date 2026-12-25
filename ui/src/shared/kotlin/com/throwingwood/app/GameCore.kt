@@ -68,6 +68,8 @@ abstract class GameCore(
     /** What the player asked for while the others still race: done once the race is over. */
     internal var raceAfter by mutableStateOf<(()->Unit)?>(null)
     var strip by mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
+    /** Where practice's buttons begin in a wide header, px. */
+    var tray by mutableIntStateOf(Int.MAX_VALUE)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var toast by mutableStateOf("")

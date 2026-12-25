@@ -131,9 +131,9 @@ the gold mark. A held throw button cannot supply a second tap.
 
 | Action | Mouse and keyboard | Gamepad, Xbox positions |
 | --- | --- | --- |
-| Throw | Click the pitch, Space or Enter | A or right trigger |
-| Aim | Arrows | Left stick, LB/RB step between kubbs |
-| Stand | W A S D | Right stick |
+| Throw | THROW, Space or Enter; once the swing runs, a click anywhere | A or right trigger |
+| Aim | Click a kubb, drag the target, or arrows | Left stick, LB/RB step between kubbs |
+| Stand | Drag the thrower's mark, or W A S D | Right stick |
 | Plan | R/F for arc, Q/E for tilt or spin | D-pad up/down picks the row, left/right changes it |
 | Skip playback or a bot turn | Space | A |
 | Back | Esc | B |

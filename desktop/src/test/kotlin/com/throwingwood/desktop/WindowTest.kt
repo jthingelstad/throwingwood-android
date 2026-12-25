@@ -379,12 +379,19 @@ class WindowTest {
                     val s=g.session
                     val component=Canvas()
                     val whenMs=System.currentTimeMillis()
-                    val click=MouseEvent(component,MouseEvent.MOUSE_PRESSED,whenMs-800,
-                        MouseEvent.BUTTON1_DOWN_MASK,550,300,1,false,MouseEvent.BUTTON1)
-                    scene.sendPointerEvent(PointerEventType.Press,Offset(550f,300f),
-                        type=PointerType.Mouse,button=PointerButton.Primary,nativeEvent=click)
-                    scene.sendPointerEvent(PointerEventType.Release,Offset(550f,300f),
-                        type=PointerType.Mouse,button=PointerButton.Primary)
+                    fun click(at:Offset) {
+                        val press=MouseEvent(component,MouseEvent.MOUSE_PRESSED,whenMs-800,
+                            MouseEvent.BUTTON1_DOWN_MASK,at.x.toInt(),at.y.toInt(),1,false,MouseEvent.BUTTON1)
+                        scene.sendPointerEvent(PointerEventType.Press,at,
+                            type=PointerType.Mouse,button=PointerButton.Primary,nativeEvent=press)
+                        scene.sendPointerEvent(PointerEventType.Release,at,
+                            type=PointerType.Mouse,button=PointerButton.Primary)
+                    }
+                    // the pitch only aims: THROW starts the throw
+                    click(Offset(550f,300f))
+                    render()
+                    assertEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+                    click(Offset(width-120f,height-100f))
                     render("throw")
                     assertEquals(TimedThrow.Phase.POWER,s.stroke.phase)
                     val keyboard=Keyboard()
