@@ -107,6 +107,12 @@ internal val accountPages=setOf(Page.ACCOUNT,Page.EDIT)
     LaunchedEffect(Unit) {if(first && g.controls.glyphs==null)runCatching {field.requestFocus()}}
     return focusRequester(field)
 }
+/** The button a card opens on, for keys and a controller: the web's data-default. */
+@Composable internal fun Modifier.firstChosen(g:Game):Modifier {
+    val button=remember {FocusRequester()}
+    LaunchedEffect(Unit) {if(g.controls.source==com.throwingwood.input.Source.KEYBOARD || g.controls.glyphs!=null)runCatching {button.requestFocus()}}
+    return focusRequester(button)
+}
 /** Six boxes over one real field, which takes a paste and the code a phone offers; the next box is ringed. */
 @Composable internal fun CodeBoxes(value:String,label:String,modifier:Modifier=Modifier,count:Int=6,done:()->Unit,change:(String)->Unit) {
     var focused by remember {mutableStateOf(false)}

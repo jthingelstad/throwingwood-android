@@ -41,7 +41,8 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
 @Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day") {
     val s=g.session
     val scene=when {
-        g.onScreen==Page.LOBBY -> {
+        // the scene picker opened from the lobby stands where the lobby does
+        g.onScreen==Page.LOBBY || g.page==Page.SCENES && g.pitch!=null -> {
             // Settings change in place, including after the card first appears.
             g.revision
             val id=g.pitch?.sceneOf(lobbyFallback) ?: "day"
