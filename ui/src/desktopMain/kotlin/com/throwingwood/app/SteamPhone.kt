@@ -41,7 +41,7 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
 }
 
 /** No network work from a composition or a timer after leaving the account screen. */
-@Composable internal fun SteamPhone(pair:SteamPair, user:String, busy:Boolean,
+@Composable internal fun ColumnScope.SteamPhone(pair:SteamPair, user:String, busy:Boolean,
     close:(String)->Unit, cancel:()->Unit, finish:(String)->Unit) {
     val tx=LocalPhrases.current
     var approved by remember(pair) { mutableStateOf<SteamPair.Player?>(null) }
@@ -87,25 +87,26 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
             withContext(NonCancellable) { runCatching { pair.cancel() } }
         }
     }
-    Heading(tx("Link Steam"))
-    Strong(tx("Steam user · ")+user.take(40))
+    CardTitle(tx("Link Steam"))
+    Note(tx("Steam user · ")+user.take(40))
     val candidate=approved
+    val time=if(busy)tx("Checking…") else if(status.isNotEmpty())status else
+        tx("Expires in {0}:{1}",remaining/60,(remaining%60).toString().padStart(2,'0'))
     if(candidate==null) {
-        PhoneCode(pair)
-        Heading(pair.code,26)
-        Copy(tx("Scan with your phone, or enter the code at play.throwingwood.com/steam/ or in Sign-in methods in the app."))
+        Box(Modifier.padding(vertical=12.dp)) {PhoneCode(pair)}
+        Heading(pair.code,26,Modifier.align(Alignment.CenterHorizontally))
+        Copy(tx("Scan with your phone, or enter the code at play.throwingwood.com/steam/ or in Sign-in methods in the app."),Modifier.padding(top=10.dp),size=16)
+        Note(time,Modifier.padding(top=8.dp))
     } else {
-        Copy(tx("Your phone approved this Throwing Wood player."))
-        Heading(candidate.name,26)
-        Strong(candidate.tag)
-        Copy(tx("Check that the code matches your phone. This Steam user will be able to sign in as this player again."))
-        Strong(pair.code)
+        Copy(tx("Your phone approved this Throwing Wood player."),Modifier.padding(top=12.dp),size=16)
+        Heading(candidate.name,26,Modifier.padding(top=6.dp))
+        Note(candidate.tag)
+        Copy(tx("Check that the code matches your phone. This Steam user will be able to sign in as this player again."),Modifier.padding(top=12.dp),size=16)
+        Strong(pair.code,Modifier.padding(top=6.dp))
+        Note(time,Modifier.padding(top=8.dp))
     }
-    Copy(if(busy)tx("Checking…") else if(status.isNotEmpty())status else
-        tx("Expires in {0}:{1}",remaining/60,(remaining%60).toString().padStart(2,'0')))
-    Line {
-        Act(tx("Cancel"),mod=Modifier.weight(1f),enabled=!busy) { if(!working)cancel() }
-        if(candidate!=null) Act(tx("Link Steam"),mod=Modifier.weight(1f),color=Gold,enabled=!busy) {
+    CardFoot(tx("Cancel"),"steam-pair-cancel",{ if(!working)cancel() }) {
+        if(candidate!=null) FootButton(tx("Link Steam"),"steam-pair-link",enabled=!busy) {
             if(!working && candidate===approved)finish(candidate.tag)
         }
     }

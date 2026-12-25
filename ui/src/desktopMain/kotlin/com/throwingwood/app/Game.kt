@@ -207,6 +207,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             pitch?.let { pitchPayment(it) }
         }
     }
+    /** Signed in: the page it was done on goes, and what waited for it still waits. */
+    internal fun signInDone() {if(page==Page.ACCOUNT && stack.isNotEmpty())page=stack.removeLast()}
     fun back() {
         if(authenticating)return
         if(confirmed==null && error.isEmpty()) {

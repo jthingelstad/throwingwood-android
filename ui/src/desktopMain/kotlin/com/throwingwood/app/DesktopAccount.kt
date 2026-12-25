@@ -9,7 +9,11 @@ import com.throwingwood.pitch.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
-/** Local account page. Both the ticket provider and rollout switch are required for QR. */
+/**
+ * Signing in, over the page it was opened from. Signed in it closes, as the phones' does, and a new
+ * player is asked for their card; it stays only to offer linking Steam. Both the ticket provider and
+ * the rollout switch are required for QR.
+ */
 @Composable internal fun ColumnScope.DesktopAccount(g:Game, login:SteamAccount) {
     val tx=LocalPhrases.current
     val scope=rememberCoroutineScope()
@@ -23,9 +27,11 @@ import org.json.JSONObject
     val canPair=steam!=null && g.enabled("steamPair")
     fun accepted(player:JSONObject, email:Boolean=false) {
         pair=null
-        g.linkCandidate=if(email)player.getString("id") else null
+        val offer=email && steam!=null && "steam" !in player.strings("linked")
+        g.linkCandidate=if(offer)player.getString("id") else null
         unlinked=false
         g.setAccount(player)
+        if(!offer)g.signInDone()
         // as the web and the phones: a new player has no name until the card is saved
         if(g.card.length()==0)g.push(Page.EDIT)
     }
@@ -65,36 +71,35 @@ import org.json.JSONObject
                 check(g.enabled("steamPair"))
                 unlinked=false
                 accepted(pending.finish(tag))
-                message=tx("Steam linked. Either sign-in now opens this player.")
+                g.toast=tx("Steam linked. Either sign-in now opens this player.")
             } })
         return
     }
     if(player!=null) {
-        Heading(tx("Account"))
-        Copy(listOf(player.child("card").str("name",tx("Signed in")),player.str("tag")).joinToString(" "))
-        Copy(player.str("email"))
-        Act(tx("Edit player card"),enabled=!busy){g.push(Page.EDIT)}
         val id=player.getString("id")
-        if(steam!=null && g.linkCandidate==id && "steam" !in player.strings("linked")) {
-            Copy(tx("Link Steam user {0} to this player to use either sign-in.",steam.name.take(40)))
-            Act(tx("Link Steam"),color=Gold,enabled=!busy) {
+        val offer=steam!=null && g.linkCandidate==id && "steam" !in player.strings("linked")
+        CardTitle(tx("Link Steam"))
+        Note(tx(if(offer)"Link Steam user {0} to this player to use either sign-in." else "Sign out and verify your email again to link Steam.",
+            steam?.name.orEmpty().take(40)))
+        Said(message)
+        CardFoot(tx(if(offer)"LATER" else "BACK"),"steam-link-later",{if(!busy)g.back()}) {
+            if(offer)FootButton(tx("Link Steam"),"steam-link",enabled=!busy) {
                 request {
                     login.link(id)
                     g.linkCandidate=null
-                    message=tx("Steam linked. Either sign-in now opens this player.")
+                    g.toast=tx("Steam linked. Either sign-in now opens this player.")
+                    g.signInDone()
                 }
+            } else FootButton(tx("Sign out"),"steam-sign-out",go=false,enabled=!busy) {
+                request { login.signOut(); g.linkCandidate=null; g.setAccount(null) }
             }
         }
-        Act(tx("Sign out"),enabled=!busy) {
-            request { login.signOut(); g.linkCandidate=null; g.setAccount(null) }
-        }
     } else if(login.hasSession) {
-        Heading(tx("Account"))
-        if(busy) Copy(tx("Checking your player…"))
-        else {
-            Act(tx("Try again"),color=Gold) { g.restoreLogin() }
-            Act(tx("Sign out")) { request { login.signOut() } }
-        }
+        CardTitle(tx("Sign in"))
+        Note(tx(if(busy)"Checking your player…" else NO_SERVER))
+        Said(message)
+        if(!busy)InlineAct(tx("Sign out"),"session-sign-out") { request { login.signOut() } }
+        CardFoot(tx("BACK"),"session-back",{g.back()}) {FootButton(tx("Try again"),"session-again",enabled=!busy) { g.restoreLogin() }}
     } else {
         EmailCard(g,steps,steam==null,{ g.back() }) {
             if(steam!=null) Column(Modifier.padding(top=8.dp,bottom=14.dp),gap) {
@@ -114,8 +119,5 @@ import org.json.JSONObject
                 Copy(tx("Use your Throwing Wood email to keep your existing player."))
             }
         }
-        return
     }
-    if(message.isNotEmpty()) Copy(message)
-    Act(tx("Back"),enabled=!busy) { g.back() }
 }
