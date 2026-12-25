@@ -168,6 +168,10 @@ private class MixedPitch:AutoCloseable {
                 check(canAct() && s.kind=="variant" && s.need.child("variant").str("phase")=="choose")
                 s.act(obj("type" to "variant","act" to "choose","bat" to "first"))
             }
+            "place" -> {
+                check(canAct() && s.placing && s.need.child("variant").str("phase")=="place")
+                s.putDown()
+            }
             "raise" -> {
                 check(canAct() && s.kind=="raise")
                 s.act(obj("type" to "raise","at" to stamp()))
