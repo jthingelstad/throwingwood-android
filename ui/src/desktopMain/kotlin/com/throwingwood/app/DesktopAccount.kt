@@ -80,8 +80,6 @@ import org.json.JSONObject
         Copy(listOf(player.child("card").str("name",tx("Signed in")),player.str("tag")).joinToString(" "))
         Copy(player.str("email"))
         Act(tx("Edit player card"),enabled=!busy){g.push(Page.EDIT)}
-        if(g.enabled("emotes")) Act(lockerLabel(g.chips,tx),enabled=!busy){g.push(Page.LOCKER)}
-        if(g.enabled("badges")) Act(tx("Badges"),enabled=!busy){g.push(Page.BADGES)}
         val id=player.getString("id")
         if(steam!=null && g.linkCandidate==id && "steam" !in player.strings("linked")) {
             Copy(tx("Link Steam user {0} to this player to use either sign-in.",steam.name.take(40)))
@@ -143,9 +141,6 @@ import org.json.JSONObject
     if(message.isNotEmpty()) Copy(message)
     Act(tx("Back"),enabled=!busy) { g.back() }
 }
-
-/** The Locker's button, with the balance once it is known. */
-fun lockerLabel(chips:JSONObject,tx:Phrases)=if(chipsKnown(chips))tx("Locker · ")+tx.balance(chips.optInt("balance")) else tx("Locker")
 
 /** Ready to type in as it opens, unless a controller is in use or something else comes first. */
 @Composable private fun Modifier.typedFirst(g:Game, first:Boolean=true):Modifier {

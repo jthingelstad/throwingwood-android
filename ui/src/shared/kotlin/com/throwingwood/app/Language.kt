@@ -149,33 +149,6 @@ class LanguagePreference(
     }
 }
 
-@Composable internal fun LanguageRow(g:Game) {
-    val state=g.language
-    val say=messages()
-    LaunchedEffect(g,g.accountId) { g.refreshLanguage() }
-    Heading(say("language.title"),24)
-    FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=2,horizontalArrangement=Arrangement.spacedBy(6.dp),
-        verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        for(value in listOf(null)+LanguagePreference.choices) {
-            val active=state.choice==value
-            val label=say("language."+(value ?: "automatic"))
-            val width=if(value==null)Modifier.fillMaxWidth() else Modifier.weight(1f)
-            Act(label,mod=width.semantics { selected=active },color=if(active)Gold else Paper,
-                enabled=!state.saving) { state.choose(value) { g.saveGuestLanguage() } }
-        }
-    }
-    val note=when {
-        state.saving -> "saving"
-        state.failed -> "failed"
-        g.signed -> "account"
-        else -> "guest"
-    }
-    Copy(say("language.$note"),Modifier.semantics { liveRegion=LiveRegionMode.Polite },
-        color=if(state.failed)Red else Muted,size=14)
-    // English is what the game is written in: nothing is translated there
-    if(state.effective!="en")MenuRow(LocalPhrases.current("Does a translation sound wrong? Tell us."),id="translation-wrong") { g.push(Page.TRANSLATION) }
-}
-
 /** Feedback on the words themselves, from Settings, so it goes without a game (the web's report card). */
 @Composable internal fun TranslationReport(g:Game) {
     val tx=LocalPhrases.current

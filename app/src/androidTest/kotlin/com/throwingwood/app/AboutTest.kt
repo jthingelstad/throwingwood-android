@@ -33,7 +33,7 @@ class AboutTest {
             rule.waitUntil(20000) { g.loaded }
             rule.runOnUiThread {
                 g.push(Page.SETTINGS)
-                rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { if(g.page in cards)PaperScreen(g) } }
+                rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { if(g.page==Page.SETTINGS)Wood(g) else if(g.page in cards)PaperScreen(g) } }
             }
             shown("About")
             assertEquals("the version moved to About",0,rule.onAllNodesWithText("Engine ",substring=true).fetchSemanticsNodes().size)
@@ -69,5 +69,5 @@ class AboutTest {
             app.getSharedPreferences("vault",0).edit().commit()
         }
     }
-    private val cards=setOf(Page.SETTINGS,Page.ABOUT,Page.BASEBALL,Page.GUIDE)
+    private val cards=setOf(Page.ABOUT,Page.BASEBALL,Page.GUIDE)
 }
