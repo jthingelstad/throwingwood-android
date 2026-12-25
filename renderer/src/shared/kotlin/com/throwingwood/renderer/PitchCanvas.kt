@@ -363,6 +363,19 @@ class PitchCanvas(engine: Engine) {
     }
 
     /** OpeningPark.camera and the stills. Never open or move a live engine session. */
+    /** The pitch before a match, as its first throw will see it: what a lobby stands over. [density]: px a dp. */
+    fun opening(canvas:Canvas,w:Float,h:Float,scene:String,density:Float,whole:Boolean,seconds:Double=0.0) {
+        if(w<=0 || h<=0)return
+        val rail=if(h>1.05*w)0f else min(w*.32f,(if(h>=520*density)280 else 236)*density)
+        val camera=if(whole)PitchView.fitted((w-rail)/density.toDouble(),h/density.toDouble()) else PitchView.opening(h>1.05*w)
+        canvas.save();canvas.clipRect(0f,0f,w,h)
+        tuft=if(whole)PitchView.TUFT*density else 0.0
+        prepare(canvas,Camera(camera,w,h,rail,left,anchor=true,whole=whole),scene,setOf(scene),density,seconds)
+        wood(displayPieces)
+        scenery.weather()
+        canvas.restore()
+    }
+    private fun setOf(scene:String)=when(scene) {"mars"->"nasa";"tournament"->"usa";"snow"->"minnesota";else->"classic"}
     fun preview(canvas:Canvas,w:Float,h:Float,scene:String="day",seconds:Double=2.94,tile:Boolean=false) {
         if(w<=0 || h<=0)return
         fun smooth(x:Double)=x*x*(3-2*x)
@@ -379,9 +392,8 @@ class PitchCanvas(engine: Engine) {
         val camera=obj("px" to x,"py" to 4-cos(angle)*d,"pz" to z,"cx" to 200,"cy" to (if(tile).42 else .707)*h,
             "f" to f,"fx" to sin(angle),"fy" to cos(angle),"rx" to cos(angle),"ry" to -sin(angle),"uz" to 1)
         canvas.save();canvas.clipRect(0f,0f,w,h)
-        prepare(canvas,Camera(camera,w,h,display=true),scene,when(scene) {
-            "mars"->"nasa";"tournament"->"usa";"snow"->"minnesota";else->"classic"
-        },if(tile)max(.5f,w/265f) else min(w/400f,h/240f),seconds+2.65)
+        tuft=0.0
+        prepare(canvas,Camera(camera,w,h,display=true),scene,setOf(scene),if(tile)max(.5f,w/265f) else min(w/400f,h/240f),seconds+2.65)
         wood(displayPieces)
         scenery.weather()
         canvas.restore()

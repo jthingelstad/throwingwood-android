@@ -40,6 +40,9 @@ class PitchView {
     private class Fitted(val f:Double,val cx:Double,val cy:Double,val eye:V=V(0.0,0.0),val size:Double=0.0)
 
     companion object {
+        /** The engine's camera at a match's first throw, from the middle of the near baseline. [tall]: an
+         *  upright phone, with the far baseline where the web has it. */
+        internal fun opening(tall:Boolean)=look(V(0.0,-3.0,3.4),V(0.0,4.1),880.0,200.0,if(tall)170.2 else 94.318)
         /** Smaller grass than this (dp) is noise over so much land. */
         internal const val TUFT=3.0
         private const val SWING=.4
