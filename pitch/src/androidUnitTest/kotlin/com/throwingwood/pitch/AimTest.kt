@@ -37,6 +37,19 @@ class AimTest {
         assertSame(b,lerpAim(a,b,1.0))
         assertEquals(0.0,lerpAim(aim(1,0.0,0.0),aim(1,0.0,180.0),.5).getDouble("arm"),1e-9)
     }
+    @Test fun `an aim no engine could draw is not taken in`() {
+        val buf=AimBuffer()
+        fun bad(change:(JSONObject)->Unit)=assertFalse(buf.cast("m1",1000.0,aim(1,1.0).also(change),1,1030.0))
+        bad {it.put("x","bad")}
+        bad {it.remove("y")}
+        bad {it.put("x",1e9)}
+        for(k in listOf("tx","ty","release","tilt","spin","mix","arm","back","seq"))bad {it.put(k,"1")}
+        bad {it.put("phase",3)}
+        bad {it.put("on",obj("id" to "a1"))}
+        assertNull(buf.offset)
+        assertNull(buf.at(1e12))
+        assertTrue(buf.cast("m1",1000.0,aim(1,1.0).put("on",JSONObject.NULL).put("tx",JSONObject.NULL),1,1030.0))
+    }
     @Test fun `drawn 100 ms behind the newest the network could bring`() {
         val buf=AimBuffer()
         // the device's clock is 5000 ms ahead of the server's; the network takes 30 to 60 ms
