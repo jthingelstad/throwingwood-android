@@ -333,12 +333,12 @@ class BaseballPitchTest {
                     until("connecting") {a.page==Page.LOBBY}
                     // Keep the same composition from Connecting through the
                     // invitation. A fresh scene would hide stale lobby controls.
-                    picture(a,"waiting",listOf(Offset(610f,283f))) {
+                    picture(a,"waiting",listOf(Offset(633f,427f))) {
                         joinGate.countDown()
                         until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings",6)==6}
                     }
                     until("choose eight") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==8}
-                    picture(a,"change-innings",listOf(Offset(710f,283f)))
+                    picture(a,"change-innings",listOf(Offset(717f,427f)))
                     until("restore nine") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
                     assertEquals(setOf("mode","variant"),posts.single().keySet())
                     assertEquals("baseball",posts.single().str("variant"))

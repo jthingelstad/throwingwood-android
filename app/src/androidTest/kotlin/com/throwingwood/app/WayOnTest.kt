@@ -140,12 +140,12 @@ class WayOnTest {
         val pitch=obj("code" to code,"name" to "Quiet Quince","mode" to "open","scene" to "day","pin" to true,"playersHidden" to true)
         rule.runOnUiThread {
             g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
-            g.detail=pitch
-            rule.activity.setContent { CompositionLocalProvider(LocalGame provides g) { PitchPage(g,g.detail) } }
+            g.showPitch(pitch)
+            rule.activity.setContent { Wood(g) }
         }
         rule.onNodeWithText(PitchSocial.FOLLOW_PIN).assertExists()
         rule.onAllNodesWithText("Follow",ignoreCase=true).assertCountEquals(0)
-        rule.runOnUiThread { g.detail=org.json.JSONObject(pitch.toString()).put("playersHidden",false) }
+        rule.runOnUiThread { g.back();g.showPitch(org.json.JSONObject(pitch.toString()).put("playersHidden",false)) }
         rule.onNodeWithText("Follow",ignoreCase=true).assertExists()
         rule.onAllNodesWithText(PitchSocial.FOLLOW_PIN).assertCountEquals(0)
     }

@@ -31,7 +31,7 @@ internal class Arriving(val code:String,var signed:Boolean)
 
 /** A pitch's link: the pitch itself, as on the web. One that has faded, or a mode's for a guest, shows its card. */
 internal fun Game.arrive(p:JSONObject,mode:KubbMode) {
-    if(p.faded || mode!=KubbMode.KUBB && !signed)return openPitch(PitchOpen(p.str("code")).also {it.record=p})
+    if(p.faded || mode!=KubbMode.KUBB && !signed)return showPitch(p)
     if(mode!=KubbMode.KUBB)return enterBaseball(p,mode=mode)
     detail=p
     join(p.str("code"),pin=p.str("pinCode"))

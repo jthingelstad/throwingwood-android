@@ -44,9 +44,8 @@ class InvitationTest {
         }
     }
     private fun show(g:Game,p:JSONObject) = rule.runOnUiThread {
-        g.detail=p
-        g.tab(Page.PLAY);g.push(Page.PITCH)
-        rule.activity.setContent { if(g.page==Page.PITCH)PitchPage(g,g.detail) }
+        g.tab(Page.PLAY);g.showPitch(p)
+        rule.activity.setContent { Wood(g) }
     }
 
     /** Shown once it is laid out: a slow emulator can be asked before. */
@@ -54,8 +53,8 @@ class InvitationTest {
 
     @Test fun itOffersToSignInAndIsThereAfterwards() = with { g->
         show(g,invite)
-        shown("Power Kubb · Beta")
-        rule.onAllNodesWithText("Join",ignoreCase=true).assertCountEquals(0)
+        shown("Quiet Forge")
+        rule.onAllNodesWithText("Open",ignoreCase=true).assertCountEquals(0)
         rule.onNodeWithText("Sign in",ignoreCase=true).performClick()
         rule.runOnIdle { assertEquals(Page.ACCOUNT,g.page) }
         // what the sign-in card does once the api has answered
@@ -63,8 +62,7 @@ class InvitationTest {
             g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
             g.back()
         }
-        shown("Join")
-        shown("Watch")
+        shown("Open")
     }
 
     /** The sign-in email is written in the language the app is in (API.md "account/start"). */
@@ -110,8 +108,8 @@ class InvitationTest {
 
     @Test fun foundByItsTagItSaysAnInvitationIsNeeded() = with { g->
         show(g,JSONObject(invite.toString()).put("code",JSONObject.NULL).put("tag","PLAY2345"))
-        shown("Power Kubb · Beta")
+        shown("Quiet Forge")
         shown("An invitation is needed to join this pitch.")
-        rule.onAllNodesWithText("Join",ignoreCase=true).assertCountEquals(0)
+        rule.onAllNodesWithText("Open",ignoreCase=true).assertCountEquals(0)
     }
 }

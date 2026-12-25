@@ -43,6 +43,8 @@ class PlayerCardTest {
             else if(gift && request.path=="/api/account/news") obj("balance" to 1050,"news" to JSONArray(listOf(
                 obj("id" to "test-chips","kind" to "gift","chips" to 1000,"title" to "A test gift","message" to "Enjoy."))))
             else if(gift && request.path=="/api/account/news/seen") { seen.add(request.body.readUtf8());obj() }
+            else if("/api/pitches/list" in request.path!!)obj("pitches" to JSONArray(
+                if("filter=yours" in request.path!!)listOf(obj("code" to code,"name" to "Quiet Quince","mode" to "invite","scene" to "day")) else emptyList<JSONObject>()))
             else when(request.path) {
                 "/api/account/start","/api/account/signout" -> obj()
                 "/api/account/verify" -> {
@@ -167,25 +169,30 @@ class PlayerCardTest {
         card=obj("name" to "Kind Kapok","king" to "day-king")
         val login=assertNotNull(g.login)
         g.setAccount(login.verify("kim@example.test","123456"))
-        g.push(Page.MAKE)
+        g.push(Page.PITCHES)
         ImageComposeScene(1280,720,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
-            suspend fun settle()=repeat(5) { scene.render(System.nanoTime()).close();delay(20) }
-            settle()
-            scene.click(490f,343f)
-            scene.until { "/api/account/pitches" in asked && !g.busy }
-            settle()
-            // the one under it, Kubb's: a mode's pitch is on the mode's own page
-            scene.click(640f,372f)
+            suspend fun settle(name:String)=repeat(5) { scene.look(name);delay(20) }
+            settle("pitches")
+            scene.click(1078f,200f) // Yours
+            scene.until { asked.any {"filter=yours" in it} && !g.busy }
+            settle("yours")
+            scene.click(190f,345f) // its row: the pitch's card
+            scene.until { "/api/pitch/$code?variant=any" in asked && !g.busy }
+            settle("card")
+            scene.click(849f,684f) // OPEN
             scene.until { g.pitch!=null }
             assertEquals(code,g.pitch?.code)
         }
     }
+    private fun ImageComposeScene.look(name:String)=render(System.nanoTime()).use {
+        java.io.File("build/review/player-card","$name.png").apply {parentFile.mkdirs();writeBytes(it.encodeToData()!!.bytes)}
+    }
 
-    /** A friend's code has letters that play the game (W, A, S, D, R, F, Q, E): in the field they are letters. */
+    /** A friend's code has letters that play the game (W, A, S, D, R, F, Q, E): in the search they are letters. */
     @Test fun aPitchCodeCanBeTyped()=local { g ->
         val keyboard=Keyboard()
         val canvas=Canvas()
-        g.push(Page.MAKE)
+        g.push(Page.PITCHES)
         ImageComposeScene(1280,720,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
             suspend fun settle()=repeat(5) { scene.render(System.nanoTime()).close();delay(20) }
             /** As the window hands a key on: to the game's keys, then, if they leave it, to the page. */
@@ -198,13 +205,15 @@ class PlayerCardTest {
             }
             settle()
             g.controls.source=Source.MOUSE
-            scene.click(640f,436f) // the field
+            scene.click(350f,200f) // the search
             settle()
-            assertNotNull(g.controls.typing,"the field has the focus")
+            assertNotNull(g.controls.typing,"the search has the focus")
             for(c in code)key(KeyEvent.getExtendedKeyCodeForChar(c.code),c)
             assertEquals(Source.MOUSE,g.controls.source,"nothing was pressed in the game")
-            repeat(3) { key(KeyEvent.VK_TAB) } // Back, Watch, Join
             key(KeyEvent.VK_ENTER)
+            scene.until { "/api/pitch/$code?variant=any" in asked && !g.busy }
+            settle();scene.look("typed")
+            scene.click(849f,684f) // OPEN
             scene.until { g.pitch!=null }
             assertEquals(code,g.pitch?.code)
         }
