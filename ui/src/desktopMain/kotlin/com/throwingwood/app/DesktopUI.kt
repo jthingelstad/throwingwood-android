@@ -94,8 +94,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                 }
                 if(menu && g.check==null) {
                     val keys=c.glyphs
-                    // on Home the corner is the game card's
-                    val position=Modifier.align(if(g.page in shellPages)Alignment.BottomCenter else Alignment.BottomStart).padding(14.dp)
+                    // on Home the corner is the game card's; under a sheet the middle is the sheet's own buttons
+                    val position=Modifier.align(if(g.page in shellPages && g.overNow?.sheet!=true)Alignment.BottomCenter else Alignment.BottomStart).padding(14.dp)
                     // A penalty kubb waiting for this player: the stick or the arrows place it.
                     val placing=g.page==Page.BOARD && s.placing && g.confirmed==null &&
                         g.botMenu==null && g.error.isEmpty()

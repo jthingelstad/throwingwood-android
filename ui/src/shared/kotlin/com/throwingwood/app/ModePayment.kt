@@ -28,7 +28,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
 
 /** Mode results are checked after play. A POST /game acknowledgment only
  * identifies the row to ask for; it is never itself a chip or badge grant. */
-@Composable internal fun ModePayment(g:Game,told:(JSONObject)->Unit={}) {
+@Composable internal fun ModePayment(g:Game,card:Skin=LocalSkin.current,told:(JSONObject)->Unit={}) {
     val s=g.session
     val mode=s.gameMode
     val access=g.badgeAccess()
@@ -73,11 +73,11 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             }
         }
         if(row==null && !ended)Copy(tx("Counting your chips…"))
-        else ModePaymentLine(g,row)
+        else ModePaymentLine(g,row,card)
     }
 }
 
-@Composable internal fun ModePaymentLine(g:Game,row:JSONObject?,catalog:JSONObject?=null) {
+@Composable internal fun ModePaymentLine(g:Game,row:JSONObject?,card:Skin=LocalSkin.current,catalog:JSONObject?=null) {
     val tx=LocalPhrases.current
     val status=ModeLedger.status(row)
     val chips=MatchEnd.showPrize(g.enabled("chips"),g.chips.optBoolean("preview"))
@@ -89,7 +89,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             val paid=checkNotNull(row)
             val amount=paid.optInt("chips")
             if(chips) {
-                if(amount>0)Title(tx.chips(amount),19) else Copy(tx("No chips for this one."),size=14)
+                if(amount>0)Box(Modifier.fillMaxWidth(),Alignment.Center) {CompositionLocalProvider(LocalSkin provides card) {PaidCard(tx.chips(amount))}} else Copy(tx("No chips for this one."),size=14)
             }
             if(status==ModeLedger.Status.COUNTING_BADGES)Copy(tx("Counting your badges…"),size=14)
             else if(paid.items("badges").isNotEmpty()) {
@@ -104,16 +104,8 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
                       catch(_:Exception) { /* The badge book can be opened later. */ }
                 }
                 val earned=ModeLedger.awards(paid,catalog ?: list ?: return,access)
-                if(earned.isNotEmpty()) {
-                    Label(tx("New badge levels"))
-                    // many at once go two to a line
-                    for(line in earned.chunked(if(earned.size>3)2 else 1))Line {
-                        for((badge,level) in line)Row(Modifier.weight(1f),gap,Alignment.CenterVertically) {
-                            ModeCoin(g,badge,level)
-                            Copy(tx(badge.str("name"))+" · "+tx(if(level=="one")"Earned" else level.title()),Modifier.weight(1f))
-                        }
-                        if(line.size==1 && earned.size>3)Spacer(Modifier.weight(1f))
-                    }
+                if(earned.isNotEmpty())CompositionLocalProvider(LocalSkin provides card) {
+                    EarnedCard(earned.map {(badge,level)->EarnedBadge(badge.str("name"),level) {ModeCoin(g,badge,level,60.dp)}})
                 }
             }
         }
