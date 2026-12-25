@@ -364,13 +364,13 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
 /** Follow this pitch: signed in, on somebody else's. A PIN that has not let this player in says why instead. */
 @Composable private fun FollowBand(g:Game,c:PitchOpen,follows:Boolean,hidden:Boolean,desk:PitchDesk) {
     val tx=LocalPhrases.current
-    val shut=!follows && hidden
+    val (note,button)=PitchSocial.followNote(follows,hidden)
     Column(Modifier.padding(horizontal=18.dp)) {
         Rule()
         Box(Modifier.padding(top=12.dp,bottom=8.dp)) {
             Band(tx(if(follows)"Following" else "Follow this pitch"),
-                tx(if(follows)"Find it under Following." else if(shut)PitchSocial.FOLLOW_PIN else "Find it under Following on Pick a pitch."),tx(c.followSaid),
-                if(shut)null else {{FootButton(tx(if(follows)"UNFOLLOW" else "FOLLOW"),"pitch-card-follow",go=false,enabled=!c.busy) {
+                tx(note),tx(c.followSaid),
+                if(!button)null else {{FootButton(tx(if(follows)"UNFOLLOW" else "FOLLOW"),"pitch-card-follow",go=false,enabled=!c.busy) {
                     c.busy=true;c.followSaid=""
                     g.runTask(false) {
                         try {

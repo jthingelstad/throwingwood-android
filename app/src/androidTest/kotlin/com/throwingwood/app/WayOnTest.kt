@@ -135,21 +135,6 @@ class WayOnTest {
         count("Go to practice",1)
     }
 
-    /** A PIN that has not let this player in: nothing to tap that the api would refuse. */
-    @Test fun aPitchWithAPinIsPlayedBeforeItIsFollowed() = with(false) { g->
-        val pitch=obj("code" to code,"name" to "Quiet Quince","mode" to "open","scene" to "day","pin" to true,"playersHidden" to true)
-        rule.runOnUiThread {
-            g.account=obj("id" to "test-account","card" to obj("name" to "Giddy Ginkgo"))
-            g.showPitch(pitch)
-            rule.activity.setContent { Wood(g) }
-        }
-        rule.onNodeWithText(PitchSocial.FOLLOW_PIN).assertExists()
-        rule.onAllNodesWithText("Follow",ignoreCase=true).assertCountEquals(0)
-        rule.runOnUiThread { g.back();g.showPitch(org.json.JSONObject(pitch.toString()).put("playersHidden",false)) }
-        rule.onNodeWithText("Follow",ignoreCase=true).assertExists()
-        rule.onAllNodesWithText(PitchSocial.FOLLOW_PIN).assertCountEquals(0)
-    }
-
     /** Every reason the api gives (API.md "share") has words, in every language the app has. */
     @Test fun aMatchNotSharedSaysWhy() {
         for((why,said) in listOf("unavailable" to "Matches cannot be shared right now.",

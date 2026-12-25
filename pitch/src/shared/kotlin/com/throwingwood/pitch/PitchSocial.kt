@@ -33,6 +33,12 @@ object PitchSocial {
     /** Follow on the pitch's card (the web's `followBand`): signed in, on another person's open pitch. */
     fun cardFollowShown(signed:Boolean,record:JSONObject)=signed && !record.optBoolean("mine") &&
         !record.optBoolean("quick") && (record.isNull("faded") || record.opt("faded")==false)
+    /** The line under Follow, and whether there is a button: a PIN that has not let this player in says why instead. */
+    fun followNote(follows:Boolean,hidden:Boolean)=when {
+        follows -> "Find it under Following." to true
+        hidden -> FOLLOW_PIN to false
+        else -> "Find it under Following on Pick a pitch." to true
+    }
     /** The watchers' row shows this many faces, then how many more. */
     const val FACES=4
     /** The picker's page: the quick eight's size. */

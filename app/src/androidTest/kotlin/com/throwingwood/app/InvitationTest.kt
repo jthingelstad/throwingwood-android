@@ -92,11 +92,11 @@ class InvitationTest {
                 }.onFailure { if(server.isClosed)return@thread }
             }
             rule.runOnUiThread {
-                g.language.deviceChanged(listOf("sv"))
+                // chosen in Settings: the app reads the device's own language again as it is drawn
+                g.language.restoreGuest("sv")
                 g.push(Page.ACCOUNT)
                 rule.activity.setContent { Wood(g) }
             }
-            // outside the app's own words the card is in English: the request alone follows the language
             rule.waitUntil(10000) { rule.onNode(hasSetTextAction()).isDisplayed() }
             rule.onNode(hasSetTextAction()).performTextInput("player@example.com")
             // the keyboard's last key does what the button does
