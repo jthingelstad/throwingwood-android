@@ -1,7 +1,9 @@
 package com.throwingwood.app
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -80,47 +82,13 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         Copy(tx(g.error))
                         Act(tx("Back"),color=Gold) { g.back() }
                     }
-                    g.botMenu!=null -> CenterCard {
-                        val menu=g.botMenu!!
-                        Heading(tx("Bot level"))
-                        for(level in ranks) Act(tx(level)){ g.botMenu=null;menu.choose(level) }
-                        if(menu.remove) Act(tx("Remove")){ g.botMenu=null;menu.choose(null) }
-                        Quiet(tx("Cancel")){g.back()}
-                    }
-                    confirm!=null -> CenterCard {
-                        Heading(confirm.title)
-                        Copy(confirm.detail)
-                        Act(tx("Cancel"),color=Gold) { g.back() }
-                        Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
-                    }
-                    g.gift!=null -> Box(Modifier.fillMaxSize(),Alignment.Center) {
-                        CardBackdrop(g)
-                        GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
-                    }
-                    g.basePage in shellPages -> Home(g)
-                    g.basePage==Page.MAKE -> {
-                        val card=g.page in accountPages
-                        Box(if(card)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalInert provides card) {MakePitch(g)}
+                    else -> {
+                        val asking=g.botMenu!=null || confirm!=null || g.gift!=null
+                        Box(if(asking)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInert provides asking) { Pages(g) }
                         }
-                        AccountCard(g)
+                        if(asking)Asked(g)
                     }
-                    g.basePage==Page.PITCH -> WithOver(g) {
-                        PitchPage(g,pitchDesk(g))
-                        AccountCard(g)
-                    }
-                    g.page==Page.LOBBY -> Lobby(g)
-                    g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
-                        val tray=g.page==Page.PICK
-                        val under=tray || g.page in accountPages
-                        Box(if(under)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalInert provides under) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
-                        }
-                        if(tray)EmoteTray(g,Modifier)
-                        AccountCard(g)
-                    }
-                    g.page in accountPages -> {CardBackdrop(g);AccountCard(g)}
-                    else -> key(g.page) { PaperScreen(g) }
                 }
                 if(g.onScreen==Page.BOARD || g.onScreen==Page.END)g.bubble?.let { b->
                     key(b) { ShowBubble(g,b) }
@@ -143,6 +111,67 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         c.source==Source.KEYBOARD -> Hints(position,tx("Tab / Arrows") to tx("Move"),tx("Enter") to tx("Select"),"Esc" to tx("Back"))
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The page itself, under whatever is asked over it. */
+@androidx.compose.runtime.NonSkippableComposable
+@Composable private fun Pages(g:Game) {
+    when {
+        g.basePage in shellPages -> Home(g)
+        g.basePage==Page.MAKE -> {
+            val card=g.page in accountPages
+            Box(if(card)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalInert provides (card || LocalInert.current)) {MakePitch(g)}
+            }
+            AccountCard(g)
+        }
+        g.basePage==Page.PITCH -> WithOver(g) {
+            PitchPage(g,pitchDesk(g))
+            AccountCard(g)
+        }
+        g.page==Page.LOBBY -> Lobby(g)
+        g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
+            val tray=g.page==Page.PICK
+            val under=tray || g.page in accountPages
+            Box(if(under)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalInert provides (under || LocalInert.current)) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
+            }
+            if(tray)EmoteTray(g,Modifier)
+            AccountCard(g)
+        }
+        g.page in accountPages -> {CardBackdrop(g);AccountCard(g)}
+        else -> key(g.page) { PaperScreen(g) }
+    }
+}
+/** A question, a bot's level or a gift: over the page it came up on, which stays and is dimmed, as the web's. */
+@Composable private fun Asked(g:Game) {
+    val tx=LocalPhrases.current
+    val bot=g.botMenu
+    val confirm=g.confirmed
+    val gift=g.gift
+    // the page under it keeps nothing the focus could go back to
+    val focus=LocalFocusManager.current
+    LaunchedEffect(Unit) {focus.clearFocus(true)}
+    if(bot==null && confirm==null)return Box(Modifier.fillMaxSize().background(Color(0x7316130f))
+        .pointerInput(Unit) {detectTapGestures {g.gift?.let {g.giftChosen(it,null)}}},Alignment.Center) {
+        if(gift!=null)GiftPaper(g,gift,Modifier.padding(16.dp).pointerInput(Unit) {detectTapGestures {}}.appear())
+    }
+    AccountOver(g,false) {
+        if(bot!=null) {
+            CardTitle(tx("Bot level"))
+            Column(Modifier.padding(top=12.dp),Arrangement.spacedBy(10.dp)) {
+                for(level in ranks) Act(tx(level)){ g.botMenu=null;bot.choose(level) }
+                if(bot.remove) Act(tx("Remove")){ g.botMenu=null;bot.choose(null) }
+                Quiet(tx("Cancel")){g.back()}
+            }
+        } else if(confirm!=null) {
+            CardTitle(confirm.title)
+            Copy(confirm.detail,Modifier.padding(top=6.dp),size=16)
+            CardFoot(tx("Cancel"),"confirm-cancel",{g.back()}) {
+                FootButton(confirm.label,"confirm-yes") { g.confirmed=null;confirm.cancel();confirm.yes() }
             }
         }
     }

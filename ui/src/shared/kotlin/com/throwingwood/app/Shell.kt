@@ -315,7 +315,7 @@ internal fun GameCore.sheet(label:String,content:@Composable ColumnScope.()->Uni
     val card=g.overNow
     Box(Modifier.fillMaxSize()) {
         Box(if(card!=null)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalInert provides (card!=null)) {content()}
+            CompositionLocalProvider(LocalInert provides (card!=null || LocalInert.current)) {content()}
         }
         if(card!=null)key(card) { OverCard(g,card) }
     }
