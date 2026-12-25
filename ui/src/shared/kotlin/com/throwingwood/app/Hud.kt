@@ -248,8 +248,8 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             }
                 g.controls.mark("Esc") {it.menu}?.let {KeyCap(it,Modifier.align(Alignment.Center).wrapContentSize(unbounded=true).offset(20.dp,(-19).dp))}
             }
-            // on a wide window there is room beside MENU for the camera's key
-            if(wide && !low)g.controls.mark("V") {it.north}?.let {key->
+            // on a wide window there is room beside MENU for the camera's key, while nothing is said there
+            if(wide && !low && s.verdict==null && s.cue==null)g.controls.mark("V") {it.north}?.let {key->
                 Row(Modifier.padding(start=14.dp).background(Paper,Round).border(2.dp,Ink,Round).padding(12.dp,5.dp),
                     Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
                     KeyFace(key) {Strong(key,size=15)};Strong(tx("VIEW"),size=15)
