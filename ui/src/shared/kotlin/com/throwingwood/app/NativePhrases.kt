@@ -2,16 +2,7 @@
 package com.throwingwood.app
 
 internal fun nativePhrases()=buildMap<String,Translation> {
-    // Kubb 99 with other people: the web's words, until its own list with them is taken in
-    this["All the places are taken"]=Translation("Alla platser är tagna","Alle Plätze sind vergeben","No quedan plazas","Alle pladser er taget","Toutes les places sont prises","Alle plaatsen zijn bezet")
-    this["Beginner computers"]=Translation("Nybörjardatorer","Computer: Anfänger","Máquina: principiante","Computere: begynder","Ordinateur : débutant","Computers: beginner")
-    this["Club computers"]=Translation("Klubbdatorer","Computer: Verein","Máquina: club","Computere: klub","Ordinateur : club","Computers: club")
-    this["Pro computers"]=Translation("Proffsdatorer","Computer: Profi","Máquina: profesional","Computere: pro","Ordinateur : pro","Computers: pro")
-    this["Computers"]=Translation("Datorn","Computer","Máquina","Computere","Ordinateur","Computers")
-    this["Computers take the empty places."]=Translation("Datorn tar de tomma platserna.","Computer übernehmen die freien Plätze.","La máquina ocupa las plazas libres.","Computere tager de tomme pladser.","L’ordinateur prend les places libres.","Computers nemen de lege plaatsen in.")
-    this["Start when everyone is here"]=Translation("Starta när alla är här","Starte, wenn alle da sind","Empieza cuando estén todos","Start, når alle er her","Commence quand tout le monde est là","Start als iedereen er is")
-    this["THE RACE IS ON: YOU ARE WATCHING. YOU ARE IN THE NEXT ONE."]=Translation("LOPPET PÅGÅR. DU TITTAR PÅ. DU ÄR MED I NÄSTA.","DAS RENNEN LÄUFT. DU SCHAUST ZU. BEIM NÄCHSTEN BIST DU DABEI.","LA CARRERA ESTÁ EN CURSO. LA ESTÁS VIENDO. ESTARÁS EN LA SIGUIENTE.","LØBET ER I GANG, OG DU SER MED. DU ER MED I DET NÆSTE.","LA COURSE EST EN COURS : TU REGARDES. TU SERAS DANS LA SUIVANTE.","DE RACE IS BEZIG: JE KIJKT MEE. JE DOET MEE MET DE VOLGENDE.")
-    this["You watch this one."]=Translation("Du tittar på den här gången.","Diesmal schaust du zu.","Esta vez la ves.","Denne gang ser du med.","Cette fois, tu regardes.","Deze keer kijk je mee.")
+    // Kubb 99 with other people
     this["Waiting for {0} to start"]=Translation("Väntar på att {0} ska starta","Warte, bis {0} startet","Esperando a que empiece {0}","Venter på, at {0} starter","On attend que {0} commence","Wachten tot {0} start")
     this["{0} (away)"]=Translation("{0} (borta)","{0} (abwesend)","{0} (ausente)","{0} (væk)","{0} (pas là)","{0} (afwezig)")
     this["{0} can start the next one"]=Translation("{0} kan starta nästa","{0} kann das nächste starten","{0} puede empezar la siguiente","{0} kan starte det næste","{0} peut lancer la suivante","{0} kan de volgende starten")
