@@ -81,6 +81,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val opponent=s.computer ?: g.backyard.b.first()
     val names=n.child("teams")
     val map=s.state.child("minimap")
+    val red=mustFallFirst(n)
     val phase=s.stroke.phase
     val watch=s.mode==Session.Mode.WATCH
     val replayBot=if(s.mode==Session.Mode.REPLAY) g.replayBot() else null
@@ -122,7 +123,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     }
     Column(mod,Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
-            if(wide && s.kind!="over" && !watch) MapView(map,true,s.scene)
+            if(wide && s.kind!="over" && !watch) MapView(map,true,s.scene,red)
             // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
             Row(Modifier.weight(1f,fill=!wide || s.gameMode.race || s.baseball).then(if(wide)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
@@ -181,6 +182,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
             val said=if(name==label)label.uppercase() else name+label.removePrefix(name).uppercase()
             Text(said,fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
         } }
+        FirstPill(s)
         if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
             Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
         }
@@ -218,7 +220,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message}
                 if(msg!=null && verdict==null)Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
-            if(!wide && s.free.lens==null) MapView(map,false,s.scene)
+            if(!wide && s.free.lens==null) MapView(map,false,s.scene,red)
         }
     }
 }
@@ -231,7 +233,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         }
     }
 }
-@Composable fun MapView(map:JSONObject,compact:Boolean,scene:String) {
+@Composable fun MapView(map:JSONObject,compact:Boolean,scene:String,first:Set<String> = emptySet()) {
     val Paper=Paper;val Ink=Ink;val Gold=Gold;val Lilac=Lilac
     val field=Color(when(scene){
         "beach"->0xffecd59f;"court"->0xff25827f;"mars"->0xffbe7151;"snow"->0xffeef3f8
@@ -244,12 +246,13 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
         for(i in 0..10) drawLine(line,at(i*.45-2.5,4.0),at(i*.45-2.24,4.0),1.dp.toPx())
         val aim=map.child("aim")
         if(aim.has("x0")) drawLine(line,at(aim.num("x0"),aim.num("y0")),at(aim.num("x1"),aim.num("y1")),1.dp.toPx())
+        // a kubb to hit first is red here too (the web's minimap)
         map.items("pieces").forEach {p->
             if(!p.optBoolean("toppled")) {
                 val xy=at(p.num("x"),p.num("y"))
                 val r=(if(compact)2f else 3.25f).dp.toPx()
                 drawRect(Ink,xy-Offset(r,r),Size(2*r,2*r))
-                if(p.str("kind")!="king") drawCircle(if(p.str("team")=="A")Gold else Lilac,r*.6f,xy)
+                if(p.str("kind")!="king") drawCircle(if(p.str("id") in first)Color(0xffe2483d) else if(p.str("team")=="A")Gold else Lilac,r*.6f,xy)
             }
         }
     }

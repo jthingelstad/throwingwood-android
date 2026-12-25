@@ -98,6 +98,11 @@ class Session(engine: Engine) {
     val laneState get()=variant.child("lanes").child(lane)
     val ready get() = local && !busy && (kind=="throw" || kind=="togo") &&
         (!racing || !paused && raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo"))
+    /** A mode's kubb this player puts down by hand now (see [Placement]), or null. */
+    val hand get() = if(local && !busy)Placement.of(need) else null
+    /** A kubb waits for this player to place it: Kubb's punishment kubb, or a mode's. */
+    val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
+    val marks get() = Marks(hand,mustFallFirst(need))
     val busy get() = pending || playing || pause > 0 || skipping
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
@@ -163,6 +168,7 @@ class Session(engine: Engine) {
         skipping || pending || playing -> "play"
         pause > 0 -> "wait"
         kind == "over" || kind == "raise" || kind == "punish" -> kind
+        Placement.of(need) != null -> "punish"
         kind == "throw" || kind == "togo" -> "aim"
         else -> "idle"
     }
@@ -287,7 +293,7 @@ class Session(engine: Engine) {
     fun refresh() {
         state=engine.call("view")
         picture=state
-        cursor=need.optJSONObject("cursor")
+        cursor=need.optJSONObject("cursor") ?: Placement.of(need)?.at
         // The bands are the current thrower's (the web's activeThrowLevel), so the arm's speed is too.
         // A player with no `throw` throws Standard, whatever this device is set to.
         val thrower=need.child("setup").child("thrower")
@@ -330,12 +336,26 @@ class Session(engine: Engine) {
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }
     var canResign:()->Boolean={false}
-    /** Where a penalty kubb would stand, kept to where one may (the web's punishMove). */
-    fun place(x:Double,y:Double) {
+    /** Where a penalty kubb would stand, kept to where one may (the web's punishMove). [step]: it
+     *  came from the arrows or a stick, which go on past a taken stretch of a line. */
+    fun place(x:Double,y:Double,step:Boolean=false) {
+        hand?.let {
+            cursor=onLine(it.free,x,if(step)cursor?.num("x") else null)
+            return changed()
+        }
         val b=need.optJSONObject("bounds")
         cursor=if(b==null)obj("x" to x,"y" to y) else obj("x" to x.coerceIn(b.num("xMin"),b.num("xMax")),
             "y" to y.coerceIn(b.num("yMin"),b.num("yMax")))
         changed()
+    }
+    /** Puts the kubb in hand down where it is shown. */
+    fun putDown() {
+        if(!placing)return
+        val at=cursor ?: return
+        val hand=hand
+        act(if(hand!=null)obj("type" to "variant","act" to "place","x" to at.num("x"),"kubb" to hand.kubb,
+            "frame" to variant.str("frame","A"))
+        else obj("type" to "punish","x" to at.num("x"),"y" to at.num("y"),"frame" to need.opt("frame"),"at" to stamp()))
     }
     fun act(action: JSONObject) {
         val leaving=action.str("type")=="resign" && mode==Mode.ONLINE && action.str("side")==viewer && canResign()

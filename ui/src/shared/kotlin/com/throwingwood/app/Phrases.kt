@@ -84,6 +84,13 @@ class Phrases(language:String) {
         "nl" -> "${n}e"
         else -> "$n."
     }
+    /** A half of an inning, "Bottom 5th" (the web's halfName): [word] is "Top" or "Bottom", said. */
+    fun half(word:String,n:Int)=word+" "+when(language) {
+        "da" -> "af $n."
+        "fr" -> "de la "+place(n)
+        "nl" -> "${n}e inning"
+        else -> place(n)
+    }
     fun count(n:Int)=NumberFormat.getIntegerInstance(locale).format(n)
     fun balance(n:Int)=if(n==1)invoke("1 chip") else invoke("{0} chips",count(n))
     fun chips(n:Int)="+"+balance(n)

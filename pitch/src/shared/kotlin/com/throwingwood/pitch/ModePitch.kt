@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** Wire identifiers are independent of the localized screen captions. */
 enum class KubbMode(val id:String,val title:String,val scene:String,val revision:Int,val game:String?=null) {
     KUBB("kubb","Kubb","day",0),
-    BASEBALL("baseball","Baseball Kubb","ballpark",3),
+    BASEBALL("baseball","Baseball Kubb","ballpark",4),
     POWER("power","Power Kubb","forge",2),
     SPEED("speed","King Race","speedway",2,"kingrace"),
     MANY("speed","Kubb 99","speedway",2,"many");

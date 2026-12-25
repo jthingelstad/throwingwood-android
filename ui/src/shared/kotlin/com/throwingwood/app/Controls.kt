@@ -103,12 +103,12 @@ class Controls(initial:Source) {
     }
 
     /** Moves the proposed penalty kubb one step (0.05 m) from where it is, starting at the
-     *  engine's proposal, within the need's bounds: the web's movePunishment. False when no
-     *  penalty kubb waits for this player. */
+     *  engine's proposal, within the need's bounds: the web's movePunishment. A mode's kubb slides
+     *  along its line, past a taken stretch. False when no kubb waits for this player to place it. */
     fun placePenalty(s:Session,dir:Direction):Boolean {
-        if (s.kind!="punish" || s.busy || !s.local || s.isCpu) return false
+        if (!s.placing) return false
         val at=s.cursor ?: return false
-        s.place(at.num("x")+.05*dir.x,at.num("y")+.05*dir.y)
+        s.place(at.num("x")+.05*dir.x,at.num("y")+.05*dir.y,step=true)
         return true
     }
 

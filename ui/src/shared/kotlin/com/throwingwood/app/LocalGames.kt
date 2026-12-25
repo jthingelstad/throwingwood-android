@@ -71,6 +71,13 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         val file=file(mode,owner)
         return if(file.exists)runCatching {file.read()}.getOrNull() else null
     }
+    /** The revision of the rules of the game waiting in [mode], where it is no longer the one played:
+     *  that game cannot go on (the web's solo.js `changed`). Null when it can. */
+    fun oldRules(mode:KubbMode,owner:String):Int? {
+        revision
+        if(mode==KubbMode.KUBB)return null
+        return kept(mode,owner)?.optInt("variantRev",mode.revision)?.takeIf {it!=mode.revision}
+    }
     fun recent(mode:KubbMode,owner:String):List<JSONObject> {
         val h=history(mode,owner)
         return if(h.exists)runCatching {h.read().items("games")}.getOrDefault(emptyList()) else emptyList()
@@ -281,6 +288,12 @@ internal fun Game.startLocal(which:LocalGames.Target,resume:Boolean=false,scene:
                             teach:Boolean=false) {
     val stage=checkNotNull(localGames)
     home()
+    if(resume && stage.oldRules(which.mode,gameOwner)!=null) {
+        // said on the mode's own card, which offers a new one
+        stage.selection=which.mode
+        push(Page.BASEBALL)
+        return
+    }
     openLocal {
         stage.start(this,which,resume,scene,teach)
         if(error.isNotBlank())return@openLocal

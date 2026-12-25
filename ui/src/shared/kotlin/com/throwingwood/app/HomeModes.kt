@@ -615,10 +615,10 @@ private val counted=mapOf(6 to "six",7 to "seven",8 to "eight",9 to "nine")
     val n=if(tx.language=="en")counted[innings] ?: "$innings" else "$innings"
     Rule(tx("{0} innings",n).replaceFirstChar {it.uppercase()},tx("Away bats in the top of each inning, home in the bottom."))
     Rule(tx("Six batons, three strikes"),tx("A half ends after six batons, or sooner on three misses."))
-    Rule(tx("A baseline kubb is a run"),tx("Clear the field kubbs first. A base that falls with the last one counts only if the baton hit the field kubb first."))
+    Rule(tx("A baseline kubb is a run"),tx("Clear the field kubbs first. One on the baseline is red, and is no run. A base that falls with the last one counts only if the baton hit the field kubb first."))
     Rule(tx("King: a run and a reset"),tx("Once your targets are down, even on a rebound: a run, a king, the pitch stands again and your half goes on."))
     Rule(tx("An early king gives a run away"),tx("Too soon, and the other side gets the run and the king. The pitch stands again and your half is over."))
-    Rule(tx("No advantage line"),tx("A field kubb left standing joins the baseline you were attacking."))
+    Rule(tx("No advantage line"),tx("The side that defended puts a field kubb left standing anywhere on its baseline."))
     Rule(tx("The last inning never runs dry"),tx("Batons keep coming until three strikes. Tied after {0}? Most kings wins, then a throw-off: one baton each, away first.",n))
 }
 @Composable private fun PowerRules() {
@@ -668,10 +668,18 @@ private val counted=mapOf(6 to "six",7 to "seven",8 to "eight",9 to "nine")
     var fresh by remember { mutableStateOf(false) }
     val kept=mode.games.filter(games::saved)
     val waiting=kept.isNotEmpty() && !fresh
+    // the one asked for began under rules no longer played, so it cannot go on (the web's solo.js)
+    val old=if(waiting)(listOf(games.selection)+kept).firstOrNull {it in kept}?.let {which->games.oldRules(which,g.gameOwner)?.let {which to it}} else null
     fun start(which:KubbMode) { games.selection=which;games.bot=games.level(which);g.startMode(which) }
     Strong((mode.title+if(g.beta(mode))" · "+tx("Beta") else "").uppercase(),size=14)
-    Heading(tx(if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
+    val own=old!=null && old.first==KubbMode.BASEBALL && old.second<old.first.revision
+    Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game cannot go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
     when {
+        old!=null -> {
+            Copy(if(own)tx("A field kubb left standing is now placed on the baseline by hand, by the side that defended. The game you had going began under the old rules, so it cannot go on. A new one is a tap away.")
+                else tx("{0} has changed since you started it. Start a new one to play by the rules as they are now.",g.title(old.first)))
+            if(mode.games.any(g::mayStart))Act(tx("NEW GAME"),"new-game",color=Gold) {fresh=true}
+        }
         waiting -> {
             for((i,which) in kept.withIndex()) {
                 if(kept.size>1)Strong(g.title(which))
