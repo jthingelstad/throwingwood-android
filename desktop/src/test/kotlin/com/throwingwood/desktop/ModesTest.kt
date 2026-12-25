@@ -20,8 +20,8 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 
-/** The scenery behind a mode's lobby is dimmed (Door). */
-private fun dimmed(c:Int)=listOf(16,8,0).fold(0) {a,s->a or (((c shr s and 255)*.55+(0x16130f shr s and 255)*.45).toInt() shl s)}
+/** The scenery behind a mode's lobby is dimmed (Door), and behind a race's end darker still, more so lower down. */
+private fun dimmed(c:Int,ink:Double)=listOf(16,8,0).fold(0) {a,s->a or (((c shr s and 255)*(1-ink)+(0x16130f shr s and 255)*ink).toInt() shl s)}
 private fun near(a:Int,b:Int)=listOf(16,8,0).all {kotlin.math.abs((a shr it and 255)-(b shr it and 255))<=3}
 
 /** Sample the exposed ground on either side of the card. A correct mode
@@ -30,16 +30,17 @@ private fun near(a:Int,b:Int)=listOf(16,8,0).all {kotlin.math.abs((a shr it and 
 internal fun assertModeGround(file:File,mode:KubbMode) {
     val colors=when(mode) {
         KubbMode.BASEBALL -> setOf(0x66ad45,0x70b84e)
-        KubbMode.POWER -> setOf(0x875749,0x815143)
-        KubbMode.SPEED,KubbMode.MANY -> setOf(0x538559,0x64a16e)
+        KubbMode.POWER -> setOf(0x6a6068)
+        KubbMode.SPEED,KubbMode.MANY -> setOf(0x78c25a,0x6db650)
         else -> error("Expected a mode field")
     }
     val image=javax.imageio.ImageIO.read(file)
+    val shades=listOf(0.0,.45)+(74..84).map {it/100.0}
     var field=0
     for(y in 0 until image.height step 12)for(x in 0 until image.width step 12) {
         if(x in image.width/4..3*image.width/4)continue
         val seen=image.getRGB(x,y)
-        if(colors.any {near(seen,it) || near(seen,dimmed(it))})field++
+        if(colors.any {c->shades.any {near(seen,dimmed(c,it))}})field++
     }
     assertTrue(field>20,"${file.name} did not show ${mode.scene} behind the card")
 }

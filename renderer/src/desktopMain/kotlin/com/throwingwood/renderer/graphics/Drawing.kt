@@ -61,6 +61,7 @@ class Paint {
     var strokeCap by sk::strokeCap
     var pathEffect by sk::pathEffect
     fun ascent() = font.metrics.ascent
+    fun measureText(text:String) = font.measureTextWidth(text)
     fun descent() = font.metrics.descent
 }
 

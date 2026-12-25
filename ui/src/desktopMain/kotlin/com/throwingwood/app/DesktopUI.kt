@@ -93,10 +93,6 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                         Act(tx("Cancel"),color=Gold) { g.back() }
                         Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
                     }
-                    g.held -> CenterCard {
-                        Heading(tx("Paused"))
-                        Act(tx("Go on"),color=Gold) { s.goOn() }
-                    }
                     g.gift!=null -> Box(Modifier.fillMaxSize(),Alignment.Center) {
                         CardBackdrop(g)
                         GiftPaper(g,g.gift!!,Modifier.padding(16.dp))
@@ -331,6 +327,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
 @Composable private fun End(g:Game) {
     if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier)
     if(g.session.baseball) {CardBackdrop(g);return BaseballEnd(g)}
+    if(g.session.gameMode.race) {CardBackdrop(g);return RaceEnd(g)}
     g.revision
     val tx=LocalPhrases.current
     val n=g.session.need
@@ -342,12 +339,11 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
         Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
             Heading(when {
                 won -> tx("You won!")
-                g.session.gameMode.race && winner.isNotEmpty() -> tx("{0} wins",g.racerName(winner,tx))
                 g.session.power && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
                 else -> tx("Game over")
             })
             if(g.session.variant.has("id"))Copy(g.title(g.session.gameMode))
-            if(g.session.gameMode.race)RaceFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+            Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
                 if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
                 else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
             })

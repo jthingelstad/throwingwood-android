@@ -22,7 +22,7 @@ class Phrases(language:String) {
 
     operator fun invoke(source:String,vararg args:Any?):String {
         // "OPEN (action)": what stands in brackets tells two words apart, and is never shown
-        val text=if(language=="en")source.removeSuffix(" (action)").removeSuffix(" (baseball)") else translated(source)
+        val text=if(language=="en")source.removeSuffix(" (action)").removeSuffix(" (baseball)").removeSuffix(" (race)") else translated(source)
         if(args.isEmpty())return text
         return slot.replace(text) { match ->
             args.getOrNull(match.groupValues[1].toInt())?.toString() ?: match.value
@@ -84,6 +84,12 @@ class Phrases(language:String) {
         "fr" -> if(n>1)"${n}e" else "${n}re"
         "nl" -> "${n}e"
         else -> "$n."
+    }
+    /** Where somebody finished a race, "7th". */
+    fun finish(n:Int)=when(language) {
+        "es" -> "$n.º"
+        "fr" -> if(n>1)"${n}e" else "${n}er"
+        else -> place(n)
     }
     /** A half of an inning, "Bottom 5th" (the web's halfName): [word] is "Top" or "Bottom", said. */
     fun half(word:String,n:Int)=word+" "+when(language) {

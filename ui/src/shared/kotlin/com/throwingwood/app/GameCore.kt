@@ -65,6 +65,8 @@ abstract class GameCore(
     }
     var revision by mutableIntStateOf(0)
     /** The right end and the foot of the header's row on the board, px: SKIP and a wide pitch's verdict keep off it. */
+    /** What the player asked for while the others still race: done once the race is over. */
+    internal var raceAfter by mutableStateOf<(()->Unit)?>(null)
     var strip by mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")

@@ -28,10 +28,13 @@ internal class Profile(private val o: JSONObject, private val long: Double = 1.0
 
 /** A piece where it stands: its box (paint and depth order) and its rounded outline (silhouette
  *  and shadow), both in the world. The web's render/world.js solid. [red]: a kubb to hit first. */
-internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = false) {
+/** [off]: how far to the right of the pitch the one it stands on is. */
+internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = false, private val off: Double = 0.0) {
     val kind = body.str("kind")
     val team = body.str("team")
-    val center = V(body)
+    val center = V(body)+V(off,0.0)
+    /** A mode's own paint for the whole piece. */
+    val wood: JSONObject? = body.optJSONObject("wood")
     /** Where its own grain comes from (the web's hashStr). */
     val seed = body.str("id").ifEmpty { "x" }.fold(-2128831035) { h,c -> (h xor c.code)*16777619 }
     private val q = V(body,"q")
@@ -49,7 +52,7 @@ internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = fa
     }
     /** Whether [body] is this piece, not moved since. */
     fun still(body: JSONObject, shape: Profile, red: Boolean = false) = this.shape===shape && this.red==red && kind==body.str("kind") &&
-        team==body.str("team") && center==V(body) && q==V(body,"q") && qw==body.num("qw",1.0)
+        team==body.str("team") && wood===body.optJSONObject("wood") && center==V(body)+V(off,0.0) && q==V(body,"q") && qw==body.num("qw",1.0)
     /** Half the box's length along the unit direction [n]. */
     fun reach(n: V) = shape.r*(abs(axes[0].dot(n))+abs(axes[1].dot(n))) + shape.h/2*abs(axes[2].dot(n))
 

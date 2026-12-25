@@ -31,6 +31,8 @@ class Stage {
     /** What a board says of the race, in the player's language. */
     class Words(val left:(Int,Int)->String={n,of->"$n of $of in"},val name:(String)->String={it},val out:(String)->String={"$it out"})
     var words=Words()
+    /** The race's own pieces and marks; null in no race. */
+    internal var board:RaceBoard?=null
     internal var font:Typeface?=null
     /** The crowd is up: when that began, in the scenery's seconds. */
     var cheeredAt=-100.0

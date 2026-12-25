@@ -117,13 +117,10 @@ internal class Speedway:Painter() {
 
     /** The rival on the pitch beside yours, its lane (n: -1 to your left, 1 to your right). */
     private fun rival(stage:Stage,n:Int):String? {
-        val lanes=stage.variant.child("lanes")
-        if(stage.clock==null || abs(n)!=1)return null
-        if(!stage.variant.has("many"))return if(n==1)lanes.keys().asSequence().firstOrNull {it!=stage.lane} else null
-        val others=lanes.keys().asSequence().sorted().filter {it!=stage.lane}.toList()
-        val inn=others.filter {lanes.child(it).isNull("out")}.ifEmpty {others}
-        return inn.getOrNull(if(n==1)0 else 1)
+        return if(stage.clock==null)null else stage.board?.rival(n)
     }
+    /** A pitch's colour: its rival's own in Kubb 99, else the place's. */
+    private fun colour(stage:Stage,n:Int)=stage.board?.takeIf {it.many && n!=0}?.let {b->b.rival(n)?.let(b::colour)} ?: laneColour(n)
     /** The walls, the lanes down the floor, each lane's run-out and its timing board. */
     fun hall(stage:Stage,turned:Boolean) {
         fun f(y:Double)=if(turned)8-y else y
@@ -135,7 +132,7 @@ internal class Speedway:Painter() {
         lines(0xffffff,(-3..3).map {val x=fx((it+.5)*SPACING);V(x,f(-6.0)) to V(x,f(WALL_Y-.5))},2f)
         for(n in -2..2) {
             val x=fx(n*SPACING)
-            val rgb=laneColour(n)
+            val rgb=colour(stage,n)
             fun strip(x0:Double,y0:Double,x1:Double,y1:Double,fill:Int)=flat(fill,x+x0,min(f(y0),f(y1)),x1-x0,abs(y1-y0))
             strip(-2.5,8.0,2.5,10.4,BAY)
             strip(-2.5,10.9,2.5,WALL_Y,rgb)
@@ -182,7 +179,7 @@ internal class Speedway:Painter() {
             }
             text(words,at,k*(top-foot)*if(many).6 else .72,k*half*1.72,rgb,stage.font)
         }
-        plate(laneColour(n),half,foot,foot+.06)
+        plate(colour(stage,n),half,foot,foot+.06)
         val cracks=if(lit==0 && many && rival!=null)lanes.child(rival).optInt("cracks") else 0
         for(i in 0..2) {
             val b=cam.screen(V(x+(if(turned)1 else -1)*(i-1)*housing*.95,y,top+housing/2))
@@ -214,7 +211,7 @@ internal class Speedway:Painter() {
             flat(TURF,x-2.5,0.0,5.0,8.0)
             for(i in 0..2)flat(STRIPE,x-2.5+2*i,0.0,1.0,8.0)
             lines(0xffffff,listOf(V(x-2.5,0.0) to V(x-2.5,8.0),V(x+2.5,0.0) to V(x+2.5,8.0),V(x-2.5,0.0) to V(x+2.5,0.0),V(x-2.5,8.0) to V(x+2.5,8.0)),1.2f)
-            flat(laneColour(n),x-2.5,-1.3,5.0,.6)
+            flat(colour(stage,n),x-2.5,-1.3,5.0,.6)
         }
         flat(LANES[0],-2.5,if(turned)8.7 else -1.3,5.0,.6)
     }
