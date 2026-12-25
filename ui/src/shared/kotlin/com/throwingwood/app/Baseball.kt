@@ -1,15 +1,22 @@
 package com.throwingwood.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.KubbMode
-import com.throwingwood.renderer.Session
+import com.throwingwood.renderer.*
 import org.json.JSONObject
 
 @Composable internal fun BaseballGuide() {
@@ -79,6 +86,7 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
             "lag" -> tx("Throw for first")
             "choose" -> if(!s.local)tx("Waiting for the other side") else tx("Choose the batting order")
             "throwoff" -> tx("Throw-off")
+            "place" -> tx("{0} · {1} places a kubb",tx.half(half,mode.optInt("inning",1)),g.placerName(mode.child("place").str("side"),tx))
             else -> "$half $inning / ${mode.optInt("innings",6)}   ·   ${tx("Strikes")} ${mode.optInt("strikes")}/3"
         }
         Copy(detail,size=14)
@@ -100,6 +108,66 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
         Line {
             Strong(name,Modifier.weight(1f))
             if(values!=null) Copy((0 until values.length()).joinToString("  "){if(values.isNull(it))"–" else values.optInt(it).toString()})
+        }
+    }
+}
+
+/** The side that puts a kubb down, by its own name: "You" takes another verb. */
+internal fun Game.placerName(side:String,tx:Phrases):String {
+    val shown=baseballName(side,tx)
+    return if(shown!=tx("You"))shown else session.need.child("teams").str(side).ifBlank {shown}
+}
+
+/** Under the board while the other side acts: what a mode waits for. */
+fun waitingWord(g:Game,tx:Phrases):String {
+    val hand=Placement.of(g.session.need) ?: return tx("Waiting for the other side")
+    return tx("{0} PLACES A KUBB",g.placerName(hand.side,tx).uppercase())
+}
+
+/** Beside the red kubb: what the batter must know before the throw, or null (the web's
+ *  modes/baseball/words.js `firstLine`). Kubbs being thrown in have no order. */
+fun firstLine(s:Session,tx:Phrases):String? {
+    val n=mustFallFirst(s.need).size
+    if(!s.baseball || s.busy || n==0 || s.kind!="throw" || s.need.child("setup").str("projectile")!="baton")return null
+    return tx(if(n==1)"Hit the red kubb first" else "Hit the red kubbs first")
+}
+@Composable internal fun FirstPill(s:Session) {
+    val words=firstLine(s,LocalPhrases.current) ?: return
+    Box(Modifier.background(Color(0xffa92d26),Round).padding(11.dp,4.dp)) {
+        Text(words,fontFamily=Head,fontSize=16.sp,lineHeight=18.sp,color=Color.White)
+    }
+}
+
+/** A mode's kubb to place on a line (the web's cards.js placePanel). It slides along the free
+ *  stretches only, so there is never a wrong spot to explain. */
+@Composable internal fun PlacePanel(g:Game,mod:Modifier=Modifier,first:FocusRequester?=null) {
+    g.revision
+    val s=g.session
+    val hand=s.hand ?: return
+    val tx=LocalPhrases.current
+    val team=g.placerName(hand.side,tx).uppercase()
+    val kicker=if(hand.left>1)tx("{0}  {1} KUBBS TO PLACE",team,hand.left) else tx("{0}  ONE KUBB TO PLACE",team)
+    val put:@Composable ()->Unit={
+        Act(tx("PLACE IT"),"place",Modifier.widthIn(min=88.dp).then(if(first==null)Modifier else Modifier.focusRequester(first)),Gold) {s.putDown()}
+    }
+    // the pitch keeps the baseline over the panel, however tall the words make it
+    DisposableEffect(g) { onDispose {g.drawing.panel=0f} }
+    // a phone on its side has no room for the button under the words
+    val low=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.height.toDp()}<460.dp
+    val words:@Composable (Modifier)->Unit={m->
+        Column(m,Arrangement.spacedBy(6.dp)) {
+            Text(kicker,fontFamily=Body,fontWeight=androidx.compose.ui.text.font.FontWeight.ExtraBold,fontSize=14.sp,lineHeight=17.sp,color=Muted)
+            Strong(tx("Drag or tap along your baseline. It can’t touch another kubb."))
+        }
+    }
+    Box(mod.widthIn(max=if(low)760.dp else 520.dp).fillMaxWidth().onGloballyPositioned {
+        val covered=it.findRootCoordinates().size.height-it.positionInRoot().y
+        if(covered!=g.drawing.panel) {g.drawing.panel=covered;s.changed()}
+    }.plateShadow(8,5).boxed(Paper).padding(14.dp,if(low)8.dp else 12.dp)) {
+        if(low)Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {words(Modifier.weight(1f));put()}
+        else Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp)) {
+            words(Modifier)
+            Box(Modifier.align(Alignment.End)) {put()}
         }
     }
 }

@@ -51,7 +51,7 @@ internal val cardPages=setOf(Page.MENU,Page.SETTINGS,Page.SCENES,Page.SETUP,Page
         g.page==Page.END || g.overBoard -> {
             Canvas(Modifier.fillMaxSize()) {
                 drawIntoCanvas { g.drawing.draw(drawingCanvas(it,size),s.picture,s.scene,s.state.str("set"),
-                    s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway) }
+                    s.ready || s.kind=="punish",density,false,s.cursor,s.sceneryTime,parkAway=s.parkAway,marks=s.marks) }
             }
             return
         }

@@ -90,12 +90,12 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
             resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,
-            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view)
+            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view,session.marks)
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false
         if (session.planning) return false
-        val move=touch.read(event,resources.displayMetrics.density,session.kind=="punish")
+        val move=touch.read(event,resources.displayMetrics.density,session.placing)
         if(move!=null) {
             val x=move.x
             val y=move.y
@@ -105,9 +105,10 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                     session.aim("setStance",obj("x" to seat.num("x")+(x-move.fromX)*5/width,
                         "y" to seat.num("y")-(y-move.fromY)*5/width))
                 }
-                Action.AIM -> if(move.snap) pitch.hit(x,y)?.let { at ->
-                    if(session.kind=="punish")session.place(at.x,at.y)
-                    else session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
+                // a kubb in hand goes where the finger is, dragged or tapped
+                Action.AIM -> if(session.placing) pitch.hit(x,y)?.let { at -> session.place(at.x,at.y) }
+                else if(move.snap) pitch.hit(x,y)?.let { at ->
+                    session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
                 } else {
                     val before=pitch.hit(move.fromX,move.fromY)
                     val at=pitch.hit(x,y)

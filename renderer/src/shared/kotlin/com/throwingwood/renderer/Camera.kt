@@ -14,19 +14,22 @@ internal data class V(val x: Double, val y: Double, val z: Double = 0.0) {
     fun unit() = this * (1 / sqrt(dot(this)).coerceAtLeast(.000001))
 }
 
-internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false, wide:Boolean=false, whole:Boolean=false) {
+internal class Camera(c: JSONObject, val w: Float, val h: Float, rail: Float=0f, left:Boolean=false, anchor:Boolean=false, display:Boolean=false, wide:Boolean=false, whole:Boolean=false, place:Double?=null) {
     val eye = V(c,"p")
     val front = V(c,"f")
     val right = V(c,"r")
     val up = V(c,"u")
-    private val upright = h > 1.05*w && !whole
-    private val room=if(upright || wide) w else w-rail
+    // [place]: a kubb in hand on the near baseline, the picture lifted that much to clear its panel.
+    // Upright the web's stills are as wide as the drawing, their middle at 42% of its height (stillFit).
+    private val tall = place!=null && h > 1.05*w
+    private val upright = h > 1.05*w && !whole && place==null
+    private val room=if(upright || wide || tall) w else w-rail
     val scale=if(display)1.0 else if(wide)min(w/400.0,h/240.0) else if(upright) w/400.0*1.3 else min(room/400.0,h/240.0)
-    private val cx=room/2+(if(!upright && !wide && left) rail else 0f)+(c.num("cx")-200)*scale
+    private val cx=room/2+(if(!upright && !wide && !tall && left) rail else 0f)+(c.num("cx")-200)*scale
     private val far=V(0.0,8.0)-eye
     private val anchorY=if(anchor && far.dot(front)>.05)
         (c.num("cy")-c.num("f")*far.dot(up)/far.dot(front)).coerceIn(40.0,180.0) else 96.0
-    private val cy=if(display)c.num("cy") else if(upright && !wide) h*.41+(c.num("cy")-anchorY)*scale else h*.5+(c.num("cy")-120)*scale
+    private val cy=if(display)c.num("cy") else if(upright && !wide) h*.41+(c.num("cy")-anchorY)*scale else (if(tall)h*.42 else h*.5)+(c.num("cy")-120)*scale-(place ?: 0.0)
     val focal = c.num("f")*scale
     fun depth(p: V) = (p.x-eye.x)*front.x + (p.y-eye.y)*front.y + (p.z-eye.z)*front.z
     fun screen(p: V): V {

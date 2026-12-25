@@ -167,6 +167,12 @@ Tab still move focus. Confirm places it; a spot the engine refuses shows its
 reason and keeps the kubb where it is. The raise row's Auto takes focus the
 same way.
 
+Baseball Kubb's field kubbs left standing are placed the same way, by the side that defended,
+one after another (`Placement.kt`, the web's `src/game/placement.js`). The kubb slides along the
+free stretches of its baseline only, by click, drag, stick or arrows, and a step into a taken
+stretch goes past it. This placement has the web's camera and panel. The kubbs in
+`need.variant.first` are then drawn red on the pitch and the map.
+
 The last device used determines the prompts. PlayStation and Switch pads
 show their own labels at the same physical positions. Touch uses Android's
 tray and gestures. There is no rebinding screen.

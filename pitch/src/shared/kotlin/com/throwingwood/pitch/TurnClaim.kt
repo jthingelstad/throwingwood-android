@@ -3,6 +3,14 @@ package com.throwingwood.pitch
 import com.throwingwood.engine.*
 import org.json.JSONObject
 
+/** The side whose end the pitch is seen from: this device's own, but for a mode's kubb it puts
+ *  down for a player who left ([mayAct]), whose baseline the camera must stand over (the web's
+ *  applySideView). */
+fun viewSide(control:JSONObject,need:JSONObject,mayAct:Boolean):String {
+    val placing=if(mayAct && need.str("kind")=="variant")need.child("variant").child("place").str("side") else ""
+    return listOf(placing,control.optJSONArray("sides")?.optString(0)).firstOrNull {it=="A" || it=="B"} ?: "A"
+}
+
 /** PROTOCOL §4e. A claim is a server grant to a single member at a single
  * sequence, not a conclusion the device can draw from the age of a game. */
 data class TurnClaim(val n:Int,val seq:Int,val at:Long,val side:String) {

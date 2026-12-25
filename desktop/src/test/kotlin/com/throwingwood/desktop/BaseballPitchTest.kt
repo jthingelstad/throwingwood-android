@@ -56,14 +56,14 @@ class BaseballPitchTest {
         assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed"))
         assertNull(invitationCode("/p/abcdefgh?variant=speed&game=many"))
         assertNull(invitationCode("../x?abcdefgh"))
-        val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 3)
+        val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 4)
         assertTrue(KubbMode.BASEBALL.validSetup(setup)) // six is implicit
         for(n in listOf(5,6,7,8,9,10,"8",6.7)) {
             assertEquals(n is Int && n in 6..9,KubbMode.BASEBALL.validSetup(setup.put("variantOptions",obj("innings" to n))))
         }
         setup.remove("variantOptions")
         for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
-            "variantRev" to 4,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
+            "variantRev" to 3,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
             assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
         val started=listOf("options","variant").map {assertNotNull(ModePitch.startRefused(it))}
         assertEquals(ModePitch.PAUSED,started.last())
@@ -374,9 +374,9 @@ class BaseballPitchTest {
                         assertEquals(1,hello.optInt("emotes"))
                         assertEquals("baseball",hello.str("variant"))
                         assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                        assertEquals("4.1.2+engines",hello.child("me").str("engine"))
+                        assertEquals("4.1.3+engines",hello.child("me").str("engine"))
                     }
-                    assertEquals("4.1.2",starts.single().child("meta").str("version"))
+                    assertEquals("4.1.3",starts.single().child("meta").str("version"))
                     agree()
                     picture(a,"opening")
                     picture(b,"second")

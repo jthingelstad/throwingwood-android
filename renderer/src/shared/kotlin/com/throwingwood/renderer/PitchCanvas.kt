@@ -12,9 +12,19 @@ private val LAND_FILL = 0x61ffc93c
 // a drill's flight on the grass (PitchCanvas.flightShadow): the web's AIM.shadow, ink at 62%
 private val SHADOW = 0x9e16130f.toInt()
 private val NEON_SHADOW = 0x995ff0ff.toInt()
+// a field kubb on the baseline, which must fall first (the web's modes/baseball/paint.js)
+private val FIRST_WOOD = obj("top" to 0xff8a78,"light" to 0xe2483d,"shade" to 0xa92d26,"end" to 0xff8a78,"endShade" to 0xc93a30,
+    "grain" to 0xc93a30,"grainShade" to 0x8c241e,"ring" to 0xc93a30,"bevel" to 0xffb3a6)
+// dp: the ring round a kubb in hand, and the room kept between its line and the panel under it
+private const val HAND_RING=21f
+private const val HAND_CLEAR=26f
+// the two sides' colours, as on the web (render/palette.js TEAM)
+private fun sideColor(side:String)=if(side=="B")0xff8e44ad.toInt() else 0xfff2b705.toInt()
 
 class PitchCanvas(engine: Engine) {
     var left=false
+    /** How much of the drawing's foot the panel of a kubb in hand covers, px. */
+    var panel=0f
     var displayFont:Typeface=defaultBold
     private var from = engine
     private var geometry = shapes(engine)
@@ -336,12 +346,13 @@ class PitchCanvas(engine: Engine) {
         landscape(time)
     }
     private var standing=emptyList<Solid>() // the last frame's
-    private fun wood(pieces:List<JSONObject>) {
+    private fun wood(pieces:List<JSONObject>,first:Set<String> = emptySet()) {
         val light=Light.of(id,scenery.turned)
         val before=standing
         val solids=pieces.mapIndexed { i,body ->
             val shape=geometry[body.str("kind")] ?: geometry.getValue("kubb")
-            before.getOrNull(i)?.takeIf { it.still(body,shape) } ?: Solid(body,shape)
+            val red=body.str("id") in first
+            before.getOrNull(i)?.takeIf { it.still(body,shape,red) } ?: Solid(body,shape,red)
         }
         standing=solids
         shadows(solids,light)
@@ -386,7 +397,9 @@ class PitchCanvas(engine: Engine) {
     }
     // The faces are a box's (or a round stick's), cut to the outline of the rounded wood.
     private fun piece(s: Solid, light: Light) {
-        val stroke = (density*.86f).coerceAtLeast(1f)
+        val full = (density*.86f).coerceAtLeast(1f)
+        // on the far baseline of an upright phone a kubb is all ink: the red of one to hit first must show
+        val stroke = if (s.red) min(full,(.35*s.shape.r*cam.focal/cam.depth(s.center)).toFloat()) else full
         val edge = if (neon) {
             if (s.kind=="king") 0xffff5c9d.toInt() else colors.child("team").child(s.team).rgb("lit")
         } else ink
@@ -441,7 +454,7 @@ class PitchCanvas(engine: Engine) {
         }
         val bot = ring(-h/2)
         val top = ring(h/2)
-        val wood = colors.child(when {
+        val wood = if (s.red) FIRST_WOOD else colors.child(when {
             s.kind=="stake"->"stake"
             night && king->"kingWood"
             else->"wood"
@@ -499,26 +512,42 @@ class PitchCanvas(engine: Engine) {
     fun spot(x: Float,y: Float) = hit(x,y)?.let {obj("x" to it.x,"y" to it.y)}
     fun draw(canvas: Canvas, frame: JSONObject, scene: String, setId: String, aiming: Boolean,
              density: Float, lens: Boolean, cursor: JSONObject? = null, time:Double=0.0, bursts:List<JSONObject> = emptyList(),
-             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null,view:PitchView?=null) {
+             playback:PlaybackArt?=null,reduced:Boolean=false,parkAway:String?=null,free:FreeCam?=null,view:PitchView?=null,
+             marks:Marks=Marks()) {
         val base = frame.optJSONObject("camera") ?: return
+        val hand=marks.hand
         // the wide view fills the window itself, and a watcher may carry it round
         val wide=free?.lens!=null
         // the rail is kept clear in a window wider than it is tall
         val rail=if(canvas.height>1.05*canvas.width)0f else min(canvas.width*.32f,(if(canvas.height>=520*density)280 else 236)*density)
-        val whole=!wide && view?.standsIn(base)==true
-        val camera=if(whole)view!!.shown(base,(canvas.width-rail)/density.toDouble(),canvas.height/density.toDouble())
+        val whole=hand==null && !wide && view?.standsIn(base)==true
+        val camera=if(hand!=null)placeCamera else if(whole)view!!.shown(base,(canvas.width-rail)/density.toDouble(),canvas.height/density.toDouble())
             else free?.camera(base) ?: base
-        val cameraView=Camera(camera,canvas.width.toFloat(),canvas.height.toFloat(),rail,left,aiming,wide=wide,whole=whole)
+        val width=canvas.width.toFloat()
+        val height=canvas.height.toFloat()
+        val cameraView=if(hand!=null) {
+            // the line, and the ring under it, stay clear of the panel
+            val foot=Camera(camera,width,height,rail,left,place=0.0).screen(V(0.0,hand.free.first().num("y0"))).y
+            Camera(camera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
+        } else Camera(camera,width,height,rail,left,aiming,wide=wide,whole=whole)
         tuft=if(whole)PitchView.TUFT*density else 0.0
         val turned=if(scene=="ballpark")frame.str("view","A")==parkAway else frame.str("view")=="B"
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
-        val pieces=frame.items("items")
+        var pieces=frame.items("items")
+        if(hand!=null && cursor!=null)pieces=pieces.map {
+            if(it.str("id")==hand.kubb)obj("id" to hand.kubb,"kind" to "kubb","team" to it.str("team"),
+                "x" to cursor.num("x"),"y" to cursor.num("y"),"z" to .075) else it
+        }
         if(frame.has("t"))playback?.draw(c,cam,scene,density,reduced)
-        wood(pieces)
+        wood(pieces,marks.first)
         scenery.weather()
         if(frame.has("t") && !reduced) {
             if(night || neon)impacts(frame.num("t"),bursts)
             playback?.hits?.draw(c,cam,scene,density,displayFont)
+        }
+        if(hand!=null) {
+            if(cursor!=null)handle(hand,cursor,density)
+            return
         }
         val aim = frame.child("aim")
         if (aiming) {
@@ -588,6 +617,40 @@ class PitchCanvas(engine: Engine) {
                 p.textAlign=Align.CENTER
                 c.drawText(end.str("which"),x,y+5*density,p)
             }
+        }
+    }
+
+    /** The ring round the kubb in hand, with an arrow each way it can still go: from this high it
+     *  is a few dp wide and looks like the ones that stand already (the web's drawHandle). */
+    private fun handle(hand:Placement,cursor:JSONObject,density:Float) {
+        val at=cam.screen(V(cursor.num("x"),cursor.num("y")))
+        if(at.z<.05)return
+        val x=at.x.toFloat()
+        val y=at.y.toFloat()-4*density
+        val fill=sideColor(hand.side)
+        val rim=0xff17140f.toInt()
+        val arrow=7*density
+        p.style=Style.STROKE
+        for((width,color) in listOf(6f to rim,3f to fill)) {
+            p.strokeWidth=width*density
+            p.color=color
+            c.drawCircle(x,y,HAND_RING*density,p)
+        }
+        for(way in listOf(-1,1)) {
+            if(!hand.goes(way,cursor.num("x")))continue
+            val tip=x+way*((HAND_RING+6)*density+arrow)
+            path.rewind()
+            path.moveTo(tip,y)
+            path.lineTo(tip-way*arrow,y-arrow)
+            path.lineTo(tip-way*arrow,y+arrow)
+            path.finishContour()
+            p.style=Style.STROKE
+            p.strokeWidth=4*density
+            p.color=rim
+            c.drawPath(path,p)
+            p.style=Style.FILL
+            p.color=fill
+            c.drawPath(path,p)
         }
     }
 

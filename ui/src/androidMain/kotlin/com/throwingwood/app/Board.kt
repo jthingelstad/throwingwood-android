@@ -206,7 +206,8 @@ import kotlin.math.*
                     Act(tx("Done"),id="done",Modifier){g.runTask{g.finishReplay()}}
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
-                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else tx("Waiting for the other side"),19)}
+                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
+                s.hand!=null -> PlacePanel(g)
                 s.baseball && s.kind=="variant" -> Line { BaseballChoice(s) }
                 s.kind=="raise" -> {
                     val lying=n.items("lying")
@@ -225,9 +226,7 @@ import kotlin.math.*
                         }}
                     }
                 }
-                s.kind=="punish" -> Act(tx("Tap field to place · Confirm"),id="tap-field-to-place-confirm",color=Gold){
-                    s.cursor?.let {s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),"frame" to n.opt("frame"),"at" to stamp()))}
-                }
+                s.kind=="punish" -> Act(tx("Tap field to place · Confirm"),id="tap-field-to-place-confirm",color=Gold){s.putDown()}
             }
         }
         val showKing by remember {derivedStateOf {kingTime<1f}}

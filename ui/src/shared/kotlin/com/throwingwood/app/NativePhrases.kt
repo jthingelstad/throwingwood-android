@@ -411,4 +411,10 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} kubb"]=Translation("Kubb ({0})","Kubb ({0})","Kubb ({0})","Kubb ({0})","Kubb ({0})","Kubb ({0})")
     this["{0} baton"]=Translation("Kastpinne ({0})","Wurfholz ({0})","Palo ({0})","Kastepind ({0})","Bâton ({0})","Werpstok ({0})")
     this["More filters"]=Translation("Fler filter","Weitere Filter","Más filtros","Flere filtre","Plus de filtres","Meer filters")
+    // Baseball's kubb left standing, placed by hand: the web's own sentences (src/game/sentences.json).
+    this["{0}  ONE KUBB TO PLACE"]=Translation("{0}  EN KUBB ATT PLACERA","{0}  EIN KUBB ZU PLATZIEREN","{0}  UN KUBB POR COLOCAR","{0}  ÉN KUBB SKAL PLACERES","{0}  UN KUBB À PLACER","{0}  EEN KUBB TE PLAATSEN")
+    this["{0}  {1} KUBBS TO PLACE"]=Translation("{0}  {1} KUBBAR ATT PLACERA","{0}  {1} KUBBS ZU PLATZIEREN","{0}  {1} KUBBS POR COLOCAR","{0}  {1} KUBBER SKAL PLACERES","{0}  {1} KUBBS À PLACER","{0}  {1} KUBBS TE PLAATSEN")
+    this["{0} · {1} places a kubb"]=Translation("{0} · {1} placerar en kubb","{0} Inning · {1} platziert einen Kubb","{0} · {1} coloca un kubb","{0} · {1} placerer en kubb","{0} · {1} place un kubb","{0} · {1} plaatst een kubb")
+    this["{0} PLACES A KUBB"]=Translation("{0} PLACERAR EN KUBB","{0} SETZT EINEN KUBB","{0} COLOCA UN KUBB","{0} PLACERER EN KUBB","{0} PLACE UN KUBB","{0} PLAATST EEN KUBB")
+    this["{0} has changed since you started it. Start a new one to play by the rules as they are now."]=Translation("{0} har ändrats sedan du började. Starta ett nytt spel med de nya reglerna.","{0} hat sich geändert, seit du das Spiel begonnen hast. Beginne ein neues Spiel mit den aktuellen Regeln.","{0} cambió desde que empezaste. Inicia otra partida para jugar con las reglas actuales.","{0} er blevet ændret, siden du begyndte. Start et nyt spil for at spille efter de nuværende regler.","{0} a changé depuis le début de cette partie. Commences-en une autre pour jouer avec les règles actuelles.","{0} is veranderd sinds je begon. Begin een nieuwe partij om met de huidige regels te spelen.")
 }

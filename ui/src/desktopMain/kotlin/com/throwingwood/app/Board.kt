@@ -30,13 +30,18 @@ private fun Modifier.pitchClick(g:Game) = onPointerEvent(PointerEventType.Press)
         g.press(mouse(event.`when`))
 }
 
-/** The mouse on the pitch while a penalty kubb waits for this player: it goes where they click. */
+/** The mouse on the pitch while a kubb waits for this player to place it: it goes where they click or drag. */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.placeClick(g:Game)=onPointerEvent(PointerEventType.Press) {
-    val s=g.session
-    if(it.button!=PointerButton.Primary || s.kind!="punish" || s.busy || !s.local || s.isCpu)return@onPointerEvent
-    val at=it.changes.first().position
-    g.drawing.spot(at.x,at.y)?.let {spot->s.place(spot.num("x"),spot.num("y"))}
+private fun Modifier.placeClick(g:Game):Modifier {
+    fun to(at:Offset) {
+        if(g.session.placing)g.drawing.spot(at.x,at.y)?.let {spot->g.session.place(spot.num("x"),spot.num("y"))}
+    }
+    return onPointerEvent(PointerEventType.Press) {
+        if(it.button==PointerButton.Primary)to(it.changes.first().position)
+    }.onPointerEvent(PointerEventType.Move) {
+        // held: a drag that began here
+        if(it.changes.first().pressed && it.buttons.isPrimaryPressed)to(it.changes.first().position)
+    }
 }
 
 /** The mouse on the ARC or TILT plate: its left half and the wheel down take one step off, its right
@@ -171,18 +176,19 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
         } else if(!s.busy && !s.local && g.pitch?.modePitch==true) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
-                Strong(if(g.pitch?.observer==true)tx("Watching") else tx("Waiting for the other side"),
+                Strong(if(g.pitch?.observer==true)tx("Watching") else waitingWord(g,tx),
                     Modifier.outline(Paper,6).padding(10.dp))
             }
         } else if(!s.busy && s.local && !s.isCpu) {
             // As the web's panel: with a controller or the keys, its first button takes focus.
             val first=remember { FocusRequester() }
-            val key="${s.kind}:${s.need.opt("kubb")}:${s.need.opt("n")}"
+            val key="${s.kind}:${s.need.opt("kubb")}:${s.need.opt("n")}:${s.hand?.kubb}"
             val pointing=c.source==Source.MOUSE
             LaunchedEffect(key,pointing) {
                 if(!pointing && s.kind in listOf("raise","punish","variant")) runCatching { first.requestFocus() }
             }
-            Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
+            if(s.hand!=null)PlacePanel(g,Modifier.align(Alignment.BottomCenter).padding(12.dp),first)
+            else Row(Modifier.align(Alignment.BottomCenter).padding(20.dp).horizontalScroll(rememberScrollState()),gap) {
                 when(s.kind) {
                     "variant" -> if(s.baseball) BaseballChoice(s,Modifier.focusRequester(first))
                     "raise" -> {
@@ -193,10 +199,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                             }
                         }
                     }
-                    "punish" -> Act(tx("Confirm placement"),mod=Modifier.focusRequester(first),color=Gold) {
-                        s.cursor?.let { s.act(obj("type" to "punish","x" to it.num("x"),"y" to it.num("y"),
-                            "frame" to s.need.opt("frame"),"at" to stamp())) }
-                    }
+                    "punish" -> Act(tx("Confirm placement"),mod=Modifier.focusRequester(first),color=Gold) { s.putDown() }
                 }
             }
         }
