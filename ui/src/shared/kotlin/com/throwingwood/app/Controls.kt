@@ -210,6 +210,8 @@ internal class Held {val focus=FocusRequester();var under=false}
                     val word=measurer.measure(mark,TextStyle(paper,14.sp,FontWeight.ExtraBold,fontFamily=Body))
                     val high=26.dp.toPx();val wide=max(high,word.size.width+14.dp.toPx())
                     val round=if(controls.glyphs!=null)high/2 else 6.dp.toPx()
+                    // a long word stays inside the card its button fills
+                    val middle=Offset(min(middle.x,size.width+12.dp.toPx()-wide/2),middle.y)
                     for((out,color) in listOf(2.dp.toPx() to ink,0f to paper,-2.dp.toPx() to ink))
                         drawRoundRect(color,Offset(middle.x-wide/2-out,middle.y-high/2-out),Size(wide+2*out,high+2*out),CornerRadius(round+out))
                     drawText(word,topLeft=Offset(middle.x-word.size.width/2,middle.y-word.size.height/2))
