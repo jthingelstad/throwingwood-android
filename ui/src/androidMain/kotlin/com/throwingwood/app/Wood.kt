@@ -108,7 +108,7 @@ fun android.content.Context.share(t:String) {
             if(menu) {
                 inputMode.requestInputMode(InputMode.Keyboard)
                 withFrameNanos { }
-                if(c.select==null)focus.moveFocus(FocusDirection.Next)
+                if(c.select==null)c.move(com.throwingwood.input.Direction.FORWARD)
             } else focus.clearFocus(true)
         }
     }

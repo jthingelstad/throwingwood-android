@@ -28,6 +28,8 @@ class Controls(initial:Source) {
     var row by mutableIntStateOf(0)
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
+    /** Puts the focus on the page's main way on, where the first move from nowhere goes. */
+    var lead: (() -> Boolean)? = null
     var focus: ((FocusDirection) -> Boolean)? = null
     /** What left and right do on a focused control that has a use for them (Home's modes). */
     var sideways: ((Int) -> Unit)? = null
@@ -47,6 +49,7 @@ class Controls(initial:Source) {
     }
 
     fun move(direction:Direction) {
+        if (select==null && lead?.invoke()==true) return
         if ((direction==Direction.DOWN || direction==Direction.UP) &&
             scrollPage?.invoke(direction==Direction.DOWN)==true) return
         val turn=sideways

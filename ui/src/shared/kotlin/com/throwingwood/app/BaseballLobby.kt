@@ -26,29 +26,9 @@ internal fun Game.modeFriend(home:HomeMode) {
     }
 }
 
-@Composable internal fun BaseballRematch(g:Game) {
-    g.revision
-    val r=g.pitch ?: return
-    val mode=r.mode
-    val tx=LocalPhrases.current
-    if(r.status.isNotEmpty())Copy(tx(r.status))
-    if(r.playingSide==null)Copy(tx("The players start the next game."))
-    else if(g.modeAccess(mode))Act(tx("Play again"),"play-again",color=Gold,enabled=r.canWrite){g.baseballAgain()}
-    else Copy(tx(ModePitch.PAUSED))
-}
-
-/** PLAY AGAIN and LOBBY after a shared Kubb match are every player's (engine 1.13.1): AGAIN asks the
- *  host to start the next one at once, as on the web and the iPhone. */
 /** The lobby's line while Play again waits for somebody who has gone. */
 @Composable internal fun AgainWaits(r:Pitch) {
     r.waitingFor?.let { Copy(LocalPhrases.current("Waiting for {0}. The next match starts when they are back.",it)) }
 }
 /** How many are on the pitch now, not away. */
 internal val Pitch.here get()=members.objects().count { it.optBoolean("connected") }
-@Composable internal fun KubbRematch(g:Game,r:Pitch) {
-    val tx=LocalPhrases.current
-    if(r.observer) {Copy(tx("The players start the next game."));return}
-    fun back()=obj("n" to r.n,"win" to g.session.winner)
-    Act(tx("Play again"),"play-again",color=Gold) {r.edit("backToLobby",back().put("again",true))}
-    Act(tx("Lobby"),"lobby") {r.edit("backToLobby",back())}
-}

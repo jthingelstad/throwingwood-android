@@ -668,7 +668,7 @@ private val counted=mapOf(6 to "six",7 to "seven",8 to "eight",9 to "nine")
     // the one asked for began under rules no longer played, so it cannot go on (the web's solo.js)
     val old=if(waiting)(listOf(games.selection)+kept).firstOrNull {it in kept}?.let {which->games.oldRules(which,g.gameOwner)?.let {which to it}} else null
     fun start(which:KubbMode) { games.selection=which;games.bot=games.level(which);g.startMode(which) }
-    Strong((mode.title+if(g.beta(mode))" · "+tx("Beta") else "").uppercase(),size=14)
+    Text((mode.title+if(g.beta(mode))" · "+tx("Beta") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,letterSpacing=.08.em,color=Muted)
     val own=old!=null && old.first==KubbMode.BASEBALL && old.second<old.first.revision
     Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game cannot go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
     when {

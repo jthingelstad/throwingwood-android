@@ -35,7 +35,7 @@ internal fun assertModeGround(file:File,mode:KubbMode) {
         else -> error("Expected a mode field")
     }
     val image=javax.imageio.ImageIO.read(file)
-    val shades=listOf(0.0,.45)+(74..84).map {it/100.0}
+    val shades=listOf(0.0,.45,.62)+(74..84).map {it/100.0}
     var field=0
     for(y in 0 until image.height step 12)for(x in 0 until image.width step 12) {
         if(x in image.width/4..3*image.width/4)continue

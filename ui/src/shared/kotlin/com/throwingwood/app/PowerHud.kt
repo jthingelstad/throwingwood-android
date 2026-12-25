@@ -37,6 +37,7 @@ private const val PICK=46f
 private val ME=Color(0xfff2b705)
 private val THEM=Color(0xff8e44ad)
 private val FLASH=Color(0xfffffbea)
+internal fun powerColor(side:String)=sideColor(side)
 private fun sideColor(side:String)=if(side=="A")ME else THEM
 private fun smooth(u:Double)=u*u*(3-2*u)
 private fun clock()=System.nanoTime()*1e-9
@@ -543,7 +544,7 @@ class PowerMeter(private val g:Game) {
         }
     }}
 }
-private fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").str(side).let {name->
+internal fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").str(side).let {name->
     if(session.mode==Session.Mode.BACKYARD && side=="B")tx.bot(session.computer ?: "beginner") else name.ifBlank {tx("The other side")}
 }
 @Composable private fun Said(words:String) {
