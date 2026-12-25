@@ -451,6 +451,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["you played {0}"]=Translation("dina spel: {0}","deine Spiele: {0}","tus partidas: {0}","dine spil: {0}","tes parties : {0}","jouw partijen: {0}")
     this["SEE ALL {0}"]=Translation("VISA ALLA {0}","ALLE {0} ANZEIGEN","VER LOS {0}","SE ALLE {0}","TOUT VOIR ({0})","TOON ALLE {0}")
     this["Scene: {0}"]=Translation("Miljö: {0}","Kulisse: {0}","Escenario: {0}","Kulisse: {0}","Décor : {0}","Decor: {0}")
+    this["Too many tries. Try again in {0} minute."]=Translation("För många försök. Försök igen om {0} min.","Zu viele Versuche. Versuch es in {0} Min. erneut.","Demasiados intentos. Vuelve a intentarlo en {0} minuto.","For mange forsøg. Prøv igen om {0} min.","Trop d’essais. Réessaie dans {0} minute.","Te veel pogingen. Probeer het over {0} min. opnieuw.")
+    this["Too many tries. Try again in {0} minutes."]=Translation("För många försök. Försök igen om {0} min.","Zu viele Versuche. Versuch es in {0} Min. erneut.","Demasiados intentos. Vuelve a intentarlo en {0} minutos.","For mange forsøg. Prøv igen om {0} min.","Trop d’essais. Réessaie dans {0} minutes.","Te veel pogingen. Probeer het over {0} min. opnieuw.")
     this["PIN {0}"]=Translation("PIN {0}","PIN {0}","PIN {0}","PINKODE {0}","PIN {0}","PIN {0}")
     this["Pull up stakes at {0}?"]=Translation("Ta bort planen {0}?","Spielfeld {0} abbauen?","¿Desmontar el campo {0}?","Vil du fjerne {0}?","Démonter {0} ?","Veld {0} opruimen?")
     this["The {0} games played here stay in each player's game log."]=Translation("De {0} spelen här finns kvar i varje spelares historik.","Die {0} Spiele hier bleiben im Verlauf aller Spieler.","Las {0} partidas que se jugaron aquí se conservan en el historial de cada jugador.","De {0} spil, der er spillet her, bliver i hver spillers historik.","Les {0} parties jouées ici restent dans l’historique de chaque joueur.","De {0} partijen die hier zijn gespeeld, blijven in het logboek van elke speler staan.")
@@ -461,4 +463,8 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["SHOW {0} MORE"]=Translation("VISA {0} TILL","{0} WEITERE ANZEIGEN","MOSTRAR {0} MÁS","VIS {0} MERE","EN VOIR {0} DE PLUS","TOON NOG {0}")
     this["{0} pitches"]=Translation("{0} planer","{0} Spielfelder","{0} campos","{0} baner","{0} terrains","{0} velden")
     this["Player {0}"]=Translation("Spelare {0}","Spieler {0}","Jugador {0}","Spiller {0}","Joueur {0}","Speler {0}")
+    this["Ask {0} for it."]=Translation("Fråga {0} om den.","Frag {0} danach.","Pídeselo a {0}.","Spørg {0} om den.","Demande-le à {0}.","Vraag het aan {0}.")
+    this["Sign in to keep this game, earn badges and follow {0}."]=Translation("Logga in för att spara det här spelet, få märken och följa {0}.","Melde dich an, um das Spiel zu speichern, Abzeichen zu sammeln und {0} zu folgen.","Inicia sesión para guardar esta partida, ganar insignias y seguir el campo {0}.","Log ind for at beholde dette spil, optjene mærker og følge {0}.","Connecte-toi pour garder cette partie, gagner des badges et suivre {0}.","Log in om deze partij te bewaren, badges te verdienen en {0} te volgen.")
+    this["{0} and {1} more playing"]=Translation("{0} och {1} till spelar","{0} und {1} weitere spielen","{0} y {1} más jugando","{0} og {1} mere spiller","{0} et {1} autres en jeu","Nu op het veld: {0} en nog {1}")
+    this["{0}'s pitch"]=Translation("Planen för {0}","Spielfeld von {0}","Campo de {0}","Banen hos {0}","Chez {0}","Het veld van {0}")
 }

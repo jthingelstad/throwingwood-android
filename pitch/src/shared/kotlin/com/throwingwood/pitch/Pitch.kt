@@ -30,7 +30,7 @@ private fun JSONObject.ids(key: String)=optJSONArray(key)?.let { a -> List(a.len
 
 class Pitch(private val api: Transport, private val engines: LuaCatalog, private val scope: CoroutineScope,
             val code: String, val observer: Boolean, private val name: String,
-            level: String, private val pin: String, private val make: Boolean,
+            level: String, pin: String, private val make: Boolean,
             val invite:ModePitch?=null) {
     val mode get()=invite?.mode ?: KubbMode.KUBB
     val modePitch get()=mode!=KubbMode.KUBB
@@ -169,6 +169,19 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     internal var refused: JSONObject?=null
         private set
     val stopped get()=ended!=null
+    /** What the pitch said when it asked for its PIN (PROTOCOL.md 4c): `why` (needed, wrong or wait), `retry` and
+     *  `pitch` (its name, scene and host). Null once this device is in, or is refused for something else. */
+    var asksPin: JSONObject?=null
+        private set
+    /** No PIN is taken before this ([clock]'s milliseconds): too many were wrong. */
+    var pinWait=0L
+        private set
+    val pinWaits get()=clock()<pinWait
+    /** The PIN it joins with, in memory only. */
+    var pin=pin
+        private set
+    /** Joins again with the PIN somebody typed. */
+    fun joinWithPin(digits: String) { pin=digits; connect() }
     internal var ended: JSONObject?=null
         private set
     /** The last lobby write: `landed`, and the error code when it was refused. */
@@ -450,12 +463,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     }
     /** Off this screen: Home, Back, the app closed or another pitch opened. A player stays on the pitch,
      *  away, as on the web (its page only closes): their seat, turn and place as host wait for them.
-     *  A watcher has nothing to keep, so theirs is given up. */
-    fun leave() {
+     *  A watcher has nothing to keep, so theirs is given up, as is a place given up on purpose ([forGood]). */
+    fun leave(forGood: Boolean=observer) {
         cancelMove()
         inbound.clear()
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
-        if(observer)socket?.send("""{"t":"leave"}""")
+        if(forGood)socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
         socket=null; connected=false
         Crumbs.add("net","closed")
@@ -513,6 +526,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun setSides(n:Int) { if(n in LobbySeats.SIDES && n!=LobbySeats.sidesOf(doc))put {put("sides",n)} }
     /** The team name the host picked for [side], if the engine makes such a name. */
     fun teamName(side:String)=doc.child("teamNames").str(side).takeIf {it.isNotEmpty() && teamPasses(it)}
+    /** The host the PIN gate names, once the engine has passed the name: null for none. */
+    val asksHost:String? get() {
+        val name=asksPin?.child("pitch")?.str("host").orEmpty().ifEmpty {return null}
+        val said=runCatching {newest.call("names.check",obj("document" to obj(),"members" to JSONArray().put(obj("id" to "host","me" to obj("name" to name)))))}.getOrNull()
+        return name.takeIf {said?.optBoolean("allowed")==true && said.items("names").any {it.optBoolean("ok")}}
+    }
     private fun teamPasses(name:String)=(newest.call("names.valid",obj("kind" to "team","text" to name))).optBoolean("ok")
     fun setTeamName(side:String,name:String) {
         if(teamPasses(name))put {put("teamNames",JSONObject(child("teamNames").toString()).put(side,name))}
@@ -922,6 +941,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(modePitch && f.has("ts"))offset=maxOf(offset,f.getLong("ts")-heardAt)
         if (type in listOf("joined","state")) {
             if (type=="joined") {
+                asksPin=null
                 watchAttempts=0
                 paymentMade=f.optLong("made").takeIf { it>0 }
                 retriedCard=false
@@ -1105,6 +1125,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     // a racer went as it started: once they are back it begins by itself
                     if(f.str("code")=="away")startedFor=-1
                     return say(unstarted)
+                }
+                asksPin=f.takeIf {it.str("code")=="pin" && !connected}
+                if(asksPin!=null) {
+                    pinWait=if(f.str("why")=="wait")clock()+f.optLong("retry",600_000L) else 0
+                    return stop(ModePitch.PIN)
                 }
                 if(modePitch)when(f.str("code")) {
                     "variant" -> {
