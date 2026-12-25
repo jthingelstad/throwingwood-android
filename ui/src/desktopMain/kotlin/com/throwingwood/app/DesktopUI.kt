@@ -330,6 +330,7 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
 
 @Composable private fun End(g:Game) {
     if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier)
+    if(g.session.baseball) {CardBackdrop(g);return BaseballEnd(g)}
     g.revision
     val tx=LocalPhrases.current
     val n=g.session.need
@@ -342,11 +343,11 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
             Heading(when {
                 won -> tx("You won!")
                 g.session.gameMode.race && winner.isNotEmpty() -> tx("{0} wins",g.racerName(winner,tx))
-                (g.session.baseball || g.session.power) && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
+                g.session.power && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
                 else -> tx("Game over")
             })
-            if(g.session.variant.has("id") && !g.session.baseball)Copy(g.title(g.session.gameMode))
-            if(g.session.gameMode.race)RaceFinal(g) else if(g.session.baseball)BaseballFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
+            if(g.session.variant.has("id"))Copy(g.title(g.session.gameMode))
+            if(g.session.gameMode.race)RaceFinal(g) else Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
                 if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
                 else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
             })

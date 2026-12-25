@@ -102,8 +102,8 @@ import kotlin.math.*
             else if(wide) Modifier.widthIn(max=maxWidth-rail-8.dp).align(if(g.left) Alignment.TopEnd else Alignment.TopStart)
             else Modifier.fillMaxWidth()
         var opened by remember(throwNow,s.kind,s.scene) { mutableStateOf("") }
-        LaunchedEffect(s.verdict,s.busy) {
-            if(s.verdict!=null && !s.busy) {
+        LaunchedEffect(s.verdict,s.moving) {
+            if(s.verdict!=null && !s.moving) {
                 kotlinx.coroutines.delay(3500)
                 s.dismissVerdict()
             }
@@ -209,9 +209,9 @@ import kotlin.math.*
                     Act(tx("Done"),id="done",Modifier){g.runTask{g.finishReplay()}}
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
+                s.baseball && s.variant.str("phase")=="choose" -> Unit
                 !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
                 s.hand!=null -> PlacePanel(g)
-                s.baseball && s.kind=="variant" -> Line { BaseballChoice(s) }
                 s.kind=="raise" -> RaisePanel(g,touch=g.controls.glyphs==null,keys=g.controls.glyphs!=null)
                 s.kind=="punish" -> PunishPanel(g)
             }
@@ -237,6 +237,7 @@ import kotlin.math.*
     }
     FlightPlates(g,g.controls.glyphs?.south) {g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
     PowerHud(g)
+    BaseballOver(g)
 }
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
 private val shakeX=floatArrayOf(0f,6f,-5f,4f,-3f,2f,0f)

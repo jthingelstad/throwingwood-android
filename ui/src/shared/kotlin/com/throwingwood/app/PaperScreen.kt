@@ -100,7 +100,7 @@ internal val cardPages=setOf(Page.MENU,Page.SCENES,Page.SETUP,Page.BASEBALL,Page
                     Arrangement.spacedBy(if(scenePicker)8.dp else 12.dp)) {
                     when(page) {
                         Page.MENU -> GamePages(g)
-                        Page.SHEET -> if(g.session.gameMode.race) {RaceFinal(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {BaseballFinal(g);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
+                        Page.SHEET -> if(g.session.gameMode.race) {RaceFinal(g);Quiet(tx("Back")){g.back()}} else if(g.session.baseball) {Scores(g,g.session.variant);Quiet(tx("Back")){g.back()}} else ScoreSheet(g)
                         Page.SETUP -> Setup(g)
                         Page.BASEBALL -> BeforeGame(g)
                         Page.SCENES -> Scenes(g,selection){selection=it}

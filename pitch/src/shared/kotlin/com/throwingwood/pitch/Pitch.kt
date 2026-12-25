@@ -334,6 +334,27 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     data class Away(val name:String,val actor:String?,val mine:Boolean,val kind:String)
     @Volatile var away:Away?=null
         private set
+    /** Whose turn it is, for the header: who acts ([name], [mine] on this device), whose throw it is when
+     *  another acts for them ([owner]), a computer player in a team ([bot]) and who still owes the throw to go. */
+    data class Turn(val kind:String,val name:String,val mine:Boolean,val owner:String="",val cpu:Boolean=false,
+        val bot:String?=null,val many:Boolean=false,val owe:List<String> =emptyList())
+    @Volatile var turn:Turn?=null
+        private set
+    private fun turnNow(need:JSONObject):Turn? {
+        val kind=need.str("kind")
+        if(race || kind=="over" || kind.isEmpty())return null
+        if(kind=="togo") {
+            val owe=need.optJSONArray("owe")?.let {a->(0 until a.length()).map(a::getString)}.orEmpty()
+            return Turn(kind,"",need.str("side").isNotEmpty() && shown,owe=owe)
+        }
+        val actor=call("shownActor",obj("ctx" to context(),"need" to need)) as? String ?: return null
+        val thrower=need.child("setup").child("thrower")
+        if(actor=="cpu")return Turn(kind,"",false,cpu=true,bot=if(thrower.optBoolean("cpu") && match.str("cpu")!=need.str("side"))
+            nameOf(thrower.str("key")).ifBlank {thrower.str("name")}.ifBlank {null} else null)
+        val owner=if(kind=="throw")thrower.str("key") else ""
+        return Turn(kind,nameOf(actor),shown,if(owner.isNotEmpty() && owner!=member)nameOf(owner) else "",
+            many=match.child("players").items(need.str("side")).size>1)
+    }
     /** Null when nobody is away, for the computer's turn and for the one who is. */
     private fun awayNow(need:JSONObject):Away? {
         val kind=need.str("kind")
@@ -765,6 +786,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         controlsSomething=(control.optJSONArray("sides")?.length() ?: 0)>0 || control.optBoolean("cpu")
         shown=!observer && runCatching { permission() }.getOrDefault(false)
         away=runCatching { awayNow(need) }.getOrNull()
+        turn=runCatching { turnNow(need) }.getOrNull()
         // Each racer has a pitch of their own and throws from A's end of it, on lane B too
         // (the web's applySideView takes the thrower's side).
         val side=if(race)"A" else viewSide(control,need,shown)

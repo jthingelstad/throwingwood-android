@@ -17,6 +17,7 @@ import org.json.JSONObject
 @Composable
 fun EndCard(g:Game) {
     if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier.safeDrawingPadding())
+    if(g.session.baseball)return BaseballEnd(g)
     g.revision
     val tx=LocalPhrases.current
     val ctx = LocalContext.current
@@ -33,7 +34,7 @@ fun EndCard(g:Game) {
     fun name(side:String):String {
         if (side==me) return tx("You")
         if (s.gameMode.race)return g.racerName(side,tx)
-        if (s.baseball || s.power) return g.baseballName(side,tx)
+        if (s.power) return g.baseballName(side,tx)
         val team = teams.str(side,tx("Team {0}",side))
         if (team=="Computer") return shownSide(team,bot,tx)
         return players?.items(side)?.singleOrNull()?.str("name",team) ?: team
@@ -73,7 +74,7 @@ fun EndCard(g:Game) {
                         Modifier.size(48.dp).woodClick {g.push(Page.PICK)},tx("Emotes"))
                 }
                 PopTitle(title.uppercase(),if(wide)38 else 44,Modifier.fillMaxWidth(),TextAlign.Center)
-                if(s.gameMode.race)RaceFinal(g) else if(s.baseball) BaseballFinal(g) else Line {
+                if(s.gameMode.race)RaceFinal(g) else Line {
                     Row(Modifier.widthIn(max=136.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement=Arrangement.spacedBy((-12).dp)) {
                         for (face in faces) Art(face,Modifier.size(48.dp).border(3.dp,Gold,CircleShape),name(winner))
