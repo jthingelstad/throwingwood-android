@@ -18,8 +18,17 @@ import com.throwingwood.renderer.*
 // What stands on the pitch while a throw flies and once it has landed (the web's src/game/hud.js):
 // SKIP or the computer's speed and skip, WATCH in the button's place, and the verdict.
 
+/** Steam's pictures of a key where there are any, else [label]. */
+@Composable internal fun KeyFace(key:String,label:@Composable ()->Unit) {
+    val pictures=keyPictures(key) ?: return label()
+    Row {for(picture in pictures)androidx.compose.foundation.Image(picture,key,Modifier.size(28.dp))}
+}
 /** A key's cap beside the word it does. */
 @Composable internal fun KeyCap(key:String,mod:Modifier=Modifier) {
+    // "A / R2": one picture each, where Steam draws either
+    val each=key.split(" / ")
+    if(each.size>1 && each.map {keyPictures(it)}.any {it!=null})
+        return Row(mod,Arrangement.spacedBy(4.dp),Alignment.CenterVertically) {for(one in each)KeyCap(one)}
     keyPictures(key)?.let {pictures->
         Row(mod) {for(picture in pictures)androidx.compose.foundation.Image(picture,key,Modifier.size(28.dp))}
         return
