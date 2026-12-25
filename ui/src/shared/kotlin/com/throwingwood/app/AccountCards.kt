@@ -271,7 +271,8 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
 @Composable internal fun ColumnScope.EditCard(g:Game) {
     val tx=LocalPhrases.current
     val typed=g.enabled("typedNames")
-    var name by remember {mutableStateOf(if(typed)g.card.str("name") else g.name)}
+    // the switches may answer with the card open: a name the game made is no longer the one to save
+    var name by remember(typed) {mutableStateOf(if(typed)g.card.str("name") else g.name)}
     var king by remember {mutableStateOf(if(g.card.has("king"))g.face else "")}
     var city by remember {mutableStateOf(g.card.optJSONObject("city")?.takeIf {it.has("name")})}
     var refused by remember {mutableStateOf("")}
@@ -279,7 +280,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
     var said by remember {mutableStateOf("")}
     var busy by remember {mutableStateOf(false)}
     val faces=remember {g.avatars()}
-    val shape=remember(name) {if(!typed || name.isBlank())null else g.engine.call("names.typed",obj("kind" to "player","text" to name))}
+    val shape=remember(name,typed) {if(!typed || name.isBlank())null else g.engine.call("names.typed",obj("kind" to "player","text" to name))}
     val named=if(typed)shape?.optBoolean("ok")==true else name.isNotBlank()
     fun save() {
         if(busy || king.isEmpty())return
