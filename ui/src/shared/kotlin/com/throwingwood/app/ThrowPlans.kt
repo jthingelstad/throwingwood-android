@@ -110,8 +110,10 @@ internal val planBand=24.dp
     }
 }
 
+/** While kubbs are raised or placed the panel has the button's corner: it is under the header then, the bubble alone. */
+internal val Session.emotesAside get()=kind=="raise" || kind=="punish" || hand!=null
 /** The web's emote button: a paper disc with the speech bubble. */
-@Composable internal fun EmoteButton(g:Game,mod:Modifier=Modifier)=
-    Box(mod.size(56.dp).woodClick {g.push(Page.PICK)}.background(Paper,CircleShape),Alignment.Center) {
+@Composable internal fun EmoteButton(g:Game,mod:Modifier=Modifier,disc:Boolean=true)=
+    Box(mod.size(56.dp).woodClick {g.push(Page.PICK)}.then(if(disc)Modifier.background(Paper,CircleShape) else Modifier),Alignment.Center) {
         Art("emotes.png",Modifier.size(40.dp,36.dp),LocalPhrases.current("Emotes"))
     }

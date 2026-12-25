@@ -166,6 +166,8 @@ class Session(engine: Engine) {
     private var rushing=false
     fun goOn() { if(raceHeld) {paused=false;changed()} }
     var speed = 1
+    /** The computer's 1x, 2x or 4x as the player left it, kept on the device: each match against it starts so. */
+    var pace = 1
     /** The throw is shown slower than it flew. */
     var slow = false
         private set
@@ -329,7 +331,8 @@ class Session(engine: Engine) {
         localClock=args.optDouble("raceMS",-3000.0)
         rushing=false
         replayLane=null
-        this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
+        this.mode = mode;verdict=null;bursts=emptyList();planning=false
+        speed=if(mode==Mode.REPLAY || mode==Mode.ONLINE)1 else pace
         single=false;replayed=JSONObject()
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
         notice=""; cursor=null; stroke.cancel(); stroke.level=level
@@ -545,8 +548,8 @@ class Session(engine: Engine) {
     private fun resignOn() {
         if(mode!=Mode.BACKYARD || racing)return
         for(i in 0 until 200) {
+            if(kind=="over" || kind=="togo" || need.str("resignPending").isEmpty())return
             still()
-            if(kind=="over" || need.str("resignPending").isEmpty())return
             val made=when {
                 kind=="throw" && isCpu -> {
                     val f=engine.call("cpuPlay",obj("slice" to obj("budgetMs" to 12)))
@@ -716,7 +719,8 @@ class Session(engine: Engine) {
         if (pause>0) {
             playback.rest(seconds)
             pause-=seconds
-            if (pause<=0) refresh()
+            // resigned at the throw for first: once both batons are out the match ends as it would have
+            if (pause<=0) {refresh();resignOn()}
             return
         }
         if (pending) {

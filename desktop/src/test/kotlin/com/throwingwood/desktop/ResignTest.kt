@@ -425,6 +425,19 @@ class ResignTest {
         g.session.tick(1.0)
         assertTrue(g.session.raceTime>at)
     }
+    /** A match that ends behind a player's open menu shows its end card once the menu is closed. */
+    @Test fun aMatchThatEndedBehindTheMenuShowsItsEnd()=match {
+        until("ready") {games.any {it.session.ready}}
+        val (gone,reader)=games
+        reader.push(Page.MENU);reader.push(Page.SETTINGS)
+        gone.resign()
+        until("over") {gone.page==Page.END && reader.session.kind=="over" && !reader.session.busy}
+        assertEquals(Page.SETTINGS,reader.page)
+        reader.back()
+        assertEquals(Page.MENU,reader.page)
+        reader.back()
+        assertEquals(Page.END,reader.page)
+    }
     /** Closing the window in a match asks once. */
     @Test fun closingInAMatchAsks()=match {
         val g=games.first()

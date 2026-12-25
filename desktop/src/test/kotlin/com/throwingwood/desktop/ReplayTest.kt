@@ -110,6 +110,16 @@ class ReplayTest {
                     assertEquals(hash,s.engine.call("hash").str("hash"))
                 }
                 assertTrue(seen.size>=3,"$seen")
+                // at the throw for first the baton is still thrown, and then it ends
+                s.open(Session.Mode.BACKYARD,g.backyard.options("Rowan").put("seed",77),"easy")
+                g.page=Page.BOARD
+                assertEquals("togo",s.kind)
+                g.resign()
+                assertEquals("A",s.need.str("resignPending"))
+                s.tap(1.0);s.tap(1.7);s.tap(2.1);s.tap(2.2)
+                var n=0
+                while(s.kind!="over" && n++<400)s.tick(.05)
+                assertEquals("over",s.kind)
             }}
         } finally {dir.deleteRecursively()}
     }

@@ -238,7 +238,9 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         if(!s.baseball)status()
         // the map, and the throw's verdict, under King Race's clock and lanes
         if(race && !wide && !s.variant.isMany)Spacer(Modifier.height((raceClock(window.first)+8).dp))
-        if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
+        val waits=if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)
+            else if(solo && s.kind=="togo" && n.str("resignPending").isNotEmpty())tx("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.") else null
+        waits?.let {
             Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
         }
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
@@ -343,7 +345,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     val tx=LocalPhrases.current
     val s=g.session
     // "1x" as the iPhone writes it: the display face has no ×
-    val faster={s.speed=if(s.speed==4)1 else s.speed*2;g.revision++}
+    val faster={s.speed=if(s.speed==4)1 else s.speed*2;s.pace=s.speed;g.persist();g.revision++}
     Act("${s.speed}x","speed",Modifier.clearAndSetSemantics {contentDescription=tx("Speed {0} times",s.speed);role=Role.Button
         onClick {faster();true}}){faster()}
 }

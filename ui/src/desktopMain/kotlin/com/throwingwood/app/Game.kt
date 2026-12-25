@@ -138,20 +138,13 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             revision++
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
-            if(session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
-                if(page==Page.PICK)stack.removeLastOrNull() // the end card closes the emote tray
-                if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
-                    localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
-                page=Page.END
-                if(session.mode!=Session.Mode.WATCH)
-                    counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
-                pitch?.let { pitchPayment(it) }
-            }
+            ends()
         }
         language.restoreGuest(config.guestLanguage)
         loadCheckpoints(dir)
         localGames?.progress?.recognize(config.throws>0 || threwBefore())
         pitchOptions=config.pitchOptions
+        session.pace=config.pace
         backyard=if(localGames!=null && !settings.exists)config.backyard.copy(level="easy") else config.backyard
         session.save=::saveSolo
         persist()
@@ -182,7 +175,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     internal fun saveGuestLanguage()=write()
     fun persist()=saver.save()
     private fun write() {
-        settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest,pitchOptions=pitchOptions).json())
+        settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest,pitchOptions=pitchOptions,pace=session.pace).json())
     }
     override fun push(next:Page) {
         if(page==Page.BOARD)session.stroke.cancel()
@@ -202,6 +195,18 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         if(next==Page.PITCHES) {pitchSearch.clear();listPitches()}
         cameBack()
     }
+    /** The end card, as soon as the board is in front: also when the game ended behind the menu. */
+    private fun ends() {
+        if(session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
+            if(page==Page.PICK)stack.removeLastOrNull() // the end card closes the emote tray
+            if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
+                localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
+            page=Page.END
+            if(session.mode!=Session.Mode.WATCH)
+                counts.add(if(session.mode==Session.Mode.ONLINE) Counts.Event.END_ONLINE else Counts.Event.END_SOLO)
+            pitch?.let { pitchPayment(it) }
+        }
+    }
     fun back() {
         if(authenticating)return
         if(confirmed==null && error.isEmpty()) {
@@ -219,7 +224,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             page==Page.BOARD && closeCard!=null -> closeCard?.invoke()
             page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             page==Page.END || page==Page.LOBBY -> home()
-            else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack() }
+            else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack();ends() }
         }
     }
     /** The gift card, over the home only, never a match. */

@@ -596,4 +596,5 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} RAISES"]=Translation("{0} RESER KUBBAR","{0} STELLT AUF","{0} PONE LOS KUBBS DE PIE","{0} REJSER KUBBER","{0} REDRESSE","{0} ZET RECHT")
     this["turn"]=Translation("omgång","Zug","turno","tur","tour","beurt")
     this["turns"]=Translation("omgångar","Züge","turnos","ture","tours","beurten")
+    this["RESIGNING..."]=Translation("GER UPP...","AUFGABE...","ABANDONANDO…","GIVER OP...","ABANDON...","OPGEVEN...")
 }

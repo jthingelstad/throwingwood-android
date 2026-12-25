@@ -282,7 +282,7 @@ private data class HeroSize(val art:Dp,val name:Int,val line:Int,val arrow:DpSiz
                 }
             }
             val scroll=Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            if(side && modes)Row(scroll.wrapContentWidth().widthIn(max=860.dp).padding(16.dp,8.dp,16.dp,16.dp),
+            if(side && modes)Row(scroll.wrapContentWidth().widthIn(max=860.dp).padding(16.dp,if(g.beta(mode))16.dp else 8.dp,16.dp,16.dp),
                 Arrangement.spacedBy(14.dp),Alignment.Top) {
                 ModeCarousel(g,hero,Modifier.weight(5f))
                 Box(Modifier.weight(6f)) { main() }

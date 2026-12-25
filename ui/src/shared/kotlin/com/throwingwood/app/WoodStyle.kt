@@ -113,10 +113,10 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
         Alignment.CenterStart) {Strong(t,size=17)}
 }
 /** Those in [off] are shown and cannot be picked; [words] is what a value reads as. Equal shares, or with [fitted] each word's own width: a translated one is not broken or cut. */
-@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,fitted:Boolean=false,off:Set<String> =emptySet(),
+@Composable fun Segments(values:List<String>,selected:String,modifier:Modifier=Modifier,fitted:Boolean=false,off:Set<String> =emptySet(),head:Boolean=false,
                         words:(String)->String={it.replaceFirstChar {c->c.uppercase()}},change:(String)->Unit) {
     val skin=LocalSkin.current
-    val style=TextStyle(fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
+    val style=TextStyle(fontFamily=if(head)Head else Body,fontWeight=if(head)null else FontWeight.Bold,fontSize=(if(head)17 else 15).sp,lineHeight=(if(head)20 else 18).sp,textAlign=TextAlign.Center)
     val measurer=rememberTextMeasurer()
     val density=LocalDensity.current
     Row(modifier.height(IntrinsicSize.Min).heightIn(min=48.dp).outline(skin.field,6),verticalAlignment=Alignment.CenterVertically) {

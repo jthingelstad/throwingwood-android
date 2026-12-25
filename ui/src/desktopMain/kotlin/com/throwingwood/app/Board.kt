@@ -153,7 +153,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
         // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
         if(g.showEmotes && !s.watchedWide && !s.lesson && !swinging)
-            EmoteButton(g,Modifier.align(Alignment.BottomEnd).padding(parts.pad))
+            if(s.emotesAside)EmoteButton(g,Modifier.align(Alignment.TopStart).padding(start=8.dp,top=with(LocalDensity.current) {header.toDp()}+6.dp),false)
+            else EmoteButton(g,Modifier.align(Alignment.BottomEnd).padding(parts.pad))
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase

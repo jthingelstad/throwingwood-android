@@ -1,5 +1,6 @@
 package com.throwingwood.app
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,9 +63,9 @@ private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""
     tx("{0} AWAY",tx.decimal(it.groupValues[1].toDouble(),it.groupValues[1].substringAfter('.',"").length)+"\u00a0"+it.groupValues[2])
 } ?: text
 /** What came of the throw: the ruling on ink, what went wrong on ink too, what was right on paper, and how
- *  far off it came to rest. [row]: beside each other on a wide pitch. */
+ *  far off it came to rest. [row]: beside each other on a wide pitch, in one line round [middle] where it has the room. */
 @NonSkippableComposable
-@Composable internal fun Verdicts(g:Game,row:Boolean,mod:Modifier=Modifier) {
+@Composable internal fun Verdicts(g:Game,row:Boolean,mod:Modifier=Modifier,middle:androidx.compose.ui.unit.Dp?=null) {
     val s=g.session;g.revision
     val result=s.verdict ?: return
     val tx=LocalPhrases.current
@@ -81,23 +82,57 @@ private fun away(text:String,tx:Phrases)=Regex("""^(\d+(?:\.\d+)?) (C?M) AWAY$""
         }
         val chips:@Composable ()->Unit={
             for(v in result.off)Row(Modifier.background(Ink,Corners).padding(if(small)9.dp else 12.dp,4.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
-                offIcon[v]?.let {Text(it,fontFamily=Body,fontWeight=FontWeight.Black,fontSize=15.sp,color=Paper)}
+                offIcon[v]?.let {OffMark(it)}
                 Text(tx(v),fontFamily=Body,fontWeight=FontWeight.Black,fontSize=(if(small)15 else 18).sp,letterSpacing=.05.em,color=Paper,maxLines=1)
             }
             for(v in result.on)Chip(tx(v),Paper,small)
             if(result.rest.isNotBlank())Chip(away(result.rest,tx),LocalSkin.current.header,small)
         }
-        if(row)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
-            word()
-            FlowRow(Modifier.weight(1f,fill=false),Arrangement.spacedBy(6.dp),Arrangement.spacedBy(6.dp)) {chips()}
+        // the ruling and its chips beside each other; under it where the widest chip has no room there
+        if(row)androidx.compose.ui.layout.Layout({
+            Box {word()}
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp,if(middle==null)Alignment.CenterHorizontally else Alignment.Start),verticalArrangement=Arrangement.spacedBy(6.dp)) {chips()}
+        },Modifier.fillMaxWidth()) {(ruling,rest),limits->
+            val gap=6.dp.roundToPx()
+            val said=ruling.measure(limits.copy(minWidth=0,minHeight=0))
+            val left=limits.maxWidth-said.width-if(said.width>0)gap else 0
+            val beside=rest.minIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)<=left
+            val line=rest.measure(androidx.compose.ui.unit.Constraints(maxWidth=if(beside)left else limits.maxWidth))
+            if(beside) {
+                val high=maxOf(said.height,line.height)
+                val spare=limits.maxWidth-said.width-line.width-if(said.width>0)gap else 0
+                val from=if(middle==null)spare/2 else (middle.roundToPx()-(limits.maxWidth-spare)/2).coerceIn(0,spare)
+                layout(limits.maxWidth,high) {
+                    said.place(from,(high-said.height)/2)
+                    line.place(from+said.width+if(said.width>0)gap else 0,(high-line.height)/2)
+                }
+            } else layout(limits.maxWidth,said.height+gap+line.height) {
+                said.place((limits.maxWidth-said.width)/2,0)
+                line.place((limits.maxWidth-line.width)/2,said.height+gap)
+            }
         } else Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(6.dp),Alignment.CenterHorizontally) {
             word()
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(6.dp)) {chips()}
         }
     }
 }
-private val offIcon=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH" to "↑",
-    "PULLED LEFT" to "←","PULLED RIGHT" to "→","SHAKY" to "≈","SLOW" to "◷","EARLY" to "◷","LATE" to "◷")
+/** The mark before a word that went wrong, 14 by 14, as the web draws it. */
+private val offIcon=mapOf("SHORT" to DOWN,"LOW" to DOWN,"LONG" to UP,"HIGH" to UP,
+    "PULLED LEFT" to "M13 7H2M6.5 2L1.5 7L6.5 12","PULLED RIGHT" to "M1 7H12M7.5 2L12.5 7L7.5 12",
+    "SHAKY" to "M1 7.5C2.5 3.5 4 3.5 5 7.5S7.5 11.5 9 7.5S11.5 3.5 13 7.5","SLOW" to CLOCK,"EARLY" to CLOCK,"LATE" to CLOCK)
+private const val DOWN="M7 1V12M2 7.5L7 12.5L12 7.5"
+private const val UP="M7 13V2M2 6.5L7 1.5L12 6.5"
+private const val CLOCK="M12.6 7A5.6 5.6 0 1 1 1.4 7A5.6 5.6 0 1 1 12.6 7ZM7 7V3.4M7 7L9.8 8.6"
+@Composable private fun OffMark(drawing:String) {
+    val line=remember(drawing) {androidx.compose.ui.graphics.vector.PathParser().parsePathString(drawing).toPath()}
+    val color=Paper
+    Canvas(Modifier.size(14.dp)) {
+        scale(size.width/14,androidx.compose.ui.geometry.Offset.Zero) {
+            drawPath(line,color,style=androidx.compose.ui.graphics.drawscope.Stroke(2.4f,
+                cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+}
 @Composable private fun Chip(words:String,color:Color,small:Boolean) {
     Text(words,Modifier.background(color,RoundedCornerShape(4.dp)).border(2.dp,Ink,RoundedCornerShape(4.dp)).padding(if(small)7.dp else 9.dp,3.dp),
         fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=(if(small)12 else 14).sp,letterSpacing=.04.em,
@@ -136,10 +171,7 @@ private val offIcon=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH"
             Verdicts(g,true,Modifier.widthIn(max=420.dp))
         } else if(beside) {
             // over the pitch's middle where that leaves it room
-            val half=(maxWidth-room)/2-from
-            val end=to-148.dp
-            val width=if(half>=160.dp && from+half*2<=end)half*2 else end-from
-            Verdicts(g,true,Modifier.padding(top=top).offset(x=from).width(width))
+            Verdicts(g,true,Modifier.padding(top=top).offset(x=from).width(to-from-if(s.canSkip)148.dp else 0.dp),(maxWidth-room)/2-from)
         } else Box(Modifier.align(if(g.drawing.left)Alignment.BottomEnd else Alignment.BottomStart).width(maxWidth-room).padding(bottom=12.dp),Alignment.Center) {
             Verdicts(g,true,Modifier.widthIn(max=420.dp))
         }

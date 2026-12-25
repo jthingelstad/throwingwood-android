@@ -377,7 +377,7 @@ class PowerMeter(private val g:Game) {
         val tube=max(90f,room).dp
         val now={tick;clock()}
         // ---- what is armed, beside the hand and left of the arc
-        meter.armed?.let {m->
+        if(meter.call==null)meter.armed?.let {m->
             var born by remember(m.str("id")) {mutableDoubleStateOf(clock())}
             Column(Modifier.graphicsLayer {
                 val t=now()

@@ -127,7 +127,7 @@ class Game(val context: Application,scope:CoroutineScope):
     fun randomName()=engine.call("names.roll",obj("kind" to "player","seed" to Random.nextInt(Int.MAX_VALUE))).getString("text")
     private val configKey=stringPreferencesKey("settings")
     private val settings=Saver(scope,::report) {
-        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest,pitchOptions=pitchOptions).json()
+        val data=Preferences(backyard,guest,sound,reduced,throwsMade,haptics,left,guestLanguage=language.guest,pitchOptions=pitchOptions,pace=session.pace).json()
         context.preferences.edit { it[configKey]=data.toString() }
     }
     /**
@@ -169,22 +169,7 @@ class Game(val context: Application,scope:CoroutineScope):
             revision++
             // a bot's emote once the action has played (engine 3.2.1 `banter`)
             session.banter()?.let(::botEmote)
-            if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
-                if(page==Page.PICK)pages.removeLastOrNull() // the end card closes the emote tray
-                if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
-                    localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
-                page=Page.END
-                if(session.mode!=Session.Mode.WATCH)counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
-                if (session.mode==Session.Mode.ONLINE) {
-                    val r=pitch
-                    if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->
-                        val proof="throwing-wood seat ${r.code} ${r.n} $key".encodeToByteArray().sha()
-                        claims.keep(r.code,r.n,proof)
-                    }
-                    refreshAccount()
-                    if(r!=null) pitchPayment(r)
-                }
-            }
+            ends()
         }
         loadCheckpoints(files)
         session.save=::saveSolo
@@ -201,6 +186,7 @@ class Game(val context: Application,scope:CoroutineScope):
             reduced=config.reduced
             left=config.left
             pitchOptions=config.pitchOptions
+            session.pace=config.pace
             backyard=if(localGames!=null && !saved.has("level"))config.backyard.copy(level="easy") else config.backyard
             session.reduced=reduced
             loaded=true
@@ -291,6 +277,25 @@ class Game(val context: Application,scope:CoroutineScope):
             else -> findAccount()
         }
     }
+    /** The end card, as soon as the board is in front: also when the game ended behind the menu. */
+    private fun ends() {
+        if (session.kind=="over" && !session.busy && session.mode!=Session.Mode.REPLAY && onScreen==Page.BOARD) {
+            if(page==Page.PICK)pages.removeLastOrNull() // the end card closes the emote tray
+            if(session.mode==Session.Mode.BACKYARD || session.mode==Session.Mode.ONLINE && pitch?.playingSide!=null)
+                localGames?.progress?.finish(session.engine.minor==Supported.NEWEST)
+            page=Page.END
+            if(session.mode!=Session.Mode.WATCH)counts.add(if(session.mode==Session.Mode.ONLINE)Event.END_ONLINE else Event.END_SOLO)
+            if (session.mode==Session.Mode.ONLINE) {
+                val r=pitch
+                if(!signed && r!=null && !r.observer) api.vault.read("pitch.${r.code}.player.key")?.let { key->
+                    val proof="throwing-wood seat ${r.code} ${r.n} $key".encodeToByteArray().sha()
+                    claims.keep(r.code,r.n,proof)
+                }
+                refreshAccount()
+                if(r!=null) pitchPayment(r)
+            }
+        }
+    }
     fun back() {
         overNow?.let {over=it.from;return}
         if(page==Page.PITCH && pitchCards.back())return
@@ -300,7 +305,7 @@ class Game(val context: Application,scope:CoroutineScope):
             Page.LOBBY,Page.END -> home()
             else -> {
                 page=pages.removeLastOrNull() ?: Page.PLAY
-                if(page==Page.BOARD && session.mode==Session.Mode.ONLINE && session.kind=="over" && !session.busy) { page=Page.END; pitch?.let(::pitchPayment) }
+                ends()
                 if(page==Page.PLAY)cameBack()
             }
         }
