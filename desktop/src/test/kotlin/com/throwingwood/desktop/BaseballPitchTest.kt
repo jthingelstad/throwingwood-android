@@ -382,7 +382,7 @@ class BaseballPitchTest {
                     assertEquals(1,posts.size)
                     until("picker contents") {games.all {it.showEmotes && it.known.size==2 && "wave-1" in it.owned}}
                     for(player in listOf(a,fan)) {
-                        picture(player,if(player===fan)"watch" else "player",listOf(Offset(66f,380f)))
+                        picture(player,if(player===fan)"watch" else "player",listOf(Offset(1082f,722f)))
                         assertEquals(Page.PICK,player.page)
                         val pages=PitchSocial.pickerPages(player.known.map {it.str("id")},player.favorites,player.owned)
                         assertEquals(listOf(listOf("wave-2"),listOf("wave-1")),pages)

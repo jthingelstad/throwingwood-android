@@ -586,4 +586,10 @@ private fun MutableMap<String,Translation>.nativePart3() {
     this["{0} of {1} in"]=Translation("{0} av {1} kvar","{0} von {1} übrig","Siguen en juego {0} de {1}","{0} af {1} tilbage","{0} sur {1} en jeu","{0} van {1} over")
     this["{0} out"]=Translation("{0} ute","{0} raus","{0} fuera","{0} ude","{0} a perdu","{0} eruit")
     this["Speed Kubb, {0}"]=Translation("Speed Kubb, {0}","Speed Kubb, {0}","Speed Kubb, {0}","Speed Kubb, {0}","Speed Kubb, {0}","Speed Kubb, {0}")
+    this["earned {0}, spent {1}"]=Translation("samlade {0}, använde {1}","{0} gesammelt, {1} eingesetzt","ganada: {0}, gastada: {1}","tjente {0}, brugte {1}","gagné : {0}, dépensé : {1}","{0} verdiend, {1} gebruikt")
+    this["Your best move took {0} kubbs"]=Translation("Ditt bästa drag fällde {0} kubbar","Dein bester Kraftzug hat {0} Kubbs umgeworfen","En tu mejor jugada derribaste {0} kubbs","Dit bedste træk væltede {0} kubber","Ton meilleur coup : {0} kubbs à terre","Je beste actie gooide {0} kubbs om")
+    this["{0}'s best move took {1} kubbs"]=Translation("Bästa draget från {0} fällde {1} kubbar","Bester Kraftzug von {0}: {1} Kubbs","{0} derribó {1} kubbs en su mejor jugada","Det bedste træk fra {0} væltede {1} kubber","{0} · meilleur coup : {1} kubbs à terre","De beste actie van {0} gooide {1} kubbs om")
+    this["{0} resigned"]=Translation("{0} gav upp","{0} hat aufgegeben","{0} se rindió","{0} gav op","{0} a abandonné","{0} gaf op")
+    this["{0}'s bomb took the king"]=Translation("Bomben från {0} fällde kungen","Die Bombe von {0} hat den König umgeworfen","La bomba de {0} derribó al rey","Bomben fra {0} væltede kongen","{0} fait tomber le roi avec sa bombe","De bom van {0} gooide de koning om")
+    this["{0}'s bomb took the king too soon"]=Translation("Bomben från {0} fällde kungen för tidigt","Die Bombe von {0} hat den König zu früh umgeworfen","La bomba de {0} derribó al rey antes de tiempo","Bomben fra {0} væltede kongen for tidligt","{0} fait tomber le roi trop tôt avec sa bombe","De bom van {0} gooide de koning te vroeg om")
 }

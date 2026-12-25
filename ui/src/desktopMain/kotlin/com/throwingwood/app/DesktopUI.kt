@@ -131,7 +131,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                 }
                 if(menu && g.check==null) {
                     val keys=c.glyphs
-                    val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
+                    // on Home the corner is the game card's
+                    val position=Modifier.align(if(g.page in shellPages)Alignment.BottomCenter else Alignment.BottomStart).padding(14.dp)
                     // A penalty kubb waiting for this player: the stick or the arrows place it.
                     val placing=g.page==Page.BOARD && s.placing && g.confirmed==null &&
                         g.botMenu==null && g.error.isEmpty()
@@ -325,52 +326,8 @@ internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.ja
  Act(tx("Back"),color=Gold){g.back()} }
 
 @Composable private fun End(g:Game) {
-    if(g.session.mode==Session.Mode.WATCH)return BotsEnd(g,Modifier)
-    if(g.session.baseball) {CardBackdrop(g);return BaseballEnd(g)}
-    if(g.session.gameMode.race) {CardBackdrop(g);return RaceEnd(g)}
-    g.revision
-    val tx=LocalPhrases.current
-    val n=g.session.need
-    val winner=g.session.winner
-    val won=winner==(if(g.pitch==null)"A" else g.pitch?.playingSide)
-    val pitch=g.pitch
-    CenterCard {
-        // a first game can earn many badges: they scroll, and the way on stays on the card
-        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {
-            Heading(when {
-                won -> tx("You won!")
-                g.session.power && winner.isNotEmpty() -> tx("{0} wins",g.baseballName(winner,tx))
-                else -> tx("Game over")
-            })
-            if(g.session.variant.has("id"))Copy(g.title(g.session.gameMode))
-            Copy(endSentence(n,tx,me=if(pitch==null)"A" else null) { side ->
-                if(pitch!=null) shownSide(n.child("teams").str(side,tx("Team {0}",side)),pitch.computerLevel,tx)
-                else if(side=="A") tx("You") else tx.bot(g.backyard.b.first())
-            })
-            if(g.session.variant.has("id"))ModePayment(g)
-            else if(g.prize.optInt("amount")>0 &&
-                com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title(tx.chips(g.prize.optInt("amount")),21)
-            if(!g.session.variant.has("id") && g.newBadges.isNotEmpty()) {
-                Copy(tx("New badge levels · {0}",g.newBadges.size))
-                Row(Modifier.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
-                    for(badge in g.newBadges)Column(Modifier.width(84.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        BadgeImage(g,badge.id,badge.level,Modifier.size(46.dp))
-                        Text(tx(badge.name),fontFamily=Body,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                        Copy(tx.level(badge.level),size=13)
-                    }
-                }
-            }
-            GuestStrip(g)
-        }
-        if(pitch==null) Act(tx("Play again"),color=Gold){g.again()}
-        else if(pitch.modePitch)BaseballRematch(g)
-        else KubbRematch(g,pitch)
-        if(g.signed && g.enabled("emotes"))Act(tx("Emotes")){g.push(Page.PICK)}
-        if(pitch==null)Act(tx("Replay")){g.runTask {g.replayLocal(g.session.track)}}
-        OtherGames(g)
-        Act(tx("Score sheet")){g.push(Page.SHEET)}
-        Act(tx("Home")){g.home()}
-    }
+    CardBackdrop(g)
+    GameEnd(g,null)
 }
 
 data class BotOptions(val remove:Boolean,val choose:(String?)->Unit)

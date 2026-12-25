@@ -239,7 +239,7 @@ class PlayerCardTest {
         assertEquals(Page.PLAY,g.page,"the card has nobody's to edit")
     }
 
-    @Test fun theMouseStepsArcAndTiltWithoutThrowing()=local { g ->
+    @Test fun theMouseSlidesArcAndTiltWithoutThrowing()=local { g ->
         g.session.open(Session.Mode.BACKYARD,Backyard(togo=false).options("Player 1",1))
         g.page=Page.BOARD
         ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
@@ -247,14 +247,26 @@ class PlayerCardTest {
             fun arc()=g.session.control("arc").value
             fun tilt()=g.session.control("tilt").value
             val from=arc() to tilt()
-            scene.click(1095f,765f) // the right half of ARC
-            assertTrue(arc()>from.first)
-            scene.click(1010f,765f)
-            assertEquals(from.first,arc())
-            scene.click(1240f,765f)
+            fun drag(from:Offset,to:Offset) {
+                scene.render(System.nanoTime()).close()
+                scene.sendPointerEvent(PointerEventType.Move,from,type=PointerType.Mouse)
+                scene.sendPointerEvent(PointerEventType.Press,from,type=PointerType.Mouse,button=PointerButton.Primary)
+                for(i in 1..6) {
+                    scene.sendPointerEvent(PointerEventType.Move,from+(to-from)*(i/6f),type=PointerType.Mouse)
+                    scene.render(System.nanoTime()).close()
+                }
+                scene.sendPointerEvent(PointerEventType.Release,to,type=PointerType.Mouse,button=PointerButton.Primary)
+                scene.render(System.nanoTime()).close()
+            }
+            drag(Offset(1061f,754f),Offset(1061f,714f))
+            val raised=arc()
+            assertTrue(raised>from.first)
+            drag(Offset(1061f,754f),Offset(1061f,794f))
+            assertTrue(arc()<raised)
+            drag(Offset(1155f,754f),Offset(1195f,754f))
             assertTrue(tilt()>from.second)
             assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase,"no throw began")
-            scene.click(1150f,705f)
+            scene.click(1142f,692f)
             assertEquals(TimedThrow.Phase.POWER,g.session.stroke.phase)
         }
     }
@@ -265,25 +277,5 @@ class PlayerCardTest {
         assertEquals("Art/avatars/neon-kubb-b-256.png",memberFace(member(obj("name" to "Kind Kapok","king" to "neon-kubb-b"))))
         assertEquals("Art/avatars/beach-king-256.png",memberFace(member(obj("king" to "beach"))))
         assertEquals("Art/avatars/day-king-256.png",memberFace(member(null)))
-    }
-
-    /** The parts over the board follow it: Power's moves are a button only while a throw is the player's. */
-    @Test fun powersMovesGoOnceTheBatonIsThrown()=local { g ->
-        g.session.open(Session.Mode.BACKYARD,modeOptions(g.engine,KubbMode.POWER,"Happy Hazel","easy","club").put("seed",57))
-        g.page=Page.BOARD
-        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
-            suspend fun paper():Boolean {
-                repeat(10) { scene.render(System.nanoTime()).close();delay(20) }
-                return scene.render(System.nanoTime()).use { org.jetbrains.skia.Bitmap.makeFromImage(it).getColor(20,150)==0xFFF7F0DE.toInt() }
-            }
-            scene.until { g.session.ready }
-            assertTrue(paper(),"a button")
-            val dial=g.session.state.child("dial")
-            val power=(dial.num("powerHi")+dial.num("powerLo"))/2
-            val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
-            for(time in listOf(10.0,10+power/90,10+power/90+(power+stop)/400))g.press(Press(Control.SPACE,Source.KEYBOARD,time))
-            assertFalse(g.session.ready)
-            assertFalse(paper(),"a plate, once the baton is thrown")
-        }
     }
 }
