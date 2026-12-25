@@ -120,7 +120,7 @@ internal class Speedway:Painter() {
         return if(stage.clock==null)null else stage.board?.rival(n)
     }
     /** A pitch's colour: its rival's own in Kubb 99, else the place's. */
-    private fun colour(stage:Stage,n:Int)=stage.board?.takeIf {it.many && n!=0}?.let {b->b.rival(n)?.let(b::colour)} ?: laneColour(n)
+    private fun colour(stage:Stage,n:Int)=stage.board?.takeIf {it.many}?.let {b->b.rival(n)?.let(b::colour)} ?: laneColour(n)
     /** The walls, the lanes down the floor, each lane's run-out and its timing board. */
     fun hall(stage:Stage,turned:Boolean) {
         fun f(y:Double)=if(turned)8-y else y
@@ -169,7 +169,7 @@ internal class Speedway:Painter() {
         if(at.z>.05 && k*(top-foot)>5*dp && clock!=null && (n==0 || rival!=null)) {
             val lane=if(n==0)mine else lanes.child(rival!!)
             val (words,rgb)=when {
-                many && n==0->{
+                many && rival==null->{
                     val all=lanes.keys().asSequence().map(lanes::child).toList()
                     stage.words.left(all.count {it.isNull("out")},all.size) to 0xffd23f
                 }
@@ -213,6 +213,6 @@ internal class Speedway:Painter() {
             lines(0xffffff,listOf(V(x-2.5,0.0) to V(x-2.5,8.0),V(x+2.5,0.0) to V(x+2.5,8.0),V(x-2.5,0.0) to V(x+2.5,0.0),V(x-2.5,8.0) to V(x+2.5,8.0)),1.2f)
             flat(colour(stage,n),x-2.5,-1.3,5.0,.6)
         }
-        flat(LANES[0],-2.5,if(turned)8.7 else -1.3,5.0,.6)
+        flat(colour(stage,0),-2.5,if(turned)8.7 else -1.3,5.0,.6)
     }
 }

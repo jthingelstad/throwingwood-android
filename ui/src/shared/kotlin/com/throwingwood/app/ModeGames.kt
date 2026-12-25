@@ -87,7 +87,7 @@ fun onlineRows(online:ModeOnline,here:Set<String>,tx:Phrases,open:(String,KubbMo
         val at=if(g.isNull("at") || !g.has("at"))g.optLong("started") else g.optLong("at")
         val them=g.items("vs").firstOrNull() ?: obj()
         if(g.isNull("pitch") || !g.has("pitch"))return@mapNotNull if(g.str("id").isEmpty() || g.str("id") in here)null
-            else GameRow(g.str("id"),at,false,false,tx("You vs {0}",them.str("bot").takeIf {it in ranks}?.let(tx::bot) ?: tx("somebody")),ended(g))
+            else GameRow(g.str("id"),at,false,false,versus(g.items("vs"),tx),ended(g))
         val pitch=g.child("pitch")
         val code=pitch.str("code")
         val name=them.str("name").ifBlank {tx("somebody")}
@@ -96,7 +96,7 @@ fun onlineRows(online:ModeOnline,here:Set<String>,tx:Phrases,open:(String,KubbMo
         val turn=if(g.isNull("turn"))"" else g.str("turn")
         val yours=!over && turn.isNotEmpty() && turn==g.str("side")
         val line=if(over)ended(g) else if(yours)tx("Your turn") else if(turn.isNotEmpty())tx("{0}'s turn",name) else tx("Under way")
-        GameRow("$code:${g.optInt("n")}",at,!over && current,yours,tx("You vs {0}",name),line,
+        GameRow("$code:${g.optInt("n")}",at,!over && current,yours,versus(g.items("vs"),tx),line,
             if(over)tx("REPLAY") else tx(if(yours)"PLAY" else "OPEN (action)"),
             when {over && Transport.validCode(code) && g.optInt("n")>0 -> ({replay(g,mode)});!over && current -> ({open(code,mode)});else -> null})
     }
@@ -108,6 +108,15 @@ fun onlineRows(online:ModeOnline,here:Set<String>,tx:Phrases,open:(String,KubbMo
             tx("OPEN (action)")) {open(code,mode)}
     }
     return (rows+waiting).sortedByDescending {it.at}
+}
+
+/** "You vs Kai", and in a game of more than two "You vs Kai and 2 more": the people in it, or the computers
+ *  when nobody else was there. */
+internal fun versus(vs:List<JSONObject>,tx:Phrases):String {
+    val people=vs.filter {it.str("name").isNotBlank() && it.str("bot").isEmpty()}
+    val first=people.firstOrNull()?.str("name") ?: vs.firstOrNull()?.str("bot")?.takeIf {it in ranks}?.let(tx::bot) ?: tx("somebody")
+    val more=people.size.let {if(it>0)it else vs.size}-1
+    return tx("You vs {0}",first)+if(more>0)" "+tx("and {0} more",more) else ""
 }
 
 /** Every game of [home] for its Games, newest first: this device's own, then those with others. */

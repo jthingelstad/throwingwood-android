@@ -148,11 +148,11 @@ class TransferTest {
                         return@runBlocking
                     }
                     val target=KubbMode.BASEBALL
-                    assertEquals(listOf(target,KubbMode.SPEED),a.transferChoices(source))
+                    assertEquals(listOf(target,KubbMode.SPEED,KubbMode.MANY),a.transferChoices(source))
                     source.doc.put("house",obj("level" to "club"))
                     assertNull(a.moveEveryone(target))
                     source.doc.remove("house")
-                    for(candidate in listOf(KubbMode.KUBB,KubbMode.MANY,KubbMode.POWER))
+                    for(candidate in listOf(KubbMode.KUBB,KubbMode.POWER))
                         assertNull(a.moveEveryone(candidate))
                     for(other in games.drop(1))assertNull(other.moveEveryone(target))
                     assertTrue(posts.isEmpty())

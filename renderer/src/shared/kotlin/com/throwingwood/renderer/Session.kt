@@ -139,8 +139,30 @@ class Session(engine: Engine) {
     var onlineClock:()->Long={-3000L}
     private var localClock=-3000.0
     val raceTime get()=if(mode==Mode.ONLINE)onlineClock() else localClock.toLong()
-    val lane get()=need.str("lane",viewer ?: "A")
-    val laneState get()=variant.child("lanes").child(lane)
+    /** The lane this device races in, or null for somebody watching. */
+    val ownLane get()=need.str("lane").ifEmpty {variant.str("lane")}.ifEmpty {viewer}
+    /** The lane whose pieces the engine gives as this pitch's own: the first for somebody with none. */
+    private val mainLane get()=ownLane ?: "A"
+    private var watch:RaceWatch?=null
+    /** The lane on this pitch: this device's own, or in Kubb 99 the one watched, where something happens. */
+    var watched:String?=null
+        private set
+    val lane get()=watched ?: mainLane
+    val laneState get()=variant.child("lanes").child(mainLane)
+    /** Whether the person of a lane has gone from the pitch; and whether this device throws for the computers there. */
+    var laneAway:(String)->Boolean={false}
+    var drives:()->Boolean={false}
+    /** Turns a watcher of Kubb 99, or a player out of a shared one, to where something happens. */
+    private fun look() {
+        val v=variant
+        val own=ownLane
+        val watching=racing && v.isMany && (own==null || mode==Mode.ONLINE && !v.lane(own).isNull("out"))
+        if(!watching) {watch=null;watched=null;return}
+        val now=FrameClock.millis()
+        // (your own pitch a moment more, as you went out)
+        val w=watch ?: RaceWatch(own,now).also {watch=it}
+        watched=w.at(v,raceTime,now,laneAway)
+    }
     val ready get() = local && !moving && (kind=="throw" || kind=="togo") &&
         (!racing || !paused && (counting || raceTime>=laneState.optLong("known",0) && variant.str("phase") in listOf("race","photo")))
     /** A racer's own baton is down the lane and the next throw is a moment off: the hand is theirs still, no menu's. */
@@ -253,6 +275,7 @@ class Session(engine: Engine) {
     internal fun dress(stage:Stage) {
         val dt=(sceneryTime-dressedAt).coerceIn(0.0,.1)
         dressedAt=sceneryTime
+        look()
         val v=variant
         stage.variant=v
         stage.terrain=terrain
@@ -261,7 +284,7 @@ class Session(engine: Engine) {
         stage.board=if(racing) {
             val key=matchKey()
             val b=raceBoard?.takeIf {raceOf==key} ?: RaceBoard {id,s->engine.call("showAt",obj("t" to s,"lane" to id))}.also {raceBoard=it;raceOf=key}
-            b.frame(v,state,lane,if(mode==Mode.REPLAY)v.optLong("at") else raceTime,reduced)
+            b.frame(v,state,lane,if(mode==Mode.REPLAY)v.optLong("at") else raceTime,reduced,ownLane,mainLane,watched!=null)
             b
         } else null
         val power=v.optJSONObject("power")
@@ -396,7 +419,7 @@ class Session(engine: Engine) {
             Mode.ONLINE -> viewerSide
             else -> null
         }
-        cue=null;cued.clear();followed=null
+        cue=null;cued.clear();followed=null;watch=null;watched=null
         raise.clear();settling=false;telling=false
         playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
@@ -504,6 +527,7 @@ class Session(engine: Engine) {
     }
     fun refresh() {
         state=engine.call("view")
+        Races.tellApart(variant)
         readGround()
         picture=state
         cursor=need.optJSONObject("cursor") ?: Placement.of(need)?.at
@@ -726,7 +750,7 @@ class Session(engine: Engine) {
         val at=raceTime
         // An answer still due, or a dropped line: this device makes no action of its own (nor may
         // the engine, a missed mark), but the clock and the baton in the air go on, as the web's do.
-        if(mode==Mode.ONLINE && viewer!=null && !gate()) {
+        if(mode==Mode.ONLINE && (viewer!=null || drives()) && !gate()) {
             if(at/100!=hudClock) {hudClock=at/100;changed()}
             return showRace(at)
         }
@@ -753,9 +777,10 @@ class Session(engine: Engine) {
     }
     /** This lane's last throw as it is by [at], or the pitch. */
     private fun showRace(at:Long) {
+        Races.tellApart(variant)
         val last=laneState.child("last").optLong("t",-1)
         picture=if(last>=0 && at>=last && at<laneState.optLong("known"))
-            engine.call("showAt",obj("t" to (at-last)/1000.0,"lane" to lane)).takeIf {it.has("items")} ?: state
+            engine.call("showAt",obj("t" to (at-last)/1000.0,"lane" to mainLane)).takeIf {it.has("items")} ?: state
         else state
     }
 

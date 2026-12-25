@@ -16,6 +16,7 @@ import com.throwingwood.engine.*
 import com.throwingwood.pitch.Pitch
 import com.throwingwood.renderer.*
 import org.json.JSONArray
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 import androidx.compose.ui.geometry.*
@@ -83,6 +84,23 @@ private fun aimed(state:JSONObject,tx:Phrases):String {
 @NonSkippableComposable
 /** Under the turn: a side that has resigned while it waits for its turn, else the player whose
  *  turn it is and who has gone, in the web's words (its src/net/away-words.js). */
+/** What a page with no place in the match is told as it opens on it (the web's watchingLine). */
+internal fun watchingLine(room:Pitch,tx:Phrases):String? = when {
+    !room.watching -> null
+    room.observer -> tx("YOU ARE WATCHING THIS MATCH.")
+    room.many -> tx("THE RACE IS ON: YOU ARE WATCHING. YOU ARE IN THE NEXT ONE.")
+    else -> tx("THE MATCH IS UNDER WAY: YOU ARE WATCHING. PICK A SIDE FOR THE NEXT ONE.")
+}
+/** How long it stands. */
+private const val WATCH_NOTE_MS=7_000L
+/** It, for a moment only, and never over a finished game. */
+@Composable internal fun openingNote(g:Game,room:Pitch?):String? {
+    var opening by remember(room,room?.n) {mutableStateOf(true)}
+    LaunchedEffect(room,room?.n) {delay(WATCH_NOTE_MS);opening=false}
+    return if(opening && room!=null && g.session.mode==Session.Mode.ONLINE && g.session.kind!="over")watchingLine(room,LocalPhrases.current) else null
+}
+@Composable internal fun OpeningNote(line:String)=
+    Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(line,size=14) }
 fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val side=need.str("resignPending")
     if(side.isNotEmpty()) {
@@ -195,8 +213,10 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     // the pitch seen close, to raise or to place a kubb, has no map and no turn over it
     val still=s.raise.lifting || !s.busy && (s.kind=="raise" || s.kind=="punish" || s.placing)
     Row(mod,Arrangement.spacedBy(12.dp)) {
-    if(beside)if(still)Spacer(Modifier.width(mapWidth())) else PitchMap(s,mapWidth(),red)
-    Column(if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
+    // no map of a lane somebody else throws in: it goes from one to the next
+    if(beside && s.watched==null)if(still)Spacer(Modifier.width(mapWidth())) else PitchMap(s,mapWidth(),red)
+    val inset=with(LocalDensity.current) {if(beside && s.watched==null)(mapWidth()+12.dp).roundToPx() else 0}
+    Column((if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth()).onSizeChanged {g.headerWords=IntOffset(inset,it.height)},Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),if(s.baseball)Alignment.Top else Alignment.CenterVertically) {
             if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide && !broad).widthIn(max=330.dp))
             // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
@@ -278,12 +298,11 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         if(!s.baseball)status()
         // the map, and the throw's verdict, under King Race's clock and lanes
         if(race && !wide && !s.variant.isMany)Spacer(Modifier.height((raceClock(window.first)+8).dp))
-        if(s.observed && window.second>window.first)ViewButton()
+        if(s.observed && window.second>window.first && !s.variant.isMany)ViewButton()
         val waits=if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)
             else if(solo && s.kind=="togo" && n.str("resignPending").isNotEmpty())tx("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.") else null
-        waits?.let {
-            Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
-        }
+        val note=waits ?: if(room?.many==true)null else openingNote(g,room)
+        note?.let {OpeningNote(it)}
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
                 // beside the map, and nothing moves down for it
@@ -317,7 +336,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                 val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message && it!=n.child("last").str("short")}
                 if(msg!=null && verdict==null && (!s.watchedWide || s.observed))Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
-            if(!wide && !still && s.free.lens==null) PitchMap(s,mapWidth(),red)
+            if(!wide && !still && s.watched==null && s.free.lens==null) PitchMap(s,mapWidth(),red)
         }
     }
     }

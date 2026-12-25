@@ -13,6 +13,7 @@ import com.throwingwood.input.Source
 import com.throwingwood.pitch.Counts
 import com.throwingwood.renderer.FreeCam
 import com.throwingwood.renderer.Session
+import com.throwingwood.renderer.isMany
 import com.throwingwood.renderer.stamp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -134,6 +135,20 @@ internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session
     var moved by remember { mutableStateOf(g.session.free.moved) }
     Box(modifier.fillMaxSize()) {
         WatchCamera(g) {moved=it}
+        if(g.session.variant.isMany && g.session.observed) {
+            // the tiles and the plate have the top: the button is at the foot, with the words over it
+            val low=!tall && with(LocalDensity.current) {window.height.toDp()}<=500.dp
+            val note=openingNote(g,g.pitch)
+            Column(Modifier.align(Alignment.BottomStart),Arrangement.spacedBy(8.dp)) {
+                if(!low)note?.let {OpeningNote(it)}
+                CameraHint(g,moved,Modifier) {moved=false}
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    ViewButton()
+                    if(low)note?.let {OpeningNote(it)}
+                }
+            }
+            return@Box
+        }
         if(!tall)ViewButton(Modifier.align(Alignment.TopEnd))
         else if(!g.session.observed)ViewButton(Modifier.align(Alignment.TopStart).padding(top=112.dp))
         CameraHint(g,moved,Modifier.align(Alignment.BottomStart)) {moved=false}

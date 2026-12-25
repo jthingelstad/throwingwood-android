@@ -25,7 +25,7 @@ private fun GameCore.canChange(room:Pitch,mode:KubbMode)=localGames!=null && roo
     onlineRefusal()==null && room.connected &&
     !room.elsewhere && !room.oldMatch && room.doc.isNull("house") &&
     (room.n==0 || session.mode==Session.Mode.ONLINE && session.kind=="over") &&
-    room.mode!=mode && mode!=KubbMode.MANY && modeAccess(mode)
+    room.mode!=mode && modeAccess(mode)
 
 internal fun GameCore.canFollow(room:Pitch,mode:KubbMode,code:String)=
     moving!==room && Transport.validCode(code) && code!=room.code && canChange(room,mode)
@@ -50,7 +50,7 @@ private fun GameCore.transferJoin(owner:String,mode:KubbMode,record:JSONObject,o
     // who has not said yet whether they play is welcomed there
     val moved=arriving==null
     detail=record
-    join(code,watch=observer,make=!observer && (host || mode==KubbMode.KUBB),invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode),moved=moved)
+    join(code,watch=observer,make=!observer && (host || mode==KubbMode.KUBB),invite=if(mode==KubbMode.KUBB)null else ModePitch(owner,mode,level=localGames?.computers.orEmpty()),moved=moved)
 }
 /** Everyone loads the new pitch at once, and it seats whoever comes first: so those a move is heard by wait before
  *  they follow (ms), whoever had a place a little, for the host to come first and stay the host, and one who had none
@@ -70,6 +70,7 @@ suspend fun GameCore.moveEveryone(target:KubbMode):String? {
         // a lasting pitch for an account, a Quick Pitch for a guest
         val body=if(signed)obj("mode" to "invite") else obj("quick" to true)
         if(target==KubbMode.KUBB)body.put("scene","day") else body.put("variant",target.id)
+        target.named?.let {body.put("game",it)}
         val record=api.send("pitches","POST",body).getJSONObject("pitch")
         val code=record.str("code")
         if(!current())return null
@@ -136,7 +137,7 @@ internal fun Game.elseCard(r:Pitch) {
         val names=staying.orEmpty()
         if(names.isEmpty())Copy(tx("Everyone here comes along."))
         if(pitch!==r)return@show
-        for(target in choices)ModeRow(HomeMode.of(target),"take-${target.id}",picked==null || staying!=null) {
+        for(target in choices)ModeRow(target,"take-${target.id}"+target.named?.let {"/$it"}.orEmpty(),picked==null || staying!=null) {
             picked=target
             staying=null
             runTask(false) {
@@ -151,15 +152,16 @@ internal fun Game.elseCard(r:Pitch) {
         }
     }
 }
-/** A mode to pick: its picture, its name and its line. */
-@Composable private fun Game.ModeRow(mode:HomeMode,id:String,enabled:Boolean,onTap:()->Unit) {
+/** A mode to pick: its picture, its name and its line; each of Speed Kubb's two games has its own. */
+@Composable private fun Game.ModeRow(target:KubbMode,id:String,enabled:Boolean,onTap:()->Unit) {
     val tx=LocalPhrases.current
+    val mode=HomeMode.of(target)
     Row(Modifier.graphicsLayer {alpha=if(enabled)1f else .5f}.fillMaxWidth().heightIn(min=72.dp).press(enabled,id,onTap)
         .background(Ink.copy(alpha=.06f),RoundedCornerShape(12.dp)).padding(12.dp,6.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         Art("modes/${mode.id}.webp",Modifier.size(64.dp,48.dp))
         Column(Modifier.weight(1f)) {
-            Strong(mode.title+if(beta(mode))" · "+tx("Beta") else "")
-            Copy(tx(mode.line))
+            Strong((if(target.race)tx.title(target) else mode.title)+if(beta(mode))" · "+tx("Beta") else "")
+            Copy(tx(if(target.race)target.line else mode.line))
         }
     }
 }

@@ -173,6 +173,9 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         var header by remember {mutableIntStateOf(0)}
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=if(s.mode==Session.Mode.PRACTICE)maxWidth-rail-32.dp else minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
         HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
+        // who is watching, under the header, while nothing covers the pitch
+        g.pitch?.let {r->WatchersRow(g,r,if(s.variant.isMany)Modifier.padding(horizontal=12.dp).then(hallWatchers())
+            else Modifier.align(Alignment.TopStart).padding(start=14.dp,top=14.dp).underHeader(g))}
         // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
         if(g.showEmotes && (!s.watchedWide || s.observed) && !s.lesson && !swinging)
             if(s.emotesAside)EmoteButton(g,Modifier.align(Alignment.TopStart).padding(start=8.dp,top=with(LocalDensity.current) {header.toDp()}+6.dp),false)

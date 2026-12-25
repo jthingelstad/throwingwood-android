@@ -34,7 +34,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             val invite:ModePitch?=null) {
     val mode get()=invite?.mode ?: KubbMode.KUBB
     val modePitch get()=mode!=KubbMode.KUBB
-    val race get()=mode==KubbMode.SPEED
+    val race get()=mode.race
+    /** Kubb 99: up to eight people, a lane each, with computers in the rest. */
+    val many get()=mode==KubbMode.MANY
     var modeAccess:()->Boolean={false}
     /** The welcome stands in front of a mode's lobby: to play or only to watch is theirs to say first. */
     var welcoming:()->Boolean={false}
@@ -84,13 +86,13 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     val mayMove get()=moves && mine && !observer && canWrite && !oldMatch && !elsewhere &&
         doc.isNull("house") && available() && (n==0 || matchEngine?.call("need")?.str("kind")=="over")
     suspend fun transfer(code:String,target:KubbMode):Boolean {
-        if(!mayMove || target==KubbMode.MANY || target==mode || this.code==code || !Transport.validCode(code))return false
+        if(!mayMove || target==mode || this.code==code || !Transport.validCode(code))return false
         return askMove(target,obj("to" to code))!=null
     }
     /** Who here cannot go to a pitch in [target], by name, asked before anybody leaves (server 70). None when
      *  it is not known: then everybody who can goes, as before. */
     suspend fun whoStays(target:KubbMode):List<String> {
-        if(!mayMove || target==KubbMode.MANY || target==mode)return emptyList()
+        if(!mayMove || target==mode)return emptyList()
         val who=askMove(target,obj("ask" to true))?.optJSONArray("who") ?: return emptyList()
         return (0 until who.length()).map {nameOf(who.optString(it))}
     }
@@ -98,6 +100,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val id=UUID.randomUUID().toString()
         val frame=ask.put("t","move").put("id",id)
         target.variant?.let {frame.put("variant",it)}
+        target.named?.let {frame.put("game",it)}
         val reply=CompletableDeferred<JSONObject?>()
         moveReply=id to reply
         return try {
@@ -159,7 +162,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     val you get()=member
     val match get()=doc.child("match")
     // The host can drive both sides. Only a player in the lineup has a grade.
-    val playingSide:String? get()=if(observer)null else listOf("A","B").firstOrNull { side->
+    val playingSide:String? get()=if(observer)null else ModePitch.sidesIn(match.child("players")).firstOrNull { side->
         match.child("players").items(side).any {it.str("id")==member && !it.optBoolean("cpu")}
     }
     /** The match number: 0 while the lobby holds no match (backToLobby sets it null), else its
@@ -224,8 +227,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private var waiting=false
     /** The frames not yet taken, each with when it arrived and when it may be shown: a throw waits for its aim. */
     private val inbound=ArrayDeque<Triple<JSONObject,Long,Long>>()
-    /** The ids of this member's writes not yet answered: one at most. */
-    internal val outbox get()=listOfNotNull(sent?.str("id"))
+    /** The ids of this member's writes not yet answered: one at most, but for a race's lanes. */
+    internal val outbox get()=listOfNotNull(sent?.str("id"))+laneOut.map {it.str("id")}
     val canWrite get()=live && !observer && moveReply==null
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.first.str("t")=="act" }
@@ -319,13 +322,15 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun context():JSONObject {
         val here=members.objects().filter { it.optBoolean("connected") }.map { it.str("id") }.toMutableSet()
         // Mode seats always wait for their owners. Nobody stands in for an absent player.
-        if(modePitch) for(side in listOf("A","B"))here+=match.child("players").items(side).map { it.str("id") }
+        if(modePitch) for(side in ModePitch.sidesIn(match.child("players")))here+=match.child("players").items(side).map { it.str("id") }
         return obj("players" to match.opt("players"),"cpu" to match.opt("cpu"),"host" to host,
             "connected" to JSONArray(here))
     }
     fun permission(): Boolean {
-        if (!canWrite || n==0 || modePitch && playingSide==null) return false
-        if(race)return playingSide!=null
+        if (!canWrite || n==0) return false
+        // a host who is not racing still throws for the computers
+        if(race)return playingSide!=null || many && mine
+        if(modePitch && playingSide==null)return false
         val need=(matchEngine ?: return false).call("need")
         return if (need.optBoolean("cpu")) mine else call("mayAct",obj("ctx" to context(),"need" to need,"me" to member))==true
     }
@@ -376,7 +381,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     }
     fun nameOf(id:String):String {
         val players=match.child("players")
-        return ((players.items("A")+players.items("B")).find { it.str("id")==id }?.str("name") ?: "")
+        return (ModePitch.sidesIn(players).flatMap(players::items).find { it.str("id")==id }?.str("name") ?: "")
             .ifBlank { members.objects().find { it.str("id")==id }?.child("me")?.str("name") ?: "" }
     }
     fun connect() {
@@ -385,7 +390,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         cancelMove()
         if(modePitch && !compatible)return stop(ModePitch.UPDATE)
         ended=null
-        generation++
+        generation++; remaking=false
         val epoch=generation
         socket?.cancel()
         inbound.clear()
@@ -500,11 +505,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun stop(message: String, why: String="", words: String=message) {
         cancelMove()
         ended=obj("code" to message,"why" to why.ifEmpty { null })
-        generation++; socket?.cancel(); socket=null; connected=false
+        generation++; remaking=false; socket?.cancel(); socket=null; connected=false
         Crumbs.add("net",if (message=="replaced") "replaced" else "closed")
         // the app leaves the board: a join after this (USE HERE) installs the whole match again
         held=false
-        status=words; sent=null; inbound.clear(); update()
+        status=words; sent=null; laneOut.clear(); inbound.clear(); update()
     }
     /** Off this screen: Home, Back, the app closed or another pitch opened. A player stays on the pitch,
      *  away, as on the web (its page only closes): their seat, turn and place as host wait for them.
@@ -512,17 +517,23 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun leave(forGood: Boolean=observer) {
         cancelMove()
         inbound.clear()
-        left=true; generation++; wsJob?.cancel(); renewal?.cancel()
+        left=true; generation++; remaking=false; wsJob?.cancel(); renewal?.cancel()
         if(forGood)socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
         socket=null; connected=false
         Crumbs.add("net","closed")
     }
     fun drain() {
-        if (waiting) return
+        if (waiting || remaking) return
         waiting=true
+        val from=clock()
         try {
-            while(inbound.isNotEmpty()) {
+            while(inbound.isNotEmpty() && !remaking) {
+                // many at once (after a race was made again): a few, then the screen, then the rest
+                if(clock()-from>Tunes.DRAIN_MS) {
+                    scope.launch { delay(16); drain() }
+                    break
+                }
                 val (f,at,due)=inbound.first()
                 if (due>clock()) {
                     scope.launch { delay(due-clock()); drain() }
@@ -642,7 +653,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  AGAIN is for the same people; any other game starts without them and keeps their turn. */
     val waitingFor:String? get() {
         if(n!=0 || !connected)return null
-        val waits=if(modePitch)race && listOf("A","B").none { ModePitch.seats(doc,it).isBlank() }
+        val waits=if(modePitch)race && !many && listOf("A","B").none { ModePitch.seats(doc,it).isBlank() }
             else asked()!=null
         return if(waits)seatsAway().firstOrNull { it!=member }?.let(::nameOf) else null
     }
@@ -696,7 +707,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             if(mm!=Supported.NEWEST || !mode.validDoc(doc))return say(ModePitch.UPDATE)
             // a seat with nobody of the pitch in it would be the computer's
             val people=members.objects().map { it.str("id") }
-            if(listOf("A","B").any {ModePitch.seats(doc,it) !in people})return pruneLater()
+            if(if(many)ModePitch.racers(doc).any {it !in people} else listOf("A","B").any {ModePitch.seats(doc,it) !in people})return pruneLater()
         }
         val lua=engines.lua(mm)
         val lineup=callOn(lua,"lineup",obj("doc" to doc,"members" to members,"engine" to mm)) as? JSONObject
@@ -727,9 +738,72 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "players" to m.get("players"),"cpu" to m.opt("cpu"))
         write(obj("t" to "start","base" to version,"doc" to next.put("match",header),
             "n" to header.get("n"),"h" to initial.str("hash"),"snap" to initial.str("snap"),"meta" to meta).also {
-            if(race)it.put("lanes",obj("A" to ModePitch.seats(doc,"A"),"B" to ModePitch.seats(doc,"B")))
+            // each lane's member; a computer's is null, and the host's to throw for
+            if(race)it.put("lanes",JSONObject().apply {
+                val players=m.child("players")
+                for(lane in ModePitch.sidesIn(players))put(lane,players.items(lane).first().let {p->if(p.optBoolean("cpu"))JSONObject.NULL else p.str("id")})
+            })
         })
     }
+    /** The computers that would fill Kubb 99's empty lanes now, as START names them. */
+    fun computers():List<JSONObject> {
+        if(!many || doc.length()==0)return emptyList()
+        val players=(runCatching {call("lineup",obj("doc" to doc,"members" to members))}.getOrNull() as? JSONObject)?.child("players") ?: return emptyList()
+        return ModePitch.sidesIn(players).flatMap(players::items).filter {it.optBoolean("cpu")}
+    }
+    /** START in Kubb 99: whoever has a place and is not here gives it up to a computer (the pitch starts a race only
+     *  with every racer connected), and may be back for the next (the web's startHall). */
+    suspend fun startMany(clock:()->JSONObject) {
+        suspend fun answered()=withTimeoutOrNull(12_000) {while(!canWrite && connected)delay(30);true}==true
+        startRefusal=""
+        if(status==ModePitch.NOT_STARTED)say("")
+        repeat(3) {
+            if(!mine || n!=0 || !answered())return
+            if(seatsAway().isNotEmpty()) {
+                edit("pruneTeams",obj("present" to JSONArray(members.objects().filter {it.optBoolean("connected")}.map {it.str("id")})))
+                if(!answered() || n!=0)return
+            }
+            start(clock())
+            if(!answered() || n!=0 || seatsAway().isEmpty())return
+        }
+    }
+    /** Kubb 99 puts out whoever has been away too long. The host says so for their lane, and the pitch judges it
+     *  (PROTOCOL.md 5b "Away in a race"): when each was first seen gone, by the pitch's clock. */
+    private val goneSince=mutableMapOf<String,Long>()
+    private fun putOutAway() {
+        if(!many || !mine || !canWrite || n==0 || raceEnded || !available() || inbound.isNotEmpty() || offset==Long.MIN_VALUE)return
+        val engine=matchEngine ?: return
+        val now=serverNow()
+        val players=match.child("players")
+        for(lane in ModePitch.sidesIn(players)) {
+            val p=players.items(lane).firstOrNull() ?: continue
+            val id=p.str("id")
+            if(p.optBoolean("cpu") || id==member)continue
+            val m=members.objects().find {it.str("id")==id}
+            if(m?.optBoolean("connected")==true) {goneSince.remove(id);continue}
+            val since=goneSince.getOrPut(id) {m?.optLong("since")?.takeIf {it>0} ?: now}
+            if(now-since<Tunes.LANE_AWAY_MS)continue
+            val need=engine.call("need")
+            if(need.str("kind")=="over")return
+            val at=need.child("variant").child("lanes").child(lane)
+            if(at.length()==0 || !at.isNull("out") || !at.isNull("time"))continue
+            // asked again only a little later, should the pitch say they are here
+            goneSince[id]=now-Tunes.LANE_AWAY_MS+5000
+            // the lane's own clock, when it last acted: whoever went out since came after them
+            val leave=obj("type" to "variant","act" to "leave","lane" to lane,"t" to at.optLong("clock").coerceAtLeast(0))
+            val result=engine.call("applyFrom",obj("a" to leave,"from" to member,"ctx" to context(),"check" to true))
+            if(!result.optBoolean("ok"))continue
+            sendLane(lane,leave)
+            controls()
+            onMove(result,leave)
+        }
+    }
+    /** Whether the person whose lane it is has gone from the pitch, for their tile. */
+    fun laneAway(lane:String):Boolean {
+        val p=match.child("players").items(lane).firstOrNull() ?: return false
+        return many && n>0 && !p.optBoolean("cpu") && members.objects().find {it.str("id")==p.str("id")}?.optBoolean("connected")!=true
+    }
+    private var watchingAway:Job?=null
     fun act(action: JSONObject,snapshot: JSONObject) {
         // the line dropped while the throw was computed: it waits in the outbox for the
         // reconnect already on its way, as one sent just before the drop does
@@ -739,14 +813,45 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (!canWrite && !waits) { held=false; return connect() }
         val lane=action.str(if(action.str("type")=="resign")"side" else "lane")
         if(race && lane.isNotBlank()) {
-            require(lane==playingSide)
-            write(obj("t" to "act","n" to n,"lane" to lane,"k" to ++ownK,"a" to action,"c" to api.client))
-            return
+            require(lane==playingSide || many && mine && match.child("players").items(lane).firstOrNull()?.optBoolean("cpu")==true)
+            return sendLane(lane,action)
         }
         val message=obj("t" to "act","n" to n,"seq" to seq+1,"a" to action,"h" to snapshot.str("hash"),
             "snap" to snapshot.str("snap"),"c" to api.client)
         if (matchEngine?.call("need")?.str("kind")=="over") message.put("over",true)
         if (waits) { sent=message.put("id",UUID.randomUUID().toString()); unsent=true; update() } else write(message)
+    }
+    /** A lane's action goes out at once, whatever else waits for its answer: lanes commute, and the pitch counts each
+     *  lane alone (PROTOCOL.md 5b). Several may be on their way, in order. */
+    private val laneOut=mutableListOf<JSONObject>()
+    /** How many of each lane's actions this device holds. */
+    private val laneK=mutableMapOf<String,Int>()
+    private fun sendLane(lane:String,action:JSONObject) {
+        val k=(laneK[lane] ?: 0)+1
+        laneK[lane]=k
+        val message=obj("t" to "act","n" to n,"lane" to lane,"k" to k,"a" to action,"c" to api.client,"id" to UUID.randomUUID().toString())
+        if(match.child("players").items(lane).firstOrNull()?.optBoolean("cpu")==true)mades["$lane:$k"]=action
+        laneOut+=message
+        send(message)
+    }
+    /** A lane's action the pitch did not take. */
+    private fun laneRefused(message:JSONObject,f:JSONObject) {
+        val why=f.str("why")
+        val lane=message.str("lane")
+        val before=laneOut.any {it!==message && it.str("lane")==lane && it.optInt("k")<message.optInt("k")}
+        if(why=="full" || why=="lane" && before) {
+            // past the pitch's budget, or behind one that was: the same again in a moment
+            val epoch=generation
+            scope.launch {delay(1000);if(epoch==generation && !left && message in laneOut)socket?.send(message.toString())}
+            return
+        }
+        laneOut-=message
+        // a computer's, which another host sent first: held to theirs as it comes (applyAct)
+        if(why=="lane" && match.child("players").items(lane).firstOrNull()?.optBoolean("cpu")==true)return
+        val resigned=message.child("a").str("type")=="resign" && why !in listOf("over","match","no-match")
+        // the pitch does not have it and never will: the race as the pitch has it
+        resync()
+        if(resigned)resignRefused()
     }
     /**
      * The throw changed in Settings: told to the pitch with `me`, so every seat in the lobby
@@ -813,7 +918,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if (n==0 || rebuilding || oldMatch) return
         val engine=matchEngine ?: return
         val need=engine.call("need")
-        val control=if(race)obj("sides" to JSONArray(listOfNotNull(playingSide)),"cpu" to (mine && !observer))
+        val control=if(race)obj("sides" to JSONArray(listOfNotNull(playingSide)),"cpu" to (mine && !observer)).also {if(many)it.put("me",member)}
             else if (observer) obj("sides" to JSONArray(),"cpu" to false) else
             call("controlFor",obj("ctx" to context(),"me" to member,"need" to need)) as JSONObject
         engine.call("setControl",control)
@@ -882,7 +987,19 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun showAgain() {if(n>0 && connected)resync() else if(n>0)connect()}
     private fun applyAct(f: JSONObject, missed: Boolean=false): Boolean {
         if (f.optInt("n")!=n || f.optInt("seq")!=heldSeq()+1) { resync(); return false }
-        val any=missed || heardAt-hostAt<=Tunes.HOST_LATE_MS
+        val counted=if(race && !f.isNull("lane"))f.str("lane") else ""
+        if(counted.isNotEmpty()) {
+            if(f.optInt("k")<=(laneK[counted] ?: 0)) {
+                // a computer's that this device made too, as another host does: a throw is the seed's, so the same
+                seq=f.optInt("seq")
+                val own=mades["$counted:${f.optInt("k")}"]
+                keep(f)
+                if(own!=null && !alike(own,f.child("a"))) {resync();return false}
+                return true
+            }
+            laneK[counted]=f.optInt("k")
+        }
+        val any=missed || race || heardAt-hostAt<=Tunes.HOST_LATE_MS
         val ctx=context().also { if (any && hosts.isNotEmpty()) it.put("host",JSONArray(hosts)) }
         val engine=matchEngine ?: run { resync(); return false }
         val result=engine.call("applyFrom",obj("a" to f.getJSONObject("a"),"from" to f.str("m"),"ctx" to ctx,"check" to true))
@@ -900,18 +1017,30 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  still unanswered when that is later (it was applied here before it was sent). */
     private fun heldSeq()=maxOf(seq,sent?.takeIf { it.str("t")=="act" }?.optInt("seq") ?: 0)
     /** [own] is the action after the head of the match on the board. */
-    private fun next(own: JSONObject?)=own!=null && n>0 && own.optInt("n")==n &&
-        (if(race && !own.isNull("lane"))own.optInt("k")==head.child("k").optInt(own.str("lane"))+1
-         else own.optInt("seq")==head.optInt("seq")+1)
+    private fun next(own: JSONObject?)=own!=null && n>0 && own.optInt("n")==n && own.optInt("seq")==head.optInt("seq")+1
     /** The match was made again from the pitch's, without this member's action that never
      *  arrived there: applied here again and sent again, unchanged. One that no longer goes on
      *  from the head is given up, and the whole match asked for once more. */
     private fun again(engine: Lua) {
+        if(race) {
+            // the lanes' unanswered ones, each the next of its lane still; what the log has already is answered
+            val waiting=laneOut.toList()
+            laneOut.clear()
+            for(own in waiting) {
+                val lane=own.str("lane")
+                if(own.optInt("n")!=n || own.optInt("k")!=(laneK[lane] ?: 0)+1)continue
+                val result=engine.call("applyFrom",obj("a" to own.getJSONObject("a"),"from" to member,"ctx" to context(),"check" to true))
+                if(!result.optBoolean("ok"))continue
+                laneK[lane]=own.optInt("k")
+                laneOut+=own
+                send(own)
+            }
+            return
+        }
         val own=sent?.takeIf { it.str("t")=="act" } ?: return
         if (!next(own)) { sent=null; return }
         val result=engine.call("applyFrom",obj("a" to own.getJSONObject("a"),"from" to member,"ctx" to context(),"check" to true))
-        if (result.optBoolean("ok") && (race && !own.isNull("lane") || engine.call("hash").str("hash")==own.str("h"))) {
-            if(race)ownK=own.optInt("k",ownK)
+        if (result.optBoolean("ok") && engine.call("hash").str("hash")==own.str("h")) {
             unsent=false; send(own)
         }
         else { sent=null; if (result.optBoolean("ok")) resync() }
@@ -941,7 +1070,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         hosts+=start.ids("hosts").ifEmpty { listOf(match.str("host")) }+host
         hosts-=""
         val players=match.child("players")
-        val known=(players.items("A")+players.items("B")).map { it.str("name") }
+        val known=ModePitch.sidesIn(players).flatMap(players::items).map { it.str("name") }
         val initial=start.str("snap")
         if (initial.isNotEmpty()) {
             val report=engine.call("names.check",obj("snap" to initial))
@@ -952,21 +1081,67 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "ctx" to obj("host" to (start.optJSONArray("hosts") ?: JSONArray(listOf(match.str("host")))),"players" to players),
             "head" to obj("h" to head.str("h"),"snap" to head.opt("snap")))
         if(race) {
-            if(listOf("A","B").any {head.child("lanes").str(it)!=ModePitch.seats(doc,it)})return stop(ModePitch.UPDATE)
-            ownK=playingSide?.let {head.child("k").optInt(it)} ?: 0
+            val lanes=head.child("lanes")
+            if(lanes.length()==0 || ModePitch.sidesIn(players).any {l->players.items(l).firstOrNull().let {p->
+                    p==null || lanes.str(l)!=if(p.optBoolean("cpu"))"" else p.str("id")}})return stop(ModePitch.UPDATE)
+            laneK.clear();mades.clear()
+            for(l in ModePitch.sidesIn(players))laneK[l]=head.child("k").optInt(l)
             raceAt=head.getLong("at")
             raceEnded=head.optBoolean("over")
             if(head.isNull("h"))args.remove("head")
         }
-        val result=engine.call("rebuild",args)
+        val spare=if(race && log.length()>0)engines.spare(mm) else null
+        if(spare==null)return rebuilt(engine,engine.call("rebuild",args))
+        // A race has no snapshot until it ends, and every throw of it is thrown again: seconds, for one that has
+        // run a while. That is done on another engine and another thread, and this one takes what came of it.
+        // What the pitch says meanwhile waits in its order.
+        remaking=true
+        val epoch=generation
+        update()
+        scope.launch {
+            try {
+                val result=withContext(Dispatchers.Default) {spare.use {it.call("rebuild",args)}}
+                if(epoch!=generation || left)return@launch
+                remaking=false
+                if(result.optBoolean("ok"))engine.call("restore",obj("snap" to result.str("snap"),"strict" to true))
+                rebuilt(engine,result)
+                drain()
+                // it may have been over before anybody was here to say so
+                finishRace()
+            }
+            catch(e:CancellationException) {throw e}
+            catch(e:Exception) {
+                if(epoch!=generation || left)return@launch
+                remaking=false
+                problem(e);stop("This match is out of step.")
+            }
+        }
+    }
+    /** A race being made again on another thread: nothing else is read until it is there. */
+    private var remaking=false
+    /** The match made again is the one on this engine: played on from here. */
+    private fun rebuilt(engine:Lua,result:JSONObject) {
         require(result.optBoolean("ok") && (race && head.isNull("h") || result.str("hash")==head.str("h")))
         if(modePitch) {
             val state=engine.call("need").child("variant")
             if(!mode.validNeed(state,doc))return stop(ModePitch.UPDATE)
         }
         seq=head.optInt("seq"); played.clear(); log.objects().forEach(::keep); rebuilding=false; held=true; aimIn.clear(); aimOut.reset(); again(engine); controls(); installed()
+        if(many) {
+            goneSince.clear()
+            watchingAway?.cancel()
+            val match=n
+            watchingAway=scope.launch {
+                while(!left && n==match && !raceEnded) {
+                    delay(1000)
+                    try {putOutAway()} catch(e:CancellationException) {throw e}
+                    catch(e:Exception) {problem(e);stop("This match is out of step.");break}
+                }
+            }
+        }
     }
-    private var ownK=0
+    /** The computers' actions this device made in the race, by lane and count. */
+    private val mades=mutableMapOf<String,JSONObject>()
     private var raceEnded=false
     private var raceAt=0L
     private var offset=Long.MIN_VALUE
@@ -1000,7 +1175,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun raceMillis()=if(race && offset!=Long.MIN_VALUE && raceAt>0)clock()+offset-raceAt-3000 else -3000L
 
     private fun finishRace() {
-        if(!race || raceEnded || !canWrite || n==0 || playingSide==null)return
+        // a racer's to say, or in Kubb 99 the host's who only watches: the racers may all have gone
+        if(!race || raceEnded || !canWrite || laneOut.isNotEmpty() || n==0 || sent?.str("t")=="end" ||
+            playingSide==null && !(many && mine))return
         val engine=matchEngine ?: return
         if(engine.call("need").str("kind")!="over")return
         val snap=engine.call("snapshotWithHash")
@@ -1015,7 +1192,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         }
         if(type=="move") {
             if(moves && connected && f.str("m")==host && host.isNotEmpty() && !mine && doc.isNull("house") && f.has("to")) {
-                val moveTo=KubbMode.of(f.str("variant","kubb"))
+                val moveTo=KubbMode.of(f.str("variant","kubb"),f.str("game"))
                 onTransfer?.invoke(f.str("to"),moveTo)
             }
             return
@@ -1066,7 +1243,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if (sent?.str("t")!="act" || !next(sent)) sent=null
                 if (n>0) {
                     rebuilding=true; page=0; log=JSONArray()
-                    if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding) send(obj("t" to "resync")) }
+                    if (head.isNull("log")) scope.launch { delay(5100); if (rebuilding && !remaking) send(obj("t" to "resync")) }
                 } else rebuilding=false
                 held=!rebuilding
             }
@@ -1107,6 +1284,16 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if (page==f.getInt("of")) rebuild()
             }
             "ok","start","doc" -> {
+                val lane=laneOut.find {type=="ok" && it.str("id")==f.str("id")}
+                if(lane!=null) {
+                    laneOut-=lane
+                    // the pitch's order on this one line: what came before it is here already
+                    seq=maxOf(seq,f.optInt("seq"))
+                    keep(lane)
+                    finishRace()
+                    update()
+                    return
+                }
                 val packet=if (type=="ok") {
                     val msg=sent ?: return
                     if (msg.str("id")!=f.str("id")) return
@@ -1151,6 +1338,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 status="The pitch changed. Try again."
             }
             "refused" -> {
+                laneOut.find {it.str("id")==f.str("id")}?.let {return laneRefused(it,f)}
+                // somebody's last action is on its way, and the race's end goes again after it
+                if(race && sent?.str("t")=="end" && sent?.str("id")==f.str("id") && f.str("why")=="seq") {sent=null;return}
                 // someone else took this seq first, or the action was not this member's to send:
                 // back to the head, and the whole pitch again (the web's onRefused)
                 if (sent?.str("id")!=f.str("id")) return
@@ -1184,6 +1374,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     return
                 }
                 if(f.str("re")=="cast")return // too many at once: the next goes when it may
+                val lane=laneOut.find {it.str("id")==f.str("id")}
+                if(lane!=null && f.str("code") !in listOf("replaced","update"))
+                    return laneRefused(lane,obj("why" to if(f.str("code")=="rate")"full" else f.str("code")))
                 if(f.str("re")=="emote") {
                     if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
                     return // never clear an unrelated throw in flight
@@ -1204,7 +1397,10 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     return inUseElsewhere()
                 }
                 // a start the pitch refused leaves everyone in the lobby, which says why
-                val unstarted=if(modePitch && connected && f.str("re")=="start")ModePitch.startRefused(f.str("code")) else null
+                val unstarted=when {
+                    !connected || f.str("re")!="start" || f.str("code") in listOf("replaced","fixed","update") -> null
+                    else -> (if(modePitch)ModePitch.startRefused(f.str("code")) else null) ?: ModePitch.NOT_STARTED
+                }
                 if(unstarted!=null) {
                     sent=null
                     // a racer went as it started: once they are back it begins by itself
@@ -1267,6 +1463,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(modePitch && !modeAccess()) { status=ModePitch.PAUSED;return }
         val lobby=call("lobbyOf",obj("doc" to doc)) as JSONObject
         val sides=listOf("A","B")
+        if(many)return fillMany(lobby)
         val seats=sides.map {ModePitch.seats(lobby,it)}
         val empty=seats.indexOfFirst {it.isBlank()}
         if(member !in seats && empty>=0) {
@@ -1283,6 +1480,21 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(race && seatsAway().isNotEmpty())return
         startedFor=round
         scope.launch { yield(); if(!left && n==0 && mine && canWrite)startAgain() }
+    }
+
+    /** Kubb 99's place for whoever comes: on the side with fewer people, the first when level. It begins with the
+     *  host's START alone. */
+    private fun fillMany(lobby:JSONObject) {
+        val teams=lobby.child("teams")
+        val a=teams.ids("A");val b=teams.ids("B")
+        if(member in a || member in b)return
+        val side=if(b.size<a.size)"B" else "A"
+        if((if(side=="A")a else b).size>=mode.seats)return
+        var next=call("joinTeam",obj("doc" to doc,"id" to member,"side" to side)) as? JSONObject ?: return
+        val level=invite?.level.orEmpty()
+        if(make && mine && lobby.optInt("n")==0 && level in KubbMode.LEVELS.drop(1))
+            next=call("setOptions",ModePitch.computers(level).put("doc",next)) as? JSONObject ?: next
+        write(obj("t" to "set","base" to version,"doc" to next))
     }
 
     /** In the lobby: the pitch's engine said again when it changed; an old match's words cleared. */
@@ -1307,4 +1519,12 @@ private fun openingStuck(need:JSONObject):Boolean {
     if(need.isNull("resignPending") || need.str("kind")!="togo")return false
     val check=JSONObject(need.toString()).apply {remove("resignPending")}
     return listOf("A","B").any { needsReveal(check,it) }
+}
+
+/** Two JSON values that say the same: Android's org.json has no `similar`. 1 and 1.0 are one number. */
+internal fun alike(a:Any?,b:Any?):Boolean = when {
+    a is JSONObject && b is JSONObject -> a.length()==b.length() && a.keys().asSequence().all {b.has(it) && alike(a.opt(it),b.opt(it))}
+    a is JSONArray && b is JSONArray -> a.length()==b.length() && (0 until a.length()).all {alike(a.opt(it),b.opt(it))}
+    a is Number && b is Number -> a.toDouble()==b.toDouble()
+    else -> a==b
 }

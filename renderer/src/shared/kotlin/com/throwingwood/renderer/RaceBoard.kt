@@ -26,7 +26,11 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     }
     private var view=JSONObject()
     private var told=JSONObject()
+    /** The lane on this page's own pitch: the one played here, or the one watched. */
     private var me="A"
+    /** The lane this device races in, or null for somebody watching; and whether another's is shown now. */
+    private var own:String?="A"
+    private var watch=false
     private var clock=0L
     private var now=0L
     private var reduced=false
@@ -52,13 +56,19 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     val left get()=view.fieldMax-(showing()?.field?.size ?: told.lane(me).items("field").size)
 
     /** The race at [clock] ms since GO: [state]'s other lanes hold their pieces. */
-    fun frame(v:JSONObject,state:JSONObject,lane:String,clock:Long,still:Boolean) {
+    fun frame(v:JSONObject,state:JSONObject,lane:String,clock:Long,still:Boolean,own:String?=lane,main:String=lane,watch:Boolean=false) {
+        if(me!=lane && v.isMany) {
+            // another lane is watched: nothing of the last one's stands here
+            pair=emptyList();pairOut=-1;told=JSONObject();crack=null;senders.clear();landed.clear()
+            cracks=v.lane(lane).optInt("cracks");crackedAt=-1_000_000L
+        }
+        this.own=own;this.watch=watch
         view=v;me=lane;this.clock=clock;reduced=still
         now=FrameClock.millis()
         val others=state.child("lanes")
         if(state.optJSONObject("lanes")!==lanes) {
             lanes=others
-            for(id in v.laneIds())if(id!=me && others.has(id))take(id,v.lane(id),others.child(id).items("items"))
+            for(id in v.laneIds())if(id==main) {if(watch)take(id,v.lane(id),state.items("items"))} else if(others.has(id))take(id,v.lane(id),others.child(id).items("items"))
         }
         if(!v.isMany)return
         // the pitches beside yours: one who goes out stays a moment, then the next one in takes it
@@ -68,10 +78,10 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         if(pair.isEmpty() || !live && now-pairOut>=OUT_STAYS) {pair=Races.beside(v,me,pair);pairOut=-1}
         see()
     }
-    /** Who plays on the pitch [n] to your right (-1: to your left), or null. */
-    fun rival(n:Int)=if(!many)view.laneIds().firstOrNull {it!=me}.takeIf {n==1} else if(abs(n)==1)pair.getOrNull(if(n==1)1 else 0) else null
+    /** Who plays on the pitch [n] to your right (-1: to your left), or null. 0 is the one watched, or null for your own. */
+    fun rival(n:Int)=if(!many)view.laneIds().firstOrNull {it!=me}.takeIf {n==1} else if(n==0)me.takeIf {watch} else if(abs(n)==1)pair.getOrNull(if(n==1)1 else 0) else null
     internal fun sentColour(kubb:String)=senders[kubb]?.let(::colour)
-    fun colour(id:String)=Races.colour(view,id,me)
+    fun colour(id:String)=Races.colour(view,id,if(view.isMany)own else me)
 
     // ---------- your own field
 
@@ -85,7 +95,7 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
             if(told.length()>0 && old.optInt("batons")!=mine.optInt("batons")) {
                 crack=null
                 val l=Races.landing(told,view,me)
-                if(l!=null && l.cracked>0 && mine.isNull("out")) {
+                if(!watch && l!=null && l.cracked>0 && mine.isNull("out")) {
                     val land=view.items("events").firstOrNull {it.str("kind")=="land" && it.str("lane")==me}?.items("kubbs").orEmpty()
                     crack=Crack(now,mine.optInt("batons"),old.optInt("cracks"),l.field+l.stood.mapIndexed {i,from->
                         JSONObject((land.getOrNull(i) ?: JSONObject()).toString()).put("from",from)},l.field.size)
@@ -123,6 +133,15 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     fun pieces(items:List<JSONObject>):List<JSONObject> {
         if(!many)return items
         val field=view.lane(me).items("field")
+        // a lane that is watched: its throws are flown as those on the pitches beside it
+        if(watch) {
+            val flown=stand(me) ?: items
+            sent=flown.filter {!it.optBoolean("toppled") && it.has("fill")}.mapNotNull {k->
+                val from=field.find {it.opt("id").toString()==k.opt("id").toString()}?.str("from")?.ifEmpty {null} ?: return@mapNotNull null
+                Sent(k,1.0,Races.tag(view.lane(from),from),colour(from))
+            }
+            return flown
+        }
         val tags=mutableListOf<Sent>()
         val out=mutableListOf<JSONObject>()
         for(it in items) {
@@ -182,9 +201,10 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     private fun alike(a:JSONObject,b:JSONObject)=a.opt("id")==b.opt("id") && POSE.all {abs(a.num(it,if(it=="qw")1.0 else 0.0)-b.num(it,if(it=="qw")1.0 else 0.0))<1e-6}
 
     /** The pieces on the pitch [n] now; null where nobody plays. */
-    fun beside(n:Int):List<JSONObject>? {
-        val p=rivals[rival(n) ?: return null] ?: return null
-        val flown=p.flight?.let {fly(rival(n)!!,p,it)}
+    fun beside(n:Int)=rival(n)?.let(::stand)
+    private fun stand(id:String):List<JSONObject>? {
+        val p=rivals[id] ?: return null
+        val flown=p.flight?.let {fly(id,p,it)}
         val ms=flown?.second ?: clock
         val whose=if(flown!=null)p.flight?.owners ?: p.owners else p.owners
         val thrown=p.lane.child("last").optLong("t",-1)

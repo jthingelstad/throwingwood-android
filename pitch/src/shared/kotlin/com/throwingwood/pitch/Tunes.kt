@@ -22,6 +22,10 @@ object Tunes {
     /** So long after a change of host, or after joining, the host before may still have acted
      *  as host (`pitch.hostLateMs`). */
     const val HOST_LATE_MS=10_000L
+    /** A racer away this long is out of Kubb 99 (`tune.laneAwayMs`; the pitch takes it from 30 s). */
+    const val LANE_AWAY_MS=31_000L
+    /** What came while a race was made again is taken in this long a piece, with a frame drawn between. */
+    const val DRAIN_MS=40L
     /** How long an emote plays over its sender (`emotes.playMs`). */
     const val EMOTE_PLAY_MS=2_500L
     /** The emote picker's page: the quick row and each page after it (`emotes.quick`). */

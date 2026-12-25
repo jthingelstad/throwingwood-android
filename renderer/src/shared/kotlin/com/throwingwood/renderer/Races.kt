@@ -18,6 +18,16 @@ val JSONObject.fieldMax get()=child("many").optInt("fieldMax",5)
 fun JSONObject.splits()=optJSONArray("splits")?.let {a->List(a.length()) {a.optLong(it)}}.orEmpty()
 fun JSONObject.at(key:String)=if(isNull(key))null else optLong(key)
 
+private val NUMERALS=listOf("II","III","IV","V","VI","VII","VIII")
+/** Names told apart as the lobby does it: the second "Lucky Larch" is "Lucky Larch II". Done twice it changes nothing. */
+fun apart(names:List<String>):List<String> {
+    val seen=mutableMapOf<String,Int>()
+    return names.map {name->
+        val k=if(name.isBlank())1 else seen.merge(name,1,Int::plus)!!
+        name+if(k<2)"" else " "+(NUMERALS.getOrNull(k-2) ?: "$k")
+    }
+}
+
 /** What a lane's next baton brings: kubbs that land, or crack its field, and those that wait or are in the air. */
 class NextBaton(val lands:Int,val crack:Boolean,val wait:Int,val air:Int)
 class Landing(val blocked:Int,val cracked:Int,val kept:List<String>,val stood:List<String>,
@@ -27,11 +37,21 @@ class Landing(val blocked:Int,val cracked:Int,val kept:List<String>,val stood:Li
 object Races {
     fun progress(lane:JSONObject,kubbs:Int)=max(lane.splits().size,kubbs-lane.optInt("left",kubbs))
     fun down(lane:JSONObject)=(5-lane.optInt("left",5)).coerceIn(0,5)
-    fun colour(v:JSONObject,id:String,me:String)=if(id==me)0xffd23f else RIVALS[max(0,v.laneIds().filter {it!=me}.indexOf(id))%RIVALS.size]
+    /** [me]: the lane this device races in, or null for a watcher, for whom the eighth lane is the gold one. */
+    fun colour(v:JSONObject,id:String,me:String?)=if(id==me)0xffd23f else RIVALS.getOrElse(max(0,v.laneIds().filter {it!=me}.indexOf(id))) {0xffd23f}
+    /** Two people with one name in Kubb 99, told apart in the order of their lanes in the view itself. */
+    fun tellApart(v:JSONObject):JSONObject {
+        if(!v.isMany)return v
+        val people=v.laneIds().map(v::lane).filter {!it.optBoolean("cpu") && it.str("name").isNotEmpty()}
+        apart(people.map {it.str("name")}).forEachIndexed {i,name->people[i].put("name",name)}
+        return v
+    }
     /** A rival in a letter or two: a computer's number, a person's initials. */
     fun tag(lane:JSONObject,id:String):String {
         val name=lane.str("name").trim()
         if(lane.optBoolean("cpu"))return name.takeLastWhile(Char::isDigit).ifEmpty {"1"}
+        val nth=NUMERALS.indexOf(name.substringAfterLast(' ',""))
+        if(nth>=0)return name.substring(0,name.offsetByCodePoints(0,1)).uppercase()+(nth+2)
         return name.split(Regex("\\s+")).joinToString("") {it.take(it.codePoints().findFirst().let {c->if(c.isPresent)Character.charCount(c.asInt) else 0})}.take(2).uppercase().ifEmpty {id}
     }
     fun stillIn(v:JSONObject)=v.laneIds().count {v.lane(it).isIn}

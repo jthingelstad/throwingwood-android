@@ -130,9 +130,9 @@ import kotlin.math.*
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
             .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
         // who is watching, just under the header, while nothing covers the pitch
-        if(g.onScreen==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
-            Modifier.align(if(wide && g.left) Alignment.TopEnd else Alignment.TopStart)
-                .padding(top=with(LocalDensity.current) { headerHeight.toDp() }+6.dp))
+        if(pitch!=null)WatchersRow(g,pitch,if(s.variant.isMany)Modifier.offset(y=(-8).dp).then(hallWatchers())
+            else if(wide && g.left)Modifier.align(Alignment.TopEnd).padding(top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp)
+            else Modifier.align(Alignment.TopStart).underHeader(g))
         if (opened.isNotEmpty()) {
             Box(Modifier.matchParentSize().pointerInteropFilter {
                 if(it.actionMasked==MotionEvent.ACTION_UP) opened=""
