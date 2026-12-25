@@ -56,9 +56,18 @@ val Body=FontFamily(Font(R.font.inter),Font(R.font.inter,androidx.compose.ui.tex
 }
 @Composable fun Confirm(question:String,detail:String,label:String,no:()->Unit,yes:()->Unit) {
     val tx=LocalPhrases.current
-    AlertDialog(no,title={Title(question)},text={Copy(detail)},confirmButton={Act(label,"confirm",Modifier,Gold){no();yes()}},
-        dismissButton={Act(tx("Cancel"),id="cancel",Modifier,onTap=no)})
+    AskCard(no) {
+        CardTitle(question)
+        Copy(detail,Modifier.padding(top=6.dp),size=16)
+        CardFoot(tx("Cancel"),"cancel",no) {FootButton(label,"confirm") {no();yes()}}
+    }
 }
+/** The game's own card in a window of its own, over whatever is there: a question, or what went wrong. */
+@Composable private fun AskCard(leave:()->Unit,content:@Composable ColumnScope.()->Unit)=
+    androidx.compose.ui.window.Dialog(leave,androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        Column(Modifier.padding(start=16.dp,end=22.dp).widthIn(max=420.dp).fillMaxWidth().appear().plateShadow(12,5).outline(Paper,12)
+            .verticalScroll(rememberScrollState()).padding(18.dp),content=content)
+    }
 fun android.content.Context.share(t:String) {
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {type="text/plain";putExtra(Intent.EXTRA_TEXT,t)}, null))
 }
@@ -194,7 +203,10 @@ fun android.content.Context.share(t:String) {
         // the gift card: over the home only, never a match, once nothing else is over it
         if(g.page==Page.PLAY && g.error.isBlank() && g.pendingPitch.isEmpty() && g.signed)
             g.giftView()?.let { GiftCard(g,it) }
-        if(g.error.isNotBlank()) AlertDialog({g.error=""},text={Copy(tx(g.error))},confirmButton={Act(tx("OK"),id="ok",Modifier,Gold){g.error=""}})
+        if(g.error.isNotBlank()) AskCard({g.error=""}) {
+            Copy(tx(g.error),size=17)
+            Box(Modifier.align(Alignment.End).padding(top=16.dp)) {FootButton(tx("OK"),"ok") {g.error=""}}
+        }
         if(g.pendingPitch.isNotEmpty()) {
             val pending=g.pendingPitch
             Confirm(tx("Open link?"),tx("Leave the current pitch and open this Throwing Wood link?"),tx("Leave"),{g.pendingPitch=""}) {

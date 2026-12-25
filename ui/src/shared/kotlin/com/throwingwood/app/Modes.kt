@@ -50,9 +50,8 @@ fun Game.offers():List<Pair<KubbMode,Offer>> {
 }
 
 @Composable internal fun OtherGames(g:Game) {
-    g.pitch?.let {TransferPicker(g,it);return}
-    val tx=LocalPhrases.current
-    if(g.offers().isNotEmpty())Act(tx("Play something else"),"other-games") {g.home();g.push(Page.MODES)}
+    // a game on your own ends with Home, Games and Play again, as the web's
+    g.pitch?.let {TransferPicker(g,it)}
 }
 
 internal const val LOCKED="Finish a game of Kubb to open this mode."

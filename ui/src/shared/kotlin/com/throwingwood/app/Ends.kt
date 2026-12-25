@@ -181,8 +181,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                     ModePayment(g)
                     GuestStrip(g)
                     room?.status?.ifBlank {null}?.let {Copy(tx(it))}
-                    if(room==null) {if(g.offers().isNotEmpty())Quiet(tx("Play something else"),"other-games") {g.home();g.push(Page.MODES)}}
-                    else if(g.transferChoices(room).isNotEmpty())Quiet(tx("Play something else"),"take-everyone",enabled=!g.busy) {g.elseCard(room)}
+                    if(room!=null && g.transferChoices(room).isNotEmpty())Quiet(tx("Play something else"),"take-everyone",enabled=!g.busy) {g.elseCard(room)}
                 }
                 FlowRow(Modifier.fillMaxWidth().padding(22.dp,10.dp,22.dp,22.dp),Arrangement.spacedBy(10.dp,Alignment.End),Arrangement.spacedBy(10.dp),
                     itemVerticalAlignment=Alignment.CenterVertically) {
