@@ -147,7 +147,9 @@ class Session(engine: Engine) {
     val hand get() = if(local && !busy)Placement.of(need) else null
     /** A kubb waits for this player to place it: Kubb's punishment kubb, or a mode's. */
     val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
-    val marks get() = Marks(hand,mustFallFirst(need),raise.scene)
+    /** Someone is about to throw, a bot or another player too: the ring shows where they stand. */
+    private val stands get() = (kind=="throw" || kind=="togo") && !playing && !telling && !raise.lifting
+    val marks get() = Marks(hand,mustFallFirst(need),raise.scene,stands)
     val raise=Raise(this,::act)
     val moving get() = pending || playing || pause > 0 || skipping || raise.lifting
     val busy get() = moving || telling
@@ -380,6 +382,8 @@ class Session(engine: Engine) {
                 engine.call("new",args.put("mode","practice").apply {
                     if (level!="standard") put("throw",level)
                 })
+                // an end kubb first, never the middle one behind the king (the web's startPractice)
+                if(!lesson)engine.call("setTarget",obj("x" to 2,"y" to 8,"snap" to true))
                 reportTrail=obj("kind" to "practice","opts" to JSONObject(args.toString()),"ops" to JSONArray())
             }
         }

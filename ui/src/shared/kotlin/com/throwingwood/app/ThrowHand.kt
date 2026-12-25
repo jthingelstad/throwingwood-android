@@ -62,8 +62,10 @@ import kotlin.math.*
     LaunchedEffect(hand.miss) {
         if(retry!=null) { kotlinx.coroutines.delay(3000); retry=null }
     }
+    var thrown by androidx.compose.runtime.saveable.rememberSaveable(s.matchKey()) { mutableStateOf(false) }
+    LaunchedEffect(s.verdict) { if(s.verdict!=null)thrown=true }
     val cue=when {
-        timing==null -> retry ?: if(s.guided)"ready" else if(s.lesson)"moving" else null
+        timing==null -> retry ?: if(s.guided)"ready" else if(s.lesson)"moving" else if(s.mode==Session.Mode.PRACTICE && !thrown && s.stroke.level!="hard")"aim" else null
         hand.guided && winding -> if(-angle()>=timing.back)"set" else "waitWhite"
         hand.guided -> if(angle()>=timing.stop)"letGo" else "waitGold"
         s.stroke.level=="hard" -> null
