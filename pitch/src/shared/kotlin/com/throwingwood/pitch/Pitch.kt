@@ -361,6 +361,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             keepCard()
             val me=announcement().put("name",name).put("level","club")
             if (level!="standard") me.put("throw",level)
+            if (ready) me.put("ready",true)
             fun hello()=obj("t" to "join","member" to member,"me" to me,
                 "role" to if(observer)"observer" else "player","create" to (make || modePitch && !observer),"rev" to 3,
                 "key" to api.vault.read("$memberKey.key"),"card" to card,"emotes" to 1,"pin" to pin.ifEmpty { null }).also {
@@ -492,6 +493,72 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         if(status==CHOOSE_SIDE)status="" // the sides are changing
         write(obj("t" to "set","base" to version,"doc" to next))
     }
+    /**
+     * The host's first write on a new pitch, as the web's `made`: their own [options], and the [record]'s scene,
+     * name, tag and who can join, the same the pitch server writes from it.
+     */
+    fun setOut(options:JSONObject,record:JSONObject) {
+        if(!canWrite || !mine)return
+        val set=call("setOptions",obj("doc" to doc,"options" to options)) as? JSONObject
+        val own=if(record.str("scene").isEmpty())null else call("setPitch",obj("doc" to (set ?: doc),"pitch" to obj("scene" to record.str("scene"),
+            "open" to (record.str("mode")=="open"),"name" to record.str("name").ifEmpty {null},"tag" to record.str("tag").ifEmpty {null}))) as? JSONObject
+        (own ?: set)?.let {write(obj("t" to "set","base" to version,"doc" to it))}
+    }
+    /** The host's own fields of the document, which the engine's reducers keep as they are (the web's
+     *  setSides and setTeamName): how many seats a side shows, and a side's team name. */
+    private fun put(change:JSONObject.()->Unit) {
+        if(!canWrite || !mine)return
+        write(obj("t" to "set","base" to version,"doc" to JSONObject(doc.toString()).apply(change)))
+    }
+    fun setSides(n:Int) { if(n in LobbySeats.SIDES && n!=LobbySeats.sidesOf(doc))put {put("sides",n)} }
+    /** The team name the host picked for [side], if the engine makes such a name. */
+    fun teamName(side:String)=doc.child("teamNames").str(side).takeIf {it.isNotEmpty() && teamPasses(it)}
+    private fun teamPasses(name:String)=(newest.call("names.valid",obj("kind" to "team","text" to name))).optBoolean("ok")
+    fun setTeamName(side:String,name:String) {
+        if(teamPasses(name))put {put("teamNames",JSONObject(child("teamNames").toString()).put(side,name))}
+    }
+    /** The host deals the same people and bots to the two sides again. False when it could not. */
+    fun shuffleTeams(random:Random=Random):Boolean {
+        if(!canWrite || !mine)return false
+        fun teams(d:JSONObject)=(call("lobbyOf",obj("doc" to d)) as JSONObject).child("teams").let {t->listOf("A","B").associateWith {t.ids(it)}}
+        val was=teams(doc)
+        fun same(a:Map<String,List<String>>,b:Map<String,List<String>>)=listOf("A","B").all {a.getValue(it).toSet()==b.getValue(it).toSet()}
+        // a deal that moves nobody would still start a new series: deal again, a few times
+        val to=(0..8).firstNotNullOfOrNull {LobbySeats.shuffled(was,random).takeIf {!same(it,was)}} ?: return false
+        var d=doc
+        fun step(method:String,args:JSONObject)=(call(method,args.put("doc",d)) as? JSONObject)?.also {d=it}!=null
+        fun bot(id:String)=id.startsWith("cpu:")
+        // everyone off, then the bots to their places, in passes, since a full side frees a seat first
+        for(id in was.values.flatten())if(!bot(id))step("joinTeam",obj("id" to id,"side" to null))
+        var moved=true
+        while(moved) {
+            moved=false
+            for((side,ids) in to)for(id in ids)if(bot(id) && id !in teams(d).getValue(side) && step("moveComputer",obj("id" to id,"side" to side)))moved=true
+        }
+        for((side,ids) in to)ids.forEachIndexed {i,id->if(bot(id))step("moveComputer",obj("id" to id,"side" to side,"index" to i))}
+        for((side,ids) in to)for(id in ids)if(!bot(id))step("joinTeam",obj("id" to id,"side" to side))
+        if(!same(teams(d),to))return false
+        write(obj("t" to "set","base" to version,"doc" to d))
+        return true
+    }
+    /** READY, a guest's word to the host (`me.ready`): off again when the seat is left or a game starts. */
+    var ready=false
+        private set
+    fun setReady(on:Boolean) {
+        if(on==ready)return
+        ready=on
+        if(connected)send(obj("t" to "me","me" to obj("ready" to if(on)true else JSONObject.NULL)))
+        update()
+    }
+    private fun unready() {
+        if(ready && (n>0 || listOf("A","B").none {member in doc.child("teams").ids(it)}))setReady(false)
+    }
+    /** The host takes a member off the pitch for good (PROTOCOL.md "kick"). Everyone hears `left`. */
+    fun kick(id:String) { if(mine && connected && id!=member)send(obj("t" to "kick","member" to id)) }
+    /** A guest's new name, told to everybody here. */
+    fun setName(next:String) { if(connected)send(obj("t" to "me","me" to obj("name" to next))) }
+    /** The pitch's record changed (its scene): the pitch reads it again and sends the new document. */
+    fun askRecord() { if(connected && !observer)send(obj("t" to "record")) }
     private val CHOOSE_SIDE="Choose a side first."
     /** The host starts the next match: set by the app (it holds the clock). */
     var startAgain: () -> Unit = {}
@@ -570,7 +637,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         for(side in listOf("A","B")) {
             if(lineup.child("players").items(side).size>1){
                 val team=lua.call("names.roll",obj("kind" to "team","seed" to Random.nextInt(Int.MAX_VALUE)))
-                setup.child("teams").child(side).put("name",team.getString("text"))
+                setup.child("teams").child(side).put("name",teamName(side) ?: team.getString("text"))
             }
         }
         if (modePitch || setup.str("togo")=="on" || setup.optBoolean("togo")) setup.put("togoBlind",true)
@@ -947,6 +1014,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if (packet.has("doc")) { doc=packet.getJSONObject("doc");if(status==CHOOSE_SIDE)status="" }
                 if(!validRoom())return stop(ModePitch.UPDATE)
                 if (packet.str("t")!="start" && packet.str("t")!="act") checkAgain()
+                unready()
                 if (packet.str("t")=="set") lastWrite=obj("landed" to true)
                 if (packet.str("t")=="start") {
                     matchN=packet.optInt("n",matchN)

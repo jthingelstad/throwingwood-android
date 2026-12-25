@@ -47,7 +47,7 @@ fun Game.newPitch() {
 
 private const val BAD_PIN="A PIN is four numbers. Or turn it off."
 private const val NAMELESS="Names cannot be checked right now. Leave it empty and the pitch goes by its tag."
-private const val FAILED="Could not reach the server. Check the connection and try again."
+private const val UNREACHED="Could not reach the server. Check the connection and try again."
 private const val NOT_MADE="Couldn't make the pitch. Try again."
 private const val NO_POINT="Set where it is: use your location or pick a town."
 private val makeWords=mapOf(
@@ -94,7 +94,7 @@ private val makeWords=mapOf(
                         d.refused=nameWord(why)
                         d.offers=(e.payload.optJSONArray("suggestions") ?: JSONArray()).strings().filter(String::isNotEmpty).take(3)
                     } else d.said=makeWords[e.message] ?: NOT_MADE
-                } catch(_:Exception) {d.said=FAILED}
+                } catch(_:Exception) {d.said=UNREACHED}
                 finally {d.busy=false}
             }
         }

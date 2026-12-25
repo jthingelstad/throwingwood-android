@@ -279,8 +279,8 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         }
     } }
 }
-@Composable internal fun RoundButton(path:String,words:String,id:String,modifier:Modifier=Modifier,onClick:()->Unit)=
-    Box(modifier.size(44.dp).press(id=id,onClick=onClick).plateShadow(22,3).outline(Paper,22).semantics {contentDescription=words},Alignment.Center) {
+@Composable internal fun RoundButton(path:String,words:String,id:String,modifier:Modifier=Modifier,size:Dp=44.dp,onClick:()->Unit)=
+    Box(modifier.size(size).press(id=id,onClick=onClick).plateShadow(26,3).outline(Paper,26).semantics {contentDescription=words},Alignment.Center) {
         Drawing(listOf(path),24.dp)
     }
 /** A row that opens something: its name, a line under it and a chevron. */
