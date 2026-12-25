@@ -369,7 +369,7 @@ class Raise(private val s:Session,private val act:(JSONObject,Boolean)->Boolean)
     private fun placing(n:JSONObject):RaiseScene {
         val at=s.cursor ?: n.child("cursor")
         val king=n.items("keepOut").firstOrNull {it.str("kind")=="king"}?.let {obj("x" to it.num("x"),"y" to it.num("y"))}
-        return RaiseScene(placeCamera,stakes+around(JSONObject(n.toString()).put("king",king))+poseItem(n.str("kubb"),"kubb",obj("x" to at.num("x"),"y" to at.num("y"))),
+        return RaiseScene(if(placesFar(n))placeFarCamera else placeCamera,stakes+around(JSONObject(n.toString()).put("king",king))+poseItem(n.str("kubb"),"kubb",obj("x" to at.num("x"),"y" to at.num("y"))),
             listOf(Footprint(V(at.num("x"),at.num("y")),0.0,true,s.blocked.isEmpty())),n.str("frame","A"),out=n.items("keepOut"))
     }
 

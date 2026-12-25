@@ -477,9 +477,11 @@ class ModesTest {
                 s.open(Session.Mode.BACKYARD,opts)
                 g.page=Page.BOARD
                 s.tick(1.0)
-                assertFalse(s.ready)
+                // the count: the aim may be set (RaceTest), the throw waits for GO
+                assertEquals("countdown",s.variant.str("phase"))
                 s.tick(5.0)
                 assertTrue(s.ready)
+                assertEquals("race",s.variant.str("phase"))
                 assertEquals(if(mode==KubbMode.MANY)8 else 2,s.variant.child("lanes").length())
                 picture(g,mode.name)
                 release(s,10.0)

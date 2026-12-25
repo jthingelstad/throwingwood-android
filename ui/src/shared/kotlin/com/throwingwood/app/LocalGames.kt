@@ -266,7 +266,6 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
  * and resumptions never detour to a lesson while a peer may be waiting. */
 internal fun Game.beforeHosting(mode:KubbMode=KubbMode.KUBB,create:()->Unit) {
     onlineRefusal()?.let {error=it;return}
-    if(mode!=KubbMode.KUBB && !signed) {error=ModePitch.SIGN_IN;return}
     if(mode!=KubbMode.KUBB && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     val stage=localGames
     if(stage==null || !stage.needsLesson)return create()

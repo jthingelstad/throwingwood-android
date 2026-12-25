@@ -140,25 +140,20 @@ class PlayerCardTest {
         }
     }
 
-    @Test fun aModesPitchWaitsForTheCard()=local { g ->
-        val record=obj("code" to code,"mode" to "invite","variant" to "baseball","scene" to "ballpark")
+    /** A live mode is open to everyone the same (the web's docs/MODES.md "Who may open one"): a guest, and a
+     *  player with no profile yet, go straight in. */
+    @Test fun aModesPitchAsksForNoProfile()=local { g ->
+        val record=obj("code" to code,"mode" to "invite","quick" to true,"variant" to "baseball","scene" to "ballpark")
         val login=assertNotNull(g.login)
+        g.enterBaseball(record)
+        assertEquals(Page.LOBBY,g.page,"a guest")
+        assertEquals("",g.pitch?.invite?.account)
+        g.home()
         g.setAccount(login.verify("kim@example.test","123456"))
+        assertEquals(0,g.card.length())
         g.enterBaseball(record)
-        assertEquals(Page.EDIT,g.page,"asks for the card first")
-        assertNull(g.pitch)
-        g.back()
-        assertEquals(Page.PLAY,g.page,"backing out joins nothing")
-        g.saveCard("Kind Kapok","day-king")
-        withTimeout(10000) { while(g.card.length()==0)delay(20) }
-        assertNull(g.pitch)
-
-        g.home();card=null;g.setAccount(login.player())
-        g.enterBaseball(record)
-        g.saveCard("Kind Kapok","day-king")
-        withTimeout(10000) { while(g.pitch==null)delay(20) }
-        assertEquals(code,g.pitch?.code,"saving goes on to the pitch")
-        assertEquals(Page.LOBBY,g.page)
+        assertEquals(Page.LOBBY,g.page,"signed in, with no profile")
+        assertEquals(g.accountId,g.pitch?.invite?.account)
     }
 
     /** A match keeps for a week, and an app that was closed has not kept the code. */

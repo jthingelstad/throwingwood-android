@@ -84,7 +84,7 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
         return Sitter(id,side,tx.botName(bots.child(id).str("name"),level),level=if(kid)"kid" else level)
     }
     /** Everyone here with no seat, you first. */
-    val watchers=people.filter {m->ids.values.none {m.str("id") in it}}.map {person(it,null)}.sortedBy {!it.you}
+    val watchers=people.filter {m->ids.values.none {m.str("id") in it} && !PitchSocial.isScreen(m)}.map {person(it,null)}.sortedBy {!it.you}
     fun find(id:String)=ids.entries.find {id in it.value}?.let {sitter(id,it.key)} ?: watchers.find {it.id==id}
     val players=ids.values.flatten().count {!bots.has(it)}
     val hostName=names[r.host].orEmpty()
@@ -97,8 +97,10 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     val scene=r.sceneOf(record.str("scene","day"))
     val emptyBot get()=tx.bot(options.str("computer","club").takeIf {it in ranks} ?: "club")
     fun versus(n:Int)=tx("{0} v {1}",n,n)
+    /** A side with more on it than the host's Sides is counted as it sits, your own first: "2 v 1". */
+    private val seated=order.map {ids.getValue(it).size}
     /** "1 v 1 · 2-4-6 · wind off · throw for first" */
-    val gameLine=listOfNotNull(versus(sides),
+    val gameLine=listOfNotNull(if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides),
         LobbyWords.VALUES.getValue("opening")[options.str("opening")]?.let {tx(it)},
         tx("raise auto").takeIf {options.str("raising")=="auto"},
         options.str("wind").takeIf {it.isNotEmpty()}?.let {tx("wind {0}",tx(it.title()).lowercase(tx.locale))},

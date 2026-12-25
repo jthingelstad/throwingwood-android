@@ -78,7 +78,8 @@ private const val PAD=.06f
         for(o in listOf(aim,map))if(o.has("advY") && !o.isNull("advY")) {
             across(o.num("advY"),PathEffect.dashPathEffect(floatArrayOf(m*.1f,m*.1f)));break
         }
-        val aiming=!s.busy
+        // (nobody of this device's is up in the throw to go: no aim to show)
+        val aiming=!s.busy && (s.kind!="togo" || s.ready)
         val line=map.child("aim")
         val target=aim.child("marker")
         if(aiming && target.has("x") && target.optBoolean("shown",true)) {
@@ -157,7 +158,9 @@ private const val PAD=.06f
         if(speed>.01f) {
             val o=Offset(x0+w/2,y0+h/2)
             val length=min(w*.9f,w*(.3f+.1f*speed))
-            val d=Offset(wind.num("x").toFloat()/speed,-wind.num("y").toFloat()/speed)
+            // the aim's wind is in the thrower's frame: turned round while the far side throws
+            val way=if(aim.has("wind") && aim.child("thrower").num("facing")<0)-1f else 1f
+            val d=Offset(wind.num("x").toFloat()/speed,-wind.num("y").toFloat()/speed)*way
             val head=o+d*(length/2);val tail=o-d*(length/2)
             val hw=m*.22f;val hl=m*.38f
             drawLine(edge,tail,head-d*(hl*.6f),lw*2.6f,StrokeCap.Round)

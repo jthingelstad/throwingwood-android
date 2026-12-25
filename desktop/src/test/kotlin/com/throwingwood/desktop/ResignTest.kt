@@ -194,6 +194,8 @@ class ResignTest {
                             g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
                             // the first to arrive is the host
                             until("arrive") {g.pitch?.connected==true}
+                            // who has never played says on the welcome that they play
+                            if(race && g!==one) {assertTrue(g.welcomed);g.enter()}
                         }
                         if(!race) {
                             until("join") {games.all {it.pitch?.canWrite==true && it.pitch!!.members.length()==2}}

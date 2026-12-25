@@ -65,6 +65,8 @@ class PitchCanvas(engine: Engine) {
         park.child("ground").put("stripe",0x70b84e)
         val forge=place(0x17152a,0x8c3426,0x554c55,0x6a6068,0xfff1d6)
             .put("ink",0x140f12).put("kingMark",0x3a1d10)
+            // the forged set is iron; a baton is plain wood in every set
+            .put("baton",JSONObject(day).child("wood"))
             .put("wood",obj("top" to 0xc3c6d2,"light" to 0x9296a6,"shade" to 0x565968,"end" to 0xa7abb9,"endShade" to 0x565968,
                 "grain" to 0xff7a1a,"grainShade" to 0xd9480f,"ring" to 0xff7a1a,"bevel" to 0xe9ebf2))
             .put("kingWood",obj("top" to 0xffe08a,"light" to 0xe2a52b,"shade" to 0x8d5a12,"end" to 0xffd05a,"endShade" to 0x8d5a12,
@@ -721,6 +723,7 @@ class PitchCanvas(engine: Engine) {
         val top = ring(h/2)
         val wood = if (s.red) FIRST_WOOD else s.wood ?: colors.child(when {
             s.kind=="stake"->"stake"
+            s.kind=="baton" && id=="forge"->"baton"
             (night || id=="forge") && king->"kingWood"
             else->"wood"
         })
@@ -825,7 +828,9 @@ class PitchCanvas(engine: Engine) {
              marks:Marks=Marks(),fx:PowerFx?=null) {
         val base = frame.optJSONObject("camera") ?: return
         val hand=marks.hand
+        // somebody watching sees a raise as close as the players do, until they move the camera themself
         val raise=marks.raise
+        val near=raise!=null && !(free?.lens!=null && free.moved)
         // the wide view fills the window itself, and a watcher may carry it round
         val wide=free?.lens!=null
         // the rail is kept clear in a window wider than it is tall
@@ -839,10 +844,10 @@ class PitchCanvas(engine: Engine) {
             // the line, and the ring under it, stay clear of the panel
             val foot=Camera(camera,width,height,rail,left,place=0.0).screen(V(0.0,hand.free.first().num("y0"))).y
             Camera(camera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
-        } else if(raise!=null && !wide) {
-            if(raise.camera===placeCamera) {
-                val foot=Camera(placeCamera,width,height,rail,left,place=0.0).screen(V(0.0,.035)).y
-                Camera(placeCamera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
+        } else if(raise!=null && near) {
+            if(raise.camera===placeCamera || raise.camera===placeFarCamera) {
+                val foot=Camera(raise.camera,width,height,rail,left,place=0.0).screen(V(0.0,if(raise.camera===placeCamera).035 else 4.0)).y
+                Camera(raise.camera,width,height,rail,left,place=max(0.0,foot+HAND_CLEAR*density-(height-panel)))
             } else {
                 fun at(fit:Fit)=Camera(raise.camera,width,height,fit=fit)
                 at(Raise.fit(raise,width,height,::at))
@@ -852,7 +857,8 @@ class PitchCanvas(engine: Engine) {
         val end=raise?.frame ?: frame.str("view","A")
         val turned=if(scene=="ballpark")end==parkAway else end=="B"
         terrain=stage.terrain
-        advantage=listOf(frame.child("aim"),frame.child("minimap"),frame).firstOrNull {it.has("advY") && !it.isNull("advY")}?.num("advY")
+        // (not while a kubb is raised or placed: the line is the next throw's)
+        advantage=if(raise!=null || hand!=null)null else listOf(frame.child("aim"),frame.child("minimap"),frame).firstOrNull {it.has("advY") && !it.isNull("advY")}?.num("advY")
         prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned,stage)
         terrain=null;advantage=null
         var pieces=raise?.items ?: frame.items("items")
@@ -891,11 +897,11 @@ class PitchCanvas(engine: Engine) {
             return
         }
         if(raise!=null) {
-            if(raise.need!=null && !wide)numbers(raise,density)
+            if(raise.need!=null && near)numbers(raise,density)
             return
         }
         val aim = frame.child("aim")
-        if (aiming) {
+        if (aiming && !wide) {
             val rim=if(night || neon)0xff02050a.toInt() else ink
             val trajectory=aim.items("arc")
             val m0 = cursor ?: aim.child("marker")

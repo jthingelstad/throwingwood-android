@@ -54,3 +54,7 @@ class Marks internal constructor(val hand:Placement?,val first:Set<String>,inter
 
 /** Where the web's punishment camera stands (scenes.js punishCamera): over the near half. */
 internal val placeCamera by lazy {PitchView.look(V(0.0,-2.6,5.4),V(0.0,1.05),300.0,200.0,120.0)}
+/** The same picture of the far half, for whoever waits while the other side places in it: theirs stands empty. */
+internal val placeFarCamera by lazy {PitchView.look(V(0.0,1.9,5.4),V(0.0,5.55),300.0,200.0,120.0)}
+/** Whether a punishment kubb goes in the half the viewer looks at from the other end. */
+fun placesFar(need:org.json.JSONObject)=need.optString("frame").isNotEmpty() && need.optString("side").isNotEmpty() && need.optString("frame")!=need.optString("side")

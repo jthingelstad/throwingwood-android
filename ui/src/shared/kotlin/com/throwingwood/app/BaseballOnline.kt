@@ -39,14 +39,19 @@ suspend fun Game.createBaseballPitch(innings:Int)=createPitch(KubbMode.BASEBALL,
 
 suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
     onlineRefusal()?.let {error=it;return}
-    if(!signed) {error=ModePitch.SIGN_IN;return}
     if(mode==KubbMode.MANY || !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     val owner=accountId
     val from=page
     require(innings in 6..9)
-    val body=if(mode==KubbMode.KUBB)obj("mode" to "invite","scene" to "day","name" to JSONObject.NULL)
-        else obj("mode" to "invite","variant" to mode.id)
-    val record=api.send("pitches","POST",body).getJSONObject("pitch")
+    // one that lasts for an account, a Quick Pitch for a guest
+    val body=if(signed)obj("mode" to "invite") else obj("quick" to true)
+    if(mode==KubbMode.KUBB)body.put("scene","day").put("name",JSONObject.NULL) else body.put("variant",mode.id)
+    val record=try {api.send("pitches","POST",body).getJSONObject("pitch")} catch(e:Refusal) {
+        // paused since this app last asked
+        if(e.message!="variant")throw e
+        if(from==page)error=ModePitch.PAUSED
+        return
+    }
     if(owner!=accountId || from!=page)return
     enterBaseball(record,make=true,innings=innings,mode=mode)
 }
@@ -54,12 +59,11 @@ suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
 fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6,mode:KubbMode=KubbMode.BASEBALL) {
     val code=record.str("code")
     if(!Transport.validCode(code) || if(mode==KubbMode.KUBB)!record.isNull("variant") else !mode.validRecord(record)) {error=ModePitch.UPDATE;return}
-    if(!signed) {error=ModePitch.SIGN_IN;return}
     // A paused mode makes no pitch. Going back to one is for the pitch server to answer: it
     // alone knows the seats of a match that began before the pause, another device's too.
     if(localGames==null || make && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
-    val go={ join(code,watch,pin,make,ModePitch(accountId,mode,innings)) }
-    if(mode==KubbMode.KUBB)go() else withCard(go)
+    detail=record
+    join(code,watch,pin,make,ModePitch(accountId,mode,innings))
 }
 
 suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false,requireMode:KubbMode?=if(requireBaseball)KubbMode.BASEBALL else null) {
@@ -79,9 +83,10 @@ suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",re
     else enterBaseball(record,watch,pin,mode=mode)
 }
 
+/** PLAY AGAIN is everybody's but an observer's, as on the web: who waits for a side may ask too. */
 fun Game.baseballAgain() {
     val r=pitch ?: return
-    if(r.invite==null || !r.canWrite || r.playingSide==null || session.mode!=Session.Mode.ONLINE ||
+    if(r.invite==null || !r.canWrite || r.observer || session.mode!=Session.Mode.ONLINE ||
         session.kind!="over" || !modeAccess(r.mode))return
     r.edit("backToLobby",obj("n" to r.n,"win" to session.winner,"again" to true))
 }

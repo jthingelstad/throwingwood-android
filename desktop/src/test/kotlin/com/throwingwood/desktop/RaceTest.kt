@@ -3,6 +3,7 @@ package com.throwingwood.desktop
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.*
+import com.throwingwood.pitch.KubbMode
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.*
@@ -70,5 +71,33 @@ class RaceTest {
         assertEquals(0x3b82f6,shown[0].optInt("fill"))
         assertFalse(shown[1].has("fill"))
         assertEquals("1",board.sent.single().tag)
+    }
+    /** While a race counts to GO the aim and the arc may be set, as on the web, and nothing is thrown. */
+    @Test fun theAimIsSetBeforeGo()=EngineCatalog().use {release->
+        for(mode in listOf(KubbMode.SPEED,KubbMode.MANY)) {
+            val engine=release.engine("4.1")
+            val s=Session(engine)
+            s.open(Session.Mode.BACKYARD,modeOptions(engine,mode,"Player","easy","club"))
+            s.tick(.016)
+            assertEquals("countdown",s.variant.str("phase"))
+            assertTrue(s.ready)
+            fun at()=s.state.child("aim").child("marker").num("x")
+            val from=at()
+            s.aim("nudgeTarget",obj("dx" to .3,"dy" to 0.0))
+            val set=at()
+            assertNotEquals(from,set)
+            s.tap(0.0);s.tap(1.0);s.tap(2.0)
+            assertEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+            assertEquals(0,s.laneState.optInt("batons"))
+            // an open plate does not disturb the count
+            s.planning=true
+            repeat(200) {s.tick(.02)}
+            s.planning=false
+            assertEquals("race",s.variant.str("phase"))
+            assertTrue(s.ready)
+            assertEquals(set,at(),1e-9)
+            s.tap(10.0)
+            assertNotEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+        }
     }
 }

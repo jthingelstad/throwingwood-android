@@ -89,7 +89,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         if(session.reduced)session.sceneryTime=0.0
         else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0
         session.dress(pitch.stage)
-        pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
+        pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.showsAim,
             resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,
             if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view,session.marks,if(session.variant.str("id")=="power")session.fx else null)

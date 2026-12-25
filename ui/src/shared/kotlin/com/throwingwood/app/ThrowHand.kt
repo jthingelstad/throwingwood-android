@@ -81,6 +81,16 @@ import kotlin.math.*
         style=TextStyle(textDirection=TextDirection.Content))
 }
 
+/** The king stands between the thrower and the target: said over THROW before the swing (the web's coach.js withKing). */
+@NonSkippableComposable
+@Composable fun KingCue(s:Session,modifier:Modifier=Modifier) {
+    if(!s.ready || s.stroke.phase!=TimedThrow.Phase.THROW || !s.state.child("aim").optBoolean("kingInLine"))return
+    val tx=LocalPhrases.current
+    Text(tx("The king is in the way").uppercase(tx.locale),
+        modifier.widthIn(max=280.dp).background(Ink,RoundedCornerShape(8.dp)).padding(12.dp,7.dp).semantics {liveRegion=LiveRegionMode.Polite},
+        color=Paper,fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=15.sp,lineHeight=19.sp,letterSpacing=.04.em)
+}
+
 /** A mark's name inside the tip's path, the next one larger. None where the hand is small, as on the web. */
 private fun DrawScope.markName(measure:TextMeasurer,words:String,angle:Double,next:Boolean) {
     val k=size.minDimension/372f

@@ -168,19 +168,21 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             g.revision
             s.drawBoard(drawingCanvas(drawContext.canvas,size),g.drawing,density)
         }
-        if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
+        if((s.mode==Session.Mode.WATCH || s.observed) && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
         if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier.padding(14.dp))
         var header by remember {mutableIntStateOf(0)}
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=if(s.mode==Session.Mode.PRACTICE)maxWidth-rail-32.dp else minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
         HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
         // the web's place for it, in the rail's corner, whoever throws; not over the hand's swing
-        if(g.showEmotes && !s.watchedWide && !s.lesson && !swinging)
+        if(g.showEmotes && (!s.watchedWide || s.observed) && !s.lesson && !swinging)
             if(s.emotesAside)EmoteButton(g,Modifier.align(Alignment.TopStart).padding(start=8.dp,top=with(LocalDensity.current) {header.toDp()}+6.dp),false)
             else EmoteButton(g,Modifier.align(Alignment.BottomEnd).padding(parts.pad))
         val keys=c.glyphs
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
         val running=phase!=TimedThrow.Phase.THROW
+        if(s.watchesThrow && g.onScreen==Page.BOARD)WatchPlate(24,Modifier.align(Alignment.BottomEnd)
+            .padding(end=parts.pad,bottom=parts.pad+68.dp).width(parts.width))
         if(s.ready) {
             if(!s.usesHand)Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
                 TimedThrow.Phase.entries.forEachIndexed { index,step ->
@@ -199,6 +201,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
             // a press anywhere else closes an open plate first
             if(opened.isNotEmpty())Box(Modifier.matchParentSize().pointerInput(Unit) {detectTapGestures(onPress={opened=""})})
+            if(opened.isEmpty())KingCue(s,Modifier.align(Alignment.BottomEnd).padding(end=parts.pad,bottom=parts.pad+(if(s.usesHand)44.dp else 54.dp)+76.dp))
             Column(Modifier.align(Alignment.BottomEnd).padding(parts.pad).width(parts.width),Arrangement.spacedBy(12.dp)) {
                 val button=keys?.throws ?: tx("Space").takeIf {keyboard}
                 if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
@@ -233,9 +236,9 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
                     "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
             }
-        } else if(!s.busy && !s.local && g.pitch?.modePitch==true && !(s.gameMode.race && g.pitch?.observer!=true) && !(s.baseball && s.kind=="variant" && s.variant.str("phase")=="choose")) {
+        } else if(!s.busy && !s.local && Placement.of(s.need)!=null) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
-                Strong(if(g.pitch?.observer==true)tx("Watching") else waitingWord(g,tx),
+                Strong(waitingWord(g,tx),
                     Modifier.outline(Paper,6).padding(10.dp))
             }
         } else if(!s.busy && s.local && !s.isCpu) {

@@ -35,8 +35,8 @@ private const val NOT_LOADED="Couldn't load this pitch."
 private const val CARD_PLAYERS=4
 private val Line=Color(0xffecd09a)
 
-/** What the platform does here: [share] hands a link on, true when it was only copied; [follow] asks for notifications after a follow and says how that went; [account] reads the account again. */
-internal class PitchDesk(val share:(String)->Boolean,val account:()->Unit={},val follow:((Boolean?)->Unit)->Unit={it(null)})
+/** What the platform does here: [share] hands a link on, true when it was only copied; [follow] asks for notifications after a follow and says how that went. */
+internal class PitchDesk(val share:(String)->Boolean,val follow:((Boolean?)->Unit)->Unit={it(null)})
 
 /** Who played there, all of them, 20 at a time. */
 internal class PlayedHere {
@@ -259,11 +259,10 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
     val mine=p.optBoolean("mine")
     val quick=p.optBoolean("quick")
     val hidden=c.players?.optBoolean("hidden")==true || p.optBoolean("playersHidden")
-    // another mode's pitch asks for an account, and for an app that has the mode
+    // another mode's pitch asks for an app that has the mode
     val variant=!p.isNull("variant")
     val mode=if(variant)KubbMode.of(p.str("variant"),p.str("game")) else KubbMode.KUBB
     val old=variant && (mode==null || g.localGames==null || !mode.validRecord(p))
-    val opens=!variant || g.signed
     CardPage({
         Bar(tx("Pitch"),tx("DONE"),"pitch-card-done") {g.back()}
         PitchTop(g,c,p,desk)
@@ -272,7 +271,6 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
         }
     },if(faded && !mine || c.code.isEmpty() || old)null else {{
         if(faded)FootButton(tx("OPEN AGAIN"),"pitch-card-reopen",enabled=!c.busy) {g.openAgain(c)}
-        else if(!opens)SignInFirst(g,desk)
         else Box(Modifier.widthIn(min=140.dp),propagateMinConstraints=true) {FootButton(tx("OPEN (action)"),"pitch-card-open",enabled=!g.busy) {g.enterPitch(p)}}
     }}) {
         if(old)return@CardPage Copy(tx(ModePitch.UPDATE),Modifier.padding(18.dp,12.dp))
@@ -307,14 +305,6 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
         if(mine && !faded)OwnerBand(g,c,p)
         if(c.code.isEmpty())Copy(tx("An invitation is needed to join this pitch."),Modifier.padding(18.dp,12.dp),Muted)
     }
-}
-/** In OPEN's place on a mode's pitch, for a guest; or signed in, with the account still to be read. */
-@Composable private fun RowScope.SignInFirst(g:Game,desk:PitchDesk) {
-    val tx=LocalPhrases.current
-    val waits=g.api.signedIn
-    Copy(tx(if(waits)"Connecting…" else "Sign in to play with a friend."),Modifier.weight(1f))
-    if(waits)FootButton(tx("Try again"),"invite-again",go=false,onTap=desk.account)
-    else if(g.accounts)FootButton(tx("Sign in"),"invite-sign-in") {g.push(Page.ACCOUNT)}
 }
 /** The scene, the name and what the pitch is; its tag and SHARE; its games. */
 @Composable private fun PitchTop(g:Game,c:PitchOpen,p:JSONObject,desk:PitchDesk) {

@@ -29,9 +29,9 @@ import org.json.JSONObject
 /** Somebody new at the pitch [code] by its link: the welcome is shown until they choose. [signed] is who they are there as. */
 internal class Arriving(val code:String,var signed:Boolean)
 
-/** A pitch's link: the pitch itself, as on the web. One that has faded, or a mode's for a guest, shows its card. */
+/** A pitch's link: the pitch itself, as on the web. One that has faded shows its card. */
 internal fun Game.arrive(p:JSONObject,mode:KubbMode) {
-    if(p.faded || mode!=KubbMode.KUBB && !signed)return showPitch(p)
+    if(p.faded)return showPitch(p)
     if(mode!=KubbMode.KUBB)return enterBaseball(p,mode=mode)
     detail=p
     join(p.str("code"),pin=p.str("pinCode"))
@@ -49,15 +49,19 @@ internal fun Game.justWatch(r:Pitch) {
             .semantics {paneTitle=label}.plateShadow(8,5).outline(Paper,8).padding(20.dp,14.dp,20.dp,14.dp),Arrangement.spacedBy(12.dp),content=content)
     }
 /** The pitch first: its picture, its name and a line, with a lock before PIN. */
-@Composable private fun DoorPitch(g:Game,scene:String,name:String,pin:Boolean,rest:String?) {
+@Composable private fun DoorPitch(g:Game,scene:String,name:String,pin:Boolean,rest:String?,mode:HomeMode?=null) {
     val tx=LocalPhrases.current
     Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-        SceneArt(scene,Modifier.size(88.dp,56.dp).outline(Mint,6,2))
+        // a mode's pitch shows the mode: its picture, and the place it is played in
+        if(mode!=null)Box(Modifier.size(88.dp,56.dp).outline(Mint,6,2).background(Brush.verticalGradient(0f to Color(0xff9fd3ea),.45f to Color(0xff9fd3ea),.45f to Color(0xff4f9a3b),1f to Color(0xff4f9a3b))),Alignment.Center) {
+            Art("modes/${mode.id}.webp",Modifier.fillMaxSize().padding(2.dp))
+        } else SceneArt(scene,Modifier.size(88.dp,56.dp).outline(Mint,6,2))
+        val place=if(mode!=null)mode.place.takeIf {it.isNotEmpty()}?.let {tx(it)} else g.sceneName(scene)
         Column(Modifier.weight(1f),Arrangement.spacedBy(2.dp)) {
             Heading(name,26,Modifier.semantics {heading()})
-            if(!pin)Copy(listOfNotNull(g.sceneName(scene),rest).joinToString(" · "),size=14)
+            if(!pin)Copy(listOfNotNull(place,rest).joinToString(" · "),size=14)
             else FlowRow(verticalArrangement=Arrangement.Center,itemVerticalAlignment=Alignment.CenterVertically) {
-                Copy(g.sceneName(scene)+" · ",size=14)
+                if(place!=null)Copy("$place · ",size=14)
                 Box {Drawing(LOCK.take(1),13.dp,Ink,2.5f,filled=true);Drawing(LOCK.drop(1),13.dp,Ink,2.5f)}
                 Copy(" "+listOfNotNull(tx("PIN"),rest).joinToString(" · "),size=14)
             }
@@ -145,7 +149,7 @@ internal fun Game.justWatch(r:Pitch) {
 }
 
 /** What the lobby knows of the pitch somebody new comes to. */
-internal class DoorPitchView(val title:String,val named:String,val scene:String,val pin:Boolean,val people:List<String>,val host:String?)
+internal class DoorPitchView(val title:String,val named:String,val scene:String,val pin:Boolean,val people:List<String>,val host:String?,val mode:HomeMode?=null)
 
 /** "Jump in as a guest?": the pitch, the name picked for them, PLAY AS GUEST and SIGN IN. */
 @Composable internal fun ColumnScope.Welcome(g:Game,r:Pitch,a:Arriving,v:DoorPitchView) {
@@ -155,7 +159,7 @@ internal class DoorPitchView(val title:String,val named:String,val scene:String,
         if(g.signed && !a.signed) {
             a.signed=true
             r.leave(true)
-            g.join(r.code,pin=r.pin)
+            g.join(r.code,pin=r.pin,invite=r.invite?.copy(account=g.accountId))
         }
     }
     val profile=if(g.signed)g.card.str("name") else ""
@@ -167,7 +171,7 @@ internal class DoorPitchView(val title:String,val named:String,val scene:String,
         people.isNotEmpty()->tx("{0} playing",people.joinToString(tx(" and ")))
         v.host!=null->tx("{0}'s pitch",v.host)
         else->null
-    })
+    },v.mode)
     Heading(tx(if(mine)"Jump in?" else "Jump in as a guest?"),28,Modifier.padding(top=4.dp).semantics {heading()})
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         val face=Modifier.size(40.dp).clip(CircleShape)
@@ -177,7 +181,7 @@ internal class DoorPitchView(val title:String,val named:String,val scene:String,
             Copy(tx(if(mine)"Your profile's name." else "A name we picked for you."),color=Muted,size=14)
         }
     }
-    DoorGo(tx(if(mine)"PLAY" else "PLAY AS GUEST"),"welcome-join") {g.arriving=null}
+    DoorGo(tx(if(mine)"PLAY" else "PLAY AS GUEST"),"welcome-join") {g.enter()}
     if(!mine && g.accounts && g.enabled("accounts")) {
         Box(Modifier.fillMaxWidth().heightIn(min=48.dp).press(id="welcome-signin") {g.push(Page.ACCOUNT)}.outline(Paper,6).padding(14.dp,8.dp),Alignment.Center) {Heading(tx("SIGN IN"),20)}
         Copy(if(v.named.isEmpty())tx("Sign in to keep this game and earn badges.") else tx("Sign in to keep this game, earn badges and follow {0}.",v.named),color=Muted,size=14)

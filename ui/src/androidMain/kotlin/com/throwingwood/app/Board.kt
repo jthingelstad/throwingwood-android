@@ -118,13 +118,15 @@ import kotlin.math.*
         if(s.lesson && throwNow && phase==TimedThrow.Phase.THROW && g.page==Page.BOARD)
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { press(SystemClock.uptimeMillis()/1000.0) } })
         var headerHeight by remember { mutableIntStateOf(0) }
-        if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
+        if((s.mode==Session.Mode.WATCH || s.observed) && g.onScreen==Page.BOARD)WatchView(g,Modifier)
         if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier)
         // practice held upright has its buttons where the cue goes: before the swing it is said just over THROW, as on the web
         val lowCue=!wide && s.mode==Session.Mode.PRACTICE && !s.lesson && phase==TimedThrow.Phase.THROW
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty() && !lowCue)HandCue(s) {arm}}
         if(lowCue && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(start=16.dp,end=16.dp,bottom=92.dp)) {arm}
+        if(throwNow && opened.isEmpty())KingCue(s,Modifier.align(if(wide)side else Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .padding(start=16.dp,end=16.dp,bottom=if(lowCue)140.dp else if(wide)126.dp else 80.dp))
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
             .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
         // who is watching, just under the header, while nothing covers the pitch
@@ -204,12 +206,21 @@ import kotlin.math.*
                 .padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp).width(r.width)}
                 else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),if(wide)maxHeight+16.dp else null,last,opened,{opened=it},::press)
         }
+        if(s.watchesThrow && g.onScreen==Page.BOARD) {
+            if(wide)Rail(maxHeight+16.dp).let {r->WatchPlate(19,Modifier.align(side)
+                .padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp,bottom=r.pad-8.dp+r.plate.height+12.dp).width(r.width))}
+            else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom=14.dp)) {
+                // the plates' side and the emotes' stay clear
+                Spacer(Modifier.width(if(g.left)64.dp else 132.dp));WatchPlate(18,Modifier.weight(1f));Spacer(Modifier.width(if(g.left)132.dp else 64.dp))
+            }
+        }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=760.dp),gap,Alignment.CenterHorizontally) {
             when {
                 s.mode==Session.Mode.REPLAY -> Unit
                 s.isCpu || s.busy || s.kind=="over" -> Unit
                 s.baseball && s.variant.str("phase")=="choose" -> Unit
-                !s.local -> if(!s.gameMode.race || pitch?.observer==true)Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
+                // the header says whose turn it is; only a kubb being placed is told here
+                !s.local -> if(Placement.of(s.need)!=null)Box(Modifier.boxed(Paper).padding(10.dp)){Title(waitingWord(g,tx),18)}
                 s.hand!=null -> PlacePanel(g)
                 s.kind=="raise" -> RaisePanel(g,touch=g.controls.glyphs==null,keys=g.controls.glyphs!=null)
                 s.kind=="punish" -> PunishPanel(g)
@@ -219,7 +230,7 @@ import kotlin.math.*
         if(showKing)KingWord(still){kingTime}
         if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && s.emotesAside) EmoteButton(g,Modifier.align(Alignment.TopStart)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=8.dp,top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp),false)
-        else if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && !s.watchedWide && !s.lesson) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
+        else if(g.onScreen==Page.BOARD && !throwNow && g.showEmotes && (!s.watchedWide || s.observed) && !s.lesson) EmoteButton(g,Modifier.align(if(g.left)Alignment.BottomStart else Alignment.BottomEnd)
             .then(if(wide)Rail(maxHeight+16.dp).let {r->Modifier.padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp,bottom=r.pad-8.dp)} else Modifier.padding(bottom=8.dp)))
         if(phase!=TimedThrow.Phase.THROW) Box(Modifier.matchParentSize().pointerInteropFilter {
             if(it.actionMasked==MotionEvent.ACTION_DOWN) press(it.eventTime/1000.0)

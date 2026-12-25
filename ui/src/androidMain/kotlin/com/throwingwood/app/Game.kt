@@ -348,8 +348,8 @@ class Game(val context: Application,scope:CoroutineScope):
             tab(if (session.kind=="over") Page.END else Page.BOARD)
         }
     }
-    var replayReturn=false
     fun finishReplay(){
+        if(leavePitchReplay())return
         if(replayReturn) {
             session.abandon()
             session.open(Session.Mode.BACKYARD,session.track)
@@ -412,8 +412,6 @@ class Game(val context: Application,scope:CoroutineScope):
                     val mode=declared?.let {KubbMode.of(it,uri.getQueryParameter("game").orEmpty())}
                     if(declared!=null && (mode==null || mode==KubbMode.MANY))error=ModePitch.UPDATE
                     else if(!accountKnown() && mode!=null)error=NO_CONNECTION
-                    // signed out since: its card, which offers to sign in
-                    else if(mode!=null && !signed)openCode(path.last(),true)
                     else openInvitation(path.last(),requireMode=mode)
                 }
             } else if(Transport.validCode(path.last())) runTask {

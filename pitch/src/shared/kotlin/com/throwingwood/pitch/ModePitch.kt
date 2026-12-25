@@ -32,7 +32,7 @@ enum class KubbMode(val id:String,val title:String,val scene:String,val revision
         }
     }
     fun validRecord(data:JSONObject)=this!=MANY && data.str("variant")==id && data.str("scene")==scene &&
-        data.str("mode")=="invite" && !data.optBoolean("quick") &&
+        data.str("mode")=="invite" &&
         (data.isNull("faded") || data.opt("faded")==false) && options(data)
     fun validDoc(doc:JSONObject)=this!=MANY && doc.str("variant")==id && doc.child("settings").str("scene")==scene &&
         options(doc) && doc.child("computers").length()==0 &&
@@ -61,11 +61,11 @@ fun feedback(text:String,where:String,mode:KubbMode,engine:String,client:String,
         mode.game?.let {put("game",it)}
     })
 
-/** Link identity is fixed at lookup and kept across socket reconnects and rematches. */
+/** Link identity is fixed at lookup and kept across socket reconnects and rematches. [account] is blank for a
+ *  guest, who plays every live mode as anybody does. */
 data class ModePitch(val account:String,val mode:KubbMode,val innings:Int=6) {
-    init { require(account.isNotBlank() && mode!=KubbMode.MANY && innings in 6..9) }
+    init { require(mode!=KubbMode.MANY && innings in 6..9) }
     companion object {
-        const val SIGN_IN="Sign in to play with a friend."
         /** The pitch server could not read who joins. Joining again asks for a new card. */
         const val NO_CARD="We could not see who you are"
         const val UPDATE="This pitch needs a compatible version of the game."
