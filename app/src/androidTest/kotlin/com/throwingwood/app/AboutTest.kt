@@ -51,7 +51,8 @@ class AboutTest {
                 g.account=obj("id" to "test-account")
                 g.pick(HomeMode.BASEBALL);g.playHome(HomeMode.BASEBALL)
             }
-            shown("Set up your game")
+            // a device that was played on has a game kept here
+            rule.waitUntil(10000) { count("Set up your game")+count("Your game is waiting")>0 }
             assertEquals(0,count(credit))
 
             // and so do Baseball's own rules

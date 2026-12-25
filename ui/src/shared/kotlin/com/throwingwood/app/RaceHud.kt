@@ -251,7 +251,8 @@ internal val Game.racer get()=if(pitch==null)"A" else pitch?.playingSide
         val wide=W>=900.dp && H>=560.dp
         val d=LocalDensity.current
         // MENU, which the header has put in its place: its left and right edges here
-        val menu=with(d) {g.strip.width.toDp()}-safe.calculateLeftPadding(LayoutDirection.Ltr)
+        // (nothing until it has: never left of the board beside a camera's cutout)
+        val menu=max(0.dp,with(d) {g.strip.width.toDp()}-safe.calculateLeftPadding(LayoutDirection.Ltr))
         if(told.view.isMany)ManyTop(g,told,words,tips,W,H,tall,low,wide,menu) else KingTop(told,words,W,tall,low,wide,menu)
         if(s.mode!=Session.Mode.REPLAY)Count(told,low,H)
         for(m in told.moments)key(m) {

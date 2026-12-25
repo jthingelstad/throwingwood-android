@@ -67,7 +67,7 @@ internal class Finding {
         }
         val sort:@Composable (Modifier)->Unit={modifier->
             Row(modifier,Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
-                Segments(listOf("all","playing","yours"),filter,Modifier.weight(1f)) {choose(it)}
+                Segments(listOf("all","playing","yours"),filter,Modifier.weight(1f),head=true) {choose(it)}
                 val more=tx("More filters")
                 val on=moreFilters.any {it.first==filter}
                 Box(Modifier.heightIn(min=48.dp).press(id="more-filters") {

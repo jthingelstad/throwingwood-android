@@ -782,13 +782,15 @@ data class Preferences(
     val guestLanguage:String?=null,
     /** What the host last chose for a pitch, by option. */
     val pitchOptions:Map<String,String> =emptyMap(),
+    /** The computer's 1x, 2x or 4x. */
+    val pace:Int=1,
 ) {
     fun json():JSONObject {
         val b=backyard
         return obj("throws" to throws,"guest" to guest,"guestLanguage" to guestLanguage,"sound" to sound,"haptics" to haptics,"left" to left,
             "reduced" to reduced,"lag" to lag,"scene" to b.scene,"level" to b.level,"opening" to b.opening,
             "raising" to b.raising,"wind" to b.wind,"togo" to b.togo,"stacking" to b.stacking,
-            "a" to JSONArray(b.a),"b" to JSONArray(b.b),"pitchOptions" to JSONObject(pitchOptions))
+            "a" to JSONArray(b.a),"b" to JSONArray(b.b),"pitchOptions" to JSONObject(pitchOptions),"cpuSpeed" to pace)
     }
     companion object {
         fun of(config:JSONObject)=Preferences(
@@ -799,7 +801,8 @@ data class Preferences(
             guest=config.str("guest"),sound=config.optBoolean("sound",true),reduced=config.optBoolean("reduced"),
             throws=config.optInt("throws"),haptics=config.optBoolean("haptics",true),left=config.optBoolean("left"),
             lag=config.num("lag").coerceIn(0.0,.25),guestLanguage=LanguagePreference.supported(config.str("guestLanguage")),
-            pitchOptions=config.child("pitchOptions").let {o->o.keys().asSequence().associateWith {o.str(it)}})
+            pitchOptions=config.child("pitchOptions").let {o->o.keys().asSequence().associateWith {o.str(it)}},
+            pace=config.optInt("cpuSpeed",1).takeIf {it in listOf(1,2,4)} ?: 1)
     }
 }
 

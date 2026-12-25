@@ -182,6 +182,14 @@ The check uses the median of the last six valid offsets across eight sweeps,
 warns about uneven samples and limits the correction to 0–250 ms. Accept the
 result to save it. Repeat after changing displays or docking.
 
+## Playing it from a terminal
+
+`./gradlew :desktop:live -Pdir=DIR [-Psize=1440x900] [-Pscale=1]` runs the real app
+with no window and its own data folder. It reads a command a line from `DIR/in` (`tap X Y`,
+`key NAME`, `shot NAME`, `size W H`, `wait MS`, `quit`; the whole list is at the top of
+`Live.kt`) and writes pictures and its page to `DIR`. `-Plocal` talks to the local servers
+on 127.0.0.1; without it the app is offline. It never talks to the live game.
+
 ## Implementation and saves
 
 * `engine`, `pitch`, `renderer`, `input` and `ui` each build for Android and

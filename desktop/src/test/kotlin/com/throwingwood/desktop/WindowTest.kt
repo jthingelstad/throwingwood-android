@@ -393,7 +393,9 @@ class WindowTest {
                             g.home()
                             render()
                             assertNotNull(g.controls.select)
-                            pad.press(0) // Change
+                            pad.press(11) // PLAY is first, Change is over it
+                            render()
+                            pad.press(0)
                             render()
                             assertEquals(Page.SETUP,g.page)
                             pad.press(12)

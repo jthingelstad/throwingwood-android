@@ -60,7 +60,8 @@ import org.json.JSONObject
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),Arrangement.SpaceBetween,Alignment.CenterVertically) {
         if(practice && !s.lesson)Quiet(tx("Reset"),id="reset") {g.practice(s.scene)}
-        else if(!over && !s.lesson && plays && (!online || g.pitch?.canWrite==true))Quiet(tx("Resign"),id="resign") {g.push(Page.RESIGN)}
+        else if(!over && !s.lesson && plays && (!online || g.pitch?.canWrite==true))s.need.str("resignPending").isEmpty().let {may->
+            Quiet(tx(if(may)"RESIGN" else "RESIGNING..."),id="resign",enabled=may) {g.push(Page.RESIGN)}}
         else Spacer(Modifier)
         Quiet(if(online && g.pitch?.observer==true)tx("Leave pitch") else tx("Home"),id="home") {g.home()}
     }

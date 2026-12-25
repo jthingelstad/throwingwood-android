@@ -89,6 +89,28 @@ private const val PAD=.06f
         }
         val items=s.picture.items("items").ifEmpty {map.items("pieces")}
         val flying=if(s.busy)items.lastOrNull {it.str("kind")=="baton" && it.num("z")>.06} else null
+        // Power Kubb's boulder, dashed until it stands, and its shields
+        for(mark in s.fx.marks()) {
+            val o=at(mark.x,mark.y)
+            if(mark.shield) {
+                val high=max(6.5f*u,m*.42f);val wide=high*.9f
+                val crest=Path().apply {
+                    moveTo(o.x,o.y-high);lineTo(o.x+wide,o.y-high*.72f)
+                    quadraticTo(o.x+wide,o.y+high*.55f,o.x,o.y+high)
+                    quadraticTo(o.x-wide,o.y+high*.55f,o.x-wide,o.y-high*.72f)
+                    close()
+                }
+                drawPath(crest,Color(0xff7fd0ee));drawPath(crest,INK,style=Stroke(1.4f*u,join=StrokeJoin.Round))
+            } else {
+                val a=max(3.5f*u,mark.half.toFloat()*m)
+                val rock=Path().apply {
+                    moveTo(o.x-a,o.y+a);lineTo(o.x-a,o.y-a*.4f);lineTo(o.x-a*.3f,o.y-a);lineTo(o.x+a,o.y-a*.6f);lineTo(o.x+a,o.y+a);close()
+                }
+                if(mark.up)drawPath(rock,Color(0xffb98a68))
+                drawPath(rock,if(mark.up)INK else Color(0xfffbf6ea),style=Stroke(1.2f*u,join=StrokeJoin.Round,
+                    pathEffect=if(mark.up)null else PathEffect.dashPathEffect(floatArrayOf(2*u,1.5f*u))))
+            }
+        }
         for(p in items) {
             val kind=p.str("kind")
             if(kind=="stake" || p===flying)continue

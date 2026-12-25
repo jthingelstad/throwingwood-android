@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
@@ -126,6 +128,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
     val tabs=g.tabs()
     val at=g.tabNow
     val ink=Ink;val paper=Paper;val gold=Gold
+    val measure=rememberTextMeasurer()
     // the paper of the page above under the rounded corners, and the sky or the scenery round the King
     val under=if(at==Page.PLAY)Color.Transparent else paper
     val foot=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -153,8 +156,13 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
                         }.background(WoodFill,RoundedCornerShape(12.dp)).border(3.dp,paper,RoundedCornerShape(12.dp)) else Modifier.size(60.dp)
                         Column(plate,Arrangement.spacedBy(2.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
                             TabArt(g,p,on,false)
-                            Text(words,Modifier.padding(horizontal=if(on)4.dp else 0.dp),fontFamily=Head,fontSize=(if(on)17 else 14).sp,lineHeight=(if(on)18 else 15).sp,
-                                maxLines=1,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
+                            // a long word (Spielfelder) is set smaller, never cut
+                            val room=with(LocalDensity.current) {(if(on)62 else 66).dp.toPx()}
+                            val style=TextStyle(fontFamily=Head,fontSize=(if(on)17 else 14).sp)
+                            val wide=measure.measure(words,style,maxLines=1,softWrap=false).size.width+1f
+                            val type=style.fontSize*(room/wide).coerceIn(.7f,1f)
+                            Text(words,fontFamily=Head,fontSize=type,lineHeight=type*1.06f,
+                                maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
                         }
                         if(p==Page.MODE_GAMES)Waiting(g.toFinish,Modifier.align(Alignment.TopEnd))
                     }

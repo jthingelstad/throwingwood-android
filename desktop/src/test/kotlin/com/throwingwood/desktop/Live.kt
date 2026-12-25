@@ -94,7 +94,7 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
                     "wait"->pauseUntil=System.currentTimeMillis()+a[1].toLong()
                     "shot"->{
                         File(dir,a[1]+".png").writeBytes(image.encodeToData()!!.bytes)
-                        say("shot ${a[1]} page=${game.onScreen} kind=${game.session.kind}")
+                        say("shot ${a[1]} page=${game.onScreen} kind=${game.session.kind} ready=${game.session.ready}")
                     }
                     "quit"->{say("bye");scene.close();game.close();kotlin.system.exitProcess(0)}
                     else->say("? ${a[0]}")
