@@ -157,7 +157,7 @@ fun android.content.Context.share(t:String) {
             Shell(g,screen,Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).imePadding())
         } else if(page==Page.MAKE) Behind(card,Modifier) {MakePitch(g)}
         else if(page==Page.PITCH) Behind(card,Modifier) {PitchPage(g,pitchDesk(g))}
-        else if(g.page==Page.LOBBY && g.pitch?.modePitch==false) Box(Modifier.fillMaxSize().safeDrawingPadding()) {Lobby(g)}
+        else if(g.page==Page.LOBBY && g.pitch?.modePitch==false) Box(Modifier.fillMaxSize()) {Lobby(g)}
         else if(card) CardBackdrop(g,g.lobbyFallback)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {

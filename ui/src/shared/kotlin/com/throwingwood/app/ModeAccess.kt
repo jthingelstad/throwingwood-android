@@ -48,6 +48,8 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
     private val state=if(file.exists)runCatching {file.read()}.getOrNull() ?: obj() else obj()
     var returning by mutableStateOf(state.optBoolean("returning"))
         private set
+    /** Nothing has been thrown here: a pitch they come to says hello first (the web's firstVisit). */
+    val newcomer get()=!returning && !state.has("released") && !state.optBoolean("hit")
     fun recognize(prior:Boolean) {
         // Examine pre-4.x evidence only on migration. A restart before the first
         // throw must not turn a new 4.x installation into an upgrade.

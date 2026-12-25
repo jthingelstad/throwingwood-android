@@ -444,7 +444,7 @@ class Game(val context: Application,scope:CoroutineScope):
                             val actual=KubbMode.of(p.str("variant","kubb"),p.str("game"))
                             if(actual==null || expected!=null && actual!=expected || actual!=KubbMode.KUBB && !actual.validRecord(p))
                                 error=ModePitch.UPDATE
-                            else openPitch(PitchOpen(code).also {it.record=p})
+                            else arrive(p,actual)
                         }
                     }
                     return@runTask

@@ -607,7 +607,7 @@ abstract class GameCore(
     protected fun leavePitch() {
         quietEmotes()
         val left=pitch!=null
-        pitch?.leave(); pitch=null
+        pitch?.leave(); pitch=null;arriving=null
         // a friend's link may have been a new player's first game: ask the account again
         if(left) {gamesOf="";findGames()}
         session.gate={true}; session.allowed={true}; session.hurry={false}; session.commit={_,_->}; session.held={}
@@ -616,6 +616,8 @@ abstract class GameCore(
     }
     /** Only one lobby transfer can be outstanding for this room. */
     internal var moving by mutableStateOf<Pitch?>(null)
+    /** Somebody who has never thrown, at a pitch by its link: the welcome stands in front of its lobby. */
+    internal var arriving by mutableStateOf<Arriving?>(null)
     /** Joins (or [make]s, or [watch]es) the pitch [id]: the lobby, then the board for each match. */
     fun join(id:String,watch:Boolean=false,pin:String="",make:Boolean=false,invite:ModePitch?=null,moved:Boolean=false) {
         if(invite!=null && (localGames==null || !signed || accountId!=invite.account)) {
@@ -694,6 +696,8 @@ abstract class GameCore(
         r.startAgain={ startAgain(r) }
         r.onEmote=::showEmote
         counts.add(when{ make->Counts.Event.CREATED; watch->Counts.Event.WATCHED; else->Counts.Event.JOINED })
+        arriving=if(watch || make || moved || invite!=null)null else arriving?.takeIf {it.code==id}
+            ?: if(localGames?.progress?.newcomer==true)Arriving(id,signed) else null
         joined(r,watch,make)
         showPage(Page.LOBBY)
         r.connect()

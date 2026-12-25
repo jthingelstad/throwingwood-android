@@ -36,6 +36,8 @@ import com.throwingwood.renderer.stamp
 
 /** This computer is not asked where it is: near means near the player card's city. */
 internal const val LOCATES=false
+/** A computer has a keyboard: the PIN gate's pad is only for a controller. */
+internal const val PIN_PAD=false
 @Composable internal fun Nearby(g:Game,failed:(String)->Unit={g.error=it},got:(org.json.JSONObject)->Unit) {
     if(!g.card.has("city") || g.card.isNull("city"))Copy(LocalPhrases.current("No location yet. Try setting your city on your player card."))
 }

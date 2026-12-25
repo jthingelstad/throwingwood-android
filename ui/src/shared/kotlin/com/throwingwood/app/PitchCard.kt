@@ -90,7 +90,7 @@ internal fun ago(at:Long,tx:Phrases,now:ZonedDateTime=ZonedDateTime.now()):Strin
     val month=then.month.getDisplayName(TextStyle.FULL_STANDALONE,tx.locale)
     return if(then.year==now.year)tx("in {0}",month) else tx("in {0} {1}",month,then.year.toString())
 }
-private val JSONObject.faded get()=!isNull("faded") && opt("faded")!=false
+internal val JSONObject.faded get()=!isNull("faded") && opt("faded")!=false
 private fun JSONObject.long(key:String)=if(isNull(key))0L else optLong(key)
 private fun peopleWords(n:Int,tx:Phrases)=if(n==1)tx("1 player") else tx("{0} players",tx.count(n))
 

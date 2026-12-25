@@ -31,12 +31,12 @@ import kotlin.random.Random
 internal class LobbyDoor(val share:()->Unit,val profile:((String)->Unit)?=null,val follow:@Composable ()->Unit={})
 
 /** Somebody on the pitch, or a bot ([level] is set). */
-private class Sitter(val id:String,val side:String?,val name:String,val level:String?=null,val face:String="",val guest:Boolean=false,
+internal class Sitter(val id:String,val side:String?,val name:String,val level:String?=null,val face:String="",val guest:Boolean=false,
                      val you:Boolean=false,val host:Boolean=false,val ready:Boolean=false,val away:Boolean=false,
                      val thrown:String="",val tag:String="",val about:String="")
 
 /** The lobby as it stands: asked again with every change to the pitch. */
-private class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
+internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     val doc=r.doc
     val record=g.detail.takeIf {it.str("code")==r.code} ?: JSONObject()
     val host=r.mine && !r.observer
@@ -148,28 +148,41 @@ private val Purple=Color(0xff8e44ad)
             r.setOut(mine,v.record)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide=wideWindow(DpSize(maxWidth,maxHeight))
-        val low=maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=low).padding(12.dp,14.dp,17.dp,if(wide)32.dp else 20.dp),
-            Arrangement.SpaceBetween,Alignment.CenterHorizontally) {
-            Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
-                    val size=if(wide)52.dp else 48.dp
-                    RoundButton(BACK,tx(LobbyWords.BACK),"lobby-home",size=size) {g.home()}
-                    RoundButton(MENU,tx(LobbyWords.MENU),"lobby-menu",size=size) {g.pitchMenu(r,door)}
+    val gate=r.asksPin!=null && !r.connected && !r.elsewhere
+    // whoever made it, or came first to an empty pitch, is its host: nobody to be welcomed by
+    LaunchedEffect(r.connected,r.mine) {if(r.connected && r.mine)g.arriving=null}
+    val hello=g.arriving?.takeIf {it.code==r.code && !gate && !r.elsewhere && !r.stopped && !r.observer}
+    Box(Modifier.fillMaxSize()) {
+        if(hello==null)Covered(gate) {BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val wide=wideWindow(DpSize(maxWidth,maxHeight))
+            val low=maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=low).padding(12.dp,14.dp,17.dp,if(wide)32.dp else 20.dp),
+                Arrangement.SpaceBetween,Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
+                        val size=if(wide)52.dp else 48.dp
+                        RoundButton(BACK,tx(LobbyWords.BACK),"lobby-home",size=size) {g.home()}
+                        RoundButton(MENU,tx(LobbyWords.MENU),"lobby-menu",size=size) {g.pitchMenu(r,door)}
+                    }
+                    Head(v,wide,door)
+                    when {
+                        r.elsewhere -> Elsewhere(g,r)
+                        else -> SeatBox(v,wide,door)
+                    }
                 }
-                Head(v,wide,door)
-                when {
-                    r.elsewhere -> Elsewhere(g,r)
-                    r.status==ModePitch.PIN -> CardBox(Modifier.widthIn(max=460.dp).fillMaxWidth()) {PinAgain(g,r)}
-                    else -> SeatBox(v,wide,door)
-                }
+                if(!r.elsewhere)Foot(v,wide)
             }
-            if(!r.elsewhere && r.status!=ModePitch.PIN)Foot(v,wide)
+        }}
+        if(gate)Door(tx("A pitch with a PIN")) {PinGate(g,r)}
+        else if(hello!=null)Door(tx("Jump in as a guest?")) {
+            Welcome(g,r,hello,DoorPitchView(v.title,v.name.ifEmpty {if(v.quick)"" else v.title},v.scene,v.record.optBoolean("pin") || r.pin.isNotEmpty(),
+                v.ids.flatMap {(side,who)->who.filter {it!=r.you}.map {v.sitter(it,side).name}},v.hostName.takeIf {it.isNotEmpty() && !r.mine}))
         }
     }
 }
+/** The lobby under a door: seen, not used. */
+@Composable private fun Covered(over:Boolean,content:@Composable ()->Unit)=
+    Box(if(over)Modifier.clearAndSetSemantics {} else Modifier) {CompositionLocalProvider(LocalInert provides (over || LocalInert.current),content=content)}
 /** One device in use (API.md "The device in use"): this one may take it back. */
 @Composable private fun Elsewhere(g:Game,r:Pitch) {
     val tx=LocalPhrases.current
@@ -264,7 +277,7 @@ private fun watching(v:LobbyView):String {
             Modifier.fillMaxSize().padding(if(s.level==null)3.dp else 0.dp).clip(shape))
     }
 }
-private fun Modifier.greyed()=drawWithCache {
+internal fun Modifier.greyed()=drawWithCache {
     val paint=Paint().apply {colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply {setToSaturation(0f)});alpha=.55f}
     onDrawWithContent {
         drawContext.canvas.saveLayer(Rect(Offset.Zero,size),paint)
@@ -297,14 +310,14 @@ private fun Modifier.greyed()=drawWithCache {
     val tx=v.tx
     val r=v.r
     Column(Modifier.padding(top=12.dp).widthIn(max=if(wide)420.dp else 740.dp).fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterHorizontally) {
-        if(r.status.isNotBlank() && r.status !in connecting)Pill(tx(r.status))
+        if(r.status.isNotBlank() && r.status !in connecting && r.status!=ModePitch.PIN)Pill(tx(r.status))
         else if(r.settingOut)Pill(tx("Setting out the pitch..."))
         if(r.connected && r.doc.length()>0 && r.nextEngine==null && r.status!=EngineWords.NO_SHARED_ENGINE)Pill(tx(EngineWords.NO_SHARED_ENGINE))
         newerOffWords(r,tx)?.let {Pill(it)}
         r.waitingFor?.let {Pill(tx("Waiting for {0}. The next match starts when they are back.",it))}
         if(r.connected)v.hint()?.let {Pill(it)}
         when {
-            r.stopped -> BigAct(tx("Reconnect"),"reconnect",Big.XL) {r.connect()}
+            r.stopped && r.asksPin==null -> BigAct(tx("Reconnect"),"reconnect",Big.XL) {r.connect()}
             r.observer -> BigAct(tx("Leave pitch"),"leave-pitch",Big.XL,false) {v.g.home()}
             v.host -> BigAct(tx(LobbyWords.PLAY),"play",Big.XL,enabled=v.canPlay) {v.g.runTask {r.start(stamp())}}
             else -> BigAct(tx(LobbyWords.READY)+if(r.ready)" ✓" else "","ready",Big.XL,!r.ready,v.mySide!=null && r.connected && r.n==0) {r.setReady(!r.ready)}

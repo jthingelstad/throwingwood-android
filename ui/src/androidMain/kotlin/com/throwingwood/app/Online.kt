@@ -39,6 +39,8 @@ import kotlin.random.Random
 }
 /** This device can say where it is. */
 internal const val LOCATES=true
+/** A phone has no keys: a PIN is typed on the gate's own pad. */
+internal const val PIN_PAD=true
 @SuppressLint("MissingPermission")
 @Composable fun Nearby(g:Game,failed:(String)->Unit={g.error=it},got:(JSONObject)->Unit) {
     val tx=LocalPhrases.current

@@ -56,12 +56,15 @@ class ResignTest {
             for(ws in sockets.keys)ws.send(obj("t" to "member","host" to host,"member" to gone,"s" to serial).toString())
         }
         @Volatile var pin=""
+        @Volatile var pinWait=0L
         @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
             val p=JSONObject(text)
             val from=sockets[webSocket] ?: p.str("member")
             when(val type=p.str("t")) {
                 "join" -> if(pin.isNotEmpty() && p.str("pin")!=pin)
-                    webSocket.send(obj("t" to "error","re" to "join","code" to "pin","why" to "wrong").toString())
+                    webSocket.send(obj("t" to "error","re" to "join","code" to "pin",
+                        "why" to if(pinWait>0)"wait" else if(p.str("pin").isEmpty())"needed" else "wrong","retry" to pinWait.takeIf {it>0},
+                        "pitch" to obj("name" to null,"scene" to "beach","host" to "Sunny Holly")).toString())
                 else {
                     if(sockets.isEmpty())host=from
                     // an app that has only the older engine
@@ -454,8 +457,20 @@ class ResignTest {
         until("refused") {g.pitch!!.stopped}
         assertEquals(ModePitch.PIN,g.pitch!!.status)
         assertEquals(Page.LOBBY,g.page)
-        g.join("abcdefgh",pin="1234")
-        until("in") {g.pitch!!.connected}
+        val r=g.pitch!!
+        assertEquals("needed",r.asksPin!!.str("why"))
+        assertEquals("Sunny Holly",r.asksHost)
+        relay.pinWait=60_000
+        r.joinWithPin("9999")
+        until("told to wait") {r.stopped && r.asksPin?.str("why")=="wait"}
+        assertTrue(r.pinWaits)
+        relay.pinWait=0
+        r.joinWithPin("4321")
+        until("told it is wrong") {r.stopped && r.asksPin?.str("why")=="wrong"}
+        assertFalse(r.pinWaits)
+        r.joinWithPin("1234")
+        until("in") {r.connected}
+        assertNull(r.asksPin)
     }
     /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
     @Test fun goingHomeKeepsTheSeat()=match {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.stamp
@@ -14,15 +15,6 @@ import org.json.JSONObject
 @Composable private fun PinField(pin:String,label:String="Four-digit PIN (optional)",change:(String)->Unit) {
     Field(LocalPhrases.current(label),pin,type=KeyboardType.NumberPassword) { value ->
         change(value.filter { it in '0'..'9' }.take(4))
-    }
-}
-
-/** The pitch asks for its PIN, or the one given was wrong: another try. */
-@Composable internal fun PinAgain(g:Game,r:Pitch) {
-    var pin by remember(r){mutableStateOf("")}
-    PinField(pin,"PIN, four numbers"){pin=it}
-    Act(LocalPhrases.current("Join"),color=Gold,enabled=pin.length==4 && !g.busy) {
-        g.runTask {g.openInvitation(r.code,r.observer,pin,requireMode=if(r.modePitch)r.mode else null)}
     }
 }
 
@@ -121,6 +113,7 @@ import org.json.JSONObject
     // Pitch mutates in place. Read its revision inside the shared lobby
     // itself, since the containing card can keep the same content lambda.
     g.revision
+    if(r.asksPin!=null && !r.connected) {Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {PinGate(g,r)};return}
     val tx=LocalPhrases.current
     val m=messages()
     val mode=r.mode
@@ -132,8 +125,7 @@ import org.json.JSONObject
         Copy(tx(ACTIVE_LINE))
         Act(tx(ACTIVE_USE_HERE),enabled=!g.busy){g.runTask {r.useHere()}}
     } else if(!r.connected) {
-        if(r.status==ModePitch.PIN) PinAgain(g,r)
-        else if(r.stopped)Act(tx("Reconnect")){r.connect()}
+        if(r.stopped)Act(tx("Reconnect")){r.connect()}
     } else if(r.settingOut)Copy(tx("Setting out the pitch..."))
     else if(r.n==0) {
         val count=r.doc.child("variantOptions").optInt("innings",6)
