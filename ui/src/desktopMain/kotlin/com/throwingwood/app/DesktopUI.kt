@@ -58,7 +58,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             LocalStill provides g.reduced,LocalContentColor provides skin.ink) {
             val s=g.session
             g.revision
-            val menu=g.page!=Page.BOARD || !s.busy && !s.isCpu && !s.ready
+            val menu=g.page!=Page.BOARD || !s.busy && !s.isCpu && !s.ready && !s.between
             val confirm=g.confirmed
             // Waiting for the other side there is nothing to choose, so nothing takes the focus by
             // itself. It would be the menu's button, and Space would open the menu; when the turn
