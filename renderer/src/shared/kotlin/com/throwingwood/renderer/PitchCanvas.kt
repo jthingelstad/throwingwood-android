@@ -52,6 +52,8 @@ class PitchCanvas(engine: Engine) {
     private var palette = palettes(engine)
     /** What the modes' own places show of the game (their pages feed it). */
     val stage=Stage()
+    /** No game on it: behind a lobby or on a picture, nothing of the last game played there. */
+    private val bare=Stage()
     // A mode's own place is in no scene list: the day's paint on its own ground, as on the web.
     private fun palettes(engine:Engine):JSONObject {
         val scenes=engine.call("wood.palette").child("scenes")
@@ -68,8 +70,9 @@ class PitchCanvas(engine: Engine) {
             .put("kingWood",obj("top" to 0xffe08a,"light" to 0xe2a52b,"shade" to 0x8d5a12,"end" to 0xffd05a,"endShade" to 0x8d5a12,
                 "grain" to 0xfff0b8,"grainShade" to 0xc47f1c,"ring" to 0x8d5a12,"bevel" to 0xfff3c8))
             .put("stake",obj("top" to 0x8d8998,"light" to 0x6d6a78,"shade" to 0x45424e,"end" to 0x8d8998,"endShade" to 0x45424e))
-        return scenes.put("ballpark",park).put("forge",forge)
-            .put("speedway",place(0x2f5a70,0x4a7c8f,0xb9854f,Speedway.TURF))
+        val hall=place(0x2f5a70,0x4a7c8f,0xb9854f,Speedway.TURF)
+        hall.child("ground").put("stripe",Speedway.STRIPE)
+        return scenes.put("ballpark",park).put("forge",forge).put("speedway",hall)
     }
     private var sets = engine.call("wood.sets").child("sets")
     private var field = engine.call("wood.field")
@@ -305,8 +308,9 @@ class PitchCanvas(engine: Engine) {
         if (!ground.optBoolean("noSpeck") && !neon)
             rough(id!="beach" && id!="snow" && id!="mars",ground.rgb("speck"))
         quad(-2.5,0.0,5.0,8.0,if(neon) Color.argb(87,10,60,80) else paint)
+        // mown stripes, on any ground that has them
+        if(ground.has("stripe"))for(i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
         when(id) {
-            "ballpark","tournament"->for (i in 0..2)quad(-2.5+i*2,0.0,1.0,8.0,ground.rgb("stripe",paint))
             "court"->{
                 quad(-2.5,4.0,5.0,4.0,0xff2d6383.toInt())
                 for(i in 1..4)quad(i-2.504,0.0,.008,8.0,0x470c2a33)
@@ -364,10 +368,11 @@ class PitchCanvas(engine: Engine) {
 
     /** OpeningPark.camera and the stills. Never open or move a live engine session. */
     /** The pitch before a match, as its first throw will see it: what a lobby stands over. [density]: px a dp. */
-    fun opening(canvas:Canvas,w:Float,h:Float,scene:String,density:Float,whole:Boolean,seconds:Double=0.0) {
+    fun opening(canvas:Canvas,w:Float,h:Float,scene:String,density:Float,whole:Boolean,seconds:Double=0.0,
+                head:Double=0.0,foot:Double=0.0) {
         if(w<=0 || h<=0)return
         val rail=if(h>1.05*w)0f else min(w*.32f,(if(h>=520*density)280 else 236)*density)
-        val camera=if(whole)PitchView.fitted((w-rail)/density.toDouble(),h/density.toDouble()) else PitchView.opening(h>1.05*w)
+        val camera=if(whole)PitchView.fitted((w-rail)/density.toDouble(),h/density.toDouble(),head,foot) else PitchView.opening(h>1.05*w)
         canvas.save();canvas.clipRect(0f,0f,w,h)
         tuft=if(whole)PitchView.TUFT*density else 0.0
         prepare(canvas,Camera(camera,w,h,rail,left,anchor=true,whole=whole),scene,setOf(scene),density,seconds)
@@ -398,11 +403,11 @@ class PitchCanvas(engine: Engine) {
         scenery.weather()
         canvas.restore()
     }
-    private fun prepare(canvas:Canvas,camera:Camera,scene:String,setId:String,scale:Float,time:Double,turned:Boolean=false) {
+    private fun prepare(canvas:Canvas,camera:Camera,scene:String,setId:String,scale:Float,time:Double,turned:Boolean=false,on:Stage=bare) {
         c=canvas;cam=camera;id=scene;density=scale
         colors=palette.child(scene);set=if(scene=="forge")IRON else sets.child(setId);ink=colors.rgb("ink")
         scenery.turned=turned
-        scenery.stage=stage.also {it.font=displayFont}
+        scenery.stage=on.also {it.font=displayFont}
         landscape(time)
     }
     private var standing=emptyList<Solid>() // the last frame's
@@ -842,7 +847,7 @@ class PitchCanvas(engine: Engine) {
         val turned=if(scene=="ballpark")end==parkAway else end=="B"
         terrain=stage.terrain
         advantage=listOf(frame.child("aim"),frame.child("minimap"),frame).firstOrNull {it.has("advY") && !it.isNull("advY")}?.num("advY")
-        prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned)
+        prepare(canvas,cameraView,scene,setId,density,if(reduced)0.0 else time,turned,stage)
         terrain=null;advantage=null
         var pieces=raise?.items ?: frame.items("items")
         if(raise!=null) {

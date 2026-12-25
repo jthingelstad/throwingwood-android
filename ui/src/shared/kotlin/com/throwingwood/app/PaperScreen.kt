@@ -36,10 +36,19 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
     }
 }
 
+/** The whole pitch keeps clear of the system's bars, as its controls do. */
+@Composable internal fun ClearOfBars(g:Game) {
+    val bars=WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val view=g.session.view
+    view.head=bars.calculateTopPadding().value.toDouble()
+    view.foot=bars.calculateBottomPadding().value.toDouble().let {if(it>0)it+10 else it}
+}
+
 /** Preview the destination while choosing or joining a game. A result and
  * its menus keep the final camera and pieces without ticking the session. */
 @Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day") {
     val s=g.session
+    ClearOfBars(g)
     val scene=when {
         // the scene picker opened from the lobby stands where the lobby does
         g.onScreen==Page.LOBBY || g.page==Page.SCENES && g.pitch!=null -> {
@@ -47,7 +56,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
             g.revision
             val id=g.pitch?.sceneOf(lobbyFallback) ?: "day"
             Canvas(Modifier.fillMaxSize()) {
-                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,id,density,s.view.on)}
+                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,id,density,s.view.on,head=s.view.head,foot=s.view.foot)}
             }
             return
         }

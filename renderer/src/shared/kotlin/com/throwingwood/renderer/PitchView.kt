@@ -18,6 +18,9 @@ class PitchView {
     var on=false
     /** Up for a moment on any screen: a move is being aimed, and may go anywhere. */
     var asked=false
+    /** The system bars over and under the window, in dp: the pitch keeps clear of them with its controls. */
+    var head=0.0
+    var foot=0.0
     private var key=""
     private var camera=JSONObject()
     private var mix=0.0
@@ -31,8 +34,8 @@ class PitchView {
     internal fun standsIn(c:JSONObject)=(on || asked) && !c.has("kind")
     /** [w] x [h]: the room the pitch is drawn in, in dp. */
     internal fun shown(c:JSONObject,w:Double,h:Double):JSONObject {
-        val k="$w:$h"
-        if(k!=key) { camera=fitted(w,h);key=k }
+        val k="$w:$h:$head:$foot"
+        if(k!=key) { camera=fitted(w,h,head,foot);key=k }
         return if(mix>0)blend(camera,c,mix*mix*(3-2*mix)) else camera
     }
 
@@ -63,11 +66,11 @@ class PitchView {
             val low=max(box.top+f*far,box.sky+f*sky)
             return Fitted(f,(box.left+box.right)/2-f*(us.min()+us.max())/2,(low+box.bottom+f*near)/2)
         }
-        internal fun fitted(w:Double,h:Double):JSONObject {
+        internal fun fitted(w:Double,h:Double,head:Double=0.0,foot:Double=0.0):JSONObject {
             val k=min(w/400,h/240)
             val left=200-w/k/2
             val top=120-h/k/2
-            val box=Box(left+12/k,left+w/k-12/k,top+min(96.0,h*.3)/k,top,top+h/k-24/k)
+            val box=Box(left+12/k,left+w/k-12/k,top+(min(96.0,h*.3)+head)/k,top,top+(h-24-foot)/k)
             val need=.6*(box.bottom-box.top)
             var best:Fitted?=null
             for(i in 0..32) {

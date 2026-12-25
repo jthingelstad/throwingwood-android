@@ -91,7 +91,7 @@ private const val LATE_START_MS=5_000L
         val note=when {
             copied->m("sharePitch.copied")
             g.moving===r->tx("Taking everyone there…")
-            r.status.isBlank() || r.status in listOf("Connecting…","Reconnecting…")->""
+            r.status.isBlank() || r.status in listOf("Connecting…","Reconnecting…",ACTIVE_TITLE)->""
             else->tx(r.status)
         }
         if(note.isNotEmpty())Strong(note,Modifier.semantics {liveRegion=LiveRegionMode.Polite},size=15)
