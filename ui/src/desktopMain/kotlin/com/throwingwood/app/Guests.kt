@@ -23,7 +23,7 @@ import com.throwingwood.renderer.stamp
     val r=g.pitch ?: return
     val clipboard=LocalClipboardManager.current
     WithOver(g) {
-        CardBackdrop(g,"day")
+        CardBackdrop(g)
         if(r.modePitch)ModeLobby(g,r) {clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)));true}
         else KubbLobby(g,r,LobbyDoor({
             clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))

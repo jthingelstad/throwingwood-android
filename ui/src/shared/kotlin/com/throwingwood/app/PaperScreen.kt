@@ -46,7 +46,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
 
 /** Preview the destination while choosing or joining a game. A result and
  * its menus keep the final camera and pieces without ticking the session. */
-@Composable internal fun CardBackdrop(g:Game,lobbyFallback:String="day",picked:String?=null) {
+@Composable internal fun CardBackdrop(g:Game,picked:String?=null) {
     val s=g.session
     ClearOfBars(g)
     when {
@@ -54,7 +54,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
         g.onScreen==Page.LOBBY || g.page==Page.SCENES && g.pitch!=null -> {
             // Settings change in place, including after the card first appears.
             g.revision
-            return Ground(g,picked ?: g.pitch?.sceneOf(lobbyFallback) ?: "day")
+            return Ground(g,picked ?: g.pitch?.sceneOf(g.lobbyFallback) ?: "day")
         }
         g.page==Page.BASEBALL -> {
             HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())

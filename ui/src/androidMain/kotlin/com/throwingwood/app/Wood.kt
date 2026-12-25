@@ -151,7 +151,7 @@ fun android.content.Context.share(t:String) {
         // (Android 12 and later blur; before that the veil alone)
         val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
         if(page==Page.PLAY)HomeScenery(g.homeMode,Modifier.fillMaxSize().then(soft))
-        if(g.page==Page.LOBBY) CardBackdrop(g,g.lobbyFallback)
+        if(g.page==Page.LOBBY) CardBackdrop(g)
         if(g.onScreen==Page.BOARD || g.onScreen==Page.END) {
             Behind(g.page==Page.PICK || card,Modifier) {
                 Box(Modifier.fillMaxSize()) {
@@ -167,7 +167,7 @@ fun android.content.Context.share(t:String) {
         } else if(page==Page.MAKE) Behind(card,Modifier) {MakePitch(g)}
         else if(page==Page.PITCH) Behind(card,Modifier) {PitchPage(g,pitchDesk(g))}
         else if(g.page==Page.LOBBY && g.pitch!=null) Box(Modifier.fillMaxSize()) {Lobby(g)}
-        else if(card) CardBackdrop(g,g.lobbyFallback)
+        else if(card) CardBackdrop(g)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max=740.dp).fillMaxWidth().padding(14.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                 val back=if(g.page==Page.LOBBY)Modifier.outline(Paper,12,2).widthIn(min=76.dp) else Modifier

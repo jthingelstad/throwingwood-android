@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
@@ -258,8 +260,10 @@ internal fun GameCore.offerEmote(e:JSONObject) {
     val had=remember {id in g.owned}
     val owned=id in g.owned
     var again by remember {mutableIntStateOf(0)}
-    Box(Modifier.fillMaxWidth().padding(end=30.dp).outline(Grass,12,2).padding(16.dp,12.dp)) {
-        key(again) {Emote(g,e,"collection",true,Modifier.fillMaxWidth())}
+    // smaller in a low window (a phone on its side), so the card fits
+    val most=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.height.toDp()}*.4f*(164/124f)
+    Box(Modifier.fillMaxWidth().outline(Grass,12,2).clipToBounds().padding(start=16.dp,top=4.dp,end=16.dp),Alignment.TopCenter) {
+        key(again) {EmoteTile(g,e,Modifier.widthIn(max=minOf(360.dp,most)).fillMaxWidth(),play=true)}
     }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         Heading(tx(e.str("name")),28,Modifier.weight(1f).semantics {heading()})
