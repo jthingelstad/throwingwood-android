@@ -501,7 +501,7 @@ private enum class TileIcon(vararg val paths:String) {
     // a screen reader hears a locked one as one item: its name, that it is locked, and why
     val spoken=if(locked)"${mode.title}. ${tx("Locked")}. ${tx(LOCKED)} ${tx(mode.about)}"
         else listOf(mode.title+".",tx(mode.about),status).filter {it.isNotEmpty()}.joinToString(" ")
-    val press=if(locked)Modifier.dead() else Modifier.press(id="mode-${mode.id}") { g.pick(mode);g.back() }
+    val press=if(locked)Modifier.dead() else Modifier.leads(now).press(id="mode-${mode.id}") { g.pick(mode);g.back() }
     Column(modifier.then(press).semantics {contentDescription=spoken;if(locked)disabled() else selected=now},
         horizontalAlignment=Alignment.CenterHorizontally) {
         Column(Modifier.clearAndSetSemantics {},horizontalAlignment=Alignment.CenterHorizontally) {
