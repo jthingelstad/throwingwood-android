@@ -309,6 +309,21 @@ class ResignTest {
         delay(200)
         assertEquals(listOf(other.pitch!!.playingSide),resigned())
     }
+    /** SKIP on a shared pitch cuts short what is played to this player, and the match goes on the same. */
+    @Test fun skipEndsAThrowBeingShownOnASharedPitch()=match {
+        until("ready") {games.count {it.session.ready}==1}
+        val thrower=games.first {it.session.ready}
+        val other=games.first {it!==thrower}
+        throwNow(thrower)
+        until("the throw arrives",listOf(thrower)) {other.session.busy}
+        val skip=assertNotNull(Press(Control.TAP,Source.KEYBOARD,1.0).resolve(Context.PLAYBACK))
+        assertEquals(Action.SKIP,skip.action)
+        other.controls.play(other,skip)
+        assertFalse(other.session.busy)
+        until("both") {games.all {!it.session.busy && it.pitch!!.seq>0}}
+        assertEquals(1,games.map {it.session.engine.call("hash").str("hash")}.toSet().size)
+        assertEquals("",other.pitch!!.status)
+    }
     /** What a pitch match's badges are worked out from is the whole match, also on a device that came
      *  back in the middle and was given the log again. */
     @Test fun aFinishedMatchIsPlayedAgainWhole()=match {

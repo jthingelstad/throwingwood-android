@@ -74,8 +74,9 @@ class Controls(initial:Source) {
         val dir=event.direction
         when(event.action) {
             Action.THROW -> g.pressed(event.seconds)
-            // bots being watched keep their own pace, as no Skip shows there
-            Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH) s.skip()
+            // bots being watched keep their own pace, as no Skip shows there; on a shared pitch it cuts
+            // short what is played to this player, never the match
+            Action.SKIP -> if (!s.racing && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && (g.pitch==null || s.busy)) s.skip()
             Action.MENU -> menu(g)
             Action.BACK -> g.back()
             // the whole pitch, or the engine's closer camera
