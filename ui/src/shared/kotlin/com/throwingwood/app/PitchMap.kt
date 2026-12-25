@@ -100,7 +100,7 @@ private const val PAD=.06f
             if(kind!="king" && kind!="kubb")continue
             val king=kind=="king"
             val size=max((if(king)3f else 2.2f)*u,m*if(king).17f else .12f)
-            val fill=when {king->paper;p.str("id") in first->Color(0xffe2483d);p.str("team")=="A"->teamA;p.str("team")=="B"->teamB;else->paper}
+            val fill=when {king->paper;p.str("id") in first->Color(0xffe2483d);!king && s.sentColour(p.opt("id").toString())!=null->Color(0xff000000 or s.sentColour(p.opt("id").toString())!!.toLong());p.str("team")=="A"->teamA;p.str("team")=="B"->teamB;else->paper}
             val pen=Stroke(max(u,min(lw,size*.4f)),join=StrokeJoin.Round)
             // a kubb on its side is a hollow bar, side A's a circle and side B's a square
             if(p.optBoolean("toppled")) {

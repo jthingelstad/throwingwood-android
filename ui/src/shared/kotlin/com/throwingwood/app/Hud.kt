@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -144,19 +146,27 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
     }
     // a wide screen's map stands at the top left, with everything else beside it
     val beside=wide && s.kind!="over" && !watch
+    val window=with(LocalDensity.current) {LocalWindowInfo.current.containerSize.let {it.width.toDp() to it.height.toDp()}}
+    val low=wide && window.second<=500.dp
     Row(mod,Arrangement.spacedBy(12.dp)) {
     if(beside)PitchMap(s,mapWidth(),red)
     Column(if(beside)Modifier.weight(1f) else Modifier.fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),if(s.baseball)Alignment.Top else Alignment.CenterVertically) {
             if(s.baseball)LineScore(g,Modifier.weight(1f,fill=!wide).widthIn(max=330.dp))
             // a wide window's plate is as wide as a phone's; a mode's score takes what it needs
-            else Row(Modifier.weight(1f,fill=!wide || s.gameMode.race).then(if(wide)Modifier.width(330.dp) else Modifier)
+            // a race has its own words over the pitch (RaceHud): MENU at the edge of an upright screen, by the
+            // map on a wide one, with the clock's or the rivals' place kept beside it on a phone held sideways
+            else if(race)Spacer(when {
+                !wide -> Modifier.weight(1f)
+                low -> Modifier.width(if(s.variant.isMany)min(340.dp,mapWidth()*5) else 116.dp)
+                else -> Modifier
+            })
+            else Row(Modifier.weight(1f,fill=!wide).then(if(wide)Modifier.width(330.dp) else Modifier)
                 .plateShadow().outline(Paper).padding(9.dp,11.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
                 if(s.lesson) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(39.dp).border(2.dp,Gold,CircleShape))
                     Heading(tx("Practice"),16,Modifier.weight(1f))
-                } else if(s.gameMode.race) RaceScore(g)
-                else if(practice) {
+                } else if(practice) {
                     Art("Art/avatars/${s.scene}-king-256.png",Modifier.size(40.dp))
                     Column(Modifier.weight(1f)){Title(tx("Practice"),21);Title(g.sceneName(s.scene),15)}
                 } else {
@@ -213,6 +223,8 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
             Text(said,fontFamily=Head,fontSize=15.sp,lineHeight=16.sp,color=if(skin.dark)Paper else skin.plateText)
         } }}
         if(!s.baseball)status()
+        // the map, and the throw's verdict, under King Race's clock and lanes
+        if(race && !wide && !s.variant.isMany)Spacer(Modifier.height((raceClock(window.first)+8).dp))
         if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)?.let {
             Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(it,size=14) }
         }
@@ -230,10 +242,12 @@ internal fun turnWords(room:Pitch,need:JSONObject,tx:Phrases):Pair<String,Boolea
                         }
                     }
                 }
+                // (a throw's words stand under the race, never on it)
+                if(race && !wide)Spacer(Modifier.height(if(s.variant.isMany)172.dp else 74.dp))
                 if(!wide)Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.TopCenter) {cue()}
                 val verdict=s.verdict
                 if(verdict!=null && !wide)Verdicts(g,false,Modifier.fillMaxWidth().padding(end=8.dp))
-                if(aiming && !wide && !s.usesHand && verdict==null) FixedType {
+                if(aiming && !wide && !s.usesHand && verdict==null && !(race && (s.variant.isMany || window.first<400.dp))) FixedType {
                     TimedThrow.Phase.entries.forEachIndexed {i,step->
                         Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
                             Arrangement.spacedBy(6.dp),Alignment.CenterVertically){

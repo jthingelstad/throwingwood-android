@@ -44,7 +44,9 @@ import kotlin.math.*
     val revision=g.revision
     var arm by remember {mutableDoubleStateOf(0.0)}
     var active by remember {mutableStateOf(true)}
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();s.holdRace();g.revision++}
+    // (turning the phone is not leaving the app)
+    val activity=androidx.activity.compose.LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();if(activity?.isChangingConfigurations!=true)s.holdRace();g.revision++}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true}
     var kingTime by remember {mutableFloatStateOf(1f)}
     var seen by remember {mutableIntStateOf(s.kingMoment)}
@@ -119,7 +121,7 @@ import kotlin.math.*
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier)
         Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty())HandCue(s) {arm}}
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
-            .padding(top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp)) {arm}
+            .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
         // who is watching, just under the header, while nothing covers the pitch
         if(g.onScreen==Page.BOARD && pitch!=null && s.mode==Session.Mode.ONLINE) WatchersRow(g,pitch,
             Modifier.align(if(wide && g.left) Alignment.TopEnd else Alignment.TopStart)
@@ -210,7 +212,7 @@ import kotlin.math.*
                 }
                 s.isCpu || s.busy || s.kind=="over" -> Unit
                 s.baseball && s.variant.str("phase")=="choose" -> Unit
-                !s.local -> Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
+                !s.local -> if(!s.gameMode.race || pitch?.observer==true)Box(Modifier.boxed(Paper).padding(10.dp)){Title(if(pitch?.observer==true)tx("Watching") else waitingWord(g,tx),19)}
                 s.hand!=null -> PlacePanel(g)
                 s.kind=="raise" -> RaisePanel(g,touch=g.controls.glyphs==null,keys=g.controls.glyphs!=null)
                 s.kind=="punish" -> PunishPanel(g)
@@ -227,17 +229,11 @@ import kotlin.math.*
         // over the swing's own surface: Skip is Skip, not a press of the throw
         if(s.lesson && g.page==Page.BOARD)LessonActions(g,wide,Modifier.align(Alignment.BottomStart).padding(bottom=8.dp))
         if (g.onScreen==Page.BOARD) g.bubble?.let { ShowBubble(g,it,with(LocalDensity.current) {headerHeight.toDp()}) }
-        // back in a race against the computer: it waits until the player is ready for it
-        if (g.page==Page.BOARD && s.raceHeld) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },Alignment.Center) {
-            CardBox(Modifier.widthIn(max=320.dp).padding(24.dp)) {
-                Heading(tx("Paused"))
-                Act(tx("Go on"),"race-go-on",Modifier.fillMaxWidth(),color=Gold) { s.goOn() }
-            }
-        }
     }
     FlightPlates(g,g.controls.glyphs?.south) {g.runTask{g.controls.play(g,touch(Control.TAP,SystemClock.uptimeMillis()/1000.0,Context.PLAYBACK))}}
     PowerHud(g)
     BaseballOver(g)
+    RaceHud(g)
 }
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */
 private val shakeX=floatArrayOf(0f,6f,-5f,4f,-3f,2f,0f)

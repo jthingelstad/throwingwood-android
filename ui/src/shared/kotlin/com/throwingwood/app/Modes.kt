@@ -88,83 +88,11 @@ internal const val LOCKED="Finish a game of Kubb to open this mode."
     if(mode.race)Copy(tx("Everyone races on Standard."),color=Muted)
 }
 
-private fun timer(ms:Long,tx:Phrases):String {
-    val t=ms.coerceAtLeast(0)
-    return "${t/60000}:${(t/1000%60).toString().padStart(2,'0')}"+(if(tx.language=="en")"." else ",")+(t/100%10)
-}
-
-/** Another player's clock is provisional even after a photo finish. The
- * server alone can tell if a throw arrived late. No client-side records. */
-private fun Game.finishText(id:String,lane:JSONObject,tx:Phrases):String {
-    val own=if(session.mode==Session.Mode.BACKYARD)"A" else pitch?.playingSide
-    return if(id==own || lane.optBoolean("cpu"))timer(lane.optLong("time"),tx) else tx("Finished")
-}
-
 internal fun Game.racerName(side:String,tx:Phrases):String {
     val racer=session.variant.child("lanes").child(side)
     if(racer.optBoolean("cpu"))return tx.botName(racer.str("name"),session.computer ?: "beginner")
     if(side==(pitch?.playingSide ?: "A".takeIf {pitch==null}))return tx("You")
     return racer.str("name",side)
-}
-
-@NonSkippableComposable
-@Composable internal fun RaceScore(g:Game) {
-    val s=g.session
-    val v=s.variant
-    val tx=LocalPhrases.current
-    val me=s.laneState
-    val clock=s.raceTime
-    val many=v.has("many")
-    val lanes=v.child("lanes")
-    val names=lanes.keys().asSequence().sorted().toList()
-    val status=when {
-        s.kind=="over" -> tx("Game over")
-        s.mode==Session.Mode.REPLAY -> tx("Replay")
-        clock<0 -> ((-clock+999)/1000).toString()
-        v.str("phase")=="photo" -> tx("Finishing the race…")
-        else -> timer(clock,tx)
-    }
-    Column {
-        Line {
-            Title(if(many)"Kubb 99" else tx("King Race"),18)
-            Title(status,21)
-        }
-        if(many) {
-            val left=names.count {lanes.child(it).isNull("out")}
-            val cracks=me.optInt("cracks")
-            Copy(tx(if(cracks==1)"{0} left · {1} crack · {2} incoming" else "{0} left · {1} cracks · {2} incoming",
-                left,cracks,me.optInt("incoming")),size=14)
-        } else for(name in names) {
-            val lane=lanes.child(name)
-            val suffix=if(!lane.isNull("time"))g.finishText(name,lane,tx)
-                else if(lane.optBoolean("kingOpen"))tx("King") else "${lane.optInt("left")}/${v.optInt("kubbs",5)}"
-            val batons=lane.optInt("batons")
-            val unit=tx(if(batons==1)"Baton" else "Batons").let {if(tx.language=="de")it else it.lowercase()}
-            Copy("${g.racerName(name,tx)} · $suffix · $batons $unit",size=14)
-        }
-    }
-}
-
-@Composable internal fun RaceFinal(g:Game) {
-    g.revision
-    val s=g.session
-    val v=s.variant
-    val tx=LocalPhrases.current
-    val lanes=v.child("lanes")
-    Heading(tx("Final standings"),21)
-    if(g.pitch==null && !v.has("many") && s.mode==Session.Mode.BACKYARD)
-        Copy(tx("Your time is private. It won’t count toward records."),color=Muted,size=14)
-    for(id in lanes.keys().asSequence().sortedBy {name->
-        if(name==s.winner)0 else lanes.child(name).optInt("place",2)
-    }) {
-        val lane=lanes.child(id)
-        val mark=if(v.has("many"))tx(if(lane.optInt("cracks")==1)"{0} crack" else "{0} cracks",lane.optInt("cracks"))
-            else if(!lane.isNull("time"))g.finishText(id,lane,tx) else tx("{0} left",lane.optInt("left"))
-        Line {
-            Copy(g.racerName(id,tx),Modifier.weight(1f),size=15)
-            Copy(mark,size=15)
-        }
-    }
 }
 
 /** The server only grants a deadline on join or resync. An open game asks

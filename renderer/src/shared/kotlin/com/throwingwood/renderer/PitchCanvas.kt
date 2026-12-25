@@ -395,16 +395,16 @@ class PitchCanvas(engine: Engine) {
     }
     private var standing=emptyList<Solid>() // the last frame's
     private var rock:Profile?=null
-    private fun wood(pieces:List<JSONObject>,first:Set<String> = emptySet()) {
+    private fun wood(pieces:List<JSONObject>,first:Set<String> = emptySet()) {standing=wood(pieces,first,standing,0.0)}
+    private val others=mutableMapOf<Int,List<Solid>>()
+    private fun wood(pieces:List<JSONObject>,first:Set<String>,before:List<Solid>,off:Double):List<Solid> {
         val light=Light.of(id,scenery.turned)
-        val before=standing
         val solids=pieces.mapIndexed { i,body ->
             val shape=if(body.str("kind")=="rock")rock ?: geometry.getValue("kubb")
                 else (geometry[body.str("kind")] ?: geometry.getValue("kubb")).times(body.num("long"))
             val red=body.str("id") in first
-            before.getOrNull(i)?.takeIf { it.still(body,shape,red) } ?: Solid(body,shape,red)
+            before.getOrNull(i)?.takeIf { it.still(body,shape,red) } ?: Solid(body,shape,red,off)
         }
-        standing=solids
         shadows(solids,light)
         for(solid in paintOrder(solids.filter(::seen),cam)) {
             if(night || neon) {
@@ -415,6 +415,81 @@ class PitchCanvas(engine: Engine) {
                 scenery.halo(solid.center,if(king).32 else .17,rgb,.5)
             }
             piece(solid,light)
+        }
+        return solids
+    }
+    /** The Speedway's other pitches, farthest first: the rivals' pieces as they stand, and one nobody plays on set up. */
+    private fun neighbours(race:RaceBoard?) {
+        fun off(n:Int)=(if(scenery.turned)-n else n)*Speedway.SPACING
+        for(n in listOf(-2,-1,1,2).sortedByDescending {cam.depth(V(off(it),4.0))}) {
+            if(cam.depth(V(off(n),8.0))<.3)continue
+            val on=race?.beside(n) ?: if(race?.many==true)emptyList() else RaceBoard.STILL
+            others[n]=wood(on.filter {it.str("kind")!="stake"}+RaceBoard.STAKES,emptySet(),others[n].orEmpty(),off(n))
+        }
+    }
+    /** Kubb 99's field under its pieces: how full it is, the cracks in it, a ring where a kubb came down. */
+    private fun field(race:RaceBoard) {
+        val left=race.left
+        val alpha=if(race.flash>0).55*race.flash else if(left<=0).42 else if(left==1).2 else 0.0
+        val red=0xd8321f
+        if(alpha>0)quad(-2.5,4.0,5.0,4.0,((alpha*255).roundToInt() shl 24) or if(race.flash>0 || left<=0)red else 0xf2a51a)
+        fun marks(of:List<Pair<V,V>>,color:Int,width:Float) {for((a,b) in of)line(cam.screen(a),cam.screen(b),color,width*density)}
+        // full: ruled off in red too, so it is not told by a tint alone
+        if(left<=0)marks(listOf(V(-2.5,4.0),V(2.5,4.0),V(2.5,8.0),V(-2.5,8.0),V(-2.5,4.0)).zipWithNext(),Color.BLACK or red,5f)
+        for(crack in RaceBoard.MARKS.take(race.cracks)) {
+            marks(crack,0xff2c3a22.toInt(),4f);marks(crack,0xff120f0b.toInt(),2f)
+        }
+        for(r in race.rings()) {
+            val wide=.12+.5*r.age
+            marks((0..20).map {i->V(r.x+wide*cos(i*PI/10),r.y+wide*sin(i*PI/10))}.zipWithNext(),(((1-r.age)*255).roundToInt() shl 24) or r.colour,4f)
+        }
+    }
+    /** The sender's number on a small plate over each sent kubb, clear of the kubbs and of each other: one with
+     *  no room over its own goes higher, on a stem down to it. */
+    private fun numbers(race:RaceBoard,pieces:List<JSONObject>) {
+        class Body(val of:JSONObject,val x:Double,val y:Double,val foot:Double,val s:Double)
+        class Box(val x0:Double,val x1:Double,val y0:Double,val y1:Double)
+        val bodies=pieces.mapNotNull {
+            if(it.str("kind")!="kubb" || it.optBoolean("toppled"))return@mapNotNull null
+            val z=it.num("z",.075)
+            val top=cam.screen(V(it.num("x"),it.num("y"),z+.08));val foot=cam.screen(V(it.num("x"),it.num("y"),z-.075))
+            if(top.z<.05 || foot.z<.05)null else Body(it,top.x,top.y,foot.y,cam.focal/top.z)
+        }
+        val dp=density.toDouble()
+        val gap=2*dp
+        displayFont?.let {p.typeface=it}
+        p.textAlign=Align.CENTER
+        class Tag(val sent:RaceBoard.Sent,val x:Double,val top:Double,val y:Double,val w:Double,val h:Double,val size:Double)
+        val laid=mutableListOf<Tag>()
+        for(k in race.sent.sortedByDescending {it.at.num("y")}) {
+            val b=bodies.find {it.of===k.at} ?: continue
+            val size=(.12*b.s).coerceIn(12*dp,22*dp)
+            p.textSize=size.toFloat()
+            val w=max(size*1.15,p.measureText(k.tag)+6*dp)+4*dp
+            val h=size*1.12+4*dp
+            val boxes=(bodies.filter {it!==b}.map {Box(it.x-.035*it.s,it.x+.035*it.s,it.y,it.foot)}+laid.map {Box(it.x-it.w/2,it.x+it.w/2,it.y-it.h/2,it.y+it.h/2)})
+                .filter {it.x0<b.x+w/2+gap && it.x1>b.x-w/2-gap}
+            var bottom=b.y-gap
+            do {
+                val up=boxes.firstOrNull {it.y0<bottom+gap && it.y1>bottom-h-gap}
+                if(up!=null)bottom=up.y0-gap-1e-6
+            } while(up!=null)
+            laid+=Tag(k,b.x,b.y,bottom-h/2,w,h,size)
+        }
+        for(t in laid)if(t.top-t.y>=6*dp+t.h/2)for((color,width) in listOf(ink to 4f,(Color.BLACK or t.sent.colour) to 2f))
+            line(V(t.x,t.top,1.0),V(t.x,t.y,1.0),color,width*density)
+        for(t in laid) {
+            fun box(color:Int,by:Double) {
+                p.style=Style.FILL;p.color=color
+                c.drawRect((t.x-t.w/2+by).toFloat(),(t.y-t.h/2+by).toFloat(),(t.x+t.w/2-by).toFloat(),(t.y+t.h/2-by).toFloat(),p)
+            }
+            box(ink,0.0);box(Color.BLACK or t.sent.colour,2*dp)
+            p.textSize=t.size.toFloat()
+            val y=(t.y+t.size*.36).toFloat()
+            p.style=Style.STROKE;p.strokeWidth=3*density;p.color=ink
+            c.drawText(t.sent.tag,t.x.toFloat(),y,p)
+            p.style=Style.FILL;p.color=Color.WHITE
+            c.drawText(t.sent.tag,t.x.toFloat(),y,p)
         }
     }
     private fun seen(s: Solid): Boolean {
@@ -627,7 +702,7 @@ class PitchCanvas(engine: Engine) {
         }
         val bot = ring(-h/2)
         val top = ring(h/2)
-        val wood = if (s.red) FIRST_WOOD else colors.child(when {
+        val wood = if (s.red) FIRST_WOOD else s.wood ?: colors.child(when {
             s.kind=="stake"->"stake"
             (night || id=="forge") && king->"kingWood"
             else->"wood"
@@ -774,7 +849,14 @@ class PitchCanvas(engine: Engine) {
             pieces=fx.pieces(if(raise==null)frame else obj("view" to raise.frame),pieces)
             fx.art.under(scenery)
         }
+        val race=stage.board?.takeIf {scene=="speedway"}
+        if(scene=="speedway")neighbours(race)
+        if(race?.many==true) {
+            field(race)
+            pieces=race.pieces(pieces)
+        }
         wood(pieces,marks.first)
+        if(race?.many==true)numbers(race,pieces)
         fx?.art?.over(scenery,if(raise==null)frame else obj())
         scenery.weather()
         if(live && !reduced) {

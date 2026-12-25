@@ -149,7 +149,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         if(s.mode==Session.Mode.WATCH && g.onScreen==Page.BOARD)WatchView(g,Modifier.padding(14.dp))
         var header by remember {mutableIntStateOf(0)}
         Score(g,Modifier.align(Alignment.TopStart).widthIn(max=minOf(maxWidth-rail-32.dp,720.dp)).padding(14.dp).onSizeChanged {header=it.height},true,s.ready)
-        HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {header.toDp()}+20.dp)) {arm}
+        HandCue(s,Modifier.align(Alignment.TopCenter).padding(top=with(LocalDensity.current) {maxOf(header.toDp()+20.dp,g.raceTop(maxWidth,maxHeight))})) {arm}
         if(s.mode==Session.Mode.REPLAY) {
             Column(Modifier.align(Alignment.TopEnd).padding(18.dp).width(180.dp),gap) {
                 if(!s.replayDone)Act(tx(if(s.paused)"Play" else "Pause")){s.paused=!s.paused;g.revision++}
@@ -215,7 +215,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 keyboard -> Hints(position,tx("Arrows") to tx("Aim"),"WASD" to tx("Stand"),"R F" to tx("Arc"),
                     "Q E" to tx("Side"),"V" to tx("View"),"Esc" to tx("Menu"))
             }
-        } else if(!s.busy && !s.local && g.pitch?.modePitch==true && !(s.baseball && s.kind=="variant" && s.variant.str("phase")=="choose")) {
+        } else if(!s.busy && !s.local && g.pitch?.modePitch==true && !(s.gameMode.race && g.pitch?.observer!=true) && !(s.baseball && s.kind=="variant" && s.variant.str("phase")=="choose")) {
             Row(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
                 Strong(if(g.pitch?.observer==true)tx("Watching") else waitingWord(g,tx),
                     Modifier.outline(Paper,6).padding(10.dp))
@@ -239,6 +239,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
     FlightPlates(g,c.glyphs?.south ?: tx("Space").takeIf {c.source==Source.KEYBOARD}) {s.skip()}
     PowerHud(g)
     BaseballOver(g)
+    RaceHud(g)
 }
 
 fun Game.calibrate() { check=LatencyCheck(now()) }

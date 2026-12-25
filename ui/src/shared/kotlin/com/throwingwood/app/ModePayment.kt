@@ -28,7 +28,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
 
 /** Mode results are checked after play. A POST /game acknowledgment only
  * identifies the row to ask for; it is never itself a chip or badge grant. */
-@Composable internal fun ModePayment(g:Game) {
+@Composable internal fun ModePayment(g:Game,told:(JSONObject)->Unit={}) {
     val s=g.session
     val mode=s.gameMode
     val access=g.badgeAccess()
@@ -66,7 +66,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             val live={ owner==g.gameOwner && access==g.badgeAccess() && g.page==Page.END &&
                 g.pitch===room && if(room!=null)room.n==lookup.n && !room.elsewhere && room.playingSide!=null
                 else s.track.str("uuid")==uuid }
-            ModeLedger.follow(lookup,{g.api.send(it)},live) { row=it }
+            ModeLedger.follow(lookup,{g.api.send(it)},live) { row=it;told(it) }
             if(live()) {
                 ended=true
                 if(row!=null)g.loadRewards()

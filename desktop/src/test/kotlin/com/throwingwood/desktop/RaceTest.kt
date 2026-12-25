@@ -1,0 +1,74 @@
+package com.throwingwood.desktop
+
+import com.throwingwood.app.*
+import com.throwingwood.engine.*
+import com.throwingwood.renderer.*
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.test.*
+
+/** What Speed Kubb says of a race, read from the engine's view: the web's modes/speed words. */
+class RaceTest {
+    private fun words(language:String="en")=RaceWords(Phrases(language)) {if(it=="A")"You" else "Computer"}
+    private fun lane(vararg of:Pair<String,Any?>)=obj("left" to 5,"batons" to 0,"cracks" to 0,"cpu" to true,*of)
+    private fun king(a:JSONObject,b:JSONObject,vararg of:Pair<String,Any?>)=obj("kubbs" to 5,"phase" to "race","lanes" to obj("A" to a,"B" to b),*of)
+    private fun many(a:JSONObject,b:JSONObject,attacks:List<JSONObject> = emptyList())=obj("phase" to "race","many" to
+        obj("cracksOut" to 3,"fieldMax" to 5,"landMax" to 2,"pressure" to 1,"attacks" to JSONArray(attacks)),
+        "lanes" to obj("A" to a,"B" to b,"C" to lane("name" to "Club Bot 2")))
+    private fun kubbs(n:Int)=JSONArray(List(n) {obj("id" to "k$it","from" to "B","at" to 0,"x" to it-2.0,"y" to 6.0)})
+
+    @Test fun theClockReadsAsTheWebs() {
+        val w=words()
+        assertEquals("2.4",w.clock(2_430))
+        assertEquals("1:05.0",w.clock(65_040))
+        assertEquals("31.90",w.finish(31_900))
+    }
+    @Test fun theGapIsInKubbsOrInTime() {
+        val w=words()
+        val ahead=lane("left" to 3,"splits" to JSONArray(listOf(4_000,9_000)))
+        val behind=lane("left" to 4,"splits" to JSONArray(listOf(5_500)))
+        assertEquals("1 kubb ahead",w.standing(ahead,behind,5).words)
+        assertEquals("1 kubb behind",w.standing(behind,ahead,5).words)
+    }
+    @Test fun aFieldTakesFiveAndTheNextCracksIt() {
+        val waiting=JSONArray(listOf(obj("n" to 2,"from" to "B","at" to 1_000)))
+        val room=Races.next(many(lane(),lane()),lane("field" to kubbs(3),"waiting" to waiting),2_000)
+        assertEquals(2,room.lands);assertFalse(room.crack)
+        val full=Races.next(many(lane(),lane()),lane("field" to kubbs(4),"waiting" to waiting),2_000)
+        assertTrue(full.crack)
+        // before it is due it is in the air
+        assertEquals(2,Races.next(many(lane(),lane()),lane("waiting" to waiting),500).air)
+    }
+    @Test fun oneWithACrackLeftIsInDanger() {
+        val v=many(lane("cracks" to 2),lane())
+        assertEquals(1,Races.danger(v,"A",0))
+        assertEquals(0,Races.danger(v,"B",0))
+    }
+    @Test fun aRivalStaysBesideYouWhileItIsIn() {
+        val v=many(lane(),lane())
+        assertEquals(listOf("C","B"),Races.beside(v,"A"))
+        v.lane("B").put("out","cracks")
+        assertEquals("C",Races.beside(v,"A",listOf("C","B"))[0])
+    }
+    @Test fun tilesPutTheOneInTroubleFirst() {
+        val v=many(lane(),lane())
+        v.lane("C").put("cracks",2)
+        assertEquals(listOf("C","B"),Races.byTrouble(v,"A"))
+        v.lane("C").put("out","cracks")
+        assertEquals(listOf("B","C"),Races.byTrouble(v,"A"))
+    }
+    @Test fun aLaneIsKnownByItsNumberOrInitials() {
+        assertEquals("4",Races.tag(lane("name" to "Club Bot 4"),"D"))
+        assertEquals("1",Races.tag(lane("name" to "Club Bot"),"D"))
+        assertEquals("KT",Races.tag(obj("name" to "King Thing"),"D"))
+    }
+    @Test fun aSentKubbWearsItsSendersColour() {
+        val board=RaceBoard {_,_->obj()}
+        val v=many(lane("field" to kubbs(1)),lane())
+        board.frame(v,obj("lanes" to obj()),"A",5_000,true)
+        val shown=board.pieces(listOf(obj("id" to "k0","kind" to "kubb","team" to "A","x" to -2.0,"y" to 6.0,"z" to .075),obj("id" to "a1","kind" to "kubb","x" to 0.0,"y" to 0.0)))
+        assertEquals(0x3b82f6,shown[0].optInt("fill"))
+        assertFalse(shown[1].has("fill"))
+        assertEquals("1",board.sent.single().tag)
+    }
+}

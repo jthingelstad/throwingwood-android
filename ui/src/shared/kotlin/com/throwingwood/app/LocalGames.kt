@@ -59,6 +59,12 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     }
     var innings by mutableIntStateOf(chosen.optInt("innings",6).coerceIn(6,9))
     fun pickInnings(n:Int) {innings=n;choose("innings",n)}
+    /** The best time in one of Speed Kubb's games on this device, ms, and the words its hints have said. */
+    fun raceBest(game:String)=chosen.child("raceBest").optLong(game).takeIf {it>0}
+    fun keepRaceBest(game:String,ms:Long) {choose("raceBest",chosen.child("raceBest").put(game,ms))}
+    var raceTips:List<String>
+        get()=chosen.optJSONArray("raceTips")?.let {a->List(a.length()) {a.optString(it)}}.orEmpty()
+        set(v) {choose("raceTips",JSONArray(v))}
     var bot by mutableStateOf("beginner")
     var target by mutableStateOf(Target.KUBB)
         private set

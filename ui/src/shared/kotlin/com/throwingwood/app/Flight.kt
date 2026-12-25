@@ -37,7 +37,7 @@ internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!
             Box(Modifier.size(52.dp,48.dp).press(true,"skip",skip).plateShadow(6,3).outline(Paper,6)
                 .semantics {contentDescription=tx("Skip the computer's turn")},Alignment.Center) {
                 val ink=Ink
-                if(key!=null)KeyCap(key) else Canvas(Modifier.size(20.dp)) {
+                Canvas(Modifier.size(20.dp)) {
                     val u=size.width/24
                     for(x in listOf(4f,12f))drawPath(Path().apply {moveTo(x*u,5*u);lineTo((x+9)*u,12*u);lineTo(x*u,19*u);close()},ink)
                     drawRect(ink,androidx.compose.ui.geometry.Offset(20*u,5*u),androidx.compose.ui.geometry.Size(2.5f*u,14*u))
@@ -131,7 +131,10 @@ private val offIcon=mapOf("SHORT" to "↓","LOW" to "↓","LONG" to "↑","HIGH"
         if(s.canSkip)SkipPlates(g,key,Modifier.align(if(g.drawing.left)Alignment.TopStart else Alignment.TopEnd)
             .padding(top=if(under || !beside)strip.second+6.dp else top)
             .padding(start=if(g.drawing.left)room+12.dp else 0.dp,end=if(g.drawing.left)0.dp else room+12.dp),skip)
-        if(beside) {
+        val race=g.raceTop(maxWidth,maxHeight)
+        if(race>0.dp)Box(Modifier.width(if(s.variant.isMany)maxWidth-room else maxWidth).padding(top=race),Alignment.Center) {
+            Verdicts(g,true,Modifier.widthIn(max=420.dp))
+        } else if(beside) {
             // over the pitch's middle where that leaves it room
             val half=(maxWidth-room)/2-from
             val end=to-148.dp

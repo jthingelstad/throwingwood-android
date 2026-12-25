@@ -135,7 +135,7 @@ class Session(engine: Engine) {
     val placing get() = local && !busy && (kind=="punish" || Placement.of(need)!=null)
     val marks get() = Marks(hand,mustFallFirst(need),raise.scene)
     val raise=Raise(this,::act)
-    private val moving get() = pending || playing || pause > 0 || skipping || raise.lifting
+    val moving get() = pending || playing || pause > 0 || skipping || raise.lifting
     val busy get() = moving || telling
     /** SKIP's computer turn, played in the engine a slice a frame (the web's sliced cpuPlay). */
     private var skipping = false
@@ -153,6 +153,10 @@ class Session(engine: Engine) {
         if(!racing || mode==Mode.ONLINE || kind=="over" || paused)return
         stroke.cancel();paused=true;changed()
     }
+    /** The player is out of a race against the computer: its lanes run on to the end faster than the clock
+     *  (the web's raceRush). A shared pitch's race keeps its clock. */
+    fun rush() {if(racing && mode!=Mode.ONLINE && kind!="over") {rushing=true;paused=false}}
+    private var rushing=false
     fun goOn() { if(raceHeld) {paused=false;changed()} }
     var speed = 1
     /** The throw is shown slower than it flew. */
@@ -166,6 +170,10 @@ class Session(engine: Engine) {
         internal set
     private var dressedAt=0.0
     private var dressed=JSONObject()
+    private var raceBoard:RaceBoard?=null
+    private var raceOf=-1
+    /** The colour a sent kubb wears in Kubb 99, for the map. */
+    fun sentColour(id:String)=raceBoard?.takeIf {racing && raceOf==matchKey() && it.many}?.sentColour(id)
     /** Tells the mode's own place what stands on the board now: the fires, the clock, the crowd. */
     internal fun dress(stage:Stage) {
         val dt=(sceneryTime-dressedAt).coerceIn(0.0,.1)
@@ -175,6 +183,12 @@ class Session(engine: Engine) {
         stage.terrain=terrain
         stage.lane=lane
         stage.clock=if(v.str("id")=="speed" && mode!=Mode.REPLAY)laneState.optLong("time",raceTime) else null
+        stage.board=if(racing) {
+            val key=matchKey()
+            val b=raceBoard?.takeIf {raceOf==key} ?: RaceBoard {id,s->engine.call("showAt",obj("t" to s,"lane" to id))}.also {raceBoard=it;raceOf=key}
+            b.frame(v,state,lane,if(mode==Mode.REPLAY)v.optLong("at") else raceTime,reduced)
+            b
+        } else null
         val power=v.optJSONObject("power")
         for((side,fire) in stage.fires) {
             if(power==null) {fire.burn(0.0,dt);continue}
@@ -306,6 +320,7 @@ class Session(engine: Engine) {
         playback.clear();fx.clear();powerView=JSONObject();owed=false
         openedAt=FrameClock.millis();sceneryTime=0.0
         localClock=args.optDouble("raceMS",-3000.0)
+        rushing=false
         replayLane=null
         this.mode = mode;verdict=null;bursts=emptyList();planning=false;speed=1
         pending=false; playing=false; skipping=false; paused=false; pause=0.0; completed=false; replayDone=false
@@ -621,6 +636,13 @@ class Session(engine: Engine) {
         if (paused) return
         if(racing) {
             if(kind=="over")return
+            if(rushing && variant.optBoolean("computersOnly") && raceTime>=laneState.optLong("known")) {
+                localClock+=RUSH
+                track.put("raceMS",raceTime)
+                val f=engine.call("cpuPlay",obj("now" to raceTime,"slice" to obj("budgetMs" to 12)))
+                if(f.optBoolean("inFlight"))skipping=true else skipped(f)
+                return
+            }
             localClock+=seconds*1000
             raceFrame(obj("dt" to seconds))
             return
@@ -761,5 +783,7 @@ class Session(engine: Engine) {
     companion object {
         /** Practice steps kept for a report: one more than it carries (ErrorDetail.OPS). */
         const val OPS_KEPT = 2001
+        /** More of a race at a time, ms, once only the computer is in it. */
+        private const val RUSH = 1000.0
     }
 }
