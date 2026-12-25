@@ -34,7 +34,8 @@ import kotlinx.coroutines.withContext
         Page.FEEDBACK -> {
             var msg by remember {mutableStateOf("")}
             Column(verticalArrangement=gap) {
-                Field(tx("What happened?"),msg,5){msg=it.take(1000)}
+                Copy(tx("A problem, an idea, something you liked or did not. Anything."))
+                Field(tx("What would you like to tell us?"),msg,5){msg=it.take(1000)}
                 Copy(tx("Please leave out personal details."))
                 Act(tx("Send"),id="send",color=Gold,enabled=msg.isNotBlank() && !g.busy) {
                     val mode=if(g.pitch!=null)"pitch" else if(g.session.mode==Session.Mode.PRACTICE)"practice" else "solo"

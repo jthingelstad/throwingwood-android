@@ -128,7 +128,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
                         Page.SCENES -> Scenes(g,selection){selection=it}
                         else -> {
                             Line {
-                                Heading(when(page){Page.FEEDBACK,Page.TRANSLATION->tx("Feedback");Page.NOTICES->tx(NOTICES);Page.ABOUT->tx("About");else->tx("How to throw")},30,Modifier.weight(1f))
+                                Heading(when(page){Page.FEEDBACK->tx("Send feedback");Page.TRANSLATION->tx("Feedback");Page.NOTICES->tx(NOTICES);Page.ABOUT->tx("About");else->tx("How to throw")},30,Modifier.weight(1f))
                                 Quiet(tx("Back"),id="back"){g.back()}
                             }
                             when(page) {
