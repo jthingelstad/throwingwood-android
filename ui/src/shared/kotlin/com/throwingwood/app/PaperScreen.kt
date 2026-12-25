@@ -44,7 +44,11 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
         g.onScreen==Page.LOBBY -> {
             // Settings change in place, including after the card first appears.
             g.revision
-            g.pitch?.sceneOf(lobbyFallback)
+            val id=g.pitch?.sceneOf(lobbyFallback) ?: "day"
+            Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,id,density,s.view.on)}
+            }
+            return
         }
         g.page==Page.BASEBALL -> {
             HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
