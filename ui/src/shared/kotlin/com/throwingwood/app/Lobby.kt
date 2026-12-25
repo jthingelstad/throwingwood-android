@@ -119,7 +119,7 @@ private class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
 
 private const val BACK="M15 18l-6-6 6-6"
 private const val MENU="M4 6h16M4 12h16M4 18h16"
-private val LOCK=listOf("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z","M7 11V7a5 5 0 0 1 10 0v4")
+internal val LOCK=listOf("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z","M7 11V7a5 5 0 0 1 10 0v4")
 /** Them, in every scene. */
 private val Purple=Color(0xff8e44ad)
 
@@ -441,6 +441,7 @@ internal fun Game.pitchMenu(r:Pitch,door:LobbyDoor)=lobbyCard(r,phrases(LobbyWor
         if(v.record.optBoolean("mine") && r.n==0 && !v.quick)LobbyRow(tx(LobbyWords.CHANGE_SCENE),sceneName(v.scene),tx(LobbyWords.CHANGE),"lobby-scene-change") {
             over=null
             chooseScene {if(it!=v.scene)changeScene(r,it)}
+            initialScene=v.scene
         }
         if(v.record.optBoolean("pin"))LobbyRow(tx(LobbyWords.PIN),tx(LobbyWords.PIN_LINE),v.record.str("pinCode").ifEmpty {tx(LobbyWords.PIN_ON)},"lobby-pin",null)
         if(v.host && v.open && v.players>=2 && v.plan.empty.isEmpty())LobbyRow(tx(LobbyWords.SHUFFLE),null,tx(LobbyWords.SHUFFLE_GO),"lobby-shuffle") {

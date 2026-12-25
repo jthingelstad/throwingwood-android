@@ -35,6 +35,8 @@ class PhrasesTest {
 
     @Test fun controlsUseTheSelectedLanguageAndKeepUnknownLabels() {
         assertEquals("AJUSTES",es("SETTINGS"))
+        assertEquals("OPEN",Phrases("en")("OPEN (action)"))
+        assertEquals("ÖFFNEN",de("OPEN (action)"))
         assertEquals("Raso",Phrases("es-MX")("Drive"))
         assertEquals("RASO",Phrases("es-ES")("DRIVE"))
         assertEquals("INCL.",es("TILT"))

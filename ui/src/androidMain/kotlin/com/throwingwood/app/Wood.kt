@@ -156,6 +156,7 @@ fun android.content.Context.share(t:String) {
         } else if(page in shellPages) Behind(page!=g.page,soft) {
             Shell(g,screen,Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).imePadding())
         } else if(page==Page.MAKE) Behind(card,Modifier) {MakePitch(g)}
+        else if(page==Page.PITCH) Behind(card,Modifier) {PitchPage(g,pitchDesk(g))}
         else if(g.page==Page.LOBBY && g.pitch?.modePitch==false) Box(Modifier.fillMaxSize().safeDrawingPadding()) {Lobby(g)}
         else if(card) CardBackdrop(g,g.lobbyFallback)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -168,7 +169,7 @@ fun android.content.Context.share(t:String) {
             key(g.page) {
                 Column(Modifier.widthIn(max=740.dp).weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp,8.dp),gap) {
                     when(g.page) {
-                        Page.PITCH,Page.LOBBY,Page.LOOKUP,Page.DISPLAY -> Online(g)
+                        Page.LOBBY,Page.LOOKUP,Page.DISPLAY -> Online(g)
                         else -> Account(g)
                     }
                     Spacer(Modifier.height(12.dp))

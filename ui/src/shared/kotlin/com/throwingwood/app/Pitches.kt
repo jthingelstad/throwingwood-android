@@ -32,12 +32,19 @@ fun Game.findPitch(input:String,filter:String="all",location:String="") {
         }
     }
 }
+/** What the Pitches tab looks for. It stands while a pitch's card is open over the list. */
+internal class Finding {
+    var query by mutableStateOf("")
+    var filter by mutableStateOf("all")
+    var coords by mutableStateOf("")
+    fun clear() {query="";filter="all";coords=""}
+}
 /** Pitches as the web has them: a field, three filters and MORE's card with the rest, and a card for each pitch. */
 @Composable internal fun PitchesTab(g:Game,wide:Boolean) {
     val tx=LocalPhrases.current
-    var query by remember {mutableStateOf("")}
-    var filter by remember {mutableStateOf("all")}
-    var coords by remember {mutableStateOf("")}
+    var query by g.pitchSearch::query
+    var filter by g.pitchSearch::filter
+    var coords by g.pitchSearch::coords
     fun load(cursor:String=""){g.listPitches(filter,query.trim(),cursor,if(filter=="near")coords else "")}
     fun choose(key:String) {
         filter=key
@@ -46,6 +53,7 @@ fun Game.findPitch(input:String,filter:String="all",location:String="") {
     }
     // the list asks again by itself while it is open, as the web's; one read further with SHOW 20 MORE stays
     var further by remember {mutableStateOf(false)}
+    LaunchedEffect(Unit) {if(g.pitchCards.stale) {g.pitchCards.stale=false;load()}}
     LaunchedEffect(filter,query,coords) {
         further=false
         while(true) {

@@ -196,14 +196,17 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     /** One of the bar's pages, with nothing under it. */
     fun tab(next:Page) {
         if(authenticating)return
-        stack.clear();error="";page=next
+        stack.clear();pitchCards.open.clear();error="";page=next
         if(next in collectionPages && next!=Page.SHOP) { refreshLists();loadRewards() }
-        if(next==Page.PITCHES)listPitches()
+        if(next==Page.PITCHES) {pitchSearch.clear();listPitches()}
         cameBack()
     }
     fun back() {
         if(authenticating)return
-        if(confirmed==null && error.isEmpty() && overNow!=null) { over=null;return }
+        if(confirmed==null && error.isEmpty()) {
+            overNow?.let {over=it.from;return}
+            if(page==Page.PITCH && pitchCards.back())return
+        }
         afterCard=null
         when {
             botMenu!=null -> botMenu=null
@@ -409,7 +412,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             finally { busy=false; refreshPlayer() }
         }
     }
-    override fun showPage(p:Page) { stack.clear(); page=p }
+    override fun showPage(p:Page) { stack.clear();pitchCards.open.clear(); page=p }
     /** A build with no site plays no one; the loopback servers of development and tests are always open. */
     override fun onlineRefusal()=when {
         !friends -> UNAVAILABLE

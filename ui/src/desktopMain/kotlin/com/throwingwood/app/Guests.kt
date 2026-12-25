@@ -25,11 +25,13 @@ import com.throwingwood.renderer.stamp
         Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),gap) {BaseballLobby(g,r)}
     }
     val clipboard=LocalClipboardManager.current
-    CardBackdrop(g,"day")
-    KubbLobby(g,r,LobbyDoor({
-        clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
-        g.toast="Copied the link."
-    }))
+    WithOver(g) {
+        CardBackdrop(g,"day")
+        KubbLobby(g,r,LobbyDoor({
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
+            g.toast="Copied the link."
+        },{g.openPlayer(it)}))
+    }
 }
 
 /** This computer is not asked where it is: near means near the player card's city. */
@@ -37,48 +39,14 @@ internal const val LOCATES=false
 @Composable internal fun Nearby(g:Game,failed:(String)->Unit={g.error=it},got:(org.json.JSONObject)->Unit) {
     if(!g.card.has("city") || g.card.isNull("city"))Copy(LocalPhrases.current("No location yet. Try setting your city on your player card."))
 }
-/** A pitch's card, over the list it was opened from: what it is, and JOIN or WATCH. */
-fun Game.pitchCard(code:String) {
-    if(!Transport.validCode(code)) { error="Check the pitch code."; return }
-    runTask { openCode(code,true) }
+/** A computer has no share sheet, so the link is copied; it is told of no friend coming, so a follow asks for nothing. */
+@Suppress("DEPRECATION")
+@Composable internal fun pitchDesk(g:Game):PitchDesk {
+    val clipboard=LocalClipboardManager.current
+    return PitchDesk({clipboard.setText(androidx.compose.ui.text.AnnotatedString(it));true})
 }
-internal suspend fun Game.openCode(code:String,reportMissing:Boolean) {
-    val from=page
-    val p=try { pitchRecord(code) } catch(e:com.throwingwood.pitch.Refusal) {
-        if(e.status!=404)throw e
-        // a house is a lobby with no card of its own
-        val house=api.send("pitches/list?filter=house").items("pitches").any { it.optBoolean("house") && it.str("code")==code }
-        if(house)join(code) else if(reportMissing)error="Check the pitch code."
-        return
-    }
-    if(page==from)show(p.label(phrases),p.label(phrases)) { PitchCard(this@openCode,p) }
-}
-@Composable private fun PitchCard(g:Game,p:org.json.JSONObject) {
-    val tx=LocalPhrases.current
-    val code=p.str("code")
-    val scene=p.str("scene","day")
-    var pin by remember { mutableStateOf(p.str("pinCode")) }
-    SceneArt(scene,Modifier.fillMaxWidth().aspectRatio(2.4f).outline(Mint,6,2))
-    Copy(listOf(g.sceneName(scene),tx.games(p.optInt("games")),p.str("tag")).filter { it.isNotEmpty() }.joinToString(" · "))
-    if(p.optBoolean("pin"))Field(tx("Pitch PIN"),pin) { pin=it.filter(Char::isDigit).take(4) }
-    fun go(watch:Boolean) { g.over=null;g.runTask { g.openInvitation(code,watch,pin) } }
-    Line {
-        Act(tx("Watch"),mod=Modifier.weight(1f),enabled=!g.busy) { go(true) }
-        Act(tx("Join"),mod=Modifier.weight(1f),color=Gold,enabled=!g.busy) { go(false) }
-    }
-}
-/** A #tag: a pitch's card or a game's replay. The desktop has no page for a player. */
-fun Game.byTag(tag:String) {
-    val id=tag.trim().removePrefix("#").uppercase()
-    if(!id.matches(Regex("[A-Z0-9]{8}"))) { error="Check the tag.";return }
-    runTask {
-        val found=tagRecord(id)
-        val replay=found.child("replay")
-        val code=found.child("pitch").str("code")
-        when {
-            replay.has("start") || replay.has("setup") -> attempt { replayLocal(replay.put("names","check")) }
-            Transport.validCode(code) -> openCode(code,true)
-            else -> error="Check the tag."
-        }
-    }
+/** A game found by its tag: its replay. */
+internal fun Game.openTaggedGame(found:org.json.JSONObject) {
+    val replay=found.child("replay")
+    if(replay.has("start") || replay.has("setup"))attempt {replayLocal(replay.put("names","check"))} else error="Check the tag."
 }

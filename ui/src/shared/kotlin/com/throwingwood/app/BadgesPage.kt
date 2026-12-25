@@ -162,8 +162,8 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
     Cells(rows,if(wide)6 else 3,if(wide)12.dp else 10.dp,if(wide)12.dp else 16.dp,even=true) {b,cell->
         val name=tx(b.name)
         val said="$name, ${levelWord(b,tx)}"
-        Column(cell.press(id="badge") {g.show(name) {BadgeDetail(b)}}.clearAndSetSemantics {
-            contentDescription=said;role=Role.Button;onClick {g.show(name) {BadgeDetail(b)};true}
+        Column(cell.press(id="badge") {g.badgeCard(b)}.clearAndSetSemantics {
+            contentDescription=said;role=Role.Button;onClick {g.badgeCard(b);true}
         }.then(if(wide)(if(b.level>0)Modifier.outline(LocalSkin.current.field,10,2)
                 else Modifier.border(2.dp,Ink.copy(.35f),RoundedCornerShape(10.dp))).padding(6.dp,12.dp) else Modifier.padding(vertical=2.dp)),
             Arrangement.spacedBy(4.dp),Alignment.CenterHorizontally) {
@@ -175,6 +175,10 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
 }
 @Composable private fun Text13(words:String)=
     androidx.compose.material3.Text(words,fontFamily=Body,fontSize=13.sp,lineHeight=17.sp,color=Muted,textAlign=TextAlign.Center)
+
+/** One of another player's badges, and all of them, over that player's page. */
+internal fun Game.badgeCard(b:BadgeRow) {val name=phrases(b.name);show(name,from=over) {BadgeDetail(b)}}
+internal fun Game.badgesCard(rows:List<BadgeRow>)=show(phrases("Badges"),phrases("Badges"),from=over) {BadgeGrid(LocalGame.current,rows,false)}
 
 /** A badge's card: what it is for and each of its levels. */
 @Composable private fun BadgeDetail(b:BadgeRow) {

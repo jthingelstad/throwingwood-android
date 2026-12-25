@@ -82,6 +82,9 @@ abstract class GameCore(
     var pitches by mutableStateOf(obj())
     /** The pitch opened from it. */
     var detail by mutableStateOf(obj())
+    /** The pitch cards open now (PitchCard.kt), and what the Pitches tab is looking for. */
+    internal val pitchCards=PitchCards()
+    internal val pitchSearch=Finding()
     var yourPitches by mutableStateOf<List<JSONObject>?>(null)
     /** The signed-in account as the api gives it, or empty. */
     abstract val me:JSONObject
@@ -583,7 +586,7 @@ abstract class GameCore(
 
     // Online play: joining and leaving a pitch (the web's backend/pitch-server/PROTOCOL.md)
     /** Replaces what is shown with [p], back to an empty history (a tab on Android). */
-    protected abstract fun showPage(p:Page)
+    abstract fun showPage(p:Page)
     /** Joined [r], before it connects. */
     protected open fun joined(r:Pitch,watch:Boolean,make:Boolean) {}
     /** A new match on [r] is on the board. */
