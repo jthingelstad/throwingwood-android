@@ -34,8 +34,8 @@ class PitchesTest {
                 path.startsWith("pitches/list") -> obj("pitches" to JSONArray())
                 path.startsWith("pitch/ccccdddd") || path.startsWith("pitch/ddddeeee") -> obj("pitch" to pitch(path.substring(6,14),"Third"))
                 path=="account/games" -> obj("games" to JSONArray(listOf(obj("tag" to "PLAY2345"))))
-                path.startsWith("tag/ABCD2345") -> obj("pitch" to pitch("ccccdddd","Third"))
-                path.startsWith("tag/PLAYER22") -> obj("player" to obj("name" to "Kind Kapok"))
+                path.startsWith("tag/ABCD2345") -> obj("kind" to "pitch","pitch" to pitch("ccccdddd","Third"))
+                path.startsWith("tag/PLAYER22") -> obj("kind" to "player","player" to obj("name" to "Kind Kapok"))
                 else -> return MockResponse().setResponseCode(404).setBody("{}")
             }
             return MockResponse().setBody(data.toString())
@@ -63,15 +63,18 @@ class PitchesTest {
     @Test fun aCodeOrATagOpensThePitchsCard()=local {g->
         g.tab(Page.PITCHES)
         until { g.names().isNotEmpty() && !g.busy }
+        fun shut() {g.back();assertEquals(Page.PITCHES,g.page)}
         g.findPitch("DDDDEEEE")
+        until { g.page==Page.PITCH }
+        shut()
+        g.findPitch("#abcd2345")
+        until { g.page==Page.PITCH }
+        shut()
+        g.findPitch("#PLAYER22")
         until { g.over!=null }
         g.back()
         assertNull(g.over);assertEquals(Page.PITCHES,g.page)
-        g.findPitch("#abcd2345")
-        until { g.over!=null }
-        g.back()
-        g.findPitch("#PLAYER22")
-        until { g.error.isNotEmpty() }
+        g.findPitch("#short")
         assertEquals("Check the tag.",g.error)
     }
 
