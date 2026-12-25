@@ -64,8 +64,8 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             // comes the focus goes, so that Space is THROW again.
             val waiting=g.page==Page.BOARD && !s.local
             var before by remember { mutableStateOf(menu) }
-            LaunchedEffect(g.page,g.overNow,menu,waiting,confirm,g.gift!=null,g.botMenu,g.check,g.error,c.source) {
-                val turn=before && !menu && confirm==null && g.botMenu==null && g.check==null
+            LaunchedEffect(g.page,g.overNow,menu,waiting,confirm,g.gift!=null,g.check,g.error,c.source) {
+                val turn=before && !menu && confirm==null && g.check==null
                 before=menu
                 if(c.typing!=null) return@LaunchedEffect // a field being typed in keeps the focus
                 if(c.source==Source.MOUSE || turn || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
@@ -78,7 +78,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                 when {
                     g.check!=null -> Latency(g,g.check!!)
                     else -> {
-                        val asking=g.error.isNotEmpty() || g.botMenu!=null || confirm!=null || g.gift!=null
+                        val asking=g.error.isNotEmpty() || confirm!=null || g.gift!=null
                         Box(if(asking)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalInert provides asking) { Pages(g) }
                         }
@@ -98,7 +98,7 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
                     val position=Modifier.align(if(g.page in shellPages && g.overNow?.sheet!=true)Alignment.BottomCenter else Alignment.BottomStart).padding(14.dp)
                     // A penalty kubb waiting for this player: the stick or the arrows place it.
                     val placing=g.page==Page.BOARD && s.placing && g.confirmed==null &&
-                        g.botMenu==null && g.error.isEmpty()
+                        g.error.isEmpty()
                     when {
                         keys!=null && placing -> Hints(position,"L" to tx("Place"),"D-pad" to tx("Move"),keys.south to tx("Select"),keys.menu to tx("Menu"))
                         keys!=null -> Hints(position,"D-pad" to tx("Move"),keys.south to tx("Select"),keys.east to tx("Back"))
@@ -138,13 +138,12 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
             AccountCard(g)
         }
         g.page in accountPages -> {CardBackdrop(g);AccountCard(g)}
-        else -> key(g.page) { PaperScreen(g) }
+        else -> key(g.page) { WithOver(g) {PaperScreen(g)} }
     }
 }
-/** A question, a bot's level or a gift: over the page it came up on, which stays and is dimmed, as the web's. */
+/** A question or a gift: over the page it came up on, which stays and is dimmed, as the web's. */
 @Composable private fun Asked(g:Game) {
     val tx=LocalPhrases.current
-    val bot=g.botMenu
     val confirm=g.confirmed
     val gift=g.gift
     // the page under it keeps nothing the focus could go back to
@@ -154,24 +153,15 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
         Copy(tx(g.error),size=17)
         Box(Modifier.align(Alignment.End).padding(top=16.dp)) {FootButton(tx("OK"),"error-ok") {g.back()}}
     }
-    if(bot==null && confirm==null)return Box(Modifier.fillMaxSize().background(Color(0x7316130f))
+    if(confirm==null)return Box(Modifier.fillMaxSize().background(Color(0x7316130f))
         .pointerInput(Unit) {detectTapGestures {g.gift?.let {g.giftChosen(it,null)}}},Alignment.Center) {
         if(gift!=null)GiftPaper(g,gift,Modifier.padding(16.dp).pointerInput(Unit) {detectTapGestures {}}.appear())
     }
     AccountOver(g,false) {
-        if(bot!=null) {
-            CardTitle(tx("Bot level"))
-            Column(Modifier.padding(top=12.dp),Arrangement.spacedBy(10.dp)) {
-                for(level in ranks) Act(tx(level)){ g.botMenu=null;bot.choose(level) }
-                if(bot.remove) Act(tx("Remove")){ g.botMenu=null;bot.choose(null) }
-                Quiet(tx("Cancel")){g.back()}
-            }
-        } else if(confirm!=null) {
-            CardTitle(confirm.title)
-            Copy(confirm.detail,Modifier.padding(top=6.dp),size=16)
-            CardFoot(tx("Cancel"),"confirm-cancel",{g.back()}) {
-                FootButton(confirm.label,"confirm-yes") { g.confirmed=null;confirm.cancel();confirm.yes() }
-            }
+        CardTitle(confirm.title)
+        Copy(confirm.detail,Modifier.padding(top=6.dp),size=16)
+        CardFoot(tx("Cancel"),"confirm-cancel",{g.back()}) {
+            FootButton(confirm.label,"confirm-yes") { g.confirmed=null;confirm.cancel();confirm.yes() }
         }
     }
 }
@@ -319,15 +309,6 @@ internal val gameVersion get()=desktopVersion
 @Composable private fun End(g:Game) {
     CardBackdrop(g)
     GameEnd(g,null)
-}
-
-data class BotOptions(val remove:Boolean,val choose:(String?)->Unit)
-@Composable internal fun BotMenu(open:Boolean,dismiss:()->Unit,remove:Boolean,choose:(String?)->Unit) {
-    val g=LocalGame.current
-    if(open) LaunchedEffect(Unit) {
-        dismiss()
-        g.botMenu=BotOptions(remove,choose)
-    }
 }
 
 /** The score sheet of the match on the board: the page asks the engine itself. */

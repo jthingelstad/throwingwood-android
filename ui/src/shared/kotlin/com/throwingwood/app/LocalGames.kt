@@ -188,7 +188,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         }
         val options=when {
             resume -> file(mode).read()
-            mode==KubbMode.KUBB -> game.backyard.options(game.name)
+            mode==KubbMode.KUBB -> game.yard.options(game.name)
             else -> modeOptions(game.engine,mode,game.name,game.backyard.level,bot,innings)
         }
         if(resume) {
@@ -200,7 +200,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
             game.useEngine(game.engines.engineFor(options.str("engine")))
             bot=options.str("computer",bot)
         }
-        s.open(Session.Mode.BACKYARD,options,if(mode.race)"standard" else options.str("level",game.backyard.level))
+        s.open(Session.Mode.BACKYARD,options,if(mode.race)"standard" else options.str("level",if(mode==KubbMode.KUBB)game.yard.level else game.backyard.level))
         check(s.variant.str("id")==mode.variant.orEmpty() && s.variant.str("game")==mode.game.orEmpty())
         if(mode==KubbMode.BASEBALL) innings=s.variant.optInt("innings",6)
         if(!resume) {

@@ -60,6 +60,13 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
             }
             return
         }
+        // the ground the match will be played on
+        g.page==Page.SETUP -> {
+            Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas {g.drawing.opening(drawingCanvas(it,size),size.width,size.height,g.backyard.scene,density,s.view.on,head=s.view.head,foot=s.view.foot)}
+            }
+            return
+        }
         g.page==Page.BASEBALL -> {
             HomeScenery(g.localGames?.selection?.let(HomeMode::of) ?: g.homeMode,Modifier.fillMaxSize())
             return
@@ -89,14 +96,14 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
         return
     }
     // the card before a game stands on the mode's scenery, dimmed as Home's is
-    if(page!=Page.BASEBALL)Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else Color(0x8016130f)))
+    if(page!=Page.BASEBALL)Box(Modifier.fillMaxSize().background(if(skin.dark) Color.Black.copy(.53f) else if(page==Page.SETUP)Color(0x3316130f) else Color(0x8016130f)))
     BoxWithConstraints(Modifier.fillMaxSize()
         // the web's picker closes on a tap beside it, with no change
         .then(if(page==Page.SCENES)Modifier.pointerInput(Unit) {detectTapGestures {g.back()}} else Modifier).safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
         // (the menu and the card before a game stand in the middle, as the web's)
-        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN)
+        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN,Page.SETUP)
         val scenePicker=page==Page.SCENES
-        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP->460.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
+        val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->420.dp;Page.SETUP->if(setupIsWide())1040.dp else 420.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
         val top=if(portrait)64.dp else 10.dp
         val scroll=rememberScrollState()
@@ -142,7 +149,7 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
                     .background(Brush.verticalGradient(listOf(Paper.copy(alpha=0f),Paper))))
             }
             when(page) {
-                Page.SETUP -> Act(tx("Play"),id="play",color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
+                Page.SETUP -> Act(tx("Play"),id="play",mod=if(setupIsWide())Modifier.align(Alignment.End).widthIn(min=260.dp) else Modifier.fillMaxWidth(),color=Gold){if(g.localGames?.saved(com.throwingwood.pitch.KubbMode.KUBB) ?: g.saveExists)replace=true else g.play(false)}
                 Page.SCENES -> Act(tx("Done"),id="done",color=Gold){g.back();g.sceneSelected(selection)}
                 Page.GUIDE -> if(g.localGames!=null && g.pitch==null)
                     Act(messages()("timedHand.guided"),"teach-hand",color=Gold) {
@@ -190,48 +197,46 @@ internal fun sceneFeel(id:String)=descriptions[id]?.second.orEmpty()
         Text(t,fontSize=15.sp,lineHeight=17.sp,fontFamily=Body,fontWeight=FontWeight.Bold,color=Ink,textDecoration=TextDecoration.Underline)
     }
 }
-@Composable fun TeamCard(g:Game,ours:Boolean,throwOptions:()->Unit,save:(Backyard)->Unit) {
+@Composable internal fun TeamCard(g:Game,ours:Boolean,mod:Modifier,save:(Backyard)->Unit,add:(()->Unit)?) {
     val tx=LocalPhrases.current
     val yard=g.backyard
     val bots=if(ours)yard.a else yard.b
     val skin=LocalSkin.current
-    val color=if(ours)Gold else Lilac
-    fun put(next:List<String>)=save(if(ours)yard.copy(a=next) else yard.copy(b=next))
-    Column(Modifier.fillMaxWidth().outline(skin.field,6)) {
-        Box(Modifier.fillMaxWidth().background(color).padding(12.dp,8.dp)) {
-            Heading(if(ours)tx("Team A") else tx("Team B"),20,color=if(ours)skin.onGold else Color.White)
+    val team=if(ours)tx("Team A") else tx("Team B")
+    val seam=Color(0xffecd09a)
+    Column(mod.outline(skin.field,6)) {
+        Box(Modifier.fillMaxWidth().background(if(ours)Gold else Lilac).padding(10.dp,6.dp)) {
+            Heading(team,20,color=if(ours)skin.onGold else Color.White)
         }
         HorizontalDivider(thickness=3.dp,color=Ink)
-        Column(Modifier.padding(horizontal=12.dp)) {
-            if(ours) {
-                Line {
-                    Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
-                    Strong(g.name,Modifier.weight(1f))
-                    Copy(tx("You"),color=Muted)
-                    SmallAction(tx(yard.level.title()),"throw-level",throwOptions)
-                }
+        Column(Modifier.padding(horizontal=10.dp,vertical=2.dp)) {
+            if(ours)Line {
+                Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
+                Strong(g.name,Modifier.weight(1f))
+                Copy(tx("You"),color=Muted,size=14)
+                SmallAction(tx(g.yard.level.title()),"throw-level") {g.pickThrow(g.yard.level) {g.gameThrow=it}}
             }
             for((i,rank) in bots.withIndex()) {
-                if(ours || i>0)HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
-                var choosing by remember {mutableStateOf(false)}
+                if(ours || i>0)HorizontalDivider(thickness=2.dp,color=seam)
+                // a second one of a level has its number
+                val nth=bots.take(i+1).count {it==rank}
+                val name=tx.bot(rank)+if(nth>1)" $nth" else ""
                 Line {
                     Art("Art/bots/bot-$rank-256.png",Modifier.size(32.dp))
-                    Strong(tx.bot(rank),Modifier.weight(1f))
-                    Box {
-                        Row {SmallAction(tx("Level"),id="level"){choosing=true}}
-                        BotMenu(choosing, {choosing=false}, ours || bots.size>1) { next ->
-                            choosing=false
-                            if(next==null)put(bots.filterIndexed{j,_->j!=i})
-                            else put(bots.toMutableList().also{it[i]=next})
-                        }
-                    }
+                    Strong(name,Modifier.weight(1f))
+                    SmallAction(tx("Level"),id="level") {g.pickBot(team,name,rank) {save(g.backyard.withLevel(ours,i,it))}}
                 }
             }
-            if(bots.size<(if(ours)5 else 6)) {
-                HorizontalDivider(thickness=2.dp,color=Ink.copy(.2f))
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).press{put(bots+"club")},gap,Alignment.CenterVertically) {
-                    Box(Modifier.size(32.dp).border(2.dp,Ink,CircleShape),Alignment.Center){Heading("+",19)}
-                    Text(tx("Add a bot"),fontFamily=Body,fontWeight=FontWeight.Bold,textDecoration=TextDecoration.Underline,fontSize=16.sp,color=Ink)
+            if(add!=null) {
+                HorizontalDivider(thickness=2.dp,color=seam)
+                val ink=Ink
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).press(id="add-bot",onClick=add),gap,Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).drawBehind {
+                        val line=2.dp.toPx()
+                        drawCircle(ink,(size.minDimension-line)/2,style=androidx.compose.ui.graphics.drawscope.Stroke(line,
+                            pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f*line,1.6f*line))))
+                    },Alignment.Center){Strong("+",size=18)}
+                    Text(tx("Add a bot"),fontFamily=Body,fontWeight=FontWeight.Bold,textDecoration=TextDecoration.Underline,fontSize=15.sp,color=Ink)
                 }
             }
         }

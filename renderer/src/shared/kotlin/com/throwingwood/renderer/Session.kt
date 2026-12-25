@@ -20,6 +20,20 @@ data class Backyard(
     // Kubb Stacking (engine 3.3.0): off unless the player turns it on
     val stacking: Boolean = false
 ) {
+    /** [n] a side: the teams cut to it, or filled with more of the last bot. */
+    fun withSides(n:Int):Backyard {
+        fun fill(list:List<String>,to:Int,first:String)=list.take(to).let {it+List(to-it.size) {_->list.lastOrNull() ?: first}}
+        val them=fill(b,n,"club")
+        return copy(a=fill(a,n-1,them.first()),b=them)
+    }
+    /** One bot more, on their side while it is the shorter one. */
+    fun withBot(rank:String)=if(b.size<a.size+1)copy(b=b+rank) else copy(a=a+rank)
+    fun withLevel(ours:Boolean,i:Int,rank:String):Backyard {
+        val next=(if(ours)a else b).toMutableList().also {it[i]=rank}
+        return if(ours)copy(a=next) else copy(b=next)
+    }
+    companion object { /** Players on a side. */ const val MOST=6 }
+
     fun options(player: String, seed: Int = Random.nextInt(Int.MAX_VALUE)): JSONObject {
         val person = obj("name" to player, "throw" to level.takeUnless { it=="standard" })
         val single = a.isEmpty() && b.size == 1

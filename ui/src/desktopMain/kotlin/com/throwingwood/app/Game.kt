@@ -110,7 +110,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var initialScene="day"
     var sceneSelected:(String)->Unit={}
     var check by mutableStateOf<LatencyCheck?>(null)
-    var botMenu by mutableStateOf<BotOptions?>(null)
     var confirmed by mutableStateOf<Confirmation?>(null)
     /** The window is in front: input counts. Another in front of it stops no match. */
     var active by mutableStateOf(true)
@@ -223,7 +222,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         afterCard=null
         when {
             error.isNotEmpty() -> error=""
-            botMenu!=null -> botMenu=null
             confirmed!=null -> { confirmed?.cancel?.invoke();confirmed=null }
             check!=null -> check=null
             gift!=null -> giftChosen(gift!!,null)
@@ -263,10 +261,10 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         attempt {
             home()
             begin()
-            val options=if(resume) checkpoints.read() else backyard.options(name)
+            val options=if(resume) checkpoints.read() else yard.options(name)
             // a kept match carries on on the engine it was made on; a new one is the newest's
             if(resume) useEngine(engines.engineFor(options.str("engine")))
-            session.open(Session.Mode.BACKYARD,options,options.str("level",backyard.level))
+            session.open(Session.Mode.BACKYARD,options,options.str("level",yard.level))
             if(!resume) { counts.add(Counts.Event.START_SOLO); counts.scene(session.scene); counts.opponent(backyard.b.first()) }
             page=if(session.kind=="over")Page.END else Page.BOARD
         }
@@ -308,7 +306,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     val held get()=page==Page.BOARD && session.raceHeld
     fun context(source:Source,seconds:Double)=when {
         check!=null && !check!!.done(seconds) -> Context.PITCH
-        botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() || held -> Context.MENU
+        check!=null || confirmed!=null || error.isNotBlank() || held -> Context.MENU
         source==Source.KEYBOARD && controls.select!=null && page==Page.BOARD -> Context.MENU
         else -> controls.context(this)
     }
@@ -327,7 +325,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
             return
         }
-        val overlay=botMenu!=null || check!=null || confirmed!=null || error.isNotBlank() || held
+        val overlay=check!=null || confirmed!=null || error.isNotBlank() || held
         when(event.action) {
             Action.BACK -> back()
             Action.MENU -> if(!overlay) controls.menu(this)

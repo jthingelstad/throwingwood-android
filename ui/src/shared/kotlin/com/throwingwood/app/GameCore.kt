@@ -77,6 +77,10 @@ abstract class GameCore(
     var selected by mutableStateOf(obj())
     /** A small card over the page it was opened on (Shell.kt). */
     var over by mutableStateOf<Over?>(null)
+    /** The throw picked for the next Backyard match alone; the kept one stays as it is. */
+    var gameThrow by mutableStateOf<String?>(null)
+    /** The Backyard as the next match is played in it. */
+    internal val yard get()=backyard.copy(level=gameThrow ?: backyard.level)
     /** The bar's tab last stood on (Shell.kt). */
     internal var lastTab by mutableStateOf(Page.PLAY)
     /** The api's lists of each mode's games, by the mode Home names. */
