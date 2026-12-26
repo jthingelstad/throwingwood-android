@@ -10,10 +10,10 @@ enum class Direction(val x: Int, val y: Int) {
 enum class Control {
     THROW, DRAG, TWO_FINGERS, SLIDER, TAP, BACK, MENU, VIEW, SWIPE,
     CLICK, SPACE, ENTER, ARROWS, WASD, R, F, Q, E, ESC, V, TAB, PAGE_UP, PAGE_DOWN,
-    SOUTH, EAST, NORTH, START, TRIGGER, LEFT_STICK, RIGHT_STICK, LB, RB, DPAD
+    SOUTH, EAST, WEST, NORTH, START, TRIGGER, LEFT_STICK, RIGHT_STICK, LB, RB, DPAD
 }
 enum class Action {
-    THROW, AIM, STEP_TARGET, STAND, PLAN, ARC, SIDE, SKIP, BACK, MENU, VIEW, FOCUS, SELECT, NEXT, PREVIOUS
+    THROW, AIM, STEP_TARGET, STAND, PLAN, ARC, SIDE, SKIP, BACK, MENU, VIEW, MOVES, FOCUS, SELECT, NEXT, PREVIOUS
 }
 
 /** One binding table. Each column describes what a physical control means in that context.
@@ -48,6 +48,8 @@ private val bindings = run {
         Control.TRIGGER to Binding(THROW,null,null),
         Control.EAST to Binding(BACK,BACK,BACK),
         Control.NORTH to Binding(VIEW,null,null),
+        // Power Kubb's moves; the same press puts them away again (Controls.closesMoves)
+        Control.WEST to Binding(MOVES,null,null),
         Control.START to Binding(MENU,MENU,MENU),
         Control.LEFT_STICK to Binding(AIM,null,FOCUS),
         Control.RIGHT_STICK to Binding(STAND,null,null),
@@ -79,16 +81,16 @@ data class Input(val action: Action, val source: Source, val seconds: Double, va
 
 /** What the buttons are called. [pictures] holds Steam's own drawings of them, by label:
  * PNG files, in order (two for the shoulders); a label without one is written out. */
-data class Glyphs(val south:String,val east:String,val north:String,val trigger:String,val menu:String,val shoulders:String,
+data class Glyphs(val south:String,val east:String,val north:String,val west:String,val trigger:String,val menu:String,val shoulders:String,
                   val pictures:Map<String,List<String>> = emptyMap()) {
     /** Every button that throws. */
     val throws get()=listOf(south,trigger).filter { it.isNotBlank() }.distinct().joinToString(" / ")
 }
 val Source.glyphs: Glyphs? get() = when(this) {
-    Source.PLAYSTATION -> Glyphs("×","○","△","R2","☰","L1 R1")
-    Source.SWITCH -> Glyphs("B","A","X","ZR","+","L R")
-    Source.XBOX -> Glyphs("A","B","Y","RT","☰","LB RB")
-    Source.STEAM_DECK -> Glyphs("A","B","Y","R2","☰","L1 R1")
+    Source.PLAYSTATION -> Glyphs("×","○","△","□","R2","☰","L1 R1")
+    Source.SWITCH -> Glyphs("B","A","X","Y","ZR","+","L R")
+    Source.XBOX -> Glyphs("A","B","Y","X","RT","☰","LB RB")
+    Source.STEAM_DECK -> Glyphs("A","B","Y","X","R2","☰","L1 R1")
     else -> null
 }
 

@@ -111,6 +111,7 @@ class SteamInputTest {
         SteamStub.bind(1,"select","A")
         SteamStub.bind(1,"back","B")
         SteamStub.bind(1,"view","Y")
+        SteamStub.bind(1,"moves","X")
         SteamStub.bind(1,"menu","☰")
         SteamStub.bind(1,"target_previous","L1")
         SteamStub.bind(1,"target_next","R1")

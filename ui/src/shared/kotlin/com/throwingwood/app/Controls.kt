@@ -102,6 +102,7 @@ class Controls(initial:Source) {
             Action.SKIP -> if (!s.racing && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && (g.pitch==null || s.busy)) s.skip()
             Action.MENU -> menu(g)
             Action.BACK -> g.back()
+            Action.MOVES -> g.meter?.let { if(it.canBuy)it.toggle() }
             // the whole pitch, or the engine's closer camera
             Action.VIEW -> { s.view.on=!s.view.on;s.changed() }
             Action.AIM -> s.aim("nudgeTarget",obj("dx" to dir.x*.05,"dy" to dir.y*.05))
@@ -115,6 +116,15 @@ class Controls(initial:Source) {
             Action.STEP_TARGET -> stepTarget(s,event.step)
             else -> Unit
         }
+    }
+
+    /** The button that opened Power Kubb's moves puts them away, or an aimed one back among them:
+     *  with the moves out the controls are a menu's, where it does nothing else. True: it did. */
+    fun closesMoves(g:Game,p:Press):Boolean {
+        val meter=g.meter
+        if(p.control!=Control.WEST || p.repeat || g.page!=Page.BOARD || meter?.busy!=true) return false
+        meter.toggle()
+        return true
     }
 
     /** Start / Menu, as the web's: Home opens Settings (the web's gear), and so does the lobby,

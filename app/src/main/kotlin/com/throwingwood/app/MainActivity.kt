@@ -53,6 +53,7 @@ class MainActivity:ComponentActivity() {
         val c=game.controls
         c.source=press.source
         val context=c.context(game)
+        if(c.closesMoves(game,press)) return
         val input=press.resolve(context) ?: return
         // a move being aimed over the pitch has the stick, the d-pad and the button
         if(context==Context.MENU && game.page==Page.BOARD && game.meter?.aiming!=null) {

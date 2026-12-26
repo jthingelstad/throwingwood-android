@@ -36,6 +36,7 @@ object SteamActions {
             b("plan_left", Control.DPAD, "Plan: less", Direction.LEFT),
             b("plan_right", Control.DPAD, "Plan: more", Direction.RIGHT),
             b("view", Control.NORTH, "View"),
+            b("moves", Control.WEST, "Power moves"),
             b("back", Control.EAST, "Back"),
             b("menu", Control.START, "Menu"),
         ),
@@ -51,6 +52,8 @@ object SteamActions {
             b("menu", Control.START, "Menu"),
             b("previous", Control.LB, "Previous", Direction.LEFT),
             b("next", Control.RB, "Next", Direction.RIGHT),
+            // the open tray is a menu, and the button that opened it closes it
+            b("moves", Control.WEST, "Power moves"),
         ),
     )
 
@@ -63,5 +66,5 @@ object SteamActions {
 }
 
 /** The controls of the controller map (keyboard, mouse and touch aside). */
-val controllerControls = listOf(Control.SOUTH, Control.EAST, Control.NORTH, Control.START, Control.TRIGGER,
+val controllerControls = listOf(Control.SOUTH, Control.EAST, Control.WEST, Control.NORTH, Control.START, Control.TRIGGER,
     Control.LEFT_STICK, Control.RIGHT_STICK, Control.LB, Control.RB, Control.DPAD)

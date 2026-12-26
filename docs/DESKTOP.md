@@ -140,6 +140,7 @@ the gold mark. A held throw button cannot supply a second tap.
 | Menu on the pitch | Esc | Start/Menu |
 | Menu on Home, the lobby, the end card | (Esc is Back) | Start/Menu |
 | View | V | Y |
+| Power Kubb's moves | P | X |
 | Move focus | Tab or arrows | D-pad or left stick |
 | Another mode, on Home's picture | Left/right arrows | D-pad or left stick, left/right |
 | Select | Enter or Space | A |

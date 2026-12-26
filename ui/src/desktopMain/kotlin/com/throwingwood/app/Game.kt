@@ -316,6 +316,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         if(controls.source!=p.source && page==Page.BOARD && session.ready) controls.clear?.invoke()
         controls.source=p.source
         val context=context(p.source,p.seconds)
+        val overlay=check!=null || confirmed!=null || error.isNotBlank() || held
+        if(!overlay && controls.closesMoves(this,p)) return
         val event=p.resolve(context) ?: return
         if(check!=null && context==Context.PITCH) {
             when(event.action) {
@@ -325,7 +327,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             }
             return
         }
-        val overlay=check!=null || confirmed!=null || error.isNotBlank() || held
         when(event.action) {
             Action.BACK -> back()
             Action.MENU -> if(!overlay) controls.menu(this)

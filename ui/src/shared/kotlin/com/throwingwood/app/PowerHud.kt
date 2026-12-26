@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.input.Direction
+import com.throwingwood.input.glyphs
 import com.throwingwood.renderer.*
 import org.json.JSONObject
 import kotlin.math.*
@@ -441,6 +443,7 @@ class PowerMeter(private val g:Game) {
                 .height(if(low)34.dp else 40.dp).widthIn(min=92.dp).background(if(meter.open)POWER_PAPER else ME,RoundedCornerShape(20.dp))
                 .border(3.dp,POWER_INK,RoundedCornerShape(20.dp)).padding(horizontal=14.dp),Alignment.Center) {
                 Text(word,Modifier.clearAndSetSemantics {},fontFamily=Head,fontSize=(if(low)19 else 22).sp,color=POWER_INK,maxLines=1)
+                g.controls.mark("P") {it.west}?.let {KeyCap(it,Modifier.align(Alignment.TopStart).wrapContentSize(unbounded=true).offset((-24).dp,(-12).dp))}
             }
         }
         // ---- a hint, low on the screen where the arc is nearest and the target is not
@@ -596,7 +599,13 @@ internal fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").
     val tx=LocalPhrases.current
     val moves=meter.moves
     val have=meter.view.child("power").optInt(meter.mine)
-    Column(mod.verticalScroll(rememberScrollState()).semantics {contentDescription=tx("Power moves")},Arrangement.spacedBy(4.dp)) {
+    // a controller has no pointer: the first move that can be bought is lit from the start
+    val pad=LocalGame.current.controls.source.glyphs!=null
+    val first=remember {FocusRequester()}
+    val lit=moves.firstOrNull {it.optBoolean("ok")}?.str("id")
+    LaunchedEffect(Unit) {if(pad && lit!=null)runCatching {first.requestFocus()}}
+    // (and room over it for its button's mark, which the scroll would cut)
+    Column(mod.verticalScroll(rememberScrollState()).padding(top=if(pad)10.dp else 0.dp).semantics {contentDescription=tx("Power moves")},Arrangement.spacedBy(4.dp)) {
         for((at,pair) in moves.withIndex().chunked(if(low)2 else 1).withIndex())key(at) {Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(4.dp)) {
             for((_,m) in pair) {
                 val ok=m.optBoolean("ok") && meter.canBuy
@@ -609,7 +618,8 @@ internal fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").
                             PointerEventType.Enter,PointerEventType.Press -> meter.preview=m
                             PointerEventType.Exit -> if(meter.preview?.str("id")==m.str("id"))meter.preview=null
                         }
-                    }}} else Modifier)
+                    }}}.onFocusChanged {if(it.isFocused)meter.preview=m else if(meter.preview?.str("id")==m.str("id"))meter.preview=null} else Modifier)
+                    .then(if(ok && m.str("id")==lit)Modifier.focusRequester(first) else Modifier)
                     .press(ok,"power-${m.str("id")}") {meter.buy(m)}
                     .background(if(on)ME else if(ok)Color(0xf53a2832) else Color(0xf0181416),RoundedCornerShape(27.dp)).padding(3.dp,3.dp,12.dp,3.dp),
                     Arrangement.spacedBy(9.dp),Alignment.CenterVertically) {

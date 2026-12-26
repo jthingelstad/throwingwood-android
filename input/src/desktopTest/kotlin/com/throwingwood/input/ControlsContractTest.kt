@@ -19,6 +19,7 @@ class ControlsContractTest {
     private fun control(id:Any):Pair<Control,Direction> = when(id) {
         0 -> Control.SOUTH to Direction.FORWARD
         1 -> Control.EAST to Direction.FORWARD
+        2 -> Control.WEST to Direction.FORWARD
         3 -> Control.NORTH to Direction.FORWARD
         4 -> Control.LB to Direction.FORWARD
         5 -> Control.RB to Direction.FORWARD
@@ -37,6 +38,7 @@ class ControlsContractTest {
         "throw","trigger" -> Triple(Action.THROW,null,null)
         "back" -> Triple(Action.BACK,null,null)
         "view" -> Triple(Action.VIEW,null,null)
+        "moves" -> Triple(Action.MOVES,null,null)
         "menu" -> Triple(Action.MENU,null,null)
         "targetLeft" -> Triple(Action.STEP_TARGET,-1,null)
         "targetRight" -> Triple(Action.STEP_TARGET,1,null)
@@ -66,7 +68,7 @@ class ControlsContractTest {
     }
 
     @Test fun everyButtonDoesWhatItDoesOnTheWeb() {
-        assertEquals(13,controls.size)
+        assertEquals(14,controls.size)
         for(row in controls) {
             val (control,direction)=control(row.get(0))
             val press=Press(control,Source.XBOX,1.0,direction)
@@ -89,6 +91,7 @@ class ControlsContractTest {
             assertEquals(row(0).getString(column),g.south,"$source south")
             assertEquals(row(1).getString(column),g.east,"$source east")
             assertEquals(row(3).getString(column),g.north,"$source north")
+            assertEquals(row(2).getString(column),g.west,"$source west")
             assertEquals(row(7).getString(column),g.trigger,"$source trigger")
             assertEquals(row(4).getString(column)+" "+row(5).getString(column),g.shoulders,"$source shoulders")
             // The menu button as the web draws it: ☰ on Xbox and PlayStation, + on the Switch
