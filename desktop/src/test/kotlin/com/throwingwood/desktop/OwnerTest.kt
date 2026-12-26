@@ -4,6 +4,7 @@ import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.*
+import org.json.JSONObject
 import java.net.InetAddress
 import kotlin.test.*
 
@@ -30,7 +31,11 @@ class OwnerTest {
                 server.enqueue(account("one"))
                 first.send("account")
                 assertEquals("one",first.owner)
+                assertNull(first.player)
+                first.player=JSONObject("""{"id":"one","email":"a@example.com","card":{"name":"Epic Oak","king":"day-king","city":"Des Moines"}}""")
                 val offline=launch()
+                assertEquals("Epic Oak",offline.player!!.child("card").str("name"),"a launch with no signal still shows them")
+                assertFalse("example" in store["player"]!! || "Moines" in store["player"]!!,"by name and face alone")
                 assertEquals("one",offline.owner)
                 server.enqueue(MockResponse().setResponseCode(503))
                 assertFailsWith<Refusal> { offline.send("account") }
@@ -38,7 +43,8 @@ class OwnerTest {
                 server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"signed-out"}"""))
                 assertFailsWith<Refusal> { offline.send("account") }
                 assertEquals("",offline.owner)
-                assertFalse("owner" in store || "account" in store)
+                assertFalse("owner" in store || "account" in store || "player" in store)
+                assertNull(offline.player)
                 server.enqueue(account("two").addHeader("Set-Cookie","tw_session=two; Max-Age=3600; Path=/"))
                 offline.send("account/verify","POST",obj())
                 assertEquals("two",offline.owner)

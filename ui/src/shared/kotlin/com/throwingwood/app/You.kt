@@ -134,7 +134,7 @@ internal fun Game.kingLine(tx:Phrases):String {
 @Composable private fun BadgeStrip(g:Game,rows:List<BadgeRow>,coins:Int) {
     val tx=LocalPhrases.current
     val had=newestBadges(rows)
-    val words=when(had.size) {0->tx("NO BADGES YET");1->tx("1 BADGE");else->tx("{0} BADGES",had.size)}
+    val words=if(!g.badges.has("badges"))tx("Badges").uppercase() else when(had.size) {0->tx("NO BADGES YET");1->tx("1 BADGE");else->tx("{0} BADGES",had.size)}
     Row(Modifier.fillMaxWidth().heightIn(min=66.dp).press(id="you-badges") {g.tab(Page.BADGES)}.outline(WoodFill,10,2)
         .semantics(mergeDescendants=true) {}.padding(14.dp,8.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         Row(Modifier.weight(1f),Arrangement.spacedBy(4.dp)) {for(b in had.take(coins))Coin(g,b,48.dp)}

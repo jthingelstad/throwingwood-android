@@ -125,7 +125,7 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
         if(picked.isNotEmpty()) {PartRule();PartHead("Kubb",count)}
         if(rows.isEmpty())Copy(tx("Connect to load badges.")) else {
             nextBadges(rows).firstOrNull()?.let {NextBadge(g,it)}
-            if(rows.none {it.level>0})Copy(tx("No badges yet. Win a game to earn your first one."),color=Muted)
+            if(g.badges.has("badges") && rows.none {it.level>0})Copy(tx("No badges yet. Win a game to earn your first one."),color=Muted)
             BadgeGrid(g,badgeOrder(rows),wide)
         }
         for(group in rest) {PartRule();BadgePart(g,group,wide)}

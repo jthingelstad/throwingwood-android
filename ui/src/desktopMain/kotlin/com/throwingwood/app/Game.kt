@@ -174,6 +174,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             finally { authenticating=false }
         }
     }
+    /** Started with no connection, the session is asked about again once the pitches answer. */
+    override fun findAccount() { if(steam!=null && !signed)restoreLogin() }
     /** For the language picker, which says itself when its choice was not kept. */
     internal fun saveGuestLanguage()=write()
     fun persist()=saver.save()
