@@ -75,12 +75,12 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         else -> tx(p.name.lowercase().title())
     }
 }
-@Composable private fun TabArt(g:Game,p:Page,on:Boolean,wide:Boolean) {
-    val px=if(wide || !on)36.dp else 44.dp
+@Composable private fun TabArt(g:Game,p:Page,on:Boolean,wide:Boolean,king:Dp=44.dp) {
+    val px=if(!wide)(if(on)44.dp else 36.dp) else if(king<44.dp)30.dp else 36.dp
     when(p) {
-        Page.PLAY -> Art("Art/avatars/day-king-256.png",Modifier.size(if(wide)44.dp else 76.dp).clip(CircleShape))
+        Page.PLAY -> Art("Art/avatars/day-king-256.png",Modifier.size(if(wide)king else 76.dp).clip(CircleShape))
         Page.PITCHES -> PitchArt(px)
-        Page.MODE_GAMES -> GamesArt(if(wide)32.dp else px)
+        Page.MODE_GAMES -> GamesArt(if(wide)px-4.dp else px)
         Page.BADGES -> BadgeImage(g,"winner","club",Modifier.size(px),null)
         Page.LOCKER -> Chip(px)
         else -> Art("Art/avatars/${g.face}-256.png",Modifier.size(px).border(2.dp,LocalSkin.current.paper,CircleShape).padding(2.dp).clip(CircleShape))
@@ -195,13 +195,34 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
     Box(Modifier.size(if(wide)48.dp else 44.dp).press(id="settings") {if(g.page!=Page.SETTINGS)g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
         .semantics {contentDescription=tx("Settings")},Alignment.Center) {Gear()}
 }
+/** A phone on its side: the wide bar's pill, a size smaller. With five tabs only the open one has its word. */
+@Composable private fun SidePill(g:Game) {
+    val at=g.tabNow
+    val ink=Ink;val paper=Paper
+    val tabs=g.tabs()
+    FixedType { Row(Modifier.height(52.dp).drawBehind {drawRoundRect(Color.Black,Offset(0f,3.dp.toPx()),size,CornerRadius(26.dp.toPx()))}
+        .background(ink,RoundedCornerShape(26.dp)).padding(horizontal=4.dp),Arrangement.spacedBy(2.dp),Alignment.CenterVertically) {
+        for(p in tabs) {
+            val on=p==at
+            val words=tabWord(g,p)
+            val said=on || tabs.size<=2
+            val shape=RoundedCornerShape(22.dp)
+            Row(Modifier.height(44.dp).widthIn(min=52.dp).tabbed(g,p,on,words)
+                .then(if(on)Modifier.background(WoodFill,shape).border(3.dp,paper,shape) else Modifier)
+                .padding(start=if(said && p==Page.PLAY)2.dp else 8.dp,end=if(said)14.dp else 8.dp),
+                Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+                TabArt(g,p,on,true,36.dp)
+                if(said)Text(words,Modifier.widthIn(max=130.dp),fontFamily=Head,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
+                if(p==Page.MODE_GAMES)Waiting(g.toFinish)
+            }
+        }
+    } }
+}
 /** The phone's row over the page; on its side there is no room for the bar below, and [tabs] stand here. */
 @Composable internal fun TopBar(g:Game,tabs:Boolean,modifier:Modifier=Modifier) {
     Row(modifier.fillMaxWidth().padding(14.dp,10.dp,16.dp,10.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
         Art("Opening.png",Modifier.height(if(tabs)40.dp else 50.dp).aspectRatio(2f),"Throwing Wood")
-        if(tabs)Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),Arrangement.spacedBy(8.dp)) {
-            for(p in g.tabs())Act(tabWord(g,p),"tab-"+p.name.lowercase(),Modifier,if(g.tabNow==p)Gold else Paper) {g.tab(p)}
-        } else Spacer(Modifier.weight(1f))
+        if(tabs)Box(Modifier.weight(1f),Alignment.Center) {SidePill(g)} else Spacer(Modifier.weight(1f))
         BarEnd(g,false)
     }
 }
