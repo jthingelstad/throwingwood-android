@@ -61,7 +61,9 @@ import androidx.compose.foundation.shape.CircleShape
     }
     val rail=railShort?.let(::Rail)
     val plates:@Composable ()->Unit={FixedType {
-        for(id in listOf("arc",k))PlanPlate(s,id,rail?.plate ?: DpSize(58.dp,48.dp),open,Modifier.alpha(if(rail!=null && opened==id)0f else 1f).planSlide(s,id,false,open,{opened}))
+        // the web shows neither while the hand swings; the button keeps its place
+        if(!wide && running && s.usesHand)Spacer(Modifier.width(124.dp))
+        else for(id in listOf("arc",k))PlanPlate(s,id,rail?.plate ?: DpSize(58.dp,48.dp),open,Modifier.alpha(if(rail!=null && opened==id)0f else 1f).planSlide(s,id,false,open,{opened}))
     }}
     val social:@Composable ()->Unit={
         if(g.signed && g.enabled("emotes")) EmoteButton(g)
