@@ -18,18 +18,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v4.1.4"
+TAG = "v4.1.6"
 OLDER = ["v3.3.4", "v3.2.2"]
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
-FIXTURE_WEB = "a8f7fc2fe36a31841af3ebb33b38b23eb3125a02"
+FIXTURE_WEB = "b6161b60c2e7087ae10f663fd38c9f522021fde7"
 FIXTURES = ("baseball-hand.json", "baseball-hand-4.1.json", "baseball-place-4.1.json")
 TEST_ROOT = "desktop/src/test/resources"
 TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "dbc6f7825758170faebe0108f5e6484d7310c396"
+WEB = "b6161b60c2e7087ae10f663fd38c9f522021fde7"
 # The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
 CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
 # The badge pictures (public/art/badges), at the size the apps pack.
