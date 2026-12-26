@@ -22,7 +22,7 @@ TAG = "v4.1.7"
 OLDER = ["v3.3.4", "v3.2.2"]
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
-FIXTURE_WEB = "b6161b60c2e7087ae10f663fd38c9f522021fde7"
+FIXTURE_WEB = "a27fa448612534da99eb78273bd200f8d82e7684"
 FIXTURES = ("baseball-hand.json", "baseball-hand-4.1.json", "baseball-place-4.1.json")
 TEST_ROOT = "desktop/src/test/resources"
 TEST_PATCH = TEST_ROOT+"/reference-engine"
