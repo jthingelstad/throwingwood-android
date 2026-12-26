@@ -42,14 +42,6 @@ val Round=RoundedCornerShape(50)
     "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
     "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"),22.dp,weight=2.25f)
 val DarkPlate:Color @Composable get()=LocalSkin.current.plate
-@Composable fun HudWords(words:String, mod:Modifier) {
-    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 3.5.dp.toPx() }
-    Box(mod) {
-        Text(words, fontFamily=Head, fontSize=19.sp, lineHeight=20.sp, color=Color.Black,
-            style=TextStyle(drawStyle=Stroke(width=edge,join=StrokeJoin.Round)))
-        Title(words,19,Color.White)
-    }
-}
 
 /** What a thrower aims at when it is not the kubbs the plates count: " · 2 field kubbs", " · at the king". */
 /** What Practice's baton or kubb goes at (the web's railCount). */
@@ -348,21 +340,12 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
                 if(verdict!=null && !wide && aiming && s.state.child("aim").str("advText").isNotEmpty())Spacer(Modifier.height(24.dp))
                 if(verdict!=null && !wide)Verdicts(g,false,Modifier.fillMaxWidth().padding(end=8.dp))
                 if(!wide && g.onScreen==Page.BOARD)TurnCard(g,Modifier.fillMaxWidth().padding(end=8.dp))
-                if(aiming && !wide && !s.usesHand && verdict==null && !(race && (s.variant.isMany || window.first<400.dp))) FixedType {
-                    TimedThrow.Phase.entries.forEachIndexed {i,step->
-                        Row(Modifier.height(30.dp).outline(if(step==phase)Gold else Paper.copy(.5f),20).padding(start=4.dp,end=10.dp),
-                            Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
-                            Box(Modifier.size(21.dp).background(if(step==phase)skin.onGold else Ink,CircleShape),Alignment.Center){Title((i+1).toString(),14,if(step==phase)Gold else Paper)}
-                            Title(s.stepLabel(step),15,if(step==phase)skin.onGold else Ink)
-                        }
-                    }
-                }
                 if(aiming && verdict==null) {
                     val wind=s.state.child("aim").child("wind").str("text")
                     if(wind.isNotBlank())Strong(tx.wind(wind),Modifier.outline(Paper,6,2).padding(6.dp),14)
                 }
                 // what was refused; a throw's own word goes with its verdict
-                val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=s.stroke.message && it!=n.child("last").str("short")}
+                val msg=g.pitch?.status?.ifBlank {null} ?: s.notice.takeIf {it.isNotEmpty() && it!=n.child("last").str("short")}
                 if(msg!=null && verdict==null && (!s.watchedWide || s.observed))Box(Modifier.background(DarkPlate,Round).padding(10.dp,5.dp)){Title(tx.verdict(msg),17,skin.plateText)}
             }
             if(!wide && !still && s.watched==null && s.free.lens==null) PitchMap(s,mapWidth(),red)
@@ -381,53 +364,6 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         }
     }
 }
-@NonSkippableComposable
-@Composable fun Meter(s:Session,mod:Modifier,left:Boolean,watching:Boolean,distance:String,angle:()->Double) {
-    val tx=LocalPhrases.current
-    val Ink=Ink
-    val d=s.state.child("dial")
-    val swing=if(watching)distance=="RELEASE" || d.str("phase")=="swinging" else s.stroke.phase!=TimedThrow.Phase.POWER
-    BoxWithConstraints(mod){
-        // LinearMeter's channel, frame, shadow and cap in iPhone points.
-        val body=minOf(88.dp,maxWidth*.92f)
-        val x=if(left) body*.35f else maxWidth-body*.425f
-        val home=(maxHeight-body*.075f)*.5f
-        val travel=(maxHeight-body*.815f).coerceAtLeast(1.dp)
-        Canvas(Modifier.fillMaxSize()) {
-            val cx=x.toPx()
-            fun y(a:Double)=home.toPx()-travel.toPx()*a.toFloat()/360f
-            val white=Color.White.copy(if(watching).55f else .96f)
-            fun mark(at:Double,w:Float,color:Color=white) {
-                val r=w.dp.toPx()
-                drawLine(color,Offset(cx-r,y(at)),Offset(cx+r,y(at)),2.dp.toPx())
-            }
-            val topEnd = min(180.0,d.num("releaseHi",90.0)+50)
-            val back = if (swing) s.stroke.armed else -angle()
-            val foot = -min(180.0,max(d.num("powerHi",120.0),back)+20)
-            drawLine(white.copy(.45f),Offset(cx,y(topEnd)),Offset(cx,y(foot)),6.dp.toPx(),StrokeCap.Round)
-            mark(0.0,14f)
-            val lo=d.num("powerLo")
-            val hi=d.num("powerHi")
-            val count=max(2,((y(-hi)-y(-lo))/5.dp.toPx()).roundToInt())
-            for(i in 0..count)mark(-lo-(hi-lo)*i/count,if(i==0||i==count)21f else 14f,if(back>=lo)white else white.copy(.72f))
-            val top=y(d.num("releaseHi"))
-            drawRoundRect(if(s.scene=="bw")white else Color(0xffffd23f),Offset(cx-15.dp.toPx(),top),Size(30.dp.toPx(),y(d.num("releaseLo"))-top),CornerRadius(3.dp.toPx()))
-            if(swing)mark(-s.stroke.armed,17f)
-            val knob=Offset(cx,y(angle()))
-            if(swing)drawCircle(white,14.dp.toPx(),knob) else drawCircle(white,12.dp.toPx(),knob,style=Stroke(4.dp.toPx()))
-            drawCircle(Ink,14.dp.toPx(),knob,style=Stroke(1.5.dp.toPx()))
-            if(!swing) drawCircle(Ink,10.dp.toPx(),knob,style=Stroke(1.dp.toPx()))
-        }
-        HudWords(if(watching)tx(distance) else distance,Modifier.wrapContentWidth(unbounded=true).layout { measurable, constraints ->
-            val label=measurable.measure(constraints)
-            layout(label.width,label.height) {
-                val dx=if(left) 38.dp.roundToPx() else -38.dp.roundToPx()-label.width
-                label.place(x.roundToPx()+dx,(home.toPx()-travel.toPx()*angle()/360-label.height/2).roundToInt())
-            }
-        })
-    }
-}
-
 @NonSkippableComposable
 @Composable fun Speed(g:Game) {
     val tx=LocalPhrases.current

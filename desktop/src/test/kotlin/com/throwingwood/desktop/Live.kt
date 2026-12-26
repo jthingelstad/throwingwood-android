@@ -83,12 +83,12 @@ fun main(args:Array<String>)=runBlocking(Dispatchers.Main) {
     var swing:Double?=null
     while(isActive) {
         swing?.let {early->
-            val hand=game.session.stroke.hand
+            val stroke=game.session.stroke
             val now=System.nanoTime()*1e-9
-            val t=hand.timing
-            when(hand.step) {
-                com.throwingwood.input.HandStroke.Step.POWER -> if(t!=null && -hand.arm(now)>=(t.powerLo+t.powerHi)/2)tap()
-                com.throwingwood.input.HandStroke.Step.RELEASE -> if(t!=null && hand.arm(now)>=(t.releaseLo+t.releaseHi)/2-early) {tap();swing=null}
+            val t=stroke.timing
+            when(stroke.phase) {
+                com.throwingwood.renderer.TimedThrow.Phase.POWER -> if(t!=null && -stroke.arm(now)>=(t.powerLo+t.powerHi)/2)tap()
+                com.throwingwood.renderer.TimedThrow.Phase.RELEASE -> if(t!=null && stroke.arm(now)>=(t.releaseLo+t.releaseHi)/2-early) {tap();swing=null}
                 else -> swing=null
             }
         }

@@ -33,4 +33,4 @@ class Messages(
 }
 
 @Composable internal fun Session.stepLabel(step:TimedThrow.Phase=stroke.phase)=
-    if(usesHand)messages()("timedHand."+step.name.lowercase()) else LocalPhrases.current(step.name)
+    messages()("timedHand."+step.name.lowercase())

@@ -184,7 +184,7 @@ fun emotePlace(far:Boolean,width:Dp,height:Dp,header:Dp,cue:Boolean):DpOffset=wh
     val tx=LocalPhrases.current
     val e=g.known.find { it.str("id")==b.id } ?: return@BoxWithConstraints
     if(b.role!="spectator") {
-        val cue=g.onScreen==Page.BOARD && g.session.usesHand && g.session.ready
+        val cue=g.onScreen==Page.BOARD && g.session.ready
         val at=emotePlace(b.role=="opponent",maxWidth,maxHeight,header,cue)
         Emote(g,e,b.role,true,Modifier.align(Alignment.TopStart).offset(at.x,at.y).width(EMOTE_WIDTH))
         return@BoxWithConstraints

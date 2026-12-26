@@ -84,15 +84,7 @@ import kotlin.math.*
         s.frame(v(screen.width),v(screen.height),v(safe.getLeft(window,LayoutDirection.Ltr)),v(safe.getTop(window)),v(safe.getRight(window,LayoutDirection.Ltr)),v(safe.getBottom(window)))
     }
     SideEffect {g.drawing.left=g.left;s.reduced=still}
-    var last by remember {mutableStateOf("")}
     val phase=s.stroke.phase
-    LaunchedEffect(phase,s.stroke.message) {
-        if (phase!=TimedThrow.Phase.THROW) { last="" }
-        else if(s.stroke.message.isNotEmpty()) {
-            last=if(s.busy)"" else s.stroke.message
-            kotlinx.coroutines.delay(1600);last=""
-        }
-    }
     fun press(time:Double){
         runCatching {g.controls.play(g,touch(if(s.stroke.phase==TimedThrow.Phase.THROW)Control.THROW else Control.TAP,time));arm=s.stroke.arm(time)}.onFailure(g::problem)
     }
@@ -116,7 +108,7 @@ import kotlin.math.*
         }
         LaunchedEffect(opened,phase) {
             if(opened.isNotEmpty())s.dismissVerdict()
-            if(s.usesHand && phase!=TimedThrow.Phase.THROW)opened=""
+            if(phase!=TimedThrow.Phase.THROW)opened=""
         }
         // the lesson's whole pitch is its button, as on the web; once the swing runs, every game's is (below)
         if(s.lesson && throwNow && phase==TimedThrow.Phase.THROW && g.page==Page.BOARD)
@@ -161,55 +153,15 @@ import kotlin.math.*
                 }
             }
         }
-        var ghost by remember {mutableStateOf(false)}
-        var demo by remember {mutableDoubleStateOf(0.0)}
-        var demoStep by remember {mutableStateOf("")}
-        LaunchedEffect(throwNow,phase,revision,active,opened) {
-            ghost=false
-            if(s.usesHand || opened!="" || !throwNow || phase!=TimedThrow.Phase.THROW || !active)return@LaunchedEffect
-            kotlinx.coroutines.delay(if(g.fumbles>=2)800L else if(g.throwsMade<3)8000L else 30000L)
-            val dial=s.state.child("dial")
-            val back=(dial.num("powerLo")+dial.num("powerHi"))/2
-            val stop=(dial.num("releaseLo")+dial.num("releaseHi"))/2
-            val descent=if(s.stroke.level=="easy")54.0 else 90.0
-            val sweep=if(s.stroke.level=="easy")240.0 else 400.0
-            val power=.65+back/descent
-            val release=power+(back+stop)/sweep
-            val begin=withFrameNanos{it}
-            do {
-                val at=if(g.reduced)power-.00001 else ((withFrameNanos{it}-begin)*1e-9)%(release+1.9)
-                ghost=at<release+1
-                demoStep=when{at<.65->"THROW";at<power->"POWER";else->"RELEASE"}
-                demo=when{at<.65->0.0;at<power->-(at-.65)*descent;at<release->-back+(at-power)*sweep;else->stop}
-            } while(!g.reduced)
-        }
-        if(throwNow && wide && !s.usesHand && maxHeight>=480.dp) Column(Modifier.width(rail).align(if(g.left)Alignment.TopStart else Alignment.TopEnd),Arrangement.spacedBy(6.dp)) {
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ FixedType {
-                TimedThrow.Phase.entries.forEachIndexed{i,x->
-                    Box(Modifier.outline(if(x==phase)Gold else Paper.copy(.65f),20).padding(8.dp,5.dp)){Title("${i+1} ${s.stepLabel(x)}",15,if(x==phase)LocalSkin.current.onGold else Ink)}
-                }
-            } }
-        }
-        if(throwNow || s.isCpu && !s.busy && s.engine.minor!=Supported.NEWEST) {
-            val watching=!throwNow
-            val distance=tx("{0} M",max(1,s.state.child("aim").child("plan").num("dist").roundToInt()))
-            if(throwNow && s.usesHand) {
-                val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(minOf(392.dp,maxWidth*.42f))
-                    .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,392.dp))
-                else Modifier.align(Alignment.BottomCenter).padding(bottom=72.dp)
-                    .widthIn(max=365.dp).fillMaxWidth().height((maxHeight*.46f).coerceAtMost(390.dp))
-                if(opened.isEmpty())ThrowHand(s,panel) { arm }
-            } else if(phase!=TimedThrow.Phase.THROW || watching || ghost) {
-                val height=if(wide) minOf(450.dp,maxHeight-(if(maxHeight>=480.dp)216.dp else 134.dp)) else minOf((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .47f).dp.coerceIn(390.dp,450.dp),maxHeight-350.dp)
-                Meter(s,Modifier.align(side).padding(bottom=if(wide)130.dp else 79.dp)
-                    .width(if(wide) rail else (maxWidth*.2f).coerceIn(64.dp,96.dp)).height(height.coerceAtLeast(100.dp)),
-                    g.left,watching || ghost,if(ghost)demoStep else if(watching)"WATCH" else distance) {if(ghost)demo else if(watching)s.state.child("dial").num("arm") else arm}
-            } else if(!wide) {
-                HudWords(distance,Modifier.align(side).padding(bottom=86.dp).graphicsLayer { alpha=.85f })
-            }
-            if(throwNow) Tray(g,if(wide)Rail(maxHeight+16.dp).let {r->Modifier.align(side)
+        if(throwNow) {
+            val panel=if(wide) Modifier.align(side).padding(bottom=126.dp).width(minOf(392.dp,maxWidth*.42f))
+                .height((maxHeight-if(maxHeight>=480.dp)214.dp else 130.dp).coerceIn(0.dp,392.dp))
+            else Modifier.align(Alignment.BottomCenter).padding(bottom=72.dp)
+                .widthIn(max=365.dp).fillMaxWidth().height((maxHeight*.46f).coerceAtMost(390.dp))
+            if(opened.isEmpty())ThrowHand(s,panel) { arm }
+            Tray(g,if(wide)Rail(maxHeight+16.dp).let {r->Modifier.align(side)
                 .padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp).width(r.width)}
-                else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),if(wide)maxHeight+16.dp else null,last,opened,{opened=it},::press)
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),if(wide)maxHeight+16.dp else null,opened,{opened=it},::press)
         }
         if(s.watchesThrow && g.onScreen==Page.BOARD) {
             if(wide)Rail(maxHeight+16.dp).let {r->WatchPlate(g,19,Modifier.align(side)
