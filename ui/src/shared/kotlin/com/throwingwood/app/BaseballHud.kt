@@ -300,7 +300,9 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
     val size=if(word.length>8)(short*.16f).coerceIn(48f,112f) else (short*.22f).coerceIn(64f,132f)
     // over the middle of the pitch, which a wide screen draws off its own
     val density=LocalDensity.current.density
-    val off=if(W>H)g.drawing.point(0.0,4.0)?.let {(it.first/density-W.value/2).dp} ?: 0.dp else 0.dp
+    // (a close view has the king far to a side: the word stays in the middle then)
+    val king=if(W>H)g.drawing.point(0.0,4.0)?.let {it.first/density-W.value/2} ?: 0f else 0f
+    val off=if(kotlin.math.abs(king)<=W.value/4)king.dp else 0.dp
     val color=when(said.tone) {"bad"->Color(0xffff6a5e);"note"->BB_PAPER;else->BB_GOLD}
     FixedType {Column(Modifier.offset(off,H*top).fillMaxWidth().padding(horizontal=12.dp).graphicsLayer {
         if(!still) {
