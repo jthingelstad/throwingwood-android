@@ -46,7 +46,7 @@ private val Seam=Color(0xffecd09a)
     fun scene()=g.chooseScene {save(g.backyard.copy(scene=it))}
     val wide=setupIsWide()
     @Composable fun picture(size:DpSize)=SceneArt(b.scene,Modifier.size(size).outline(Paper,5,2).woodClick {scene()})
-    @Composable fun change()=Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene",Modifier){scene()}
+    @Composable fun change()=Act(tx(LobbyWords.CHANGE_SCENE),id="change-scene",Modifier,flat=true){scene()}
     // a phone on its side: one line, or the heading alone would fill the card
     if(with(LocalDensity.current) {LocalWindowInfo.current.containerSize.height.toDp()<480.dp})Line {
         Quiet(tx("Back"),id="back"){g.back()}

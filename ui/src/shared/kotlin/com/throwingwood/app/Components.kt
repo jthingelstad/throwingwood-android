@@ -44,8 +44,8 @@ val gap=Arrangement.spacedBy(10.dp)
 @Composable fun Copy(t:String,mod:Modifier=Modifier,color:Color=Ink,size:Int=15) {
     Text(t,mod,fontFamily=Body,fontSize=size.sp,lineHeight=(size+5).sp,color=color)
 }
-@Composable fun Act(t:String,id:String?=null,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,caps:Boolean=true,back:Boolean=false,onTap:()->Unit) {
-    Box(mod.heightIn(min=48.dp).press(enabled,id,onTap).plateShadow(6,3)
+@Composable fun Act(t:String,id:String?=null,mod:Modifier=Modifier.fillMaxWidth(),color:Color=Paper,enabled:Boolean=true,caps:Boolean=true,back:Boolean=false,flat:Boolean=false,onTap:()->Unit) {
+    Box(mod.heightIn(min=48.dp).press(enabled,id,onTap).then(if(flat)Modifier else Modifier.plateShadow(6,3))
         .outline(if(enabled)color else LocalSkin.current.header,6).padding(11.dp,8.dp),Alignment.Center) {
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(back)BackMark()

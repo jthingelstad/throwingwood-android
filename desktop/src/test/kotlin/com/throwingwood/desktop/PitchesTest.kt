@@ -28,8 +28,8 @@ class PitchesTest {
             val path=request.path.orEmpty().removePrefix("/api/")
             asked+=path
             val data=when {
-                path.startsWith("pitches/list?filter=all&q=&cursor=two") -> obj("pitches" to JSONArray(listOf(pitch("bbbbcccc","Second"),pitch("ccccdddd","Third"))))
-                path=="pitches/list?filter=all&q=" -> obj("pitches" to JSONArray(listOf(pitch("aaaabbbb","First"),pitch("bbbbcccc","Second"))),"next" to "two")
+                path.startsWith("pitches/list?filter=all&q=&level=beginner&cursor=two") -> obj("pitches" to JSONArray(listOf(pitch("bbbbcccc","Second"),pitch("ccccdddd","Third"))))
+                path=="pitches/list?filter=all&q=&level=beginner" -> obj("pitches" to JSONArray(listOf(pitch("aaaabbbb","First"),pitch("bbbbcccc","Second"))),"next" to "two")
                 path.startsWith("pitches/list?filter=broken") -> return MockResponse().setResponseCode(503).setBody("{}")
                 path.startsWith("pitches/list?filter=house") -> obj("pitches" to JSONArray(listOf(pitch("hhhhkkkk","Clubhouse Green").put("house",true))))
                 path.startsWith("pitches/list") -> obj("pitches" to JSONArray())

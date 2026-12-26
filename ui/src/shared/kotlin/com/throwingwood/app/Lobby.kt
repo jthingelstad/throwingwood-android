@@ -394,7 +394,8 @@ private fun Game.fillSeat(r:Pitch,side:String,door:LobbyDoor)=lobbyCard(r,phrase
     val sit=r.canWrite && r.n==0 && room && v.mySide!=side
     if(sit)BigAct(tx(LobbyWords.SIT_HERE),"join-side") {over=null;r.edit("joinTeam",obj("id" to r.you,"side" to side))}
     BigAct(messages()("sharePitch.invite"),"lobby-invite",go=!sit) {over=null;door.share()}
-    if(v.tag.isNotEmpty())Row {Copy(tx(LobbyWords.TELL_TAG)+" ",color=Muted,size=14);Strong(v.tag,size=14)}
+    // only where the tag lets a friend in: an Invite pitch's page has no JOIN
+    if(v.tag.isNotEmpty() && v.record.str("mode") in setOf("open","nearby"))Row {Copy(tx(LobbyWords.TELL_TAG)+" ",color=Muted,size=14);Strong(v.tag,size=14)}
     if(v.host && v.open && room && enabled("bots")) {
         Copy(tx(LobbyWords.OR_BOT),color=Muted,size=14)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

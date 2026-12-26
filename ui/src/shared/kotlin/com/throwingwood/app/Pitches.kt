@@ -19,9 +19,10 @@ import kotlinx.coroutines.CancellationException
 import org.json.*
 
 private fun encoded(words:String)=java.net.URLEncoder.encode(words,"UTF-8")
-/** A list's address. By scene is every pitch with that scene, as the web's listQuery. */
-private fun listed(filter:String,q:String,more:String)=
-    "pitches/list?filter=${if(filter=="scene")"all" else filter}&q=${encoded(q)}$more"
+/** A list's address. By scene is every pitch with that scene, as the web's listQuery. The house pitch at the
+ *  Backyard bot's level comes first: Beginner's for someone new. */
+private fun Game.listed(filter:String,q:String,more:String)=
+    "pitches/list?filter=${if(filter=="scene")"all" else filter}&q=${encoded(q)}&level=${backyard.b.first().takeIf {it in ranks} ?: "club"}$more"
 /** [more] is what the filter adds: a place, or a scene. */
 fun Game.listPitches(filter:String="all",q:String="",cursor:String="",more:String="",quiet:Boolean=false) {
     val n=++pitchSearch.asks

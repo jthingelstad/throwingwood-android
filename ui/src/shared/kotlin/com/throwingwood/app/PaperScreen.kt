@@ -96,8 +96,8 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
     BoxWithConstraints(Modifier.fillMaxSize()
         // the web's picker closes on a tap beside it, with no change
         .then(if(page==Page.SCENES)Modifier.pointerInput(Unit) {detectTapGestures {g.back()}} else Modifier).safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
-        // (the menu and the card before a game stand in the middle, as the web's)
-        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN,Page.SETUP)
+        // (the menu, the scenes and the card before a game stand in the middle, as the web's)
+        val portrait=maxHeight>maxWidth && maxHeight>540.dp && page !in setOf(Page.BASEBALL,Page.MENU,Page.RESIGN,Page.SETUP,Page.SCENES)
         val scenePicker=page==Page.SCENES
         val width=when(page){Page.SCENES->640.dp;Page.BASEBALL->if(maxHeight<500.dp && maxWidth>680.dp && g.localGames?.let {HomeMode.of(it.selection).games.size>1}==true)660.dp else 420.dp;Page.SETUP->if(setupIsWide())1040.dp else 420.dp;Page.MENU,Page.RESIGN->420.dp;else->420.dp}
         val compact=maxHeight<565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.35f
@@ -207,7 +207,7 @@ internal fun sceneFeel(id:String)=descriptions[id]?.second.orEmpty()
         HorizontalDivider(thickness=3.dp,color=Ink)
         Column(Modifier.padding(horizontal=10.dp,vertical=2.dp)) {
             if(ours)Line {
-                Art("Art/avatars/${g.face}-256.png",Modifier.size(32.dp))
+                WhoFace(if(g.signed)Who("Art/avatars/${g.face}-256.png") else Who.GUEST,32.dp)
                 Strong(g.name,Modifier.weight(1f))
                 Copy(tx("You"),color=Muted,size=14)
                 SmallAction(tx(g.yard.level.title()),"throw-level") {g.pickThrow(g.yard.level) {g.gameThrow=it}}

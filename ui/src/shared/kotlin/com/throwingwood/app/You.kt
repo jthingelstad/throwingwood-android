@@ -235,7 +235,7 @@ internal fun GameCore.onOff(title:String,now:Boolean,set:(Boolean)->Unit)=
     SettingsPart(tx("Your name for now")) {
         Column(Modifier.padding(14.dp,10.dp,14.dp,12.dp),Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Art("Art/avatars/${g.face}-256.png",Modifier.size(46.dp).clip(CircleShape).border(3.dp,Ink,CircleShape))
+                WhoFace(Who.GUEST,46.dp,Ink)
                 Heading(g.name,22,Modifier.weight(1f))
                 Act(tx("Shuffle"),"shuffle",Modifier) {g.shuffleName()}
             }

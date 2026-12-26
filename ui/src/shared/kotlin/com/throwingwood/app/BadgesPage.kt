@@ -3,6 +3,7 @@ package com.throwingwood.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -120,16 +121,18 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
     TabPage(g,tx("Badges"),wide,modifier,action={
         if(picked.isEmpty() && rows.isNotEmpty())PopTitle(count,26,Modifier.width(IntrinsicSize.Max))
     }) {
-        for(group in picked)BadgePart(g,group,wide)
-        if(picked.isNotEmpty())PartHead("Kubb",count)
+        for((i,group) in picked.withIndex()) {if(i>0)PartRule();BadgePart(g,group,wide)}
+        if(picked.isNotEmpty()) {PartRule();PartHead("Kubb",count)}
         if(rows.isEmpty())Copy(tx("Connect to load badges.")) else {
             nextBadges(rows).firstOrNull()?.let {NextBadge(g,it)}
             if(rows.none {it.level>0})Copy(tx("No badges yet. Win a game to earn your first one."),color=Muted)
             BadgeGrid(g,badgeOrder(rows),wide)
         }
-        for(group in rest)BadgePart(g,group,wide)
+        for(group in rest) {PartRule();BadgePart(g,group,wide)}
     }
 }
+/** The rule over each group after the first (the web's lk-badge-group). */
+@Composable private fun PartRule()=HorizontalDivider(thickness=2.dp,color=Ink.copy(alpha=.2f))
 @Composable private fun BadgePart(g:Game,group:BadgeGroup,wide:Boolean) {
     val tx=LocalPhrases.current
     PartHead(tx(group.name),tx("{0} of {1}",group.badges.count {it.level>0},group.badges.size))
@@ -141,7 +144,7 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
     Row(Modifier.widthIn(max=420.dp).fillMaxWidth().plateShadow(12,3).outline(LocalSkin.current.field,12).padding(14.dp,12.dp),
         Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         val had=b.level>0
-        val ink=Ink
+        val ink=Ink.copy(alpha=.6f) // as faint as the coin it rings
         Box(Modifier.drawBehind {
             if(!had)drawCircle(ink,size.minDimension/2+2.5.dp.toPx(),style=Stroke(3.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx()))))
         }) {Coin(g,b,64.dp,grey=.6f)}
