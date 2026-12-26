@@ -88,7 +88,7 @@ import androidx.compose.foundation.shape.CircleShape
           // upright it grows up from its own place; beside the rail it stands over the pitch
           val x=if(rail!=null)-(size.width+rail.pad+8.dp) else if(arc)0.dp else 66.dp
           PlanOpen(s,opened,size,open,Modifier.planSlide(s,opened,true,open,{opened}),
-              Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart).offset(x=if(g.left)-x else x),rail!=null && !g.left)
+              Modifier.align(if(g.left)Alignment.BottomEnd else Alignment.BottomStart).offset(x=if(g.left)-x else x).overMeter(g),rail!=null && !g.left)
       }
     }
 }
