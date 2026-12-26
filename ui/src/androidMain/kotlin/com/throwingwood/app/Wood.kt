@@ -82,6 +82,7 @@ fun android.content.Context.share(t:String) {
             val lobby=g.pitch?.sceneOf(g.lobbyFallback) ?: "day"
             lobby=="forge" || Skin.of(lobby).dark
         }
+        Page.PLAY -> g.homeMode==HomeMode.POWER // the Forge, behind Home
         in cardPages -> true // PaperScreen shades the entire field, including the status bar.
         else -> scene=="forge" || skin.dark
     }
