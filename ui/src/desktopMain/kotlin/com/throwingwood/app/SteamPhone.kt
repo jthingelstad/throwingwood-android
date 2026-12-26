@@ -26,9 +26,10 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
 }
 
 @Composable private fun PhoneCode(pair:SteamPair) {
+    val tx=LocalPhrases.current
     val rows=remember(pair) { steamQr(pair) }
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(186.dp).semantics { contentDescription="Scan to open Link Steam" }) {
+        Canvas(Modifier.size(186.dp).semantics { contentDescription=tx("Scan to open Link Steam") }) {
             drawRect(Color.White)
             val module=(size.minDimension/rows.size).toInt().toFloat()
             val margin=((size.minDimension-module*rows.size)/2).toInt().toFloat()
@@ -40,8 +41,9 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
 }
 
 /** No network work from a composition or a timer after leaving the account screen. */
-@Composable internal fun SteamPhone(pair:SteamPair, user:String, busy:Boolean,
+@Composable internal fun ColumnScope.SteamPhone(pair:SteamPair, user:String, busy:Boolean,
     close:(String)->Unit, cancel:()->Unit, finish:(String)->Unit) {
+    val tx=LocalPhrases.current
     var approved by remember(pair) { mutableStateOf<SteamPair.Player?>(null) }
     var status by remember(pair) { mutableStateOf("") }
     var remaining by remember(pair) { mutableLongStateOf(0L) }
@@ -50,7 +52,7 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
         while(true) {
             remaining=((pair.expires-System.currentTimeMillis()+999)/1000).coerceAtLeast(0)
             if(remaining==0L && !working) {
-                close("This code expired. Start again on Steam.")
+                close(tx("This code expired. Start again on Steam."))
                 return@LaunchedEffect
             }
             delay(1000)
@@ -73,11 +75,11 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
                     if(working)continue
                     val refusal=e as? Refusal
                     if(refusal!=null && refusal.status in 400..499 && refusal.status!=429) {
-                        close("This request is no longer available. Check Steam or start again.")
+                        close(tx("This request is no longer available. Check Steam or start again."))
                         break
                     }
                     wait=(wait*2).coerceAtMost(60000)
-                    status="Waiting to reconnect…"
+                    status=tx("Waiting to reconnect…")
                 }
             }
         } finally {
@@ -85,25 +87,26 @@ fun steamQr(pair:SteamPair):Array<BooleanArray> {
             withContext(NonCancellable) { runCatching { pair.cancel() } }
         }
     }
-    Heading("Link Steam")
-    Strong("Steam user · "+user.take(40))
+    CardTitle(tx("Link Steam"))
+    Note(tx("Steam user · ")+user.take(40))
     val candidate=approved
+    val time=if(busy)tx("Checking…") else if(status.isNotEmpty())status else
+        tx("Expires in {0}:{1}",remaining/60,(remaining%60).toString().padStart(2,'0'))
     if(candidate==null) {
-        PhoneCode(pair)
-        Heading(pair.code,26)
-        Copy("Scan with your phone, or enter the code at play.throwingwood.com/steam/ or in Sign-in methods in the app.")
+        Box(Modifier.padding(vertical=12.dp)) {PhoneCode(pair)}
+        Heading(pair.code,26,Modifier.align(Alignment.CenterHorizontally))
+        Copy(tx("Scan with your phone, or enter the code at play.throwingwood.com/steam/ or in Sign-in methods in the app."),Modifier.padding(top=10.dp),size=16)
+        Note(time,Modifier.padding(top=8.dp))
     } else {
-        Copy("Your phone approved this Throwing Wood player.")
-        Heading(candidate.name,26)
-        Strong(candidate.tag)
-        Copy("Check that the code matches your phone. This Steam user will be able to sign in as this player again.")
-        Strong(pair.code)
+        Copy(tx("Your phone approved this Throwing Wood player."),Modifier.padding(top=12.dp),size=16)
+        Heading(candidate.name,26,Modifier.padding(top=6.dp))
+        Note(candidate.tag)
+        Copy(tx("Check that the code matches your phone. This Steam user will be able to sign in as this player again."),Modifier.padding(top=12.dp),size=16)
+        Strong(pair.code,Modifier.padding(top=6.dp))
+        Note(time,Modifier.padding(top=8.dp))
     }
-    Copy(if(busy)"Checking…" else if(status.isNotEmpty())status else
-        "Expires in ${remaining/60}:${(remaining%60).toString().padStart(2,'0')}")
-    Line {
-        Act("Cancel",mod=Modifier.weight(1f),enabled=!busy) { if(!working)cancel() }
-        if(candidate!=null) Act("Link Steam",mod=Modifier.weight(1f),color=Gold,enabled=!busy) {
+    CardFoot(tx("Cancel"),"steam-pair-cancel",{ if(!working)cancel() }) {
+        if(candidate!=null) FootButton(tx("Link Steam"),"steam-pair-link",enabled=!busy) {
             if(!working && candidate===approved)finish(candidate.tag)
         }
     }

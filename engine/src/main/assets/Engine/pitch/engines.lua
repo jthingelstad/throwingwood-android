@@ -101,8 +101,7 @@ function E.announce(carries, engine)
 	for _, x in ipairs(list) do
 		if x == mm then pick = x end
 	end
-	local features = {}
-	for i, f in ipairs(lobby.FEATURES) do features[i] = f end
+	local features = lobby.features()
 	local own = tw.engine.version
 	local named = (lobby.majorMinor(own) == pick) and own or pick
 	return object { engine = named .. E.MARK, engines = list, features = features }
@@ -140,8 +139,8 @@ function E.engineFor(doc, members, host, me, carries)
 	add(host)
 	local lu = lobby.lineup(doc, js.isTable(members) and members or {})
 	if lu then
-		for _, s in ipairs(lobby.SIDES) do
-			for _, p in ipairs(lu.players[s]) do
+		for _, s in ipairs(lobby.LANES) do
+			for _, p in ipairs(lu.players[s] or {}) do
 				-- a computer seat (0.17) carries whatever engine the pitch runs on: the host's
 				-- client throws for it, so it is never a player with no engine (1.0)
 				if get(p, "cpu") ~= true and not lobby.isSeat(get(p, "id")) then add(get(p, "id")) end
@@ -198,7 +197,7 @@ end
 
 -- The members as a host that runs START on `engine` passes them to that engine's
 -- startMatch: each member that carries `engine` (E.carried) with its `me.engine` set to
--- it, the rest as they were. A member whose new announcement has not reached the pitch
+-- it (or to its whole version, when that is what it announced), the rest as they were. A member whose new announcement has not reached the pitch
 -- yet is then not refused for it. Nothing else changes; the list keeps its order.
 function E.speakAs(members, engine)
 	local mm = lobby.majorMinor(engine)
@@ -215,7 +214,11 @@ function E.speakAs(members, engine)
 			for k, v in pairs(m) do m2[k] = v end
 			local me2 = object {}
 			for k, v in pairs(me) do me2[k] = v end
-			me2.engine = mm
+			-- a whole version announced for this engine stays (4.0.0): it is what makes the
+			-- member's `features` believed (lobby.announces), so a mode's START can read them
+			local own = marked(me2.engine) and lobby.majorMinor(me2.engine) == mm
+				and me2.engine:match("^%d+%.%d+%.%d+") or nil
+			me2.engine = own or mm
 			m2.me = me2
 			out[i] = m2
 		else

@@ -1,0 +1,31 @@
+{
+  "groups":[{"id": "baseball", "name": "Baseball Kubb", "variant": "baseball"}, {"id": "power", "name": "Power Kubb", "variant": "power"}, {"id": "kingrace", "name": "King Race", "variant": "speed", "game": "kingrace"}, {"id": "many", "name": "Kubb 99", "variant": "speed", "game": "many"}, {"id": "across", "name": "Across the modes"}],
+  "badges":[
+    {"id": "baseballPlayed", "group": "baseball", "name": "Play ball", "words": "Play a game to its end.", "levels": {"beginner": 1, "club": 10, "pro": 50}},
+    {"id": "baseballWon", "group": "baseball", "name": "Ball game", "words": "Win a game.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "bigInning", "group": "baseball", "name": "Big inning", "words": "Score five runs or more in one inning.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "walkOff", "group": "baseball", "name": "Walk-off", "words": "Win in the bottom of the last inning, on the last throw.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "shutout", "group": "baseball", "name": "Shutout", "words": "Win without giving up a run.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "rally", "group": "baseball", "name": "Rally", "words": "Win after trailing by three runs.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "powerPlayed", "group": "power", "name": "In the ring", "words": "Play a game to its end.", "levels": {"beginner": 1, "club": 10, "pro": 50}},
+    {"id": "powerWon", "group": "power", "name": "Winner", "words": "Win a game.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "fullArsenal", "group": "power", "name": "Full arsenal", "words": "Use different moves, over all your games.", "levels": {"beginner": 3, "club": 6, "pro": 8}},
+    {"id": "boom", "group": "power", "name": "Boom", "words": "Knock down three kubbs or more with one Bomb Baton.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "notToday", "group": "power", "name": "Not today", "words": "Stop a baton with a Kubb Shield.", "levels": {"beginner": 1, "club": 10, "pro": 50}},
+    {"id": "bareHands", "group": "power", "name": "Bare hands", "words": "Win without buying a move.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "onYourMarks", "group": "kingrace", "name": "On your marks", "words": "Play a race to its end.", "levels": {"beginner": 1, "club": 20, "pro": 100}},
+    {"id": "firstToTheKing", "group": "kingrace", "name": "First to the king", "words": "Win a race.", "levels": {"beginner": 1, "club": 15, "pro": 75}},
+    {"id": "nothingWasted", "group": "kingrace", "name": "Nothing wasted", "words": "Knock down all five kubbs and the king in few batons.", "levels": {"beginner": 20, "club": 14, "pro": 9}, "best": true, "unit": ["baton", "batons"]},
+    {"id": "photoFinish", "group": "kingrace", "name": "Photo finish", "words": "Win while the other player has only the king left.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "beatTheProBot", "group": "kingrace", "name": "Beat the Pro bot", "words": "Win a race against the Pro bot.", "levels": {"beginner": 1, "club": 5, "pro": 25}},
+    {"id": "lastOneIn", "group": "many", "name": "Last one in", "words": "Win a game.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "knockout", "group": "many", "name": "Knockout", "words": "Put rivals out with the kubbs you send.", "levels": {"beginner": 1, "club": 15, "pro": 75}},
+    {"id": "notACrack", "group": "many", "name": "Not a crack", "words": "Win without a single crack.", "levels": {"beginner": 1, "club": 5, "pro": 20}},
+    {"id": "twoAtOnce", "group": "many", "name": "Two at once", "words": "Knock down two kubbs or more with one baton.", "levels": {"beginner": 1, "club": 10, "pro": 40}},
+    {"id": "allRounder", "group": "across", "name": "All-rounder", "words": "Finish a game in different modes.", "levels": {"beginner": 2, "club": 3, "pro": 4}},
+    {"id": "grandSlam", "group": "across", "name": "Grand slam", "words": "Win a game in different modes.", "levels": {"beginner": 2, "club": 3, "pro": 4}},
+    {"id": "gameNight", "group": "across", "name": "Game night", "words": "Finish a game in different modes in one day.", "levels": {"beginner": 2, "club": 3, "pro": 4}},
+    {"id": "bestOfFriends", "group": "across", "name": "Best of friends", "words": "Finish a game with one person in different modes.", "levels": {"beginner": 2, "club": 3, "pro": 4}},
+    {"id": "giantKiller", "group": "across", "name": "Giant killer", "words": "Beat the Pro bot in different modes.", "levels": {"beginner": 2, "club": 3, "pro": 4}}
+  ]
+}

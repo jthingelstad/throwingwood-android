@@ -14,11 +14,11 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         manifestPlaceholders["launcherName"] = "Throwing Wood"
         manifestPlaceholders["verifyLinks"] = "true"
         buildConfigField("boolean", "BETA", "false")
-        versionName = "3.3.0"
+        versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Debug and self-built APKs sign with this project's own debug key store, outside the
@@ -51,7 +51,9 @@ android {
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     androidResources { noCompress += "wav" }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         // A standalone APK for GitHub. Keep its package and signing history
         // independent of Play. Only the Play release can enable the beta bonus.
         create("preview") {

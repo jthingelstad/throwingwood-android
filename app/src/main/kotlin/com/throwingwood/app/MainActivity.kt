@@ -53,7 +53,13 @@ class MainActivity:ComponentActivity() {
         val c=game.controls
         c.source=press.source
         val context=c.context(game)
+        if(c.closesMoves(game,press)) return
         val input=press.resolve(context) ?: return
+        // a move being aimed over the pitch has the stick, the d-pad and the button
+        if(context==Context.MENU && game.page==Page.BOARD && game.meter?.aiming!=null) {
+            if(input.action==Action.SELECT) {game.meter?.choose();return}
+            if(input.action==Action.FOCUS) {game.meter?.nudge(input.direction);return}
+        }
         val scroll=when(input.action) {
             Action.NEXT -> true
             Action.PREVIOUS -> false
@@ -104,7 +110,7 @@ class MainActivity:ComponentActivity() {
         }
         if(savedInstanceState==null) game.link(intent.data)
     }
-    override fun onResume(){super.onResume();game.cameBack()}
+    override fun onResume(){super.onResume();game.refreshModes();game.cameBack()}
     override fun onStop(){game.counts.flush();super.onStop()}
     override fun onWindowFocusChanged(hasFocus:Boolean) {
         super.onWindowFocusChanged(hasFocus)

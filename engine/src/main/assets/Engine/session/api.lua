@@ -71,7 +71,7 @@ local J = nil   -- { job, method, head, post }
 local IN_FLIGHT_OK = {
 	advance = true, finish = true, flight = true, showAt = true, need = true, view = true, frameView = true,
 	aim = true, aimState = true, engineVersion = true, scenes = true, setWide = true, setView = true,
-	setImpacts = true, setClient = true, recording = true, sheet = true, reasons = true, replayInfo = true,
+	setImpacts = true, setClient = true, modes = true, modeFacts = true, recording = true, sheet = true, reasons = true, replayInfo = true,
 	checkStart = true, renameStart = true, snapshotExpand = true,
 	new = true, restore = true, restorePractice = true, replayLoad = true,
 }
@@ -124,7 +124,14 @@ local function startJob(method, fn, b, head, post)
 	return out
 end
 
-M.setWide, M.setView = projection.setWide, projection.setView
+M.setWide = projection.setWide
+
+-- (4.1.6) and a pitch waiting for the other side's baton to go turns to the side it is now shown from
+function M.setView(a)
+	local r = projection.setView(a)
+	if S and not J and S.togoWait then S:togoWait() end
+	return r
+end
 
 local function wideOut(method, result)
 	return projection.out(S, J, method, result)
@@ -137,6 +144,8 @@ function M.advance(a)
 	if not j then return { idle = true } end
 	local ok, err = pcall(slice.resume, j.job, budgetArg(a or {}))
 	if not ok then J = nil; error(err, 0) end
+	-- (4.0.12) a race: the computer's coming throws go on behind this client's own
+	if S and S.slicing and S.workAhead then S:workAhead(a, true) end
 	if not j.job.done then return { inFlight = true, flight = flightOf(j) } end
 	return wideOut(j.method, settle(j))
 end
@@ -197,13 +206,19 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames", "botNames", "snapshotWithHash", "verifiedFacts", "banter" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "togoRetract", "togoForfeit", "resignNow", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames", "botNames", "snapshotWithHash", "verifiedFacts", "banter", "modes" }
 function M.engineVersion()
 	local features = { table.unpack(M.FEATURES) }
 	if tw.body.tune.rounded > 0 then features[#features+1] = "pieceGeometry" end
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = features }
 end
+-- modes: the game modes this engine carries (4.0.0; core/modes, docs/MODES.md), { modes = [{ id,
+-- name, rev, preview, seats }] }: what a client may name as a new match's `variant`.
+function M.modes() return { modes = tw.modes.offered() } end
+-- modeFacts: a finished game of a mode played again from its replay, and what the mode says of
+-- each seat (4.0.0; session/badgefacts ofMode): { setup | start, h0?, log, verify?, players?, snap? }.
+function M.modeFacts(a) return tw.web.badgefacts.ofMode(a) end
 function M.useTune(a) return { tune = session.useTune(a and a.name) } end
 function M.setClient(a)
 	local out = { client = session.setClient(a and a.label) }
@@ -270,7 +285,8 @@ function M.showAt(a)
 		-- rebuild's): nothing to draw yet
 		return { pending = true, provisional = true, held = true, done = false, t = 0, computed = 0 }
 	end
-	return s:showAt(a and a.t or 0) or json.object()
+	-- (4.0.3) a race draws any lane's last throw: `lane` (absent: the client's own)
+	return s:showAt(a and a.t or 0, a and a.lane) or json.object()
 end
 function M.setTarget(a) return need():setTarget(a.x, a.y, a.snap) end
 function M.nudgeTarget(a) return need():nudgeTarget(a.dx, a.dy) end
@@ -445,7 +461,12 @@ end
 -- snapshot? { ok, why }. renameStart { start, names = { A = "<name>" }, log? }: { start, ids,
 -- log? }: the renamed start, the players' ids old to new, and the log with its thrower
 -- actions' ids mapped (session.renameLog), so the renamed match replays to its end.
-function M.checkThrow(a) return check.throw(need(), a) end
+function M.checkThrow(a)
+	local s = need()
+	-- (4.0.3) a race checks a throw in the lane it names
+	if s.checkThrow then return s:checkThrow(a) end
+	return check.throw(s, a)
+end
 -- cpuPlay { at?, recordings? } (1.4.0, docs/SESSION.md "The computer's turn, fast"): every
 -- computer throw until a person is needed, no frames: { steps, need, view }
 function M.cpuPlay(a)
@@ -632,7 +653,7 @@ end
 function kubbCall(method, arg)
 	local ok, r = pcall(call, method, arg)
 	if ok then return r end
-	return json.encode { error = tostring(r) }
+	return json.encode { error = tostring(r), code = tw.modes.codeOf(r) }
 end
 
 api.call = call

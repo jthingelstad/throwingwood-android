@@ -24,6 +24,9 @@ class CoreTest {
         override var signed=true
         override var accountId="first"
         override val name="Player 1"
+        override var card=obj("name" to "Brave Birch")
+        override val me get()=obj("id" to accountId,"card" to card)
+        override fun push(next:Page) { page=next }
         var shown=mutableListOf<Page>()
         override fun showPage(p:Page) { shown+=p; page=p }
         override fun startAgain(r:Pitch) {}
@@ -125,28 +128,29 @@ class CoreTest {
         assertEquals(listOf("beginner"),empty.backyard.b)
         assertTrue(empty.sound && empty.haptics && empty.backyard.togo)
         val chosen=Preferences(Backyard("beach","hard","2-4-6","hand","on",false,listOf("club"),listOf("pro"),
-            stacking=true),"Ada",sound=false,reduced=true,throws=4,haptics=false,left=true,lag=.1)
+            stacking=true),"Ada",sound=false,reduced=true,throws=4,haptics=false,left=true,lag=.1,
+            pitchOptions=mapOf("wind" to "light","togo" to "off"))
         assertEquals(chosen,Preferences.of(chosen.json()))
         assertEquals(.25,Preferences.of(obj("lag" to 3)).lag)
         assertEquals(0.0,Preferences.of(obj("lag" to -1)).lag)
     }
 
-    @Test fun theQueueKeepsTheNewestEightForADay() {
+    @Test fun theQueueKeepsTheNewestForTwoWeeks() {
         val dir=Files.createTempDirectory("queue").toFile()
         try {
-            var now=10*ResultQueue.DAY
+            var now=10*ResultQueue.AGE
             val queue=ResultQueue(dir,"result-") { now }
-            val ids=List(10) { UUID.randomUUID().toString() }
-            ids.forEachIndexed { i,id-> queue.add(id,obj("n" to i)); File(dir,"result-$id").setLastModified(now-ResultQueue.DAY+1000L*i) }
+            val ids=List(ResultQueue.KEEP+2) { UUID.randomUUID().toString() }
+            ids.forEachIndexed { i,id-> queue.add(id,obj("n" to i)); File(dir,"result-$id").setLastModified(now-ResultQueue.AGE+1000L*i) }
             File(dir,"result-not-a-uuid").writeText("{}")
             File(dir,"backyard").writeText("{}")
             assertFailsWith<IllegalArgumentException> { queue.add("../x",obj()) }
-            assertEquals(ids.takeLast(8).reversed(),queue.recent())
+            assertEquals(ids.takeLast(ResultQueue.KEEP).reversed(),queue.recent())
             assertFalse(File(dir,"result-"+ids[0]).exists())
             assertTrue(File(dir,"backyard").exists() && File(dir,"result-not-a-uuid").exists())
             assertEquals(9,queue.read(ids[9])?.optInt("n"))
             now+=2001
-            assertEquals(ids.takeLast(7).reversed(),queue.recent(),"a day old")
+            assertEquals(ids.takeLast(ResultQueue.KEEP-1).reversed(),queue.recent(),"too old")
         } finally { dir.deleteRecursively() }
     }
 

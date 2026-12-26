@@ -1,9 +1,7 @@
 package com.throwingwood.app
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
@@ -15,9 +13,12 @@ import org.json.JSONObject
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.FloatControl
 
-@Composable fun ChipIcon() {
-    Box(Modifier.size(58.dp).background(Gold,CircleShape),Alignment.Center) { Title("TW",22) }
+@Composable fun ChipIcon()=Chip(58.dp)
+@Composable internal fun Still(g:Game,path:String,desc:String?) {
+    remote(g,"art/emotes/$path")?.let { Image(it,desc,Modifier.fillMaxSize()) }
 }
+/** A gift's emote, which this app's player shows with its sound as in the Locker. */
+@Composable internal fun PlayedOnce(g:Game,e:JSONObject)=Emote(g,e,"collection",true,Modifier.fillMaxSize())
 
 @Composable private fun remote(g:Game,path:String):ImageBitmap? {
     val bmp by produceState<ImageBitmap?>(null,path) {
@@ -74,6 +75,8 @@ private suspend fun playSound(g:Game,sound:JSONObject,crowd:Boolean)=withContext
                     end+=delayNs
                     delay((end-System.nanoTime())/1_000_000)
                 }
+                // on a page it goes back to its still; over a pitch the whole bubble goes
+                if(role=="collection")withContext(Dispatchers.Main) {frame=null}
             }
         } catch(e:CancellationException) { throw e }
         catch(_:Exception) { frame=null }
@@ -81,6 +84,6 @@ private suspend fun playSound(g:Game,sound:JSONObject,crowd:Boolean)=withContext
     Box(mod.aspectRatio(164/124f)) {
         remote(g,"art/emotes/$shell")?.let { Image(it,null,Modifier.fillMaxSize().graphicsLayer { if(mirror)scaleX=-1f }) }
         val image=frame ?: remote(g,"art/emotes/"+e.str("still"))
-        if(image!=null)Image(image,e.str("name"),Modifier.fillMaxSize().graphicsLayer { if(mirror)translationX=size.width*52/164 })
+        if(image!=null)Image(image,LocalPhrases.current(e.str("name")),Modifier.fillMaxSize().graphicsLayer { if(mirror)translationX=size.width*52/164 })
     }
 }

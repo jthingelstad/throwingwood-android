@@ -31,6 +31,7 @@
 				"plan_left"	"#Action_game_plan_left"
 				"plan_right"	"#Action_game_plan_right"
 				"view"	"#Action_game_view"
+				"moves"	"#Action_game_moves"
 				"back"	"#Action_game_back"
 				"menu"	"#Action_game_menu"
 			}
@@ -60,6 +61,7 @@
 				"menu"	"#Action_menus_menu"
 				"previous"	"#Action_menus_previous"
 				"next"	"#Action_menus_next"
+				"moves"	"#Action_menus_moves"
 			}
 		}
 	}
@@ -81,6 +83,7 @@
 			"Action_game_plan_left"	"Plan: less"
 			"Action_game_plan_right"	"Plan: more"
 			"Action_game_view"	"View"
+			"Action_game_moves"	"Power moves"
 			"Action_game_back"	"Back"
 			"Action_game_menu"	"Menu"
 			"Set_menus"	"Menus"
@@ -94,6 +97,7 @@
 			"Action_menus_menu"	"Menu"
 			"Action_menus_previous"	"Previous"
 			"Action_menus_next"	"Next"
+			"Action_menus_moves"	"Power moves"
 		}
 	}
 }

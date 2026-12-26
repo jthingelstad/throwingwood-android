@@ -90,15 +90,20 @@ class TwoEnginesTest {
     /** One that carries the older engine alone (the App Store's 3.2) seated: the pitch plays the older. */
     @Test fun aPlayerWithTheOlderEngineAloneTakesThePitchToIt() {
         val both=two("host")
-        val old=both.carries[1]
+        val old=both.carries.last()
         play(both,two("guest").let { it.alone(old) },old)
     }
 
     /** The older client hosts: the one that carries both speaks down so its START passes. */
     @Test fun anOlderHostStartsAMatchThatTheNewerClientPlaysOnTheOlderEngine() {
         val both=two("guest")
-        val old=both.carries[1]
+        val old=both.carries.last()
         play(two("host").let { it.alone(old) },both,old)
+    }
+
+    @Test fun a33OnlyHostAnd4GuestBothUseTheLegacyStroke() {
+        if("3.3" !in Supported.older)return
+        play(two("host").let { it.alone("3.3") },two("guest"),"3.3")
     }
 
     @Test fun everyoneCarryingBothPlaysTheNewest() {
@@ -180,7 +185,7 @@ class TwoEnginesTest {
                             // shown to a client that carries both while the pitch plays the older, none on
                             if (System.getenv("TW_NEWER_ENGINE").isNullOrBlank()) for(g in games) {
                                 val rows=g.pitch!!.newerRows("day")
-                                if (Supported.older.isNotEmpty() && g.engines.carries.size>1 && expected!=g.engines.newest) {
+                                if (Supported.older.isNotEmpty() && g.engines.carries.size>1 && expected=="3.2") {
                                     assertTrue(rows.isNotEmpty())
                                     assertTrue(rows.none { it.on })
                                 } else assertEquals(emptyList(),rows)
@@ -197,13 +202,17 @@ class TwoEnginesTest {
                             for (n in 1..2) {
                                 until("ready $n"){games.count { it.session.ready }==1}
                                 val player=games.first { it.session.ready }
+                                assertEquals(expected=="4.1",player.session.usesHand)
                                 val dial=player.session.state.child("dial")
                                 val power=(dial.num("powerHi")+dial.num("powerLo"))/2
                                 val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
                                 fun tap(time:Double)=player.press(Press(Control.SPACE,Source.KEYBOARD,time))
                                 tap(10.0)
-                                tap(10+power/90)
-                                tap(10+power/90+(power+stop)/400)
+                                val timing=dial.child("timing")
+                                val back=timing.num("back",power)
+                                val arm=10+back/timing.num("descent",90.0)
+                                tap(arm)
+                                tap(arm+(back+timing.num("stop",stop))/timing.num("sweep",400.0))
                                 until("throw $n"){games.all {it.pitch!!.seq==n && !it.session.busy}}
                                 assertEquals(one.session.engine.call("hash").str("hash"),two.session.engine.call("hash").str("hash"))
                             }

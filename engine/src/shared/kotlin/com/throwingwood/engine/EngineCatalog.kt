@@ -14,6 +14,8 @@ interface LuaCatalog {
     val carries: List<String>
     /** The engine of major.minor [minor]; [NotCarried] for one this build does not carry. */
     fun lua(minor: String): Lua
+    /** Another engine of [version]'s major.minor for work on another thread, which the caller closes, or null. */
+    fun spare(version: String?): Engine? = null
 }
 
 /** One engine as a catalog of one: what a test's stand-in engine carries. */
@@ -85,6 +87,12 @@ class EngineCatalog(private val client: String, newest: EngineFiles,
     /** The engine for a match, save or replay that names [version]: its own when carried,
      *  [NotCarried] when not. A record that names none is the newest's (before engines). */
     fun engineFor(version: String?) = if (version.isNullOrEmpty()) engine() else engine(version)
+
+    /** Another engine of [version]'s major.minor, for work away from the board. The caller closes it. */
+    override fun spare(version: String?): Engine {
+        val entry = entries[if (version.isNullOrEmpty()) newest else majorMinor(version)] ?: throw NotCarried(version)
+        return Engine(client, entry.files)
+    }
 
     /** That engine if it has been made, else null: what a test reads to see it is lazy. */
     @Synchronized fun loaded(minor: String) = made[majorMinor(minor)]

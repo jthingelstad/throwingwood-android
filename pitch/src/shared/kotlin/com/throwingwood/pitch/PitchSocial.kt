@@ -16,10 +16,29 @@ object PitchSocial {
     const val FOLLOWING="FOLLOWING"
     const val FOLLOW_ON="Following. You'll get a notification when a player comes."
     const val FOLLOW_DENIED="Following. Notifications are off for Throwing Wood in Settings."
-    const val FOLLOW_QUIET="Following. Find it under Following on Pick a pitch."
+    const val FOLLOW_QUIET="Following. Find it under Following on Pitches."
     const val UNFOLLOWED="Not following this pitch."
     const val FOLLOW_TOO_MANY="You follow 50 pitches, the most there can be. Unfollow one first."
     const val FOLLOW_FAILED="Couldn't do that. Try again."
+    const val FOLLOW_PIN="This pitch has a PIN. Play here first, then follow it."
+    const val FOLLOW_OFF="The host took you off this pitch, so you can't follow it."
+    const val PLAYED_HIDDEN="This pitch has a PIN. Play here to see who else does."
+    /** What a refused follow says, by the api's `error`; any other failure is [FOLLOW_FAILED]. */
+    fun followRefused(error:String?)=when(error) {
+        "too-many" -> FOLLOW_TOO_MANY
+        "pin" -> FOLLOW_PIN
+        "taken-off" -> FOLLOW_OFF
+        else -> FOLLOW_FAILED
+    }
+    /** Follow on the pitch's card (the web's `followBand`): signed in, on another person's open pitch. */
+    fun cardFollowShown(signed:Boolean,record:JSONObject)=signed && !record.optBoolean("mine") &&
+        !record.optBoolean("quick") && (record.isNull("faded") || record.opt("faded")==false)
+    /** The line under Follow, and whether there is a button: a PIN that has not let this player in says why instead. */
+    fun followNote(follows:Boolean,hidden:Boolean)=when {
+        follows -> "Find it under Following." to true
+        hidden -> FOLLOW_PIN to false
+        else -> "Find it under Following on Pitches." to true
+    }
     /** The watchers' row shows this many faces, then how many more. */
     const val FACES=4
     /** The picker's page: the quick eight's size. */
@@ -56,13 +75,16 @@ object PitchSocial {
         return listOf(quick)+rest.chunked(PAGE)
     }
 
+    /** A room's display, an Apple TV showing the pitch: on it as a member, and nobody who watches (`me.screen`). */
+    fun isScreen(member:JSONObject)=member.optJSONObject("me")?.optBoolean("screen")==true
+
     /**
      * The connected observers, in the members' order (the newest last): what the watchers'
      * row shows over a match. Each is `{ id, name, card, you }`.
      */
     fun watchers(members:JSONArray,you:String):List<JSONObject> =
         (0 until members.length()).mapNotNull { members.optJSONObject(it) }.filter {
-            it.optString("role")=="observer" && it.optBoolean("connected",true)
+            it.optString("role")=="observer" && it.optBoolean("connected",true) && !isScreen(it)
         }.map {
             val me=it.optJSONObject("me") ?: JSONObject()
             val id=it.optString("id")
@@ -75,10 +97,14 @@ object PitchSocial {
      * FOLLOW in the lobby's head: signed in, the pitch's record is this pitch and not the
      * player's own, not a Quick Pitch, not a house pitch, not faded.
      */
-    fun followShown(signed:Boolean,record:JSONObject?,code:String):Boolean {
+    fun followShown(signed:Boolean,record:JSONObject?,code:String)=
+        followAtEnd(signed,record,code) && record?.optBoolean("mine")!=true
+
+    /** Whether a Kubb game's end card offers FOLLOW, as the web's does: on the player's own pitch too. */
+    fun followAtEnd(signed:Boolean,record:JSONObject?,code:String):Boolean {
         if (!signed || record==null || record.optString("code")!=code) return false
         val faded=record.opt("faded")
-        return !record.optBoolean("mine") && !record.optBoolean("quick") && !record.optBoolean("house") &&
+        return !record.optBoolean("quick") && !record.optBoolean("house") &&
             (faded==null || faded==JSONObject.NULL || faded==false)
     }
 

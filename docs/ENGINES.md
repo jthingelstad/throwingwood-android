@@ -20,8 +20,89 @@ This page is how this app carries several: Android and the Steam builds alike.
 
 Each engine is vendored byte for byte from its tag. `python3 scripts/vendor.py check` (CI's
 first step) holds every carried engine to its own engine.json (every Lua file, nothing
-unlisted), its corpus to its version, no folder OLDER does not name, `Supported.kt` to
+unlisted), its corpus to its version, no unnamed engine folder, `Supported.kt` to
 OLDER, and every file to the lock, `scripts/vendor.json`.
+
+## 4.0 games
+
+`./gradlew :desktop:run` and `./gradlew :app:assembleDebug` both include the
+4.1 hand for ordinary Kubb, Practice and every additional game. A saved
+3.3 or 3.2 match still uses its original engine and three-tap stroke.
+The first guided throw stops at the marks, then a fresh field uses live timing.
+A new solo game, Practice or an explicit **Invite** or **Make pitch** runs it
+before starting a game or creating a pitch. Joining, watching, resuming and
+moving together to another game go straight through.
+Skip goes directly to the requested game. Menu → How to throw repeats the lesson
+and leads to free practice.
+
+After one completed game or on upgrade, Home's modes open: the games
+allowed by the server. Offline guests retain the last validated public list.
+Private grants belong to the signed-in account. A saved game or previous
+pitch can be reopened without starting a new game.
+
+- Baseball Kubb offers 6 through 9 innings and a batting-order choice for the
+  opening winner.
+- Power Kubb (Preview) adds moves bought with power earned during the game.
+- Speed Kubb offers King Race and Kubb 99, alone or on a pitch with up to eight people.
+- Local checkpoints are separate per game. The files are `baseball-4`, `power-4`,
+  `speed-4`, `many-4` and `backyard-4`. Those are the guest paths. Signed-in
+  players have their own files. A legacy `backyard` stays independent.
+  If both exist, Resume opens the 4.1 checkpoint first.
+
+The two web recordings in `desktop/src/test/resources/` come from the pinned
+`FIXTURE_WEB` commit. `BaseballHandTest` verifies both using native Lua.
+The test-only v4.0.18 reference shares identical files with 4.1.6 and uses
+`reference-engine/` for its own manifest and any different files. Vendor check
+verifies every module hash against each release's manifest. `LocalGameTest`
+drives the desktop UI and writes pictures under `desktop/build/review/baseball/`.
+The Android instrumented `GameTest` exercises the hand, bot and restore on its
+own platform. Each release also runs its own golden corpus.
+
+### Local pitches
+
+Use the [loopback services](DESKTOP.md#local-account-experiment) and a separate
+local account on each client. On the web test server set
+`KUBB_STAGE_4=true KUBB_DEV_MODES=baseball,speed,power KUBB_DEV_PUBLIC_MODES=baseball,speed,power`
+to exercise these games as players and guests. Start the desktop client
+with `./gradlew :desktop:run --args=--local-accounts` and sign in from Home
+with the local API's email code. On Android use the debug build and a local sign-in. Reverse the API and socket ports and
+the [preview port](PORTING.md) on 4322. The staged web preview serves
+`versions.json` with the social switches that let the Android app open pitches.
+The mode, account and pitch service must all be available.
+Baseball, Power and King Race share the invitation flow. For example:
+
+1. Choose **Baseball Kubb → Play a friend**. Choose a throw level and 6 to 9 innings.
+2. Choose **Invite** and share the invitation or copy its link. The host can
+   change the innings while waiting.
+3. From **Play a friend**, enter the code or paste the link.
+   Choose **Watch** to observe without a seat or **Join** to play. Once both
+   players have a seat, the host starts the game. Only the two players count.
+4. Each side throws for first without seeing the other's throw. The winner picks
+   who bats first. A player's turn waits for that player on disconnect.
+   **Resume** reopens the last seated pitch for this account. **Your pitches**
+   includes Baseball pitches on other devices. A code also works.
+   After the final score, either player can choose **Play again**.
+
+The host of an invitation can choose **Play something else** in the lobby
+or on the finished board. This makes a new invitation and moves the group
+after the original pitch confirms the switch. Observers stay observers.
+A player without access stays on the old pitch. House pitches and games
+in progress have no switch. Players and watchers use the same Emotes
+picker during play and at the end. Solo reactions stay on this device.
+
+`BaseballPitchTest` runs two seated games and a watcher against a loopback relay.
+The desktop UI captures go to `desktop/build/review/baseball-pitch/`. For the
+cross-client suite, build `./gradlew :desktop:mixedClasspath` and launch
+`scripts/mixed-pitch` with `TW_SHARED_URL=http://127.0.0.1:PORT/kotlin`.
+The local controller supplies one test account per process and the endpoints
+for the local API and pitch server. The driver polls for commands, takes actions
+through the desktop game, and reports the sequence and native engine hash while
+settled. For a group switch, send `{"op":"move","variant":"power"}` as the
+host. `state` includes `code`, `variant` and `observing` even in the lobby.
+During Baseball or Power a state with `mayClaim: true` also accepts
+`{"op":"claim"}`. Only the waiting member can claim and only once the server
+deadline passes. It is test code only. Never send production accounts to the controller.
+
 
 ## Adding an engine
 
@@ -49,7 +130,7 @@ and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
 engine with no `calls` (3.3.0 and older, so the carried 3.2.2) is skipped with a note;
-the newest carried engine (3.3.4) is checked against its own list, so a call the engine
+the newest carried engine (4.1.6) is checked against its own list, so a call the engine
 drops fails there.
 
 ## How each match picks its engine
@@ -87,13 +168,13 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 3.3.4 and 3.2.2 (3.3 since Kubb Stacking, engine 3.3.0); the golden suite,
+The build carries 4.1.6, 3.3.4 and 3.2.2; the golden suite,
 `StackingTest` and the desktop two-engine tests (`twoEngines`) play the real 3.2. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
 engine.json's version and version.lua's hash rewritten), so the two play alike but name
 themselves apart. `EngineCatalogTest` (catalog, laziness, separate Lua states),
-`TwoEnginesTest` (desktop: kept solo match, refusal, three two-client pitches) and
+`TwoEnginesTest` (desktop: kept solo match, refusal, four two-client pitches) and
 `TwoEnginesPitchTest` (stand-in engines: speaking down, newer settings, an uncarried
 match) use it.
 

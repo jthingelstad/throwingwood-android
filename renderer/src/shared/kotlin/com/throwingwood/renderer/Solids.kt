@@ -5,26 +5,38 @@ import org.json.JSONObject
 import kotlin.math.*
 
 /** One kind of piece from the engine's wood.geometry, read once per engine. */
-internal class Profile(o: JSONObject) {
-    val h = o.num("h",o.num("length",.15))
+internal class Profile(private val o: JSONObject, private val long: Double = 1.0) {
+    private val own = o.num("h",o.num("length",.15))
+    val h = own*long
     val r = o.num("r",o.num("w",.07)*.5)
     val round = o.has("r")
     val notch = 1 - o.num("crownDepth",.073*h)/h
     val crown = o.optJSONArray("crownProfile")
     /** The rounded mesh's vertices, x y z in turn; an engine without them gets the box's corners. */
     val outline: DoubleArray = o.optJSONArray("outline")?.let { points ->
-        DoubleArray(points.length()*3) { points.getJSONArray(it/3).getDouble(it%3) }
+        // a longer one's ends go out as they are, and it is no thicker
+        DoubleArray(points.length()*3) { points.getJSONArray(it/3).getDouble(it%3).let { v ->
+            if (it%3==2) v+sign(v)*(h-own)/2 else v
+        } }
     } ?: DoubleArray(24) { val k=it/3
         when(it%3) { 0->if(k and 1>0) r else -r; 1->if(k and 2>0) r else -r; else->if(k and 4>0) h/2 else -h/2 }
     }
+    private val longer = mutableMapOf<Double,Profile>()
+    /** This piece [times] its length (Power Kubb's Giant Baton). */
+    fun times(times: Double) = if (times<=0 || times==1.0) this else longer.getOrPut(times) { Profile(o,times) }
 }
 
 /** A piece where it stands: its box (paint and depth order) and its rounded outline (silhouette
- *  and shadow), both in the world. The web's render/world.js solid. */
-internal class Solid(body: JSONObject, val shape: Profile) {
+ *  and shadow), both in the world. The web's render/world.js solid. [red]: a kubb to hit first. */
+/** [off]: how far to the right of the pitch the one it stands on is. */
+internal class Solid(body: JSONObject, val shape: Profile, val red: Boolean = false, private val off: Double = 0.0) {
     val kind = body.str("kind")
     val team = body.str("team")
-    val center = V(body)
+    val center = V(body)+V(off,0.0)
+    /** A mode's own paint for the whole piece. */
+    val wood: JSONObject? = body.optJSONObject("wood")
+    /** Where its own grain comes from (the web's hashStr). */
+    val seed = body.str("id").ifEmpty { "x" }.fold(-2128831035) { h,c -> (h xor c.code)*16777619 }
     private val q = V(body,"q")
     private val qw = body.num("qw",1.0)
     private fun turn(v: V): V { val t = q.cross(v)*2.0; return v + t*qw + q.cross(t) }
@@ -39,8 +51,8 @@ internal class Solid(body: JSONObject, val shape: Profile) {
         return fallen
     }
     /** Whether [body] is this piece, not moved since. */
-    fun still(body: JSONObject, shape: Profile) = this.shape===shape && kind==body.str("kind") &&
-        team==body.str("team") && center==V(body) && q==V(body,"q") && qw==body.num("qw",1.0)
+    fun still(body: JSONObject, shape: Profile, red: Boolean = false) = this.shape===shape && this.red==red && kind==body.str("kind") &&
+        team==body.str("team") && wood===body.optJSONObject("wood") && center==V(body)+V(off,0.0) && q==V(body,"q") && qw==body.num("qw",1.0)
     /** Half the box's length along the unit direction [n]. */
     fun reach(n: V) = shape.r*(abs(axes[0].dot(n))+abs(axes[1].dot(n))) + shape.h/2*abs(axes[2].dot(n))
 
@@ -53,6 +65,15 @@ internal class Solid(body: JSONObject, val shape: Profile) {
             b[0]=min(b[0],s.x); b[1]=min(b[1],s.y); b[2]=max(b[2],s.x); b[3]=max(b[3],s.y)
         }
         return b
+    }
+    /** Whether its silhouette is over a point of the screen. */
+    fun covers(cam: Camera, x: Double, y: Double): Boolean {
+        val points = outline.map(cam::screen)
+        if (points.any { it.z < .05 }) return false
+        val ring = hull(points).map(points::get)
+        if (ring.size < 3) return false
+        val sides = ring.indices.map { i -> ring[i].let { a -> ring[(i+1)%ring.size].let { b -> (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x) } } }
+        return sides.all { it >= 0 } || sides.all { it <= 0 }
     }
     private companion object { val SIDES = doubleArrayOf(-1.0,1.0) }
 }
@@ -168,6 +189,7 @@ internal class Light(toward: V, val shadowX: Double, val shadowY: Double, val sh
     companion object {
         private val sun = V(-.55,.3,1.0)
         private val day = Light(sun,.55,-.3)
+        private val forge = Light(sun,.55,-.3,0xff2b2329.toInt())
         private val court = Light(sun,.23,-.13,0x7a233733)
         private val snow = Light(V(.78,.52,1.0),-.78,-.52,0xff3d4c66.toInt())
         private val night = Light(V(-.1,.62,1.0),.09,-.558,0x8001030a.toInt(),-.8,.72)
@@ -177,7 +199,7 @@ internal class Light(toward: V, val shadowX: Double, val shadowY: Double, val sh
         private val mars = mars(1.0)
         private val marsTurned = mars(-1.0)
         fun of(scene: String, turned: Boolean = false) = when(scene) {
-            "court"->court; "snow"->snow; "night"->night; "neon"->neon
+            "court"->court; "forge"->forge; "snow"->snow; "night"->night; "neon"->neon
             "mars"->if (turned) marsTurned else mars
             else->day
         }
