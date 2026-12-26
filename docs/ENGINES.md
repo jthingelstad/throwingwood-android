@@ -51,7 +51,7 @@ pitch can be reopened without starting a new game.
 
 The two web recordings in `desktop/src/test/resources/` come from the pinned
 `FIXTURE_WEB` commit. `BaseballHandTest` verifies both using native Lua.
-The test-only v4.0.18 reference shares identical files with 4.1.6 and uses
+The test-only v4.0.18 reference shares identical files with 4.1.7 and uses
 `reference-engine/` for its own manifest and any different files. Vendor check
 verifies every module hash against each release's manifest. `LocalGameTest`
 drives the desktop UI and writes pictures under `desktop/build/review/baseball/`.
@@ -130,7 +130,7 @@ and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
 engine with no `calls` (3.3.0 and older, so the carried 3.2.2) is skipped with a note;
-the newest carried engine (4.1.6) is checked against its own list, so a call the engine
+the newest carried engine (4.1.7) is checked against its own list, so a call the engine
 drops fails there.
 
 ## How each match picks its engine
@@ -168,7 +168,7 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 4.1.6, 3.3.4 and 3.2.2; the golden suite,
+The build carries 4.1.7, 3.3.4 and 3.2.2; the golden suite,
 `StackingTest` and the desktop two-engine tests (`twoEngines`) play the real 3.2. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
