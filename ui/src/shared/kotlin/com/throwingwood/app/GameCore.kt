@@ -47,6 +47,10 @@ abstract class GameCore(
     /** What the Make your pitch card holds. */
     var draft by mutableStateOf(PitchDraft("day"))
     abstract val signed:Boolean
+    /** The account itself has answered, not only what was kept of it. */
+    open val accountHeard get()=signed
+    /** Asks for an account that could not be read when the app opened. */
+    open fun findAccount() {}
     /** Whether a new pitch, match or rematch of [mode] may be made with others. */
     open fun modeAccess(mode:KubbMode)=false
     val baseballAccess get()=modeAccess(KubbMode.BASEBALL)
@@ -280,7 +284,7 @@ abstract class GameCore(
     /** A link can arrive before the account has answered: signed in here, it is waited for a moment.
      *  False when it is still not known, which is not the same as signed out. */
     internal suspend fun accountKnown():Boolean {
-        withTimeoutOrNull(ACCOUNT_WAIT_MS) { while(api.signedIn && !signed)delay(50) }
+        withTimeoutOrNull(ACCOUNT_WAIT_MS) { while(api.signedIn && !accountHeard)delay(50) }
         return signed || !api.signedIn
     }
     private suspend fun account(work:suspend ()->Unit) {
@@ -301,10 +305,31 @@ abstract class GameCore(
         rewardsJob=scope.launch {
             beforeRewards()
             if(!enabled("badges")) return@launch
-            launch { account { chips=readChips() } }
-            launch { account { badges=api.send("account/badges") } }
-            if(enabled("emotes"))launch { account { emotes=api.send("account/emotes") } }
+            var heard=0
+            coroutineScope {
+                launch { account { chips=readChips();heard++ } }
+                launch { account { badges=api.send("account/badges");heard++ } }
+                if(enabled("emotes"))launch { account { emotes=api.send("account/emotes");heard++ } } else heard++
+            }
+            if(heard==3)keepRewards()
         }
+    }
+    /** Where the last chips, badges and emotes stay, for a start with no signal (the web's kept answers). */
+    protected open val keptRewards:Checkpoints?=null
+    private suspend fun keepRewards() {
+        val file=keptRewards ?: return
+        val whose=accountId
+        val now=obj("account" to whose,"at" to System.currentTimeMillis(),"chips" to chips,"badges" to badges,"emotes" to emotes).toString()
+        withContext(Dispatchers.IO) {runCatching {file.save(JSONObject(now))}}
+        // signed out while it was written
+        if(accountId!=whose)forgetKept()
+    }
+    protected fun forgetKept() {runCatching {keptRewards?.clear()}}
+    /** The same player's from the last day; loadRewards replaces them. */
+    protected fun showKept() {
+        val kept=runCatching {keptRewards?.takeIf {it.exists}?.read()}.getOrNull() ?: return
+        if(!signed || kept.str("account")!=accountId || System.currentTimeMillis()-kept.optLong("at") !in 0..KEPT_MS)return
+        chips=kept.child("chips");badges=kept.child("badges");emotes=kept.child("emotes")
     }
 
     // Gifts (API.md "The gift screen")
@@ -824,6 +849,7 @@ abstract class GameCore(
         /** How long an emote stays up, as on the web. */
         const val BUBBLE_MS=com.throwingwood.pitch.Tunes.EMOTE_PLAY_MS
         private const val ACCOUNT_WAIT_MS=6_000L
+        private const val KEPT_MS=24*3_600_000L
         internal const val NO_CONNECTION="Can't connect. Check your connection and try again."
         const val UNAVAILABLE="Online play is temporarily unavailable."
         /** The floor's verdict, then the `pitches` switch, in the player's words; null: may play. */

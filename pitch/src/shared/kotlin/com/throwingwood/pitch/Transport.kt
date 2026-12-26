@@ -61,7 +61,19 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         if(id==kept)return
         kept=id
         vault.put("owner",id.ifEmpty { null })
+        if(vault.read("player")!=null)vault.put("player",null)
     }
+    /** Who that is, by name and face (never the email), so a launch with no signal still shows them.
+     *  The account's own answer replaces it, and it goes when the session does. */
+    var player:JSONObject?
+        get() {
+            val kept=vault.read("player")?.let {runCatching {JSONObject(it)}.getOrNull()}
+            return kept?.takeIf {signedIn && it.str("id").isNotEmpty() && it.str("id")==owner}
+        }
+        set(account) {
+            val card=account?.child("card")
+            vault.put("player",account?.let {obj("id" to it.str("id"),"card" to if(card!!.has("name"))obj("name" to card.str("name"),"king" to card.str("king")) else obj()).toString()})
+        }
     /** Retire an entire desktop user. Never let a late login repopulate their vault. */
     fun retire() {
         synchronized(monitor) { closed=true; session=null }

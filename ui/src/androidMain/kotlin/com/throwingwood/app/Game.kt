@@ -15,6 +15,7 @@ import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -108,17 +109,21 @@ class Game(val context: Application,scope:CoroutineScope):
     var loaded by mutableStateOf(false)
     override val checkpoints = Checkpoints(files)
     override val results = ResultQueue(files,"result-")
+    override val keptRewards = Checkpoints(files,"rewards")
     override val client = "android"
     private val claims by lazy { GuestClaims(api.vault) }
     /** Gifts the api gave and this player has not seen (API.md "Gifts"), for the card over the home. */
     override fun awakeMs()=android.os.SystemClock.elapsedRealtime()
     override fun openLocker()=tab(Page.LOCKER)
+    /** Known from the last time too, until the account answers ([heard]). */
     override val signed get() = account.has("id")
-    /** Whose games these are. Known without a signal too, while [signed] waits for the account. */
+    private var heard=false
+    override val accountHeard get()=heard
+    /** Whose games these are. */
     override val accountId get() = account.str("id").ifEmpty { api.owner }
     override fun modeAccess(mode:KubbMode)=friends && mayStart(mode)
     override val me get()=account
-    internal fun accountSaved(account:JSONObject) {this.account=account}
+    internal fun accountSaved(account:JSONObject) {this.account=account;api.player=account}
     fun shuffleName() {guest=randomName();persist()}
     fun openGame(tag:String)=byTag(tag)
     override val card get() = account.child("card")
@@ -157,6 +162,8 @@ class Game(val context: Application,scope:CoroutineScope):
     init {
         ErrorMoment.start(context)
         // a phone keeps the closer camera: the far kubbs would be a few pixels tall
+        api.player?.let {account=it;showKept()}
+        scope.launch {snapshotFlow {com.throwingwood.app.Network.online}.drop(1).collect {if(it)cameBack()}}
         session.view.on=context.resources.configuration.smallestScreenWidthDp>=500
         session.acted={ Crumbs.add("play",it) }
         Crumbs.add("screen",screenOf(page))
@@ -379,19 +386,24 @@ class Game(val context: Application,scope:CoroutineScope):
     fun clearAccount() {
         if(pitch?.modePitch==true)home()
         forgetRewards()
-        account=obj(); language.load(null); games=obj(); pitches=obj()
+        heard=false;api.player=null
+        account=obj();forgetKept(); language.load(null); games=obj(); pitches=obj()
         api.vault.put("push",null)
     }
     /** Signed in on this phone, but the account could not be read: the app was opened with no
-     *  signal. Asked again when the app or a tab comes back, or it looks signed out until the
-     *  next launch. */
-    fun findAccount() { if(settingsLoaded && api.signedIn && !signed) refreshAccount() }
+     *  signal. Asked again when the app, a tab or the connection comes back. */
+    override fun findAccount() { if(settingsLoaded && api.signedIn && !heard) refreshAccount() }
     fun refreshAccount() {
         refreshLists()
         if (!api.signedIn || !enabled("accounts")) return
         val read=language.beginRead()
         runTask(false) {
-            account=api.send("account").child("account")
+            account=try {api.send("account").child("account")} catch(e:Refusal) {
+                // the session ended somewhere else: nobody is signed in here now
+                if(!api.signedIn && signed)clearAccount()
+                throw e
+            }
+            heard=true;api.player=account
             language.load(account,read)
             findGames()
             retryResults(); loadRewards(); loadNews()

@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
@@ -29,13 +30,16 @@ fun Game.listPitches(filter:String="all",q:String="",cursor:String="",more:Strin
     runTask(!quiet) {
         val result=try {api.send(listed(filter,q,more)+if(cursor.isBlank()) "" else "&cursor=${encoded(cursor)}")}
             catch(e:CancellationException) {throw e} catch(e:Exception) {
+                Network.look()
+                if(!Network.online)return@runTask
                 // with no list to leave standing, the page itself says so and tries again
                 if(pitches.has("pitches"))throw e
                 if(n==pitchSearch.asks)pitchSearch.failed=true
                 return@runTask
             }
         pitchSearch.failed=false
-        settingsIfMissing()
+        Network.online=true
+        settingsIfMissing();findAccount()
         // a slower answer to an older question says nothing
         if(n!=pitchSearch.asks)return@runTask
         if(cursor.isNotBlank()) result.put("pitches",JSONArray(PitchList.append(pitches.items("pitches"),result.items("pitches"))))
@@ -110,6 +114,10 @@ internal class Finding {
     // the list asks again by itself while it is open, as the web's; one read further with SHOW 20 MORE stays
     var further by remember {mutableStateOf(false)}
     LaunchedEffect(Unit) {if(g.pitchCards.stale) {g.pitchCards.stale=false;load()}}
+    // the network came back: the list is asked for again at once
+    var away by remember {mutableStateOf(!Network.online)}
+    LaunchedEffect(Network.online) {if(Network.online && away)load();away=!Network.online}
+    val offline=!Network.online
     // the list follows the words as they are typed; a tag or a link waits for the key
     LaunchedEffect(query) {
         kotlinx.coroutines.delay(300)
@@ -148,17 +156,18 @@ internal class Finding {
                 }
             }
         }
-        if(wide)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {find(Modifier.weight(1f));sort(Modifier.width(392.dp))}
-        else {find(Modifier);sort(Modifier.fillMaxWidth())}
+        val faint=if(offline)Modifier.alpha(.45f) else Modifier
+        if(wide)Row(faint.fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {find(Modifier.weight(1f));sort(Modifier.width(392.dp))}
+        else {find(faint);sort(faint.fillMaxWidth())}
         val ask=!g.signed && filter in signedFilters
         if(filter=="near") Nearby(g){coords="&lat=${it.num("lat")}&lon=${it.num("lon")}";load()}
         if(filter=="scene")ScenesToFind(g,search.scene,wide) {search.scene=it;load()}
-        val rows=if(ask || search.open)emptyList() else g.pitches.items("pitches").filter {Transport.validCode(it.str("code"))}
+        val rows=if(ask || offline || search.open)emptyList() else g.pitches.items("pitches").filter {Transport.validCode(it.str("code"))}
         val cards=buildList<@Composable (Modifier)->Unit> {
             if(filter=="all" && query.isEmpty())add {modifier->
                 PitchRow(g.backyard.scene,tx("Backyard"),g.sceneName(g.backyard.scene)+tx(" · you vs ")+tx.bot(g.backyard.b.first()),tx("PLAY"),wide,modifier) {g.play()}
             }
-            val house=if(rows.isEmpty() && !ask && !search.open)PitchRowWords.house(g.pitches) else emptyList()
+            val house=if(rows.isEmpty() && !ask && !offline && !search.open)PitchRowWords.house(g.pitches) else emptyList()
             for(p in rows+house)add {modifier->
                 val scene=p.str("scene","day")
                 val line=PitchRowWords.line(p,g.sceneName(scene),tx,filter)
@@ -177,13 +186,10 @@ internal class Finding {
                 }
             }
         }
-        if(ask) {
+        if(ask && !offline) {
             Copy(tx(when(filter){"yours"->"Sign in to keep pitches.";"following"->"Sign in to follow pitches.";else->"Sign in to see where you played."}),size=17)
             Act(tx("Sign in"),"sign-in",Modifier.widthIn(min=180.dp),Gold) {g.push(Page.ACCOUNT)}
-        } else if(search.failed && !g.pitches.has("pitches") && !search.open)Column(Modifier.padding(vertical=10.dp),Arrangement.spacedBy(10.dp)) {
-            Heading(tx("Can't reach the pitches right now."),22)
-            Act(tx("Try again"),"pitches-retry",Modifier.widthIn(min=180.dp),enabled=!g.busy) {load()}
-        } else if(rows.isEmpty() && !search.open && g.pitches.has("pitches")) {
+        } else if(rows.isEmpty() && !offline && !search.open && g.pitches.has("pitches")) {
             // why first, then the house's pitches the api sends to fill it
             val asked=g.pitches.str("asked")
             val code=madeCode(asked)
@@ -201,7 +207,10 @@ internal class Finding {
             }
         }
         Cells(cards,if(wide)4 else 1,14.dp,10.dp,even=wide) {card,modifier->card(modifier)}
-        if(!ask && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){further=true;load(g.pitches.str("next"))}
+        // under the Backyard, which still plays
+        if(offline)NoList(tx("No signal."),tx("The other pitches come back when you are online."),!g.busy) {load()}
+        else if(!ask && search.failed && !g.pitches.has("pitches") && !search.open)NoList(tx("Can't reach the pitches right now."),tx("Your Backyard still works."),!g.busy) {load()}
+        if(!ask && !offline && g.pitches.str("next")!="") Act(tx("Show 20 more"),id="more"){further=true;load(g.pitches.str("next"))}
         else if(!ask && rows.isNotEmpty())countLine(tx,filter,g.pitches.str("asked"),if(g.pitches.isNull("total"))rows.size else g.pitches.optInt("total"))?.let {Copy(it,color=Muted,size=14)}
         Row(Modifier.fillMaxWidth().padding(top=16.dp),Arrangement.spacedBy(16.dp),Alignment.CenterVertically) {
             if(g.signed || g.guestHere)Quiet(tx("Your games"),"your-games") {g.openGames()}
@@ -211,6 +220,11 @@ internal class Finding {
             VersionLine(g)
         }
     }
+}
+@Composable private fun NoList(why:String,then:String,enabled:Boolean,again:()->Unit)=Column(Modifier.padding(vertical=10.dp),Arrangement.spacedBy(4.dp)) {
+    Heading(why,22)
+    Copy(then,color=Muted,size=15)
+    Act(LocalPhrases.current("Try again"),"pitches-retry",Modifier.padding(top=6.dp),enabled=enabled,onTap=again)
 }
 /** A pitch's code, spelled letter by letter. */
 @Composable private fun SpelledCode(g:Game) {
