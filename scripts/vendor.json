@@ -19,7 +19,7 @@
     "art/modes/power.svg": "283e5e89a72f8308a14d7b5f44036c3ae717555a946d485b70cff3db25ca1d62",
     "art/modes/speed-home.svg": "67a3377f4946dac74ff33d4c2a3842dc8f504bf0bc3a6516c8f506c86237b361",
     "art/modes/speed.svg": "d287f3ed348f1756f86d9a4009a9fdafef07d0cd0a60b527931af129f7cd11db",
-    "desktop/src/test/resources/baseball-hand-4.1.json": "2e4d2ffbf76658f309b8de4ed4bf91d9efe8db403f54dedd73f686a3a92b6ce3",
+    "desktop/src/test/resources/baseball-hand-4.1.json": "c8b057f72f369a24af1bc52a3c2062c239d67666356a61b7238a6e6ec7ac0d80",
     "desktop/src/test/resources/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "desktop/src/test/resources/baseball-place-4.1.json": "a5902caf63932db568f399e89ee02ddbd4dc18ad66d1ee9ce3314d3f0defbda9",
     "desktop/src/test/resources/reference-engine/core/frame.lua": "3de34196b2b8615586d72a0f637859997bccdde1e5cefeb42ec8ad6d45548def",
@@ -627,7 +627,7 @@
     "renderer/src/main/assets/Sounds/knock-8.wav": "757b382f9561ec1e6da6820e1c28c61ec3d335fc01462c3615064de5b7b67c3d",
     "renderer/src/main/assets/Sounds/knock-9.wav": "c61615d7676cad5719cc74f4c25cd36fc587bbb4c07863bd2f777ba44ffc2bf0"
   },
-  "fixture_web": "b6161b60c2e7087ae10f663fd38c9f522021fde7",
+  "fixture_web": "a27fa448612534da99eb78273bd200f8d82e7684",
   "older": [
     "v3.3.4",
     "v3.2.2"
