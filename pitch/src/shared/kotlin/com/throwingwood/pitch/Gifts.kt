@@ -68,9 +68,9 @@ object Gifts {
     /** A balance or a price (the web's CHIPS_TEXT.balance): "1,000 chips". */
     fun balance(n:Int)=if(n==1) "1 chip" else "${count(n)} chips"
     /** What a row of the Locker's recent chips shows: null for a gift of only an emote, which paid none. */
-    fun amount(entry:JSONObject):String? {
+    fun amount(entry:JSONObject,count:(Int)->String):String? {
         val n=entry.optInt("amount")
-        return if(n==0 && entry.optString("kind")=="gift")null else if(n>0)"+$n" else n.toString()
+        return if(n==0 && entry.optString("kind")=="gift")null else if(n<0)"−"+count(-n) else (if(n>0)"+" else "")+count(n)
     }
     fun chips(n:Int)=if(n==1) "+1 chip" else "+${count(n)} chips"
 }

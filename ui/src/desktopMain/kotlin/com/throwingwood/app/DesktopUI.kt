@@ -1,27 +1,33 @@
 package com.throwingwood.app
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.input.*
 import com.throwingwood.renderer.*
 import org.jetbrains.skia.Image
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 val Head=FontFamily(Font("londrina.ttf"))
-val Body=FontFamily(Font("inter.ttf"))
+val Body=FontFamily(Font("inter.ttf"),Font("inter.ttf",FontWeight.Bold,
+    variationSettings=FontVariation.Settings(FontVariation.weight(700))))
 
 internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)=
     com.throwingwood.renderer.graphics.Canvas(canvas.nativeCanvas,size.width.roundToInt(),size.height.roundToInt())
@@ -35,94 +41,123 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 
 @Composable fun DesktopUI(g:Game,modifier:Modifier=Modifier) {
+    val tx=g.phrases
     val focus=LocalFocusManager.current
     val c=g.controls
     val skin=Skin.of(if(g.overBoard || g.page==Page.BOARD || g.page==Page.END)g.session.scene else "day")
     SideEffect {
         c.clear={focus.clearFocus(true)}
         c.focus={focus.moveFocus(it)}
+        c.namesKeys=true
         g.session.reduced=g.reduced
     }
     // each page's screen count, as Android's (counted only by a production build)
     LaunchedEffect(g.page) { g.screen()?.let(g.counts::add) }
-    MaterialTheme(colorScheme=lightColorScheme(primary=skin.ink,onPrimary=skin.paper,surface=skin.paper,onSurface=skin.ink)) {
-        CompositionLocalProvider(LocalSkin provides skin,LocalGame provides g,LocalControls provides c,
+    WoodTheme(skin) {
+        CompositionLocalProvider(LocalPhrases provides tx,LocalSkin provides skin,LocalGame provides g,LocalControls provides c,
             LocalStill provides g.reduced,LocalContentColor provides skin.ink) {
             val s=g.session
             g.revision
-            val menu=g.page!=Page.BOARD || !s.busy && !s.isCpu && !s.ready
+            val menu=g.page!=Page.BOARD || !s.busy && !s.isCpu && !s.ready && !s.between
             val confirm=g.confirmed
-            LaunchedEffect(g.page,menu,confirm,g.botMenu,g.check,g.error,c.source) {
-                if(c.source==Source.MOUSE || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
-                else if(menu && c.select==null) {
+            // Waiting for the other side there is nothing to choose, so nothing takes the focus by
+            // itself. It would be the menu's button, and Space would open the menu; when the turn
+            // comes the focus goes, so that Space is THROW again.
+            val waiting=g.page==Page.BOARD && !s.local
+            var before by remember { mutableStateOf(menu) }
+            LaunchedEffect(g.page,g.overNow,menu,waiting,confirm,g.gift!=null,g.check,g.error,c.source) {
+                val turn=before && !menu && confirm==null && g.check==null
+                before=menu
+                if(c.typing!=null) return@LaunchedEffect // a field being typed in keeps the focus
+                if(c.source==Source.MOUSE || turn || !menu && c.source!=Source.KEYBOARD) focus.clearFocus(true)
+                else if(menu && !waiting && c.select==null) {
                     withFrameNanos { }
-                    if(c.select==null) c.move(Direction.FORWARD)
+                    if(c.select==null && c.typing==null) c.move(Direction.FORWARD)
                 }
             }
             Box(modifier.fillMaxSize().background(Sky)) {
                 when {
                     g.check!=null -> Latency(g,g.check!!)
-                    g.error.isNotEmpty() -> CenterCard {
-                        Heading("Game paused")
-                        Copy(g.error)
-                        Act("Back",color=Gold) { g.back() }
+                    else -> {
+                        val asking=g.error.isNotEmpty() || confirm!=null || g.gift!=null
+                        Box(if(asking)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInert provides asking) { Pages(g) }
+                        }
+                        if(asking)Asked(g)
                     }
-                    g.botMenu!=null -> CenterCard {
-                        val menu=g.botMenu!!
-                        Heading("Bot level")
-                        for(level in ranks) Act(level){ g.botMenu=null;menu.choose(level) }
-                        if(menu.remove) Act("Remove"){ g.botMenu=null;menu.choose(null) }
-                        Quiet("Cancel"){g.back()}
-                    }
-                    confirm!=null -> CenterCard {
-                        Heading(confirm.title)
-                        Copy(confirm.detail)
-                        Act("Cancel",color=Gold) { g.back() }
-                        Act(confirm.label) { g.confirmed=null;confirm.cancel();confirm.yes() }
-                    }
-                    g.page==Page.PLAY -> Home(g)
-                    g.page==Page.ACCOUNT && g.login!=null -> CenterCard { DesktopAccount(g,g.login) }
-                    g.page==Page.MAKE -> CenterCard { Join(g) }
-                    g.page==Page.LOBBY -> CenterCard { Lobby(g) }
-                    g.page==Page.BOARD -> DesktopBoard(g)
-                    g.page==Page.END -> End(g)
-                    else -> key(g.page) { PaperScreen(g) }
                 }
-                if(g.page==Page.BOARD || g.page==Page.END)g.bubble?.let { b->
-                    key(b) { ShowBubble(g,b,220.dp) }
+                if(g.onScreen==Page.BOARD || g.onScreen==Page.END)g.bubble?.let { b->
+                    key(b) { ShowBubble(g,b) }
                 }
                 if(g.toast.isNotEmpty()) {
-                    Plate(g.toast,Modifier.align(Alignment.BottomCenter).padding(14.dp))
+                    Plate(tx(g.toast),Modifier.align(Alignment.BottomCenter).padding(14.dp))
                     LaunchedEffect(g.toast) { kotlinx.coroutines.delay(2400);g.toast="" }
-                }
-                if(menu && g.check==null) {
-                    val keys=c.source.glyphs
-                    val position=Modifier.align(Alignment.BottomStart).padding(14.dp)
-                    // A penalty kubb waiting for this player: the stick or the arrows place it.
-                    val placing=g.page==Page.BOARD && s.kind=="punish" && s.local && !s.busy && g.confirmed==null &&
-                        g.botMenu==null && g.error.isEmpty()
-                    when {
-                        keys!=null && placing -> Hints(position,"L" to "Place","D-pad" to "Move",keys.south to "Select",keys.menu to "Menu")
-                        keys!=null -> Hints(position,"D-pad" to "Move",keys.south to "Select",keys.east to "Back")
-                        c.source==Source.KEYBOARD && placing -> Hints(position,"Arrows" to "Place","Tab" to "Move","Enter" to "Select","Esc" to "Back")
-                        c.source==Source.KEYBOARD -> Hints(position,"Tab / Arrows" to "Move","Enter" to "Select","Esc" to "Back")
-                    }
                 }
             }
         }
     }
 }
 
-@Composable internal fun Hints(modifier:Modifier,vararg keys:Pair<String,String>) {
-    Row(modifier.background(DarkPlate,Corners).padding(10.dp,7.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-        for((key,action) in keys) {
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
-                Strong(key,Modifier.background(Paper,androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                    .padding(6.dp,2.dp),13,Ink)
-                Strong(action,size=13,color=LocalSkin.current.plateText)
+/** The page itself, under whatever is asked over it. */
+@androidx.compose.runtime.NonSkippableComposable
+@Composable private fun Pages(g:Game) {
+    when {
+        g.basePage in shellPages -> Home(g)
+        g.basePage==Page.MAKE -> {
+            val card=g.page in accountPages
+            Box(if(card)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalInert provides (card || LocalInert.current)) {MakePitch(g)}
             }
+            AccountCard(g)
         }
+        g.basePage==Page.PITCH -> WithOver(g) {
+            PitchPage(g,pitchDesk(g))
+            AccountCard(g)
+        }
+        g.page==Page.LOBBY -> Lobby(g)
+        g.onScreen==Page.BOARD || g.onScreen==Page.END -> {
+            val tray=g.page==Page.PICK
+            val under=tray || g.page in accountPages
+            Box(if(under)Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalInert provides (under || LocalInert.current)) { if(g.onScreen==Page.BOARD)DesktopBoard(g) else End(g) }
+            }
+            if(tray)EmoteTray(g,Modifier)
+            AccountCard(g)
+        }
+        g.page in accountPages -> {CardBackdrop(g);AccountCard(g)}
+        else -> key(g.page) { WithOver(g) {PaperScreen(g)} }
+    }
+}
+/** A question or a gift: over the page it came up on, which stays and is dimmed, as the web's. */
+@Composable private fun Asked(g:Game) {
+    val tx=LocalPhrases.current
+    val confirm=g.confirmed
+    val gift=g.gift
+    // the page under it keeps nothing the focus could go back to
+    val focus=LocalFocusManager.current
+    LaunchedEffect(Unit) {focus.clearFocus(true)}
+    if(g.error.isNotEmpty())return AccountOver(g,false) {
+        Copy(tx(g.error),size=17)
+        Box(Modifier.align(Alignment.End).padding(top=16.dp)) {FootButton(tx("OK"),"error-ok") {g.back()}}
+    }
+    if(confirm==null)return Box(Modifier.fillMaxSize().background(Color(0x7316130f))
+        .pointerInput(Unit) {detectTapGestures {g.gift?.let {g.giftChosen(it,null)}}},Alignment.Center) {
+        if(gift!=null)GiftPaper(g,gift,Modifier.padding(16.dp).pointerInput(Unit) {detectTapGestures {}}.appear())
+    }
+    AccountOver(g,false) {
+        CardTitle(confirm.title)
+        Copy(confirm.detail,Modifier.padding(top=6.dp),size=16)
+        CardFoot(tx("Cancel"),"confirm-cancel",{g.back()}) {
+            FootButton(confirm.label,"confirm-yes") { g.confirmed=null;confirm.cancel();confirm.yes() }
+        }
+    }
+}
+
+/** Steam's drawings of a control, or null to write its label: none given, or a file that will not open. */
+@Composable internal fun keyPictures(key:String):List<ImageBitmap>? {
+    val files=LocalGame.current.controls.glyphs?.pictures?.get(key) ?: return null
+    return remember(files) {
+        runCatching { files.map { Image.makeFromEncoded(java.io.File(it).readBytes()).toComposeImageBitmap() } }.getOrNull()
     }
 }
 
@@ -132,33 +167,27 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
     }
 }
 
-@Composable private fun Home(g:Game) {
+@Composable private fun Home(g:Game)=WithOver(g) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Park(Modifier.matchParentSize())
-        Art("Opening.png",Modifier.align(Alignment.TopCenter).padding(top=16.dp).height(maxHeight*.28f)
-            .aspectRatio(2f),"Throwing Wood")
-        Column(Modifier.align(Alignment.Center).widthIn(max=824.dp)
-            .fillMaxWidth().padding(horizontal=24.dp),gap) {
-            Play(g)
+        val screen=DpSize(maxWidth,maxHeight)
+        val over=g.page!=g.basePage
+        val soft=if(g.page==Page.MODES)Modifier.blur(6.dp) else Modifier
+        if(g.basePage==Page.PLAY)HomeScenery(g.homeMode,Modifier.matchParentSize().then(soft))
+        CompositionLocalProvider(LocalInert provides (over || LocalInert.current)) {
+            Box(if(over)Modifier.fillMaxSize().then(soft).clearAndSetSemantics {} else Modifier.fillMaxSize()) {Shell(g,screen)}
         }
-        // The account and the gear in the top-right corner, out of the centred logo's way,
-        // as the web's and the Apple apps' bars (Jamie, 2026-12-20); drawn after the
-        // cards so a pad's first focus is still the Backyard. Settings holds the
-        // latency check; How to throw is in Practice's menu (GamePages).
-        Row(Modifier.align(Alignment.TopEnd).padding(16.dp),gap,Alignment.CenterVertically) {
-            if(g.login!=null) Act(if(g.signed)"Account" else "Sign in",mod=Modifier.width(150.dp)){g.push(Page.ACCOUNT)}
-            Box(Modifier.size(52.dp).press(true,"settings"){g.push(Page.SETTINGS)}.plateShadow(26,3).outline(Paper,26)
-                .semantics{contentDescription="Settings"},Alignment.Center){Title("⚙",25)}
-        }
+        if(g.page in homeOver)HomeOver(g,screen)
+        AccountCard(g,footBar(screen))
     }
 }
-
-@Composable private fun CenterCard(content:@Composable ColumnScope.()->Unit) {
-    Box(Modifier.fillMaxSize(),Alignment.Center) {
-        Park(Modifier.fillMaxSize())
-        CardBox(Modifier.width(440.dp),content)
-    }
+/** Signing in or the profile, over the page it was opened from. */
+@Composable private fun AccountCard(g:Game,bars:Boolean=false) {
+    val login=g.login
+    if(g.page==Page.EDIT && g.signed)AccountOver(g,bars) {EditCard(g)}
+    else if(g.page==Page.ACCOUNT && login!=null)AccountOver(g,bars) {DesktopAccount(g,login)}
 }
+internal fun Game.avatars()=avatarChoices(JSONObject(checkNotNull(Game::class.java.getResourceAsStream("/Art/manifest.json"))
+    .bufferedReader().use {it.readText()}).items("avatars"))
 
 @Composable fun Confirm(question:String,detail:String,label:String,no:()->Unit,yes:()->Unit) {
     val g=LocalGame.current
@@ -166,95 +195,91 @@ internal fun drawingCanvas(canvas:Canvas,size:androidx.compose.ui.geometry.Size)
 }
 
 @Composable fun Version(g:Game) {
-    Copy("Throwing Wood $desktopVersion  ·  Engine "+g.engine.version,color=Muted,size=14)
+    val tx=LocalPhrases.current
+    Copy(tx("Throwing Wood {0}  ·  Engine ",desktopVersion)+g.engine.version,color=Muted,size=14)
 }
-@Composable fun Account(g:Game) {
-    Heading("Settings")
-    SwitchRow("Reduce motion",g.reduced) { g.reduced=it;g.persist() }
-    if(g.friends)SwitchRow("Emote sounds",g.sound){g.sound=it;g.persist()}
-    Label("Display")
-    Act("Latency check  ·  ${(g.correction*1000).roundToInt()} ms"){ g.calibrate() }
-    Act(if(g.fullscreen)"Windowed" else "Fullscreen"){g.fullscreen=!g.fullscreen}
-    MenuRow(NOTICES){g.push(Page.NOTICES)}
+@Composable internal fun DeviceRows(g:Game) {
+    val tx=LocalPhrases.current
+    if(g.friends)SettingRow(tx("Emote sounds"),tx(if(g.sound)"On" else "Off"),"sound") {g.onOff(tx("Emote sounds"),g.sound){g.sound=it;g.persist()}}
+    SettingRow(tx("Latency check"),"${(g.correction*1000).roundToInt()} ms","latency-check") {g.calibrate()}
+    SettingRow(tx("Fullscreen"),tx(if(g.fullscreen)"On" else "Off"),"fullscreen") {g.onOff(tx("Fullscreen"),g.fullscreen){g.fullscreen=it}}
+}
+@Composable internal fun MethodsRow(g:Game,methods:String) {
+    val tx=LocalPhrases.current
+    SettingRow(tx("Sign-in methods"),methods,"sign-in-methods") {g.show(tx("Sign-in methods")) {
+        SignInMethods(g) {
+            // Steam is linked on the account page, where the sign-ins are
+            if(g.steam!=null && "steam" !in g.me.strings("linked"))Act(tx("Link Steam"),"link-steam") {g.push(Page.ACCOUNT)}
+        }
+    }}
+}
+@Composable internal fun MoreRows(g:Game) {
+    val tx=LocalPhrases.current
+    MotionRow(g,g.reduced) {g.reduced=it;g.persist()}
+    SettingRow(tx("How to throw"),"","how-to-throw") {g.push(Page.GUIDE)}
+    SettingRow(tx("Feedback"),"","feedback") {g.push(Page.FEEDBACK)}
+    SettingRow(tx(NOTICES),"","licenses") {g.push(Page.NOTICES)}
+    SettingRow(tx("About"),"","about") {g.push(Page.ABOUT)}
+}
+/** The desktop is told of no turn. */
+@Composable internal fun TurnNotices(g:Game) {}
+@Composable internal fun accountDesk(g:Game):AccountDesk {
+    val tx=LocalPhrases.current
+    @Suppress("DEPRECATION") // the clipboard that replaces it suspends and is made of each platform's own clip
+    val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
+    fun leave(work:suspend ()->Unit)=g.runTask {work();g.linkCandidate=null;g.setAccount(null);g.home()}
+    return AccountDesk({
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.tagLink(g.me.str("tag"))));g.toast="Your profile's link is copied."
+    },{
+        val dialog=java.awt.FileDialog(null as java.awt.Frame?,tx("Download my data"),java.awt.FileDialog.SAVE).apply {file="throwing-wood.json";isVisible=true}
+        val to=dialog.files.firstOrNull()
+        if(to!=null)g.runTask {
+            val content=g.api.send("account/export").toString(2)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {to.writeText(content)}
+            g.toast="Export saved"
+        }
+    },{all->leave {g.api.send("account/signout","POST",obj("everywhere" to all))}},{leave {g.api.send("account","DELETE")}})
 }
 @Composable fun GamePages(g:Game) {
+    val tx=LocalPhrases.current
     val s=g.session
-    if(g.page==Page.GUIDE) {
-        Heading("Knock down the king last",23)
-        Copy("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose.")
-        Title("Make a throw")
-        Copy("Press THROW, set POWER at the white stripes and RELEASE at the gold mark. Use the same button for all three.")
-        val keys=g.controls.source.glyphs
-        Copy(if(keys==null) "Click the pitch, press Space or press Enter to throw. Use arrows to aim, WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback."
-            else "Throw with ${keys.south} or ${keys.trigger}. Aim with the left stick, step targets with ${keys.shoulders} and stand with the right stick. D-pad up and down pick a row, left and right change it. ${keys.north} switches view.")
-        Title("Throw for first")
-        Copy("Land closest to the king without knocking it down. The winner starts with two batons, then four for the other team, then six each.")
-        Title("Field kubbs")
-        Copy("Throw any kubbs you lost into the far half. Your opponent stands them up. Miss twice and your opponent places the kubb.")
-    } else {
-        Heading("Menu")
-        Act("Back to the pitch",color=Gold){g.back()}
-        if(g.showEmotes)MenuRow("Emotes"){g.back();g.push(Page.PICK)}
-        MenuRow("Settings"){g.push(Page.SETTINGS)}
-        if(s.mode==Session.Mode.BACKYARD)MenuRow("Score sheet"){g.push(Page.SHEET)}
-        MenuRow("How to throw"){g.push(Page.GUIDE)}
-        if(s.mode==Session.Mode.PRACTICE) {
-            if(s.ready)ThrowRow(s.stroke.level) {
-                s.aim("setLevel",obj("level" to it))
-                s.stroke.level=it
-            }
-            ScenePlate(g,s.scene){g.chooseScene {g.practice(it)}}
-            Act(if(s.need.optBoolean("drill"))"Throw batons" else "Throw kubbs") {
-                s.aim("setDrill",obj("on" to !s.need.optBoolean("drill")));g.back()
-            }
+    run {
+        if(s.variant.has("id"))ModeGuide(s.gameMode) else {
+            Heading(tx("Knock down the king last"),23)
+            Copy(tx("Clear the field kubbs first, then the other team’s base kubbs. Hit the king too soon and you lose."))
+        }
+        Title(tx("Make a throw"))
+        Copy(tx("Press THROW, set POWER at the white stripes and RELEASE at the gold mark. Use the same button for all three."))
+        val keys=g.controls.playing
+        Copy(if(keys==null) tx("Press THROW, Space or Enter to throw. Click a kubb, drag the target or use arrows to aim. Use WASD to stand, R/F for arc, Q/E for tilt or spin and V for view. Space skips playback.")
+            else if(keys.trigger.isBlank()) tx("Throw with {0}. Aim with the left stick, step targets with {1} and stand with the right stick. D-pad up and down pick a row, left and right change it. {2} switches view.",keys.south,keys.shoulders,keys.north)
+            else tx("Throw with {0} or {1}. Aim with the left stick, step targets with {2} and stand with the right stick. D-pad up and down pick a row, left and right change it. {3} switches view.",keys.south,keys.trigger,keys.shoulders,keys.north))
+        if(!s.baseball && !s.gameMode.race) {
+            Title(tx("Throw for first"))
+            Copy(tx("Land closest to the king without knocking it down. The winner starts with two batons, then four for the other team, then six each."))
+            Title(tx("Field kubbs"))
+            Copy(tx("Throw any kubbs you lost into the far half. Your opponent stands them up. Miss twice and your opponent places the kubb."))
         }
     }
 }
-@Composable fun MenuFoot(g:Game) {
-    val s=g.session
-    Line {
-        if(s.mode==Session.Mode.PRACTICE) Quiet("Reset"){g.practice(s.scene)}
-        else if(g.pitch==null) Quiet("Resign",enabled=!s.busy) {
-            g.confirmed=Confirmation("Resign?","The other team wins this match.","Resign",{}) {
-                g.back()
-                s.act(obj("type" to "resign","side" to "A"))
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Quiet("Home"){g.home()}
-    }
+/** The desktop's own rows of the menu. */
+@Composable internal fun MenuMore(g:Game) {
+    MenuRow(LocalPhrases.current("Feedback"),id="feedback") {g.push(Page.FEEDBACK)}
 }
+internal fun resigned(g:Game) {}
+internal val gameVersion get()=desktopVersion
 
 @Composable fun ScoreSheet(g:Game) {
-    val text=remember { g.session.engine.call("sheet").str("text") }
-    Heading("Score sheet")
-    Text(text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,fontSize=14.sp)
+    SheetBody(remember { g.session.engine.call("sheet") })
 }
-@Composable fun SheetActions(g:Game) { Act("Back",color=Gold){g.back()} }
+@Composable fun SheetActions(g:Game) {
+    val tx=LocalPhrases.current
+ Act(tx("Back"),color=Gold){g.back()} }
 
 @Composable private fun End(g:Game) {
-    val n=g.session.need
-    val won=n.child("winner").str("winner")==(g.pitch?.playingSide ?: "A")
-    CenterCard {
-        Heading(if(won)"You won!" else "Game over")
-        Copy(endSentence(n){val pitch=g.pitch;if(pitch!=null)shownSide(n.child("teams").str(it,"Team $it"),pitch.computerLevel) else if(it=="A")"You" else g.backyard.b.first().title()+" Bot"})
-        if(g.prize.optInt("amount")>0 &&
-            com.throwingwood.pitch.MatchEnd.showPrize(g.enabled("chips"),g.prize.optBoolean("preview",g.chips.optBoolean("preview"))))Title("+"+g.prize.optInt("amount")+" chips",21)
-        if(g.newBadges.isNotEmpty())Line {
-            g.newBadges.take(5).forEach { BadgeImage(g,it.str("id"),it.str("level"),Modifier.size(46.dp)) }
-        }
-        if(g.signed && g.enabled("emotes"))Act("Emotes"){g.push(Page.PICK)}
-        if(g.pitch==null) Act("Play again",color=Gold){g.play(false)}
-        Act("Score sheet"){g.push(Page.SHEET)}
-        Act("Home"){g.home()}
-    }
+    CardBackdrop(g)
+    GameEnd(g,null)
 }
 
-data class BotOptions(val remove:Boolean,val choose:(String?)->Unit)
-@Composable internal fun BotMenu(open:Boolean,dismiss:()->Unit,remove:Boolean,choose:(String?)->Unit) {
-    val g=LocalGame.current
-    if(open) LaunchedEffect(Unit) {
-        dismiss()
-        g.botMenu=BotOptions(remove,choose)
-    }
-}
+/** The score sheet of the match on the board: the page asks the engine itself. */
+internal fun Game.openSheet()=push(Page.SHEET)

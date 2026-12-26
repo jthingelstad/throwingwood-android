@@ -11,7 +11,12 @@
 --   scenes.DEFAULT                  "day" (Park): what a match that names no scene draws
 --   scenes.list                     the scenes in the order a card offers them
 --   scenes.byId[id]                 an entry, or nil
---   scenes.known(id)                is it one of the catalogue's ids?
+--   scenes.known(id, variant)       is it one of the catalogue's ids? With a game mode's id
+--                                   (4.0.0, core/modes): is it one of that mode's scenes?
+--   scenes.define(entry, variant)   a game mode's own scene (modes.define): in byId with
+--                                   entry.mode = variant, never in list, which is Kubb's
+--   scenes.refusal(id, variant)     why a match of `variant` (nil: Kubb) cannot be played in
+--                                   scene id, or nil: a scene belongs to one mode only
 --   scenes.get(id)                  its entry; an id the catalogue does not have is Park's
 --   scenes.resolve(id, surface, set)  scene id, surface, set: the scene (an unknown id is
 --                                   "day"), the surface if the scene allows it (else its
@@ -107,8 +112,32 @@ function scenes.unavailable(id)
 	if id == "minnesota" then return "The Minnesota scene is unavailable on this engine." end
 end
 
-function scenes.known(id)
-	return type(id) == "string" and scenes.byId[id] ~= nil
+function scenes.known(id, variant)
+	local e = type(id) == "string" and scenes.byId[id] or nil
+	return e ~= nil and e.mode == variant
+end
+
+function scenes.define(e, variant)
+	assert(type(e) == "table" and type(e.id) == "string" and #e.id <= 24 and e.id:match("^[a-z][a-z0-9%-]*$"),
+		"scenes: a scene's id is a short lower-case word")
+	assert(scenes.byId[e.id] == nil or scenes.byId[e.id] == e, "scenes: " .. e.id .. " is defined twice")
+	assert(type(e.name) == "string" and type(e.surfaces) == "table" and e.surfaces[1] and type(e.sets) == "table"
+		and e.sets[1], "scenes: " .. e.id .. " needs a name, surfaces and sets")
+	for _, s in ipairs(e.surfaces) do assert(scenes.surfaceName[s], "scenes: " .. e.id .. " has no such surface: " .. s) end
+	e.surface, e.set = e.surface or e.surfaces[1], e.set or e.sets[1]
+	e.dark, e.ring, e.mono = e.dark == true, e.ring == true, e.mono == true
+	e.mode = variant
+	scenes.byId[e.id] = e
+	return e
+end
+
+-- An id no scene has is not refused for Kubb (it plays in Park, as before).
+function scenes.refusal(id, variant)
+	if id == nil then return nil end
+	local e = type(id) == "string" and scenes.byId[id] or nil
+	if e == nil and variant == nil then return nil end
+	if e == nil or e.mode ~= variant then return "that scene belongs to another game" end
+	return nil
 end
 
 function scenes.get(id)

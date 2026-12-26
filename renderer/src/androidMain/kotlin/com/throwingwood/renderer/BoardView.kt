@@ -43,18 +43,18 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             val dt=if(previous==0L) 1.0/60 else ((time-previous)*1e-9).coerceIn(.001,.1)
             previous=time
             val seconds=time*1e-9
-            if (session.stroke.expire(seconds)) {
+            if (session.expire(seconds)) {
                 session.notice=session.stroke.message
                 session.changed()
             }
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))
             // While the meter moves the pitch is still. Only redraw it for camera
             // motion and simulation. Compose invalidates the overlay separately.
-            if (session.wantsFrame && !session.paused) {
+            if (session.wantsFrame) {
                 session.tick(dt)
                 invalidate()
             }
-            if ((session.wantsFrame && !session.paused) || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
+            if (session.wantsFrame || session.stroke.phase!=TimedThrow.Phase.THROW) wake()
             else {
                 previous=0L
                 if(!session.paused && !session.reduced && session.ready && session.scene!="bw" && session.scene!="court")
@@ -78,6 +78,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         session.feedback=::knock
+        session.free.onMove=::wake
         wake()
     }
     override fun onDetachedFromWindow() {
@@ -86,19 +87,35 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
         Choreographer.getInstance().removeFrameCallback(callback)
         super.onDetachedFromWindow()
     }
-    fun dispose() { audio.release(); session.feedback={_,_->} }
+    fun dispose() { audio.release(); session.feedback={_,_->}; session.free.onMove={} }
     override fun onDraw(canvas: Canvas) {
         if(session.reduced)session.sceneryTime=0.0
         else if(!session.paused)session.sceneryTime=(android.os.SystemClock.uptimeMillis()-session.openedAt)/1000.0
-        pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.ready || session.kind=="punish",
+        session.dress(pitch.stage)
+        pitch.draw(canvas,session.picture,session.scene,session.state.str("set"),session.showsAim,
             resources.displayMetrics.density,touch.lens,session.cursor,
             session.sceneryTime,
-            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced)
+            if(session.reduced) emptyList() else session.bursts,session.playback,session.reduced,session.parkAway,session.free,session.view,session.marks,if(session.variant.str("id")=="power")session.fx else null)
+    }
+    /** A finger on a fallen kubb, or anywhere while a raise is watched. */
+    private fun raising(e:MotionEvent):Boolean {
+        val d=resources.displayMetrics.density
+        when(e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if(!session.raise.down(pitch,e.x,e.y,d))return false
+            MotionEvent.ACTION_MOVE -> session.raise.move(e.x,e.y,d)
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                session.raise.up(pitch,e.x,e.y,d,e.actionMasked==MotionEvent.ACTION_CANCEL)
+                if(e.actionMasked==MotionEvent.ACTION_UP)performClick()
+            }
+        }
+        wake();invalidate()
+        return true
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (running && (session.raise.lifting || session.raise.mine) && raising(event)) return true
         if (!running || session.busy || !session.local || session.stroke.phase!=TimedThrow.Phase.THROW) return false
         if (session.planning) return false
-        val move=touch.read(event,resources.displayMetrics.density,session.kind=="punish")
+        val move=touch.read(event,resources.displayMetrics.density,session.placing)
         if(move!=null) {
             val x=move.x
             val y=move.y
@@ -108,12 +125,9 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                     session.aim("setStance",obj("x" to seat.num("x")+(x-move.fromX)*5/width,
                         "y" to seat.num("y")-(y-move.fromY)*5/width))
                 }
-                Action.AIM -> if(move.snap) pitch.hit(x,y)?.let { at ->
-                    if(session.kind=="punish") {
-                        session.cursor=obj("x" to at.x,"y" to at.y)
-                        session.changed()
-                    } else session.aim("setTarget",obj("x" to at.x,"y" to at.y,"snap" to true))
-                } else {
+                // a kubb in hand goes where the finger is, dragged or tapped
+                Action.AIM -> if(session.placing) pitch.hit(x,y)?.let { at -> session.place(at.x,at.y) }
+                else if(move.snap)session.aimAt(pitch,x,y) else {
                     val before=pitch.hit(move.fromX,move.fromY)
                     val at=pitch.hit(x,y)
                     val target=session.state.child("aim").child("marker")

@@ -11,63 +11,23 @@ internal fun woodHash(x:Int):Double {
     return (n xor (n ushr 15)).toUInt().toDouble()/4294967296.0
 }
 
-/** The same metre and azimuth coordinates as the Apple painter. Ground marks
- * are projected, upright scenery turns to face the lens and the sky is at infinity. */
-internal class Scenery {
-    private lateinit var c:Canvas
-    private lateinit var cam:Camera
-    private val p=newPaint().apply { strokeJoin=Join.ROUND }
-    private val path=Path()
-    private var t=0.0
-    private var dp=1f
-    private var ink=0x16130f
-    private var pen=.02f
-    private var horizon=0f
-    private var near=0.0
+/** The same metre and azimuth coordinates as the Apple painter. The sky is at infinity. */
+internal class Scenery:Painter() {
     private var ground=JSONObject()
     private var scene="day"
     var turned=false
+    var stage=Stage()
     private val arena by lazy { Arena() }
+    private val forge by lazy { Forge() }
+    private val speedway by lazy { Speedway() }
+    private val ballpark by lazy { Ballpark() }
     private val mono by lazy {
         val rows=intArrayOf(255,159,255,255,255,249,255,255)
         repeatTile(IntArray(64){i->
             if((rows[i/8] and (128 shr (i%8)))!=0) Color.WHITE else Color.BLACK
         },8,8)
     }
-    private fun fill(rgb:Int,a:Double=1.0) {
-        p.style=Style.FILL
-        p.color=rgb or Color.BLACK
-        p.alpha=(255*a).toInt().coerceIn(0,255)
-    }
-    private fun edge(rgb:Int=ink,width:Float=pen) {
-        fill(rgb);p.style=Style.STROKE;p.strokeWidth=width
-    }
-    private fun poly(rgb:Int,vararg xy:Double,border:Boolean=true) {
-        path.rewind()
-        for(i in xy.indices step 2) {
-            val x=xy[i].toFloat()
-            val y=xy[i+1].toFloat()
-            if(i==0)path.moveTo(x,y) else path.lineTo(x,y)
-        }
-        path.finishContour()
-        fill(rgb);c.drawPath(path,p)
-        if(border){edge();c.drawPath(path,p)}
-    }
-    private fun box(rgb:Int,x:Double,y:Double,w:Double,h:Double,border:Boolean=true) {
-        fill(rgb)
-        c.drawRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),p)
-        if(border) {
-            edge()
-            c.drawRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),p)
-        }
-    }
-    private fun dot(rgb:Int,x:Double,y:Double,r:Double,a:Double=1.0) {
-        fill(rgb,a);c.drawCircle(x.toFloat(),y.toFloat(),r.toFloat(),p)
-    }
-    private fun stroke(rgb:Int,x:Double,y:Double,X:Double,Y:Double,w:Double) {
-        edge(rgb,w.toFloat());c.drawLine(x.toFloat(),y.toFloat(),X.toFloat(),Y.toFloat(),p)
-    }
-    private fun face(rgb:Int,points:List<V>,a:Double=1.0,pattern:Boolean=false) {
+    override fun face(rgb:Int,points:List<V>,a:Double,pattern:Boolean) {
         val clipped=cam.clip(points)
         if(clipped.size<3)return
         path.rewind()
@@ -82,44 +42,6 @@ internal class Scenery {
         }
         c.drawPath(path,p)
         p.shader=null
-    }
-    private fun flat(rgb:Int,x:Double,y:Double,w:Double,h:Double,a:Double=1.0)=
-        face(rgb,listOf(V(x,y),V(x+w,y),V(x+w,y+h),V(x,y+h)),a)
-    private fun beam(rgb:Int,from:V,to:V,w:Float,alpha:Double=1.0) {
-        val a=cam.screen(from)
-        val b=cam.screen(to)
-        if(a.z<=.05 || b.z<=.05)return
-        edge(rgb,w*dp);p.alpha=(alpha*255).toInt()
-        c.drawLine(a.x.toFloat(),a.y.toFloat(),b.x.toFloat(),b.y.toFloat(),p)
-    }
-    fun halo(v:V,r:Double,rgb:Int,alpha:Double) {
-        val s=cam.screen(v)
-        if(s.z<.15)return
-        val x=s.x.toFloat();val y=s.y.toFloat();val radius=(r*cam.focal/s.z).toFloat()
-        if(x+radius<0 || x-radius>cam.w || y+radius<0 || y-radius>cam.h || radius<=0)return
-        fill(rgb,alpha)
-        p.shader=RadialGradient(x,y,radius,rgb or Color.BLACK,rgb and 0xffffff,TileMode.CLAMP)
-        c.drawCircle(x,y,radius,p)
-        p.shader=null
-    }
-    private inline fun stand(x:Double,y:Double,h:Double,draw:()->Unit) {
-        val s=cam.screen(V(x,y))
-        if(s.z<near)return
-        val u=cam.focal/s.z
-        val r=u*h
-        if(s.x+r<0 || s.x-r>cam.w || s.y-1.5*r>cam.h || s.y+r<0)return
-        val top=cam.screen(V(x,y,1.0))
-        pen=((r*.045).coerceIn(dp*.65,dp*2.7)/u).toFloat()
-        c.save()
-        c.translate(s.x.toFloat(),s.y.toFloat())
-        c.rotate(Math.toDegrees(atan2(top.x-s.x,s.y-top.y)).toFloat())
-        c.scale(u.toFloat(),-u.toFloat())
-        draw()
-        c.restore()
-    }
-    private fun sky(az:Double,el:Double):V {
-        val a=Math.toRadians(az);val e=Math.toRadians(el)
-        return cam.screen(cam.eye+V(-sin(a)*cos(e),cos(a)*cos(e),sin(e)))
     }
     private fun clouds() {
         val degree=cam.focal*PI/180
@@ -181,10 +103,12 @@ internal class Scenery {
             LinearGradient(0f,0f,0f,max(20f,min(cam.h,below.y.toFloat())),
                 intArrayOf(0xff02040b.toInt(),0xff081127.toInt(),0xff16264a.toInt()),
                 floatArrayOf(0f,.6f,1f),TileMode.CLAMP)
-        } else LinearGradient(0f,min(0f,horizon-cam.h),0f,max(1f,horizon),top or Color.BLACK,low or Color.BLACK,TileMode.CLAMP)
+        } else LinearGradient(0f,if(id in Stage.PLACES)0f else min(0f,horizon-cam.h),0f,max(1f,horizon),top or Color.BLACK,low or Color.BLACK,TileMode.CLAMP)
         c.drawPaint(p);p.shader=null
         when(id) {
             "day","tournament","bw","beach"->clouds()
+            "forge"->forge.also {it.on(this)}.sky()
+            "ballpark"->ballpark.also {it.on(this);it.turned=turned;it.font=stage.font}.sky()
             "night"->{
                 stars()
                 flat(0x050b0c,-13.9,-14.4,27.8,32.4)
@@ -193,6 +117,11 @@ internal class Scenery {
             }
         }
         face(ground.optInt("rough"),listOf(V(-450.0,-440.0),V(450.0,-440.0),V(450.0,450.0),V(-450.0,450.0)),pattern=id=="bw")
+        when(id) {
+            "ballpark"->ballpark.field()
+            "speedway"->speedway.also {it.on(this)}.hall(stage,turned)
+            "forge"->forge.also {it.on(this)}.crater()
+        }
         if(id=="day" || id=="tournament") {
             val b=horizon+cam.h*.018f
             p.shader=LinearGradient(0f,horizon,0f,b,low or Color.BLACK,ground.optInt("rough") or Color.BLACK,TileMode.CLAMP)
@@ -209,6 +138,9 @@ internal class Scenery {
             "court"->court()
             "mars"->mars()
             "bw"->ridge(110.0,9.0,17,0xffffff)
+            "forge"->forge.ends(stage,turned)
+            "speedway"->speedway.lanes(stage,turned)
+            "ballpark"->ballpark.stands(stage)
         }
     }
     private data class Tree(val x:Double,val y:Double,val h:Double,val seed:Int,val pine:Boolean=false)

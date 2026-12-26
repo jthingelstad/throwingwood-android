@@ -23,7 +23,14 @@ dependencies {
 }
 application { mainClass.set("com.throwingwood.desktop.MainKt") }
 // The web's contract files as scripts/vendor.py installs them (pitch-transition.json and the rest)
-sourceSets.test { resources.srcDir("../pitch/src/androidUnitTest/resources/references") }
+// The two original hand captures also live in desktop/src/test/resources.
+tasks.processTestResources {
+    from("../pitch/src/androidUnitTest/resources/references") {
+        exclude("baseball-hand.json", "baseball-hand-4.1.json")
+    }
+}
+// The web's chip pictures as scripts/vendor.py installs them for the Android app, with their license.
+tasks.processResources { from("../app/src/main/assets") { include("chip*.png", "emotes.png", "modes/*.webp", "LICENSE-web") } }
 val libraries = files(project(":engine").layout.buildDirectory.dir("desktop"),
     project(":input").layout.buildDirectory.dir("desktop"))
 // Windows finds a JNI library's own dependencies (SDL3.dll) on PATH, not
@@ -33,15 +40,45 @@ fun ProcessForkOptions.nativeLibraries() {
     val key = environment.keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
     environment(key, libraries.asPath + File.pathSeparator + (environment[key] ?: ""))
 }
+// The Steam bridge (docs/STEAM.md "Build the bridge"): the tests' stub always builds, the
+// real one only where -PsteamworksSdk or STEAMWORKS_SDK names the unpacked SDK.
+val steamworksSdk = providers.gradleProperty("steamworksSdk").orElse(providers.environmentVariable("STEAMWORKS_SDK"))
+    .orNull?.takeIf { it.isNotBlank() }
+val steamAppId = providers.gradleProperty("steamAppId").orNull
+val steamBuild = layout.buildDirectory.dir("steam").get().asFile
+val steamBridge = File(steamBuild, "native")
+val configureSteam = tasks.register<Exec>("configureSteam") {
+    commandLine("cmake", "-S", "src/main/cpp", "-B", steamBuild, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++", "-DSTEAMWORKS_SDK=" + steamworksSdk.orEmpty().replace('\\', '/'))
+}
+val buildSteamStub = tasks.register<Exec>("buildSteamStub") {
+    dependsOn(configureSteam)
+    inputs.dir("src/main/cpp")
+    inputs.dir("src/test/cpp")
+    outputs.file(File(steamBuild, "stub/" + System.mapLibraryName("steamstub")))
+    commandLine("cmake", "--build", steamBuild, "--target", "steamstub")
+}
+val buildSteamBridge = if (steamworksSdk == null) null else tasks.register<Exec>("buildSteamBridge") {
+    dependsOn(configureSteam)
+    mustRunAfter(buildSteamStub)
+    inputs.dir("src/main/cpp")
+    inputs.property("sdk", steamworksSdk)
+    outputs.dir(steamBridge)
+    commandLine("cmake", "--build", steamBuild, "--target", "steambridge")
+}
 tasks.assemble {
+    buildSteamBridge?.let { dependsOn(it) }
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
 }
 tasks.named<JavaExec>("run") {
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
-    systemProperty("java.library.path", libraries.asPath)
+    buildSteamBridge?.let { dependsOn(it) }
+    systemProperty("java.library.path", libraries.asPath + if (buildSteamBridge != null) File.pathSeparator + steamBridge else "")
     nativeLibraries()
 }
 tasks.test {
+    // Test classes side by side, a core left for the machine: two forks on CI's Macs, three elsewhere.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
     // ApiExchangesTest reads every module's main sources for the api routes the app sends
     inputs.files(listOf("pitch", "ui", "desktop", "app").map { m ->
         rootProject.fileTree(m) { include("src/*/kotlin/**/*.kt"); exclude("src/*Test/**", "src/test/**") }
@@ -51,10 +88,34 @@ tasks.test {
     for (lib in listOf("gamepads","virtualpad"))
         inputs.file(project(":input").layout.buildDirectory.file("desktop/"+System.mapLibraryName(lib)))
     dependsOn(":engine:buildDesktopLibrary", ":input:buildGamepads")
-    systemProperty("java.library.path", libraries.asPath)
+    // The stub alone, never the real bridge: no test reaches a Steam client.
+    dependsOn(buildSteamStub)
+    inputs.files(buildSteamStub.map { it.outputs.files })
+    systemProperty("java.library.path", libraries.asPath + File.pathSeparator + File(steamBuild, "stub"))
     // Games under test keep keys in their temporary folders, never in the player's store.
     systemProperty("throwingwood.keyring", "off")
     nativeLibraries()
+}
+
+// The real app with no window, played by hand from a terminal (Live.kt).
+tasks.register<JavaExec>("live") {
+    dependsOn(":engine:buildDesktopLibrary", ":input:buildVirtualPad", "testClasses")
+    mainClass.set("com.throwingwood.desktop.LiveKt")
+    classpath = sourceSets.test.get().runtimeClasspath
+    args(providers.gradleProperty("dir").getOrElse("build/live"), providers.gradleProperty("size").getOrElse("1280x800"),
+        providers.gradleProperty("scale").getOrElse("1"), providers.gradleProperty("local").map { "local=$it" }.getOrElse(""))
+    systemProperty("java.library.path", libraries.asPath)
+    systemProperty("throwingwood.keyring", "off")
+    nativeLibraries()
+    // it plays from a copy, so a build beside it does not take its classes away
+    val copy = File(providers.gradleProperty("dir").getOrElse("build/live"), "classes").absoluteFile
+    val home = rootDir.path
+    doFirst {
+        copy.deleteRecursively()
+        setClasspath(objects.fileCollection().from(classpath.files.filter { it.exists() }.mapIndexed { i, it ->
+            if (it.path.startsWith(home)) it.copyRecursively(File(copy, "$i-${it.name}")).let { _ -> File(copy, "$i-${it.name}") } else it
+        }))
+    }
 }
 
 // The packaged app: a self-contained app image per OS, what a Steam depot holds
@@ -119,6 +180,12 @@ val stageNatives = tasks.register<Exec>("stageNatives") {
     outputs.dirs(out, licenses)
     commandLine(if (os == "windows") "python" else "python3", rootProject.file("scripts/stage-desktop-natives"),
         out.get().asFile, licenses.get().asFile)
+    // Valve's library beside ours, in an image built with the SDK only.
+    if (buildSteamBridge != null) {
+        dependsOn(buildSteamBridge)
+        inputs.dir(steamBridge)
+        args(steamBridge)
+    }
 }
 
 val packageInput = tasks.register<Sync>("packageInput") {
@@ -145,6 +212,7 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
     val depot = depotDir.get().asFile
     inputs.dir(input)
     inputs.files(appIcon, rootProject.file("desktop/steam/game_actions.vdf"))
+    inputs.property("steamAppId", steamAppId.orEmpty())
     outputs.dir(depot)
     executable(jdkTool("jpackage"))
     args("--type", "app-image", "--name", appName, "--app-version", appVersion.substringBefore('-'),
@@ -154,6 +222,10 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
         "--add-modules", runtimeModules.joinToString(","),
         "--java-options", "-Djava.library.path=\$APPDIR/native",
         "--icon", appIcon.get().outputs.files.singleFile)
+    if (steamAppId != null) {
+        require(steamAppId.toIntOrNull()?.let { it > 0 } == true) { "steamAppId is a number, not $steamAppId" }
+        args("--java-options", "-Dthrowingwood.steam.app=$steamAppId")
+    }
     if (os == "macos") args("--mac-package-identifier", "com.throwingwood.desktop")
     // The actions below read only these, never the script (configuration cache).
     val jdepsTool = jdkTool("jdeps")
@@ -194,4 +266,15 @@ val packageAppImage = tasks.register<Exec>("packageAppImage") {
             "engine/src/main/cpp/CLua/LICENSE" to "Lua.txt", "engine/src/main/cpp/CMusl/COPYRIGHT" to "musl.txt")
             .forEach { (from, to) -> File(root, from).copyTo(File(licenses, to)) }
     }
+}
+
+// Local cross-client checks use a separate test process per player. Only the test
+// classpath holds this driver, with the same Lua library as desktop gameplay.
+tasks.register("mixedClasspath") {
+    val runtime = sourceSets.test.get().runtimeClasspath
+    val out = layout.buildDirectory.file("mixed-classpath")
+    dependsOn(tasks.testClasses, runtime, ":engine:buildDesktopLibrary", ":input:buildGamepads")
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    doLast { out.get().asFile.writeText(runtime.asPath) }
 }

@@ -11,6 +11,10 @@ object PitchList {
         return previous+incoming.filter { seen.add(it.str("code")) }
     }
 
+    /** The list names one copy of each house, the one a newcomer should open: any copy is the house's twelve
+     *  letters, and two more past the first (the web's sameHouse). */
+    fun sameHouse(listed:String,code:String)=listed==code || (code.length==12 || code.length==14) && listed.take(12)==code.take(12)
+
     /** The word a row says when it opens the pitch's card: the contract's `pitchCard.open`. */
     const val OPEN="OPEN"
 

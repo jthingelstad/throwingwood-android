@@ -551,6 +551,16 @@ function check.throw(s, a)
 	return r
 end
 
+-- A game mode's own action (4.0.0): the computer's must be the very one it takes now; a
+-- person's is for the mode's rules to take or refuse (Session:applyVariant).
+function check.variant(s, a)
+	if type(a) ~= "table" or a.type ~= "variant" then return fail("not a mode's action") end
+	if not session.cpuNext(s) then return { ok = true, computer = false } end
+	local want = check.cpuAction(s)
+	if check.same(a, want) then return { ok = true, computer = true } end
+	return { ok = false, computer = true, why = "not the computer's action: " .. tostring(firstDiff(a, want)) }
+end
+
 -- A baton to go (1.4.0; docs/SESSION.md "The throw to go"): could it be `a.side`'s baton
 -- in this round, thrown on a person's dial? The same checks as a person's throw, against
 -- the set-up the side's baton is thrown from (Session:togoPrepare's, on a throw state of

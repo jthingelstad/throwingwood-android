@@ -28,7 +28,7 @@ class OnlineTest {
                 val store=mutableMapOf<String,String?>()
                 override fun read(key:String)=store[key]
                 override fun put(key:String,value:String?){store[key]=value}
-            },"3.2.0")
+            },BuildConfig.VERSION_NAME)
             val owner=api()
             val guest=api()
             val code=owner.send("pitches","POST",obj("quick" to true,"name" to org.json.JSONObject.NULL,"scene" to "day")).child("pitch").str("code")
@@ -48,9 +48,10 @@ class OnlineTest {
                 }
                 fun play() {
                     assertTrue("ready: ${s.kind}",s.ready)
-                    val d=s.state.child("dial")
-                    val back=(d.num("powerLo")+d.num("powerHi"))/2
-                    s.tap(10.0);s.tap(10+back/90);s.tap(10+back/90+(back+60)/400)
+                    val t=s.state.child("dial").getJSONObject("timing")
+                    val back=t.getDouble("back")
+                    val power=10.0+back/t.getDouble("descent")
+                    s.tap(10.0);s.tap(power);s.tap(power+(back+t.getDouble("stop"))/t.getDouble("sweep"))
                 }
                 fun close(){r.leave();e.close()}
             }
@@ -83,8 +84,15 @@ class OnlineTest {
                 two.play()
                 until("reveal"){one.r.seq>=4 && two.r.seq>=4 && !one.s.busy && !two.s.busy}
                 assertEquals(one.e.call("hash").str("hash"),two.e.call("hash").str("hash"))
+                // A protocol $7 resume applies the missing actions and keeps
+                // the installed engine. A full reload is also valid.
+                val seat=two.r.you
+                val seq=two.r.seq
                 two.r.connect()
-                until("reconnect"){two.loaded>=2}
+                assertFalse(two.r.live)
+                until("reconnect"){two.r.live && two.r.seq==seq}
+                assertEquals(seat,two.r.you)
+                assertEquals("B",two.r.playingSide)
                 assertEquals(one.e.call("hash").str("hash"),two.e.call("hash").str("hash"))
             } finally {one.close();two.close()}
         }

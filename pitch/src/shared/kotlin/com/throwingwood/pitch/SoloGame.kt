@@ -33,10 +33,13 @@ object SoloGame {
         val final = lastSnapshot(track, log)
         if (final != null) {
             g.put("final", final)
-            if (asciiBytes(g.toString()) + 64 > GAME_BYTES) g.remove("final")
+            if (!fits(g)) g.remove("final")
         }
         return g
     }
+
+    /** Whether the api takes a message of this size. */
+    fun fits(g: JSONObject) = asciiBytes(g.toString()) + 64 <= GAME_BYTES
 
     /** The track's snapshot when it is the one after the last action, else null. */
     private fun lastSnapshot(track: JSONObject, log: JSONArray): String? {
