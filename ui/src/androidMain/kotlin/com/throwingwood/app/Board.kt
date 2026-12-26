@@ -134,7 +134,7 @@ import kotlin.math.*
         if(wide && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.TopCenter)
             .padding(top=with(LocalDensity.current) {maxOf(headerHeight.toDp()+6.dp,if(s.gameMode.race)g.raceTop(maxWidth,maxHeight)+WindowInsets.safeDrawing.getTop(this).toDp() else 0.dp)})) {arm}
         // who is watching, just under the header, while nothing covers the pitch
-        if(pitch!=null)WatchersRow(g,pitch,if(s.variant.isMany)Modifier.offset(y=(-8).dp).then(hallWatchers())
+        if(pitch!=null && (wide || opened.isEmpty()))WatchersRow(g,pitch,if(s.variant.isMany)Modifier.offset(y=(-8).dp).then(hallWatchers())
             else if(wide && g.left)Modifier.align(Alignment.TopEnd).padding(top=with(LocalDensity.current) {headerHeight.toDp()}+6.dp)
             else Modifier.align(Alignment.TopStart).underHeader(g))
         if (opened.isNotEmpty()) {
@@ -153,7 +153,8 @@ import kotlin.math.*
                     "spin" -> tx("Spin keeps a drilled kubb steady in the air.")
                     else -> tx("Tilt leans the baton to steer it through a group.")
                 }
-                Box(Modifier.padding(top=110.dp,end=84.dp).fillMaxWidth(),Alignment.TopCenter) {
+                // under the header's last line (a friend's match has two), beside the map
+                Box(Modifier.padding(top=with(LocalDensity.current) {(g.wordsFoot ?: g.headerWords.y).toDp()}+8.dp,end=84.dp).fillMaxWidth(),Alignment.TopCenter) {
                     Text(tip.uppercase(),Modifier.widthIn(max=194.dp).boxed(Paper).padding(6.dp),
                         fontSize=15.sp,lineHeight=17.sp,fontFamily=Head,
                         textAlign=androidx.compose.ui.text.style.TextAlign.Center)
@@ -211,11 +212,11 @@ import kotlin.math.*
                 else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),if(wide)maxHeight+16.dp else null,last,opened,{opened=it},::press)
         }
         if(s.watchesThrow && g.onScreen==Page.BOARD) {
-            if(wide)Rail(maxHeight+16.dp).let {r->WatchPlate(19,Modifier.align(side)
+            if(wide)Rail(maxHeight+16.dp).let {r->WatchPlate(g,19,Modifier.align(side)
                 .padding(start=if(g.left)r.pad-12.dp else 0.dp,end=if(g.left)0.dp else r.pad-12.dp,bottom=r.pad-8.dp+r.plate.height+12.dp).width(r.width))}
             else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom=14.dp)) {
                 // the plates' side and the emotes' stay clear
-                Spacer(Modifier.width(if(g.left)64.dp else 132.dp));WatchPlate(18,Modifier.weight(1f));Spacer(Modifier.width(if(g.left)132.dp else 64.dp))
+                Spacer(Modifier.width(if(g.left)64.dp else 132.dp));WatchPlate(g,18,Modifier.weight(1f));Spacer(Modifier.width(if(g.left)132.dp else 64.dp))
             }
         }
         if(!throwNow) Column(Modifier.align(Alignment.BottomCenter).widthIn(max=760.dp),gap,Alignment.CenterHorizontally) {

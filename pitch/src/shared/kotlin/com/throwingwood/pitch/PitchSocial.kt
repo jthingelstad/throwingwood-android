@@ -97,10 +97,14 @@ object PitchSocial {
      * FOLLOW in the lobby's head: signed in, the pitch's record is this pitch and not the
      * player's own, not a Quick Pitch, not a house pitch, not faded.
      */
-    fun followShown(signed:Boolean,record:JSONObject?,code:String):Boolean {
+    fun followShown(signed:Boolean,record:JSONObject?,code:String)=
+        followAtEnd(signed,record,code) && record?.optBoolean("mine")!=true
+
+    /** Whether a Kubb game's end card offers FOLLOW, as the web's does: on the player's own pitch too. */
+    fun followAtEnd(signed:Boolean,record:JSONObject?,code:String):Boolean {
         if (!signed || record==null || record.optString("code")!=code) return false
         val faded=record.opt("faded")
-        return !record.optBoolean("mine") && !record.optBoolean("quick") && !record.optBoolean("house") &&
+        return !record.optBoolean("quick") && !record.optBoolean("house") &&
             (faded==null || faded==JSONObject.NULL || faded==false)
     }
 

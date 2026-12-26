@@ -677,6 +677,8 @@ abstract class GameCore(
     internal var arriving by mutableStateOf<Arriving?>(null)
     /** Where the header's own words end and how far in they begin (the map beside them), in pixels: who is watching goes there. */
     internal var headerWords by mutableStateOf(IntOffset.Zero)
+    /** Where those words end beside an upright screen's map, which hangs lower than they do; null with no such row. */
+    internal var wordsFoot by mutableStateOf<Int?>(null)
     /** Whether the welcome stands before the pitch, and its PLAY. */
     val welcomed get()=arriving!=null
     fun enter() {arriving=null;pitch?.sit()}

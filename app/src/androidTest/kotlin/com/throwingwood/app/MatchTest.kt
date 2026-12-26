@@ -12,9 +12,10 @@ class MatchTest {
         val arc = PlanControl(obj("min" to 0,"max" to 165,"knee" to 15,"tick" to 1,"step" to 5))
         assertEquals(.3, arc.fraction(15.0), 1e-8)
         for (x in 0..165) assertEquals(x.toDouble(),arc.at(arc.fraction(x.toDouble())),1e-8)
-        assertTrue(arc.marks(192.0).all { it.first >= .3f })
+        assertTrue(arc.marks(192.0).all { it.at >= .3f })
         val tilt = PlanControl(obj("min" to -20,"max" to 20,"tick" to 1,"step" to 5))
         assertEquals(9,tilt.marks(64.0).size)
+        assertEquals(listOf(1,8,32),tilt.marks(400.0).let {m->listOf(m.count {it.long},m.count {!it.long && !it.minor},m.count {it.minor})})
         assertEquals(10.0,tilt.at(.75),1e-8)
     }
 

@@ -19,21 +19,21 @@ import com.throwingwood.pitch.*
 import org.json.JSONObject
 
 /** A finished game's card, by its mode: the web's `end-card.js` and each mode's own page. [share] is a
- *  platform's own way to share, or null. */
-@Composable internal fun GameEnd(g:Game,share:(()->Unit)?) {
+ *  platform's own way to share, or null, and [follow] its FOLLOW beside a pitch's name. */
+@Composable internal fun GameEnd(g:Game,share:(()->Unit)?,follow:@Composable (String)->Unit={}) {
     when {
         g.session.mode==com.throwingwood.renderer.Session.Mode.WATCH -> BotsEnd(g,Modifier.safeDrawingPadding())
         g.session.baseball -> BaseballEnd(g)
         g.session.gameMode.race -> RaceEnd(g)
         g.session.power -> PowerEnd(g)
-        else -> KubbEnd(g,share)
+        else -> KubbEnd(g,share,follow)
     }
 }
 
 /** The side this device played: null for somebody watching. */
 private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
 
-@Composable private fun KubbEnd(g:Game,share:(()->Unit)?) {
+@Composable private fun KubbEnd(g:Game,share:(()->Unit)?,follow:@Composable (String)->Unit) {
     g.revision
     val tx=LocalPhrases.current
     val pitch=g.pitch
@@ -77,6 +77,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                 Line {
                     Strong(if(pitch==null)tx("Backyard") else if(g.detail.optBoolean("quick"))"${tx(LobbyWords.QUICK)} · ${tx(LobbyWords.QUICK_LINE)}"
                         else g.detail.label(tx),Modifier.weight(1f),15,Muted)
+                    if(pitch!=null && PitchSocial.followAtEnd(g.signed,g.detail,pitch.code))follow(pitch.code)
                     if(g.signed && g.enabled("emotes"))Box(Modifier.size(48.dp).press(id="emotes") {g.push(Page.PICK)}.clip(CircleShape)
                         .background(Paper).border(3.dp,Ink,CircleShape),Alignment.Center) {Art("emotes.png",Modifier.size(32.dp,29.dp),tx("Emotes"))}
                 }
@@ -117,8 +118,11 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                     share?.let {add(Triple(tx("Share"),"share",it))}
                     if(pitch!=null && !pitch.observer)add(Triple(tx("Lobby"),"lobby") {pitch.edit("backToLobby",back!!)})
                 }
-                if(pair.isNotEmpty())Line {for((t,id,go) in pair)Act(t,id,Modifier.weight(1f)) {go()}}
-                if(pitch!=null)TransferPicker(g,pitch)
+                val other=pitch!=null && g.moving!==pitch && g.transferChoices(pitch).isNotEmpty()
+                val ways=if(other)pair+Triple(tx("Something else"),"take-everyone",{if(!g.busy)g.elseCard(pitch!!)}) else pair
+                // four stand two by two, as the web's do
+                for(row in ways.chunked(if(ways.size==4)2 else 3))Line {for((t,id,go) in row)Act(t,id,Modifier.weight(1f)) {go()}}
+                if(pitch!=null && g.moving===pitch)TransferPicker(g,pitch)
                 Act(tx("Home"),"home",back=true) {g.home()}
             }
         }
