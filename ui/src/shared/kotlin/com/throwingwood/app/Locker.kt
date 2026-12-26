@@ -146,7 +146,7 @@ fun Game.star(id:String) {
                     Strong(words)
                     if(parts.isNotEmpty())Copy(parts,color=Muted,size=14)
                 }
-                Gifts.amount(entry)?.let {Strong(it)}
+                Gifts.amount(entry,tx::count)?.let {Strong(it)}
             }
         }
     }

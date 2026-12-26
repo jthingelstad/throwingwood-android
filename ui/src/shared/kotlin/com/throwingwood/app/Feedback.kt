@@ -86,7 +86,7 @@ internal fun Game.report(window:IntSize,density:Float):GameReport {
         // what was said, and the button under it, are at the card's foot: it goes there by itself
         val foot=remember {BringIntoViewRequester()}
         LaunchedEffect(said) {if(said!="") {withFrameNanos {};foot.bringIntoView()}}
-        Box(Modifier.fillMaxWidth().bringIntoViewRequester(foot)) {
+        Box(Modifier.fillMaxWidth().bringIntoViewRequester(foot).padding(bottom=3.dp)) { // (the button's shadow)
             if(sent)Act(tx(if(board)"BACK TO THE PITCH" else "DONE"),"feedback-done",color=Gold) {g.home(board)}
             else Act(tx("SEND"),"send",color=Gold,enabled=!sending) {
                 if(kind=="throw" && happened.isBlank() && should.isBlank()) {said="Write what happened, or what should have happened.";return@Act}
