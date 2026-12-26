@@ -620,11 +620,14 @@ private enum class TileIcon(vararg val paths:String) {
                 Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically) {
                     Strong(tx("Innings"))
                     val shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-                    Row(Modifier.weight(1f).height(48.dp).clip(shape).border(2.dp,Ink,shape)) {
+                    // not clipped: the focused one's key stands out over its edge
+                    Row(Modifier.weight(1f).height(48.dp).border(2.dp,Ink,shape)) {
                         for(n in 6..9) {
                             val on=n==games.innings
+                            val first=if(n==6)10.dp else 0.dp;val last=if(n==9)10.dp else 0.dp
                             if(n>6)Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
-                            Box(Modifier.weight(1f).fillMaxHeight().background(if(on)Ink else Color.Transparent).semantics {
+                            Box(Modifier.weight(1f).fillMaxHeight()
+                                .background(if(on)Ink else Color.Transparent,androidx.compose.foundation.shape.RoundedCornerShape(first,last,last,first)).semantics {
                                 selected=on;contentDescription=tx("{0} innings",n)
                             }.woodClick {games.pickInnings(n)},Alignment.Center) {
                                 Text("$n",Modifier.clearAndSetSemantics {},fontFamily=Head,fontSize=20.sp,color=if(on)Paper else Ink)
