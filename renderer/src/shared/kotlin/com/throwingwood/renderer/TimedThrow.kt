@@ -26,23 +26,28 @@ class TimedThrow {
     var stopAngle=0.0
         private set
     private var next = 0.0
-    var message = ""
-        private set
+    private var let:String?=null
+    private var drawn:HandTiming?=null
+    /** What the hand is drawn with while it swings, on any engine: a 3.x match keeps its own rates and marks. */
+    val timing get()=hand.timing ?: drawn.takeIf {legacy!=Phase.THROW}
+    val back get()=if(hand.timing!=null)hand.back else armed
+    /** Why the last swing was let down, in the hand's own words (`timedHand.*`). */
+    val miss get()=hand.miss ?: let
     fun arm(t: Double) = if(hand.timing!=null)hand.arm(t) else when (legacy) {
         Phase.THROW -> 0.0
         Phase.POWER -> -min(175.0, descent * max(0.0, t - start))
         Phase.RELEASE -> -armed + sweep * max(0.0, t - start)
     }
-    fun cancel() { hand.cancel(); legacy = Phase.THROW; message = ""; next = 0.0 }
+    fun cancel() { hand.cancel(); legacy = Phase.THROW; let = null; next = 0.0 }
     private fun miss(t: Double, reason: String) {
         cancel()
         next = t + 0.5
-        message = reason
+        let = reason
     }
     fun expire(t: Double, now:Double=t): Boolean {
         if(hand.timing!=null)return hand.expire(t,now)
         if (phase == Phase.POWER && arm(t) <= -175 || phase == Phase.RELEASE && arm(t) > 180) {
-            miss(t, "TOO LATE")
+            miss(t, if (phase == Phase.POWER) "missedPower" else "missedRelease")
             return true
         }
         return false
@@ -67,12 +72,19 @@ class TimedThrow {
         // The arm starts moving when input arrives. Correct each measured stop independently.
         val t = if (phase == Phase.THROW) event else event - lag
         if (t < next || expire(t)) return null
-        message = ""
+        let = null
         when (phase) {
-            Phase.THROW -> { legacy = Phase.POWER; start = t }
+            Phase.THROW -> {
+                legacy = Phase.POWER
+                start = t
+                val power = dial.num("powerLo") to dial.num("powerHi")
+                val release = dial.num("releaseLo") to dial.num("releaseHi")
+                drawn = HandTiming((power.first + power.second) / 2, (release.first + release.second) / 2, descent, sweep,
+                    power.first, power.second, release.first, release.second, dial.num("deadDeg", 20.0))
+            }
             Phase.POWER -> {
                 val dead = dial.num("deadDeg", 20.0)
-                if (t < start + dead / descent) miss(t, "TOO EARLY") else {
+                if (t < start + dead / descent) miss(t, "start") else {
                     armed = max(dead, -arm(t))
                     legacy = Phase.RELEASE
                     start = event
@@ -80,15 +92,9 @@ class TimedThrow {
             }
             Phase.RELEASE -> {
                 val stop = arm(t)
-                if (stop < 1.0) miss(t, "TOO EARLY") else {
+                if (stop < 1.0) miss(t, "soon") else {
                     cancel()
                     stopAngle=stop
-                    val diff = (stop - (dial.num("releaseLo") + dial.num("releaseHi")) / 2) / sweep * 1000
-                    message = when {
-                        abs(diff).roundToInt() < 5 -> "RIGHT ON TIME"
-                        diff < 0 -> "${abs(diff).roundToInt()} MS EARLY"
-                        else -> "${diff.roundToInt()} MS LATE"
-                    }
                     return samples(armed, min(stop, dial.num("timedStopMax", stop)))
                 }
             }

@@ -44,7 +44,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
             previous=time
             val seconds=time*1e-9
             if (session.expire(seconds)) {
-                session.notice=session.stroke.message
+                session.notice=""
                 session.changed()
             }
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))

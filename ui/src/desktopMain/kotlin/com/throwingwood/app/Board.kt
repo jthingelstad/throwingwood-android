@@ -138,7 +138,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             val dt=(time-previous).coerceIn(.001,.1)
             previous=time
             if(s.expire(time-g.correction,time)) {
-                s.notice=s.stroke.message
+                s.notice=""
                 s.changed()
             }
             if(s.stroke.phase!=TimedThrow.Phase.THROW) arm=s.stroke.arm(time)
@@ -187,33 +187,18 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         if(s.watchesThrow && g.onScreen==Page.BOARD)WatchPlate(g,24,Modifier.align(Alignment.BottomEnd)
             .padding(end=parts.pad,bottom=parts.pad+68.dp).width(parts.width))
         if(s.ready) {
-            if(!s.usesHand)Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {
-                TimedThrow.Phase.entries.forEachIndexed { index,step ->
-                    Box(Modifier.outline(if(step==phase)Gold else Paper.copy(.75f),20).padding(9.dp,6.dp)) {
-                        Title("${index+1} ${s.stepLabel(step)}",16,if(step==phase) LocalSkin.current.onGold else Ink)
-                    }
-                }
-            }
-            if(s.usesHand) {
-                ThrowHand(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
-                    .width(392.dp).height((maxHeight-220.dp).coerceIn(0.dp,392.dp))) { arm }
-            } else if(running) {
-                val dist=s.state.child("aim").child("plan").num("dist").roundToInt().coerceAtLeast(1)
-                Meter(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
-                    .width(rail).height(minOf(450.dp,maxHeight-220.dp)),false,false,tx("{0} M",dist)){ arm }
-            }
+            ThrowHand(s,Modifier.align(Alignment.BottomEnd).padding(bottom=155.dp,end=14.dp)
+                .width(392.dp).height((maxHeight-220.dp).coerceIn(0.dp,392.dp))) { arm }
             // a press anywhere else closes an open plate first
             if(opened.isNotEmpty())Box(Modifier.matchParentSize().pointerInput(Unit) {detectTapGestures(onPress={opened=""})})
-            if(opened.isEmpty())KingCue(s,Modifier.align(Alignment.BottomEnd).padding(end=parts.pad,bottom=parts.pad+(if(s.usesHand)44.dp else 54.dp)+76.dp))
+            if(opened.isEmpty())KingCue(s,Modifier.align(Alignment.BottomEnd).padding(end=parts.pad,bottom=parts.pad+120.dp))
             Column(Modifier.align(Alignment.BottomEnd).padding(parts.pad).width(parts.width),Arrangement.spacedBy(12.dp)) {
                 val button=keys?.throws ?: tx("Space").takeIf {keyboard}
-                if(!running && s.stroke.message.isNotBlank()) Plate(tx.timing(s.stroke.message))
-                Box(Modifier.fillMaxWidth().then(if(s.usesHand)Modifier.height(44.dp).clip(Round)
-                        .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase)
-                    else Modifier.height(54.dp).plateShadow().outline(Gold)).throwClick(g),Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(44.dp).clip(Round)
+                        .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase).throwClick(g),Alignment.Center) {
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                         button?.let {KeyCap(it)}
-                        Title(s.stepLabel(phase),24,if(!s.usesHand || phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
+                        Title(s.stepLabel(phase),24,if(phase==TimedThrow.Phase.RELEASE)LocalSkin.current.onGold
                             else if(phase==TimedThrow.Phase.POWER)Color(0xff17140f) else Ink)
                     }
                 }
