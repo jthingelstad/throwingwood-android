@@ -68,7 +68,7 @@ private const val LATE_START_MS=5_000L
     Door(g.title(mode)) {
         Column(Modifier.padding(top=6.dp),Arrangement.spacedBy(6.dp)) {
             val beta=g.beta(home)
-            Text((home.title+(if(hall)" · "+tx.title(mode) else "")+if(beta)" · "+tx("Beta") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,lineHeight=18.sp,
+            Text((home.title+(if(hall)" · "+tx.title(mode) else "")+if(beta)" · "+tx("Preview") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,lineHeight=18.sp,
                 letterSpacing=1.12.sp,color=Muted)
             if(beta)Copy(tx("Moves and balance may change."),size=15)
             Heading(when {

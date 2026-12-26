@@ -24,7 +24,7 @@ internal fun Game.again() {
 }
 /** Power is a beta whatever the policy says, as on the web; another mode when it is listed. */
 internal fun Phrases.title(mode:KubbMode,beta:Boolean=false)=
-    (if(mode==KubbMode.SPEED)this("King Race") else mode.title)+if(beta || mode==KubbMode.POWER)" · "+this("Beta") else ""
+    (if(mode==KubbMode.SPEED)this("King Race") else mode.title)+if(beta || mode==KubbMode.POWER)" · "+this("Preview") else ""
 fun GameCore.title(mode:KubbMode)=phrases.title(mode,localGames?.public?.beta(mode)==true)
 
 /** How Home shows a mode: ready to play, only its game under way, or locked. */

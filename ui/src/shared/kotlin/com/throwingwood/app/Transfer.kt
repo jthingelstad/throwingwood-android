@@ -170,7 +170,7 @@ internal fun Game.elseCard(r:Pitch) {
         .background(Ink.copy(alpha=.06f),RoundedCornerShape(12.dp)).padding(12.dp,6.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         Art("modes/${mode.id}.webp",Modifier.size(64.dp,48.dp))
         Column(Modifier.weight(1f)) {
-            Strong((if(target.race)tx.title(target) else mode.title)+if(beta(mode))" · "+tx("Beta") else "")
+            Strong((if(target.race)tx.title(target) else mode.title)+if(beta(mode))" · "+tx("Preview") else "")
             Copy(tx(if(target.race)target.line else mode.line))
         }
     }

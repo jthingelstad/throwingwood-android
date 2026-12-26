@@ -131,7 +131,7 @@ class BaseballPitchTest {
                 Game(dir,Endpoints("http://127.0.0.1:9","ws://127.0.0.1:9","http://127.0.0.1:9",true),carried=EngineCatalog()).use {g->
                     g.setAccount(obj("id" to "a","card" to obj("name" to "Rapid Redwood")))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.POWER))
-                    assertTrue("Power Kubb · Beta" in g.baseballInvite("abcdefgh"),g.baseballInvite("abcdefgh"))
+                    assertTrue("Power Kubb · Preview" in g.baseballInvite("abcdefgh"),g.baseballInvite("abcdefgh"))
                     g.join("abcdefgh",invite=ModePitch("a",KubbMode.SPEED))
                     assertTrue("King Race" in g.baseballInvite("abcdefgh"))
                 }
