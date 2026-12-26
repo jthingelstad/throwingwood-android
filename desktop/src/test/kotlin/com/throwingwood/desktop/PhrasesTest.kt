@@ -35,6 +35,21 @@ class PhrasesTest {
         }
     }
 
+    /** About says what the web's contract/about.json says, in every language, with its links. */
+    @Test fun aboutsCreditsAreTheWebs() {
+        val web=org.json.JSONObject(File("../pitch/src/androidUnitTest/resources/about.json").readText()).getJSONObject("languages")
+        assertEquals(web.keySet(),aboutCredits.keys)
+        for((language,credits) in aboutCredits) {
+            val blocks=web.getJSONArray(language)
+            assertEquals(blocks.length(),credits.size,language)
+            credits.forEachIndexed {n,credit->
+                val block=blocks.getJSONObject(n)
+                assertEquals(block.getString("kind"),credit.kind.name.lowercase())
+                assertEquals(block.getJSONArray("parts").map {it as org.json.JSONObject;CreditPart(it.getString("text"),it.optString("href").ifEmpty {null})},credit.parts.toList())
+            }
+        }
+    }
+
     @Test fun controlsUseTheSelectedLanguageAndKeepUnknownLabels() {
         assertEquals("AJUSTES",es("SETTINGS"))
         assertEquals("OPEN",Phrases("en")("OPEN (action)"))

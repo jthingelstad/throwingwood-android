@@ -11,7 +11,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** Settings' About: the version, and who made Baseball. */
+/** Settings' About: the version, and the web's credits. */
 class AboutTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     private val credit="Baseball Kubb was created by Andy Terveer."
@@ -39,8 +39,9 @@ class AboutTest {
             assertEquals("the version moved to About",0,rule.onAllNodesWithText("Engine ",substring=true).fetchSemanticsNodes().size)
             rule.onNodeWithText("About").performScrollTo().performClick()
             rule.waitUntil(10000) { g.page==Page.ABOUT }
-            shown(credit)
-            rule.onNodeWithText("Throwing Wood ",substring=true).assertExists()
+            rule.waitUntil(10000) {rule.onAllNodesWithText(credit,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            rule.onNodeWithText("Throwing Wood 4",substring=true).assertExists()
+            rule.onNodeWithText("Tom Keekley",substring=true).assertExists()
             rule.onNodeWithText("Engine ",substring=true).assertExists()
 
             rule.onNodeWithText("Back",ignoreCase=true).performClick()
