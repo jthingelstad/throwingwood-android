@@ -22,6 +22,54 @@ class GameTest {
         repeat(320) {if(busy) tick(.08)}
         assertFalse(busy)
     }
+    @Test fun spanishDeviceListAndCompactThrowControls() {
+        val locales=android.os.LocaleList.forLanguageTags("it-IT,es-MX,de-DE")
+        val language=LanguagePreference.resolve(locales.toLanguageTags().split(','))
+        assertEquals("es",language)
+        val tx=Phrases(language)
+        assertEquals("Español",Messages(language)("language.es"))
+        assertEquals("SOLTAR",Messages(language)("timedHand.release"))
+        assertEquals("INCL.",tx("TILT"))
+        assertEquals("Raso",tx("Drive"))
+        assertEquals("4,25",tx.decimal(4.25,2))
+        assertEquals("1 DERRIBADO",tx.verdict("1 DOWN"))
+    }
+    @Test fun stagedHandAndFirstBotAction() {
+        fun catalog()=EngineCatalog(app.assets,"test")
+        fun Session.settle() {
+            repeat(600) {if(!busy)return;tick(.05)}
+            fail("throw did not settle")
+        }
+        val track=catalog().use { engines ->
+            val s=Session(engines.engine())
+            s.open(Session.Mode.PRACTICE,obj("scene" to "day","lesson" to "field"),"easy",guided=true)
+            assertTrue(s.usesHand)
+            s.tap(1.0);s.tap(3.5);s.tap(4.7);s.settle()
+            assertEquals(true,s.lessonResult)
+            s.open(Session.Mode.PRACTICE,obj("scene" to "day","lesson" to "field"),"easy")
+            s.tap(12.0);s.tap(13.924);s.tap(14.524);s.settle()
+            assertEquals(true,s.lessonResult)
+            val setup=baseballOptions("Brave Birch","easy","beginner",6).put("seed",7)
+            s.open(Session.Mode.BACKYARD,setup,"easy")
+            s.tap(20.0);s.tap(21.485);s.tap(22.069);s.settle()
+            assertEquals("variant",s.kind)
+            s.act(obj("type" to "variant","act" to "choose","bat" to "last"))
+            assertTrue(s.isCpu)
+            s.speed=8
+            repeat(300) {if(s.track.items("log").size<3)s.tick(1.0/60)}
+            assertEquals(3,s.track.items("log").size)
+            assertTrue(s.track.items("log").last().child("a").has("swing"))
+            JSONObject(s.track.toString())
+        }
+        catalog().use { engines ->
+            val s=Session(engines.engine())
+            s.open(Session.Mode.BACKYARD,track,"easy")
+            assertEquals(track.str("hash"),s.engine.call("hash").str("hash"))
+            assertEquals("ballpark",s.scene)
+            assertTrue(s.isCpu)
+        }
+    }
+
     @Test fun solo() {
         Engine(app.assets).use {e->
             val s=Session(e)

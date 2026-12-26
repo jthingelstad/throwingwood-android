@@ -15,6 +15,8 @@ def inventory(archive, prefix, vendor):
     expected = {key[len(ASSETS):]: value for key, value in vendor["files"].items()
                 if key.startswith((ASSETS+"Engine/", ASSETS+"Engines/"))}
     tags = [vendor["engine"], *vendor.get("older", [])]
+    if vendor.get("development"):
+        tags.append(vendor["development"])
     folders = ["Engine", *("Engines/"+tag[1:].rsplit(".", 1)[0] for tag in tags[1:])]
     actual = {}
     with ZipFile(archive) as package:

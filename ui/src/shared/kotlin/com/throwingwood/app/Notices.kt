@@ -18,7 +18,8 @@ fun noticeTitle(paragraph:String):String? =
     Regex("^== (.+?) =+$").matchEntire(paragraph.trim())?.groupValues?.get(1)
 
 @Composable fun NoticeList(text:String?) {
-    if(text==null) { Copy("The licenses are in the packaged game, beside its launcher.",color=Muted); return }
+    val tx=LocalPhrases.current
+    if(text==null) { Copy(tx("The licenses are in the packaged game, beside its launcher."),color=Muted); return }
     for(p in noticeParagraphs(text)) {
         val title=noticeTitle(p)
         if(title!=null) Title(title) else Copy(p,size=13)

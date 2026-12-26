@@ -94,6 +94,8 @@ which are compiled into `kubb`, the engine's and this repository's, and
   `$ORIGIN` alone; on Windows `SDL3.dll` sits beside `gamepads.dll` and
   `Gamepads` loads it first, since Windows does not look beside a DLL for
   its imports.
+* **Steam.** A build given the Steamworks SDK also holds the Steam bridge and Valve's
+  library ([STEAM.md](STEAM.md#build-the-bridge)). CI's images have neither.
 * **Version and icon.** The version is Android's `versionName`; the icon is
   the Android launcher art (`king.png`) as `.icns`, `.ico` or `.png`.
 
@@ -129,16 +131,18 @@ the gold mark. A held throw button cannot supply a second tap.
 
 | Action | Mouse and keyboard | Gamepad, Xbox positions |
 | --- | --- | --- |
-| Throw | Click the pitch, Space or Enter | A or right trigger |
-| Aim | Arrows | Left stick, LB/RB step between kubbs |
-| Stand | W A S D | Right stick |
+| Throw | THROW, Space or Enter; once the swing runs, a click anywhere | A or right trigger |
+| Aim | Click a kubb, drag the target, or arrows | Left stick, LB/RB step between kubbs |
+| Stand | Drag the thrower's mark, or W A S D | Right stick |
 | Plan | R/F for arc, Q/E for tilt or spin | D-pad up/down picks the row, left/right changes it |
 | Skip playback or a bot turn | Space | A |
 | Back | Esc | B |
 | Menu on the pitch | Esc | Start/Menu |
 | Menu on Home, the lobby, the end card | (Esc is Back) | Start/Menu |
 | View | V | Y |
+| Power Kubb's moves | P | X |
 | Move focus | Tab or arrows | D-pad or left stick |
+| Another mode, on Home's picture | Left/right arrows | D-pad or left stick, left/right |
 | Select | Enter or Space | A |
 | Send the Email or Code field | Enter | |
 | Next / previous | Page Down / Page Up | RB / LB |
@@ -164,6 +168,12 @@ Tab still move focus. Confirm places it; a spot the engine refuses shows its
 reason and keeps the kubb where it is. The raise row's Auto takes focus the
 same way.
 
+Baseball Kubb's field kubbs left standing are placed the same way, by the side that defended,
+one after another (`Placement.kt`, the web's `src/game/placement.js`). The kubb slides along the
+free stretches of its baseline only, by click, drag, stick or arrows, and a step into a taken
+stretch goes past it. This placement has the web's camera and panel. The kubbs in
+`need.variant.first` are then drawn red on the pitch and the map.
+
 The last device used determines the prompts. PlayStation and Switch pads
 show their own labels at the same physical positions. Touch uses Android's
 tray and gestures. There is no rebinding screen.
@@ -172,6 +182,15 @@ The latency check is under Settings. Tap when the ring crosses the gold line.
 The check uses the median of the last six valid offsets across eight sweeps,
 warns about uneven samples and limits the correction to 0–250 ms. Accept the
 result to save it. Repeat after changing displays or docking.
+
+## Playing it from a terminal
+
+`./gradlew :desktop:live -Pdir=DIR [-Psize=1440x900] [-Pscale=1]` runs the real app
+with no window and its own data folder. It reads a command a line from `DIR/in` (`tap X Y`,
+`key NAME`, `shot NAME`, `size W H`, `wait MS`, `quit`; the whole list is at the top of
+`Live.kt`) and writes pictures and its page to `DIR`. `-Plocal` talks to the local servers
+on 127.0.0.1 (`-Plocal=API,PITCH,SITE` for other ports, when another session holds the usual
+ones); without it the app is offline. It never talks to the live game.
 
 ## Implementation and saves
 
@@ -247,6 +266,9 @@ the same transport for the player's card. Sign out from Account. This developmen
 session lives in memory and cannot load a production cookie. The default build
 remains offline and the guest option stays available. Steam buttons appear only
 when a ticket provider is supplied. See [Steam sign-in](STEAM.md#one-player).
+
+Use [Local Baseball pitches](ENGINES.md#local-baseball-pitches) to run a 4.1
+game with a friend or watch from another account.
 
 Run the local web preview on 127.0.0.1 port 4322 with the emote assets available.
 Account opens the Locker, Shop and Badges. The menu also opens the picker during
@@ -342,6 +364,11 @@ VaultTest moves keys from files into a fake store and checks the fallback,
 and on macOS writes, reads and deletes items under a separate *Throwing
 Wood Test* service. See `desktop/build/review/` for
 1280 × 800 and 1280 × 720 PNGs. CI publishes the captures for each OS.
+
+## After 4.0
+
+* A Feedback page, as Android has in its menu: the desktop app has no way to
+  send feedback. It posts `feedback()` (`pitch`), which names the game mode.
 
 ## Before Steam
 

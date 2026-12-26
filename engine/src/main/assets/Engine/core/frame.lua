@@ -49,4 +49,19 @@ function frame.quat(side, qw, qx, qy, qz)
 	return qw, qx, qy, qz
 end
 
+-- A copy of table t with every place in it, however deep, in the other side's frame: x and
+-- y, and a rectangle's x0, y0, x1, y1 (4.0.0, what a game mode shows).
+function frame.turned(t)
+	local o = {}
+	local null = tw.web and tw.web.json and tw.web.json.null   -- (4.1.3) JSON's null stays itself
+	for k, v in pairs(t) do o[k] = type(v) == "table" and v ~= null and frame.turned(v) or v end
+	if type(o.x) == "number" and type(o.y) == "number" then o.x, o.y = frame.point("B", o.x, o.y) end
+	if type(o.x0) == "number" then
+		local x0, y0 = frame.point("B", o.x1, o.y1)
+		o.x1, o.y1 = frame.point("B", o.x0, o.y0)
+		o.x0, o.y0 = x0, y0
+	end
+	return o
+end
+
 tw.frame = frame

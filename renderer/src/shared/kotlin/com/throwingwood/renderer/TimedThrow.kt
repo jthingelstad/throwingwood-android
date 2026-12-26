@@ -1,6 +1,8 @@
 package com.throwingwood.renderer
 
 import com.throwingwood.engine.*
+import com.throwingwood.input.HandStroke
+import com.throwingwood.input.HandTiming
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.*
@@ -8,8 +10,13 @@ import kotlin.math.*
 /** All times are monotonic seconds from the contact, including when a frame was late. */
 class TimedThrow {
     enum class Phase { THROW, POWER, RELEASE }
-    var phase = Phase.THROW
-        private set
+    val hand=HandStroke()
+    private var legacy=Phase.THROW
+    val phase get()=when(hand.step) {
+        HandStroke.Step.THROW -> legacy
+        HandStroke.Step.POWER -> Phase.POWER
+        HandStroke.Step.RELEASE -> Phase.RELEASE
+    }
     var level = "standard"
     private val descent get() = if (level == "easy") 54.0 else 90.0
     private val sweep get() = if (level == "easy") 240.0 else 400.0
@@ -21,36 +28,53 @@ class TimedThrow {
     private var next = 0.0
     var message = ""
         private set
-    fun arm(t: Double) = when (phase) {
+    fun arm(t: Double) = if(hand.timing!=null)hand.arm(t) else when (legacy) {
         Phase.THROW -> 0.0
         Phase.POWER -> -min(175.0, descent * max(0.0, t - start))
         Phase.RELEASE -> -armed + sweep * max(0.0, t - start)
     }
-    fun cancel() { phase = Phase.THROW; message = ""; next = 0.0 }
+    fun cancel() { hand.cancel(); legacy = Phase.THROW; message = ""; next = 0.0 }
     private fun miss(t: Double, reason: String) {
         cancel()
         next = t + 0.5
         message = reason
     }
-    fun expire(t: Double): Boolean {
+    fun expire(t: Double, now:Double=t): Boolean {
+        if(hand.timing!=null)return hand.expire(t,now)
         if (phase == Phase.POWER && arm(t) <= -175 || phase == Phase.RELEASE && arm(t) > 180) {
             miss(t, "TOO LATE")
             return true
         }
         return false
     }
+    /** Select the engine’s input format before starting a stroke. Keep 3.x saves on touch. */
+    fun frame(event:Double,dial:JSONObject,lag:Double=0.0,guided:Boolean=false):JSONObject? {
+        val t=dial.optJSONObject("timing")
+        if(t==null) {
+            if(hand.timing!=null) { cancel(); return null }
+            return tap(event,dial,lag)?.let { obj("dt" to 0,"touch" to it) }
+        }
+        val target=hand.timing ?: HandTiming(
+            t.getDouble("back"),t.getDouble("stop"),t.getDouble("descent"),t.getDouble("sweep"),
+            t.getDouble("powerLo"),t.getDouble("powerHi"),t.getDouble("releaseLo"),t.getDouble("releaseHi"),
+            dial.getDouble("deadDeg")
+        )
+        val result=hand.press(event,target,lag,guided) ?: return null
+        return obj("dt" to 0,"hand" to obj("back" to result.back,"stop" to result.stop))
+    }
+
     fun tap(event: Double, dial: JSONObject, lag: Double = 0.0): JSONArray? {
         // The arm starts moving when input arrives. Correct each measured stop independently.
         val t = if (phase == Phase.THROW) event else event - lag
         if (t < next || expire(t)) return null
         message = ""
         when (phase) {
-            Phase.THROW -> { phase = Phase.POWER; start = t }
+            Phase.THROW -> { legacy = Phase.POWER; start = t }
             Phase.POWER -> {
                 val dead = dial.num("deadDeg", 20.0)
                 if (t < start + dead / descent) miss(t, "TOO EARLY") else {
                     armed = max(dead, -arm(t))
-                    phase = Phase.RELEASE
+                    legacy = Phase.RELEASE
                     start = event
                 }
             }

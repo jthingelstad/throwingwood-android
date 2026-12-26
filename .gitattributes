@@ -1,3 +1,8 @@
 # Tagged engine bytes must survive a Windows checkout unchanged.
 engine/src/main/assets/Engine/** -text
 engine/src/main/assets/Engines/** -text
+# The paired Web recordings include the original file's SHA-256, and the
+# test-only preview engine uses the release manifest's exact module hashes.
+desktop/src/test/resources/baseball-hand*.json -text
+desktop/src/test/resources/reference-engine/** -text
+engine/src/androidTest/assets/development/** -text

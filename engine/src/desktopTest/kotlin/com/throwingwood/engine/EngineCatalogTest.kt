@@ -39,7 +39,11 @@ class EngineCatalogTest {
         assertSame(older, catalog.engine(catalog.versions[1]))
         assertSame(top, catalog.engineFor(null))
         assertEquals(old, older.minor)
-        assertEquals(catalog.versions, listOf(top.version, older.version))
+        assertEquals(catalog.versions.take(2), listOf(top.version, older.version))
+        for((i,minor) in catalog.carries.withIndex()) {
+            if(i>1)assertNull(catalog.loaded(minor))
+            assertEquals(catalog.versions[i],catalog.engine(minor).version)
+        }
         assertNotEquals(top.version, older.version)
         try { catalog.engine("0.9"); fail("0.9 is not carried") } catch (e: NotCarried) { assertEquals("0.9", e.minor) }
     }

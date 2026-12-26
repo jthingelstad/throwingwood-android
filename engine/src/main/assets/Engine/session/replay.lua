@@ -24,6 +24,8 @@
 --   checkThrows = true  each person's throw is held to what the dial could give
 --                       (session/check); one that is not marks `outOfBounds`, with
 --                       `outOfBoundsAt` and `outOfBoundsWhy`
+--   oneDevice = true    (4.0.14) one device played every seat and kept the log, so a race's
+--                       throws are held to what that device knew (docs/notes/races.md)
 --   document = true     build the pitch document as it goes (r:document; or { ids, host });
 --                       also keeps the hash after each action (r.hashes)
 --   names = "check"     refuse a replay whose names session/namecheck does not allow
@@ -99,6 +101,7 @@ function replay.new(d, forwardOnly)
 	r.forwardOnly = forwardOnly == true
 	r.marks = {}
 	r.checkCpu, r.checkThrows = d.checkCpu == true, d.checkThrows == true
+	r.oneDevice = d.oneDevice == true
 	r.keepDoc = d.document == true or type(d.document) == "table"
 	r.forged, r.outOfBounds = false, false
 	r.cpuChecked, r.throwsChecked = 0, 0
@@ -123,6 +126,8 @@ function replay.new(d, forwardOnly)
 end
 
 function Replay:turn()
+	-- (4.0.3) a race has no turns: its marks are its throws (docs/notes/races.md)
+	if not self.s.m then return self.thrown end
 	return self.s.m.game.turn
 end
 
@@ -159,8 +164,22 @@ function Replay:checkAction(a, at)
 		end
 		return
 	end
-	if a.type ~= "throw" or s.kind ~= "match" or s.phase ~= "throw" or not s.setup then return end
-	if session.cpuThrow(s, s.setup) then
+	-- (4.0.3) a race checks its own lanes' actions (docs/notes/races.md)
+	if s.raceCheck then
+		if not (self.checkCpu or self.checkThrows) then return end
+		local r = s:raceCheck(a, true, self.oneDevice) -- (4.0.8) the end's check
+		if r.computer then self.cpuChecked = self.cpuChecked + 1 else self.throwsChecked = self.throwsChecked + 1 end
+		if not r.ok and r.computer and self.checkCpu and not self.forged then
+			self.forged, self.forgedAt, self.forgedWhy = true, at, r.why
+		elseif not r.ok and not r.computer and self.checkThrows and not self.outOfBounds then
+			self.outOfBounds, self.outOfBoundsAt, self.outOfBoundsWhy = true, at, r.why
+		end
+		return
+	end
+	-- (4.0.0) a game mode's own action: the computer's is held as its throw is
+	local own = a.type == "variant" and s.kind == "match" and session.cpuNext(s)
+	if not own and (a.type ~= "throw" or s.kind ~= "match" or s.phase ~= "throw" or not s.setup) then return end
+	if own or session.cpuThrow(s, s.setup) then
 		if not self.checkCpu then return end
 		self.cpuChecked = self.cpuChecked + 1
 		local ok, want = pcall(check.cpuAction, s, self.forwardOnly and self.canonical or nil)
@@ -270,7 +289,7 @@ end
 -- "The full match"), built by the pitch's own reducers: the teams joined, the options set, START
 -- with the first snapshot, then (in step) every action committed with the snapshot and
 -- hash after it, over on the one that ends the match. new's `document` = true or { ids =
--- { A = { ... }, B = { ... } }, host }: the members' ids in throwing order (default each
+-- { A = { ... }, B = { ... } }, host } (a race of lanes: A to H): the members' ids in throwing order (default each
 -- player's key, else the side and number, "A1") and the host (default the first person).
 function startDoc(r, o)
 	o = type(o) == "table" and o or {}
@@ -284,9 +303,40 @@ function startDoc(r, o)
 	if #opts.cpu > 1 then return nil, "a match of the computer against itself has no room" end
 	local cpu = opts.cpu[1]
 	local ids, members, players = o.ids or {}, {}, { A = {}, B = {} }
-	local doc = nil
+	-- (4.0.0) a game mode's pitch, with the match's scene and its own options
+	local doc = opts.variant and lobby.setPitch(nil, { variant = opts.variant, scene = opts.scene }) or nil
+	if opts.game then doc = lobby.setOptions(doc, { game = opts.game }) or doc end
+	if opts.variantOptions then doc = lobby.setOptions(doc, { variantOptions = opts.variantOptions }) or doc end
+	local shared = opts.variant and tw.modes.get(opts.variant, opts.game).pitch
+	if shared then
+		-- (4.1.4) a race of lanes: its people joined as they came, A first, and the lineup the
+		-- pitch makes of them is this race's
+		local level, k = nil, 0
+		for i, p in ipairs(r.s.seats) do
+			if p.cpu then level = level or p.level
+			else
+				k = k + 1
+				local L, side = lobby.LANES[i], k % 2 == 1 and "A" or "B"
+				local id = (ids[L] and ids[L][1]) or p.key or (L .. "1")
+				if type(id) ~= "string" then return nil, "a member id is a string" end
+				members[k] = { id = id, me = { name = p.name, level = p.level, engine = tw.engine.version, features = lobby.features() } }
+				doc = lobby.joinTeam(doc, id, side)
+				if not doc then return nil, "member " .. id .. " cannot join side " .. side end
+			end
+		end
+		if level then doc = lobby.setOptions(doc, { variantOptions = { level = level } }) or doc end
+		local lu = lobby.lineup(doc, members)
+		for i, L in ipairs(lobby.LANES) do
+			local p, q = r.s.seats[i], lu and lu.players[L] and lu.players[L][1]
+			if (p == nil) ~= (q == nil) or p and (p.name ~= q.name or (p.cpu == true) ~= (q.cpu == true)
+				or p.cpu and p.level ~= q.level) then
+				return nil, "not a race a shared pitch starts"
+			end
+		end
+		players = lu.players
+	end
 	for _, side in ipairs { "A", "B" } do
-		if side ~= cpu then
+		if side ~= cpu and not shared then
 			for i, p in ipairs(opts.teams[side].players) do
 				if p.cpu then
 					-- a computer player in a team (0.17.0): a computer seat, by the host's
@@ -306,7 +356,8 @@ function startDoc(r, o)
 				else
 					local id = (ids[side] and ids[side][i]) or p.key or (side .. i)
 					if type(id) ~= "string" then return nil, "a member id is a string" end
-					members[#members + 1] = { id = id, me = { name = p.name, level = p.level, engine = tw.engine.version } }
+					members[#members + 1] = { id = id, me = { name = p.name, level = p.level, engine = tw.engine.version,
+						features = opts.variant and lobby.features() or nil } }
 					players[side][i] = { id = id, name = p.name }
 					doc = lobby.joinTeam(doc, id, side)
 					if not doc then return nil, "member " .. id .. " cannot join side " .. side end
@@ -319,14 +370,22 @@ function startDoc(r, o)
 	doc = lobby.setOptions(doc, options) or doc
 	local host = o.host
 	if not host then
-		for _, side in ipairs { "A", "B" } do
+		for _, side in ipairs { "A", "B" } do -- (a race's lane A is a person's)
 			for _, p in ipairs(players[side]) do if not host and not p.cpu then host = p.id end end
 		end
 	end
 	if not host then return nil, "a match with no person has no room" end
+	-- START holds a race's racers to the players' ids. Given other ids (`ids`), it is asked with
+	-- them as the keys, and the document keeps the match's own options, whose hash is h0.
+	local asked = setup
+	if shared then
+		asked = json.decode(json.encode(setup))
+		for i, p in ipairs(asked.variantOptions.players) do p.key = players[lobby.LANES[i]][1].id end
+	end
 	doc = lobby.startMatch(doc, { snap = r.firstSnap, hash = r.firstHash, players = players, cpu = cpu or NULL,
-		host = host, setup = setup, members = members })
+		host = host, setup = asked, members = members })
 	if not doc then return nil, "START refused" end
+	if shared then doc.match.setup = setup end
 	return doc
 end
 

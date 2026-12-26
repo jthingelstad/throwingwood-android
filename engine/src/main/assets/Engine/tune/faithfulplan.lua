@@ -100,6 +100,8 @@ function tune.apply()
 	tw.drill.tune.zeroSpin = 1
 	plan.tune.flatHand = 1
 	autothrow.tune.sharedHand = 1
+	-- Ordinary Kubb uses the same presses as the modes. Races select Standard in setup.
+	autothrow.tune.pressHand = 1
 	tune.refreshDrag()
 	for _, name in ipairs(tune.arm) do
 		local m = assert(plan.meters[name], "no plan.meters." .. name)

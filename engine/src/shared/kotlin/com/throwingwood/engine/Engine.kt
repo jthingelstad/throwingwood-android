@@ -17,6 +17,8 @@ fun JSONObject.num(key: String, default: Double = 0.0) = optDouble(key, default)
 interface Lua {
     val version: String
     fun call(method: String, argument: JSONObject? = null): JSONObject
+    /** The end the pitch is seen from: a side's, or null for the thrower's. Drawing only. */
+    fun look(side: String?, watch: String?) { call("setView", obj("side" to side, "watch" to watch)) }
 }
 
 /** One Lua state per session. Only pass untrusted data through call/raw, never as code. */
@@ -58,6 +60,20 @@ class Engine internal constructor(client: String, read: (String) -> ByteArray) :
     }
 
     override fun call(method: String, argument: JSONObject?) = JSONObject(raw(method, argument?.toString() ?: ""))
+
+    private var seat: Pair<String?, String?>? = null
+    /** The room an end's camera is fitted to, in the 400 by 240 frame, or null for the engine's own. */
+    var box: JSONObject? = null
+        set(value) { if (value?.toString() != field?.toString()) { field = value; see() } }
+    /** Seen from the other end for a while: a raise from where the thrower will stand. */
+    var across = false
+        set(value) { if (value != field) { field = value; see() } }
+    override fun look(side: String?, watch: String?) { seat = side to watch; see() }
+    private fun see() {
+        val (side, watch) = seat ?: return
+        if (side == null) call("setView", obj())
+        else call("setView", obj("side" to if (!across) side else if (side == "A") "B" else "A", "watch" to watch, "box" to box))
+    }
 
     @Synchronized override fun close() {
         if (pointer != 0L) destroy(pointer)
