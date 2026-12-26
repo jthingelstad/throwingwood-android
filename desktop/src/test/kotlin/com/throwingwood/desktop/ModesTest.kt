@@ -331,11 +331,11 @@ class ModesTest {
     }
     @Test fun betaFollowsThePolicyAndPowerKeepsIts()=temp {root->
         fun title(mode:KubbMode)=Game(root).use {it.title(mode)}
-        assertEquals("Power Kubb · Beta",title(KubbMode.POWER))
+        assertEquals("Power Kubb · Preview",title(KubbMode.POWER))
         assertEquals("Baseball Kubb",title(KubbMode.BASEBALL))
         PublicModes(root).update(config().put("beta",JSONArray(listOf("baseball"))))
-        assertEquals("Power Kubb · Beta",title(KubbMode.POWER))
-        assertEquals("Baseball Kubb · Beta",title(KubbMode.BASEBALL))
+        assertEquals("Power Kubb · Preview",title(KubbMode.POWER))
+        assertEquals("Baseball Kubb · Preview",title(KubbMode.BASEBALL))
         assertEquals("King Race",title(KubbMode.SPEED))
     }
     @Test fun aWeekWithoutAThrow() {

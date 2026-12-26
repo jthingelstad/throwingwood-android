@@ -42,7 +42,7 @@ pitch can be reopened without starting a new game.
 
 - Baseball Kubb offers 6 through 9 innings and a batting-order choice for the
   opening winner.
-- Power Kubb (Beta) adds moves bought with power earned during the game.
+- Power Kubb (Preview) adds moves bought with power earned during the game.
 - Speed Kubb offers King Race and Kubb 99, alone or on a pitch with up to eight people.
 - Local checkpoints are separate per game. The files are `baseball-4`, `power-4`,
   `speed-4`, `many-4` and `backyard-4`. Those are the guest paths. Signed-in

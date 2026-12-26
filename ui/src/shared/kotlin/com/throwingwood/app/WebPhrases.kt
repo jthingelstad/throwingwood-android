@@ -302,7 +302,6 @@ private fun MutableMap<String,Translation>.webPart3() {
     this["Best of 5"]=Translation("Bäst av 5","Best of 5","Al mejor de 5","Bedst af 5","Au meilleur des 5","Best of 5")
     this["Best of 7"]=Translation("Bäst av 7","Best of 7","Al mejor de 7","Bedst af 7","Au meilleur des 7","Best of 7")
     this["Best of friends"]=Translation("Bästa vänner","Beste Freunde","Grandes amigos","Bedste venner","Les meilleurs amis","Beste vrienden")
-    this["Beta"]=Translation("Beta","Beta","Beta","Beta","Bêta","Bèta")
     this["Big Stretch"]=Translation("Stor sträckning","Großes Strecken","Gran estiramiento","Et godt stræk","Grand étirement","Even uitrekken")
     this["Big inning"]=Translation("Stor omgång","Großes Inning","Gran entrada","Stor inning","Grosse manche","Grote inning")
     this["Black & White"]=Translation("Svartvitt","Schwarz-Weiß","Blanco y negro","Sort-hvid","Noir et blanc","Zwart-wit")
@@ -358,10 +357,10 @@ private fun MutableMap<String,Translation>.webPart3() {
     this["Check the player and Steam user on your game screen. Choose"]=Translation("Kontrollera spelaren och Steam-användaren på spelskärmen. Välj","Prüfe Spieler und Steam-Nutzer auf dem Spielbildschirm. Wähle","Comprueba el jugador y el usuario de Steam en la pantalla del juego. Elige","Tjek spilleren og Steam-brugeren på din spilskærm. Vælg","Vérifie le joueur et l’utilisateur Steam sur l’écran du jeu. Choisis","Controleer de speler en de Steam-gebruiker op je spelscherm. Kies daar")
     this["Check the player and email address. Each address can belong to one player."]=Translation("Kontrollera spelaren och e-postadressen. Varje adress kan bara tillhöra en spelare.","Prüfe Spieler und E-Mail-Adresse. Jede Adresse kann nur zu einem Spieler gehören.","Comprueba el jugador y la dirección de correo. Cada dirección puede pertenecer a un solo jugador.","Tjek spilleren og mailadressen. Hver adresse kan kun høre til én spiller.","Vérifie le joueur et l’adresse e-mail. Chaque adresse ne peut servir qu’à un seul joueur.","Controleer de speler en het e-mailadres. Elk adres kan bij één speler horen.")
     this["Check the six digits or go back and request a new code."]=Translation("Kontrollera de sex siffrorna eller gå tillbaka och begär en ny kod.","Prüfe die sechs Ziffern oder geh zurück und fordere einen neuen Code an.","Comprueba los seis dígitos o vuelve atrás y pide un código nuevo.","Tjek de seks cifre, eller gå tilbage, og bed om en ny kode.","Vérifie les six chiffres, ou reviens en arrière et demande un nouveau code.","Controleer de zes cijfers of ga terug en vraag een nieuwe code aan.")
+    this["Check your connection, then try again."]=Translation("Kontrollera anslutningen och försök igen.","Prüfe deine Verbindung und versuche es erneut.","Comprueba tu conexión y vuelve a intentarlo.","Tjek forbindelsen, og prøv igen.","Vérifie ta connexion, puis réessaie.","Controleer je verbinding en probeer het opnieuw.")
 }
 
 private fun MutableMap<String,Translation>.webPart4() {
-    this["Check your connection, then try again."]=Translation("Kontrollera anslutningen och försök igen.","Prüfe deine Verbindung und versuche es erneut.","Comprueba tu conexión y vuelve a intentarlo.","Tjek forbindelsen, og prøv igen.","Vérifie ta connexion, puis réessaie.","Controleer je verbinding en probeer het opnieuw.")
     this["Check your email"]=Translation("Kolla din e-post","Prüfe deine E-Mails","Revisa tu correo","Tjek din mail","Regarde tes e-mails","Bekijk je e-mail")
     this["Check your player. Sign in with your existing email to keep your games."]=Translation("Kontrollera spelaren. Logga in med din befintliga e-postadress för att behålla dina spel.","Prüfe deinen Spieler. Melde dich mit deiner bisherigen E-Mail-Adresse an, um deine Spiele zu behalten.","Comprueba tu perfil de jugador. Inicia sesión con tu correo habitual para conservar tus partidas.","Tjek din spiller. Log ind med den mail, du bruger i forvejen, for at beholde dine spil.","Vérifie ton joueur. Connecte-toi avec ton e-mail habituel pour garder tes parties.","Controleer je speler. Log in met je bestaande e-mailadres om je partijen te houden.")
     this["Checking sign-in methods…"]=Translation("Kontrollerar inloggningssätt…","Anmeldemethoden werden geprüft…","Comprobando los métodos de inicio de sesión…","Tjekker loginmetoder…","Vérification des moyens de connexion…","Inlogmethoden controleren…")
@@ -441,10 +440,10 @@ private fun MutableMap<String,Translation>.webPart4() {
     this["Cracks"]=Translation("Sprickor","Risse","Grietas","Revner","Fissures","Barsten")
     this["Create a player"]=Translation("Skapa spelare","Spieler erstellen","Crear un jugador","Opret en spiller","Créer un joueur","Speler aanmaken")
     this["Create a player?"]=Translation("Skapa spelare?","Spieler erstellen?","¿Crear un jugador?","Vil du oprette en spiller?","Créer un joueur ?","Een speler aanmaken?")
+    this["Crowd Goes Wild"]=Translation("Publiken jublar","Die Menge tobt","El público enloquece","Publikum jubler","La foule en délire","Het publiek gaat los")
 }
 
 private fun MutableMap<String,Translation>.webPart5() {
-    this["Crowd Goes Wild"]=Translation("Publiken jublar","Die Menge tobt","El público enloquece","Publikum jubler","La foule en délire","Het publiek gaat los")
     this["Crown Tip"]=Translation("Lyft på kronan","Krone lupfen","Saludo con la corona","Løft på kronen","Chapeau bas","Petje af")
     this["Crying Baton"]=Translation("Gråtande pinne","Weinendes Wurfholz","Palo llorón","Grædende pind","Bâton en pleurs","Huilende werpstok")
     this["Czechia Flag Bearer"]=Translation("Tjeckisk fanbärare","Tschechischer Fahnenträger","Abanderado de Chequia","Tjekkisk flagbærer","Porte-drapeau de la Tchéquie","Vlaggendrager Tsjechië")
@@ -524,10 +523,10 @@ private fun MutableMap<String,Translation>.webPart5() {
     this["FOUR DOWN"]=Translation("FYRA NERE","VIER GEFALLEN","CUATRO DERRIBADOS","FIRE VÆLTET","QUATRE À TERRE","VIER OM")
     this["Faded"]=Translation("Försvunnen","Verschwunden","Caducado","Forsvundet","Disparu","Verdwenen")
     this["Fades in 1 day"]=Translation("Försvinner om 1 dag","Verschwindet in 1 Tag","Caduca en 1 día","Forsvinder om 1 dag","Disparaît dans 1 jour","Verdwijnt over 1 dag")
+    this["Fair. The pitch gives the least help and the least trouble."]=Translation("Rättvist. Planen ger minst hjälp och minst besvär.","Ausgeglichen. Hier hilft und behindert dich der Boden am wenigsten.","Equilibrado. Es el campo que menos te ayuda y menos te dificulta el juego.","Fair. Banen giver mindst hjælp og mindst besvær.","Équitable. C’est le terrain qui aide le moins et gêne le moins.","Eerlijk. Het veld helpt je het minst en zit je het minst dwars.")
 }
 
 private fun MutableMap<String,Translation>.webPart6() {
-    this["Fair. The pitch gives the least help and the least trouble."]=Translation("Rättvist. Planen ger minst hjälp och minst besvär.","Ausgeglichen. Hier hilft und behindert dich der Boden am wenigsten.","Equilibrado. Es el campo que menos te ayuda y menos te dificulta el juego.","Fair. Banen giver mindst hjælp og mindst besvær.","Équitable. C’est le terrain qui aide le moins et gêne le moins.","Eerlijk. Het veld helpt je het minst en zit je het minst dwars.")
     this["False Start"]=Translation("Tjuvstart","Fehlstart","Salida en falso","Tyvstart","Faux départ","Valse start")
     this["Favorites"]=Translation("Favoriter","Favoriten","Favoritos","Favoritter","Favoris","Favorieten")
     this["Feedback"]=Translation("Synpunkter","Feedback","Comentarios","Feedback","Ton avis","Feedback")
@@ -607,10 +606,10 @@ private fun MutableMap<String,Translation>.webPart6() {
     this["Goes off where it stops."]=Translation("Exploderar där den stannar.","Explodiert, wo es liegen bleibt.","Explota donde se detiene.","Springer, hvor den stopper.","Explose là où il s’arrête.","Ontploft waar hij blijft liggen.")
     this["Got it"]=Translation("Jag förstår","Verstanden","Entendido","Forstået","Compris","Begrepen")
     this["Grand slam"]=Translation("Grand slam","Grand Slam","Grand slam","Grand slam","Grand chelem","Grand slam")
+    this["Grass"]=Translation("Gräs","Gras","Césped","Græs","Herbe","Gras")
 }
 
 private fun MutableMap<String,Translation>.webPart7() {
-    this["Grass"]=Translation("Gräs","Gras","Césped","Græs","Herbe","Gras")
     this["Grid"]=Translation("Rutnät","Raster","Cuadrícula","Gitter","Grille","Raster")
     this["Group Hug"]=Translation("Gruppkram","Gruppenumarmung","Abrazo grupal","Gruppekram","Câlin collectif","Groepsknuffel")
     this["Guest"]=Translation("Gäst","Gast","Invitado","Gæst","Invité","Gast")
@@ -690,10 +689,10 @@ private fun MutableMap<String,Translation>.webPart7() {
     this["Just before tipping over, a kubb freezes in panic and springs upright with a nervous smile."]=Translation("Just innan kubben faller stelnar den av skräck och studsar upp med ett nervöst leende.","Kurz vor dem Umkippen erstarrt der Kubb und springt mit nervösem Lächeln wieder hoch.","Justo antes de caer, un kubb se paraliza de miedo y se pone de pie de un salto con una sonrisa nerviosa.","Lige før kubben vælter, stivner den af skræk og springer op igen med et nervøst smil.","Sur le point de basculer, un kubb se fige, paniqué, puis se redresse d’un bond avec un sourire nerveux.","Net voor hij omvalt, verstijft een kubb van schrik en veert hij met een zenuwachtig lachje weer overeind.")
     this["KEEP PLAYING"]=Translation("FORTSÄTT SPELA","WEITERSPIELEN","SEGUIR JUGANDO","SPIL VIDERE","CONTINUER À JOUER","VERDER SPELEN")
     this["KING"]=Translation("KUNG","KÖNIG","REY","KONGE","ROI","KONING")
+    this["KING BACK UP"]=Translation("KUNGEN RESER SIG","KÖNIG STEHT WIEDER","REY DE PIE OTRA VEZ","KONGEN REJSES","ROI REMIS DEBOUT","KONING STAAT WEER")
 }
 
 private fun MutableMap<String,Translation>.webPart8() {
-    this["KING BACK UP"]=Translation("KUNGEN RESER SIG","KÖNIG STEHT WIEDER","REY DE PIE OTRA VEZ","KONGEN REJSES","ROI REMIS DEBOUT","KONING STAAT WEER")
     this["KING DOWN"]=Translation("KUNGEN FÖLL","KÖNIG GEFALLEN","REY DERRIBADO","KONGEN VÆLTET","ROI À TERRE","KONING OM")
     this["KING STANDS"]=Translation("KUNGEN STÅR","KÖNIG STEHT","REY AÚN DE PIE","KONGEN STÅR","LE ROI TIENT","KONING STAAT")
     this["KING TOO EARLY: GAME OVER"]=Translation("KUNGEN FÖR TIDIGT: SPELET SLUT","KÖNIG ZU FRÜH: SPIEL VORBEI","REY ANTES DE TIEMPO: FIN DE LA PARTIDA","KONGEN FOR TIDLIGT: SPILLET ER SLUT","ROI TROP TÔT : PARTIE PERDUE","KONING TE VROEG: PARTIJ AFGELOPEN")
@@ -773,10 +772,10 @@ private fun MutableMap<String,Translation>.webPart8() {
     this["Loading the pitch..."]=Translation("Läser in planen...","Spielfeld wird geladen...","Cargando el campo...","Indlæser banen...","Chargement du terrain...","Veld wordt geladen...")
     this["Locked until this game ends."]=Translation("Låst tills spelet är slut.","Bis zum Spielende gesperrt.","Bloqueado hasta que termine esta partida.","Låst, til spillet er slut.","Verrouillé jusqu’à la fin de la partie.","Staat vast tot deze partij voorbij is.")
     this["Locker"]=Translation("Skåp","Spind","Casillero","Skab","Casier","Kluisje")
+    this["Locker unavailable"]=Translation("Skåpet är inte tillgängligt","Spind nicht verfügbar","Casillero no disponible","Skabet er ikke tilgængeligt","Casier indisponible","Kluisje niet beschikbaar")
 }
 
 private fun MutableMap<String,Translation>.webPart9() {
-    this["Locker unavailable"]=Translation("Skåpet är inte tillgängligt","Spind nicht verfügbar","Casillero no disponible","Skabet er ikke tilgængeligt","Casier indisponible","Kluisje niet beschikbaar")
     this["Looking up tags is not open yet."]=Translation("Det går inte att söka efter taggar än.","Die Tag-Suche ist noch nicht verfügbar.","La búsqueda por etiqueta aún no está disponible.","Man kan ikke slå tags op endnu.","La recherche par tag n’est pas encore ouverte.","Tags opzoeken is nog niet open.")
     this["Looking up the tag..."]=Translation("Söker efter taggen...","Suche Tag...","Buscando la etiqueta...","Slår tagget op...","Recherche du tag...","Tag wordt opgezocht...")
     this["Looks good. It is checked when you save."]=Translation("Ser bra ut. Vi kontrollerar när du sparar.","Sieht gut aus. Beim Speichern wird es geprüft.","Parece correcto. Se comprobará al guardar.","Det ser godt ud. Det tjekkes, når du gemmer.","Ça a l’air bon. On vérifie quand tu enregistres.","Ziet er goed uit. De naam wordt gecontroleerd als je opslaat.")
@@ -856,10 +855,10 @@ private fun MutableMap<String,Translation>.webPart9() {
     this["Name"]=Translation("Namn","Name","Nombre","Navn","Nom","Naam")
     this["Name on the replay"]=Translation("Namn på reprisen","Name für die Wiederholung","Nombre en la repetición","Navn på reprisen","Nom sur le replay","Naam in de herhaling")
     this["Name, code or #tag"]=Translation("Namn, kod eller #tagg","Name, Code oder #Tag","Nombre, código o #etiqueta","Navn, kode eller #tag","Nom, code ou #tag","Naam, code of #tag")
+    this["Names cannot be checked right now. Leave it empty and the pitch goes by its tag."]=Translation("Namn kan inte kontrolleras just nu. Lämna tomt för att använda planens tagg.","Namen lassen sich gerade nicht prüfen. Lass das Feld leer, um das Tag zu verwenden.","Ahora no se pueden comprobar los nombres. Déjalo en blanco para identificar el campo por su etiqueta.","Navne kan ikke tjekkes lige nu. Lad feltet stå tomt, så bruger banen sit tag.","Impossible de vérifier les noms pour l’instant. Laisse vide et le terrain portera son tag.","Namen kunnen nu niet worden gecontroleerd. Laat dit leeg en het veld krijgt zijn tag als naam.")
 }
 
 private fun MutableMap<String,Translation>.webPart10() {
-    this["Names cannot be checked right now. Leave it empty and the pitch goes by its tag."]=Translation("Namn kan inte kontrolleras just nu. Lämna tomt för att använda planens tagg.","Namen lassen sich gerade nicht prüfen. Lass das Feld leer, um das Tag zu verwenden.","Ahora no se pueden comprobar los nombres. Déjalo en blanco para identificar el campo por su etiqueta.","Navne kan ikke tjekkes lige nu. Lad feltet stå tomt, så bruger banen sit tag.","Impossible de vérifier les noms pour l’instant. Laisse vide et le terrain portera son tag.","Namen kunnen nu niet worden gecontroleerd. Laat dit leeg en het veld krijgt zijn tag als naam.")
     this["Names cannot be checked right now. Pick one instead."]=Translation("Namn kan inte kontrolleras just nu. Välj ett förslag i stället.","Namen lassen sich gerade nicht prüfen. Wähle einen Vorschlag.","Ahora no se pueden comprobar los nombres. Elige uno de la lista.","Navne kan ikke tjekkes lige nu. Vælg et i stedet.","Impossible de vérifier les noms pour l’instant. Choisis-en un tout prêt.","Namen kunnen nu niet worden gecontroleerd. Kies er een uit de lijst.")
     this["Near me"]=Translation("Nära mig","In meiner Nähe","Cerca de mí","Nær mig","Près de moi","In de buurt")
     this["Nearby"]=Translation("I närheten","In der Nähe","Cerca","I nærheden","À proximité","In de buurt")
@@ -939,10 +938,10 @@ private fun MutableMap<String,Translation>.webPart10() {
     this["Nobody is on a team yet."]=Translation("Ingen har gått med i ett lag än.","Noch niemand ist in einem Team.","Aún no hay nadie en los equipos.","Ingen er på et hold endnu.","Personne n’est encore dans une équipe.","Er zit nog niemand in een team.")
     this["Nobody is playing on this pitch. Open games are listed on the home page."]=Translation("Ingen spelar på den här planen. Öppna spel visas på startsidan.","Hier spielt gerade niemand. Offene Spiele stehen auf der Startseite.","Nadie juega en este campo. Las partidas abiertas aparecen en la página de inicio.","Ingen spiller på banen. Åbne spil vises på forsiden.","Personne ne joue sur ce terrain. Les parties ouvertes sont sur la page d’accueil.","Op dit veld speelt niemand. Open partijen vind je op de startpagina.")
     this["Nobody is playing right now."]=Translation("Ingen spelar just nu.","Gerade spielt niemand.","Ahora no hay nadie jugando.","Ingen spiller lige nu.","Personne ne joue en ce moment.","Er speelt nu niemand.")
+    this["Nobody on now"]=Translation("Ingen online nu","Gerade niemand online","Ahora no hay nadie","Ingen online nu","Personne en ligne","Nu niemand online")
 }
 
 private fun MutableMap<String,Translation>.webPart11() {
-    this["Nobody on now"]=Translation("Ingen online nu","Gerade niemand online","Ahora no hay nadie","Ingen online nu","Personne en ligne","Nu niemand online")
     this["Nobody played here for 90 days."]=Translation("Ingen har spelat här på 90 dagar.","Seit 90 Tagen hat hier niemand gespielt.","Nadie jugó aquí durante 90 días.","Ingen har spillet her i 90 dage.","Personne n’a joué ici depuis 90 jours.","Er is hier 90 dagen niet gespeeld.")
     this["Nobody played on it for 30 days, so its stakes came up."]=Translation("Ingen spelade på planen på 30 dagar, så den togs bort.","30 Tage lang hat niemand hier gespielt. Daher wurde das Spielfeld abgebaut.","El campo caducó tras 30 días sin partidas.","Ingen har spillet på den i 30 dage, så hjørnepindene er trukket op.","Personne n’y a joué depuis 30 jours : ses piquets ont été retirés.","Er is hier 30 dagen niet gespeeld, dus de paaltjes zijn opgeruimd.")
     this["Nobody signed in has played here yet."]=Translation("Ingen inloggad spelare har spelat här än.","Noch hat hier niemand angemeldet gespielt.","Aún no ha jugado nadie aquí con la sesión iniciada.","Ingen, der er logget ind, har spillet her endnu.","Personne n’a encore joué ici avec un compte.","Hier heeft nog niemand ingelogd gespeeld.")
@@ -1022,10 +1021,10 @@ private fun MutableMap<String,Translation>.webPart11() {
     this["Open"]=Translation("Öppen","Offen","Abierto","Åben","Ouvert","Open")
     this["Open pitch"]=Translation("Öppen plan","Offenes Spielfeld","Campo abierto","Åben bane","Terrain ouvert","Open veld")
     this["Open somewhere else"]=Translation("Öppet någon annanstans","Woanders geöffnet","Abierto en otro lugar","Åben et andet sted","Ouvert ailleurs","Ergens anders geopend")
+    this["Open somewhere else."]=Translation("Öppet någon annanstans.","Woanders geöffnet.","Abierto en otro lugar.","Åben et andet sted.","Ouvert ailleurs.","Ergens anders geopend.")
 }
 
 private fun MutableMap<String,Translation>.webPart12() {
-    this["Open somewhere else."]=Translation("Öppet någon annanstans.","Woanders geöffnet.","Abierto en otro lugar.","Åben et andet sted.","Ouvert ailleurs.","Ergens anders geopend.")
     this["Open this game on the device you threw on. If you cannot, you can end the game. It will not count."]=Translation("Öppna spelet på enheten du kastade på. Om det inte går kan du avsluta spelet. Då räknas det inte.","Öffne dieses Spiel auf dem Gerät, auf dem du geworfen hast. Geht das nicht, kannst du das Spiel beenden. Es zählt dann nicht.","Abre esta partida en el dispositivo desde el que lanzaste. Si no es posible, puedes terminarla y no contará.","Åbn spillet på den enhed, du kastede på. Hvis du ikke kan, kan du afslutte spillet. Så tæller det ikke.","Ouvre cette partie sur l’appareil où tu as lancé. Si c’est impossible, tu peux arrêter la partie. Elle ne comptera pas.","Open deze partij op het apparaat waarop je hebt gegooid. Lukt dat niet, dan kun je de partij beëindigen. Die telt dan niet mee.")
     this["Open, and listed near its place. Anyone close by can find it and join."]=Translation("Öppen och synlig i närheten av platsen. Alla i närheten kan hitta den och gå med.","Offen und in der Nähe des Orts sichtbar. Wer in der Nähe ist, kann das Feld finden und beitreten.","Abierto y visible en la zona. Cualquiera que esté cerca puede encontrarlo y entrar.","Åben og vist i nærheden af sit sted. Alle tæt på kan finde den og være med.","Ouvert, et visible dans son secteur. Les gens du coin peuvent le trouver et le rejoindre.","Open en zichtbaar rond de plek van het veld. Iedereen in de buurt kan het vinden en meedoen.")
     this["Open, nearby"]=Translation("Öppen, i närheten","Offen, in der Nähe","Abierto, cerca","Åben, i nærheden","Ouvert, à proximité","Open, in de buurt")
@@ -1105,10 +1104,10 @@ private fun MutableMap<String,Translation>.webPart12() {
     this["Pitch"]=Translation("Plan","Spielfeld","Campo","Bane","Terrain","Veld")
     this["Pitch Wave"]=Translation("Publikvåg","La-Ola-Welle","La ola","Vink fra banen","Petit coucou","Zwaai vanaf het veld")
     this["Pitch code or link"]=Translation("Plankod eller länk","Spielfeldcode oder Link","Código o enlace del campo","Banekode eller link","Code ou lien du terrain","Veldcode of link")
+    this["Pitch hopper"]=Translation("Planbytare","Feldwechsler","De campo en campo","Banehopper","De terrain en terrain","Veldhopper")
 }
 
 private fun MutableMap<String,Translation>.webPart13() {
-    this["Pitch hopper"]=Translation("Planbytare","Feldwechsler","De campo en campo","Banehopper","De terrain en terrain","Veldhopper")
     this["Pitch maker"]=Translation("Planskapare","Feldersteller","Creador de campos","Banebygger","Bâtisseur","Veldenmaker")
     this["Pitch menu"]=Translation("Planmeny","Spielfeldmenü","Menú del campo","Banemenu","Menu du terrain","Veldmenu")
     this["Pitches"]=Translation("Planer","Spielfelder","Campos","Baner","Terrains","Velden")
@@ -1162,6 +1161,7 @@ private fun MutableMap<String,Translation>.webPart13() {
     this["Practice"]=Translation("Träna","Üben","Práctica","Træn","Entraînement","Oefenen")
     this["Preparing Apple sign-in…"]=Translation("Förbereder inloggning med Apple…","Anmeldung mit Apple wird vorbereitet…","Preparando acceso con Apple…","Forbereder login med Apple…","Préparation de la connexion avec Apple…","Inloggen met Apple wordt voorbereid…")
     this["Pretty Please"]=Translation("Snälla, snälla","Bitte, bitte","Por favor, por favor","Åh, vær nu sød","S’il te plaît","Alsjeblieft?")
+    this["Preview"]=Translation("Förhandsversion","Vorschau","Vista previa","Forhåndsversion","Aperçu","Preview")
     this["Previous emotes"]=Translation("Föregående reaktioner","Vorherige Emotes","Gestos anteriores","Forrige reaktioner","Émotes précédentes","Vorige emotes")
     this["Pro"]=Translation("Proffs","Profi","Pro","Pro","Pro","Pro")
     this["Pro Bot"]=Translation("Proffsbot","Profibot","Bot pro","Pro-bot","Bot Pro","Probot")

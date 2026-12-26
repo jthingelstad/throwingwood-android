@@ -345,7 +345,7 @@ private fun Game.hello(mode:HomeMode)=mode.hello?.takeIf {offer(mode)!=Offer.LOC
             }
             ChipLine(g,mode)
         }
-        if(beta)Strong(tx("Beta"),Modifier.offset(18.dp,(-15).dp).outline(Paper,6,2).padding(7.dp,2.dp),14)
+        if(beta)Strong(tx("Preview"),Modifier.offset(18.dp,(-15).dp).outline(Paper,6,2).padding(7.dp,2.dp),14)
     }
 }
 @Composable private fun CardHead(title:String,line:String,change:(()->Unit)?=null,picture:@Composable ()->Unit) {
@@ -495,7 +495,7 @@ private enum class TileIcon(vararg val paths:String) {
     val status=when {
         locked -> tx(LOCKED)
         now -> tx("PLAYING NOW")
-        g.beta(mode) -> tx("Beta")
+        g.beta(mode) -> tx("Preview")
         else -> ""
     }
     // a screen reader hears a locked one as one item: its name, that it is locked, and why
@@ -578,7 +578,7 @@ private enum class TileIcon(vararg val paths:String) {
     // the one asked for began under rules no longer played, so it cannot go on (the web's solo.js)
     val old=if(waiting)(listOf(games.selection)+kept).firstOrNull {it in kept}?.let {which->games.oldRules(which,g.gameOwner)?.let {which to it}} else null
     fun start(which:KubbMode) { games.selection=which;games.bot=games.level(which);g.startMode(which) }
-    Text((mode.title+if(g.beta(mode))" · "+tx("Beta") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,letterSpacing=.08.em,color=Muted)
+    Text((mode.title+if(g.beta(mode))" · "+tx("Preview") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,letterSpacing=.08.em,color=Muted)
     val own=old!=null && old.first==KubbMode.BASEBALL && old.second<old.first.revision
     Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game cannot go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
     when {
