@@ -27,7 +27,7 @@ OLDER, and every file to the lock, `scripts/vendor.json`.
 
 `./gradlew :desktop:run` and `./gradlew :app:assembleDebug` both include the
 4.1 hand for ordinary Kubb, Practice and every additional game. A saved
-3.3 or 3.2 match still uses its original engine and three-tap stroke.
+3.3 or 3.2 match still uses its original engine and timing, drawn as the same hand.
 The first guided throw stops at the marks, then a fresh field uses live timing.
 A new solo game, Practice or an explicit **Invite** or **Make pitch** runs it
 before starting a game or creating a pitch. Joining, watching, resuming and

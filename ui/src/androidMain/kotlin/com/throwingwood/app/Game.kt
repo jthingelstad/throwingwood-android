@@ -73,13 +73,12 @@ class Game(val context: Application,scope:CoroutineScope):
         else->"/"+p.name.lowercase()
     }
     var throwsMade by mutableIntStateOf(0)
-    var fumbles by mutableIntStateOf(0)
     fun pressed(time:Double) {
         session.tap(time)
         if(session.stroke.phase==TimedThrow.Phase.THROW) {
             if(session.busy) {
-                throwsMade=minOf(9,throwsMade+1);fumbles=0;persist()
-            } else if(session.stroke.message.isNotBlank()) fumbles++
+                throwsMade=minOf(9,throwsMade+1);persist()
+            }
         }
     }
     var offeredOpening=false
@@ -280,7 +279,7 @@ class Game(val context: Application,scope:CoroutineScope):
         report(e)
     }
     override fun push(next:Page) {
-        if(page==Page.BOARD && session.usesHand)session.stroke.cancel()
+        if(page==Page.BOARD)session.stroke.cancel()
         if(next in collectionPages)refreshLists()
         error=""; pages.add(page); page=next }
     fun tab(next: Page) {
