@@ -99,6 +99,8 @@ class Game(val context: Application,scope:CoroutineScope):
     var code by mutableStateOf("")
     var sceneSelected: (String)->Unit = {}
     private var settingsLoaded=false
+    /** How long after a launch with no connection the remote settings are asked for again. */
+    var askAgain=60_000L
     private var openingLink:Uri?=null
     var pendingPitch by mutableStateOf("")
     var display by mutableStateOf(false)
@@ -214,6 +216,14 @@ class Game(val context: Application,scope:CoroutineScope):
                         val pending=openingLink
                         openingLink=null
                         link(pending)
+                        // started with no connection: asked again until there is one
+                        while(versions.length()==0) {
+                            delay(askAgain)
+                            val data=runCatching { load() }.getOrNull() ?: continue
+                            if(data.opt("schema")!=1) continue
+                            versions=data
+                            refreshAccount()
+                        }
                     }
                 }
             }
