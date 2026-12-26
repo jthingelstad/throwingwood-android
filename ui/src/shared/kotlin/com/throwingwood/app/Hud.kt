@@ -286,7 +286,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
             return@Column
         }
         if(room!=null && room.modePitch && !room.race && room.live && room.playingSide!=null &&
-            s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("throw","variant")) {
+            s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("togo","throw","variant")) {
             WeekChoice(g,room)
         }
         if(s.baseball) {
