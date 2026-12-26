@@ -493,8 +493,8 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "4aab29bf3576da758ac311b2cf38733aa4f3feb94b4a77b1ac7488163fecd37e",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "fe3765c0414ad80cb810f8fa1b3a7a539b2560f0cd01f20e9af59df4a1e499f0",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "f7f7b3cfb48cc00d46d1cf63182c4306bfcf0d0ddba4064d8f72c5d18f6ddc42",
-    "pitch/src/androidUnitTest/resources/platforms.json": "874552ec9f5156bccde21310c157a2d9cc7f4e263d2385f26a61c082ac3eb24f",
-    "pitch/src/androidUnitTest/resources/references/API.md": "4135068fc76424b0cfa81d3dfbee01f0ca700c8f399e9b58c964e8d74a48a6f7",
+    "pitch/src/androidUnitTest/resources/platforms.json": "1fa84583256c8b92dda324c1371448b697144364fe6a0e785da5fd9402d21098",
+    "pitch/src/androidUnitTest/resources/references/API.md": "5078b3dbd84c0431d0bb69461c48e3609ab79ea3cec3608a1086b7ec1edda891",
     "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "20236f7e4f0eca600999b726c305650b36f083ec3874562feeca65d92308686a",
     "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "f86adb48159621e4db39874499382f094bcadbcd62e53342cd3571ef094dfc69",
     "pitch/src/androidUnitTest/resources/references/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
@@ -502,7 +502,7 @@
     "pitch/src/androidUnitTest/resources/references/replay-north-south.json": "067288505ea7375b888c7f1ba54e658fa30fbe8438ccd3a6218fd10fb183ef0f",
     "pitch/src/androidUnitTest/resources/references/social-contract.json": "6f271b62b06e8202b19baa490d91242164f4ef7527ef233675b01959e1a6ee5c",
     "pitch/src/androidUnitTest/resources/references/solo-3.3-seed22.json": "16e6403c50b60b2a023c8cf0c83f2ca4f72e4d1185b448288b2656e15bc76219",
-    "pitch/src/androidUnitTest/resources/words.json": "616c18d51096130f86d99e0db7bc1176d52f30e3b207b576e2cf8976607aa54e",
+    "pitch/src/androidUnitTest/resources/words.json": "867f83785dbc98f9fac679e1b455c263dd3c63f788168f2a5f5f662b799d2157",
     "renderer/src/main/assets/Art/avatars/beach-baton-256.png": "1c6b520924dee2e47730bd11304a8a1fe9e2470249d9f0aff845f3853bb083b6",
     "renderer/src/main/assets/Art/avatars/beach-king-256.png": "c97c4fe232c7f4a6cd7412a7ca137e98d5fc55a546056d8abac4a06eeba90afd",
     "renderer/src/main/assets/Art/avatars/beach-kubb-256.png": "b57585cce77405bb4adb36559ec749f0590052bc0d3cb0d1fbfc156cdc40dbe3",
@@ -629,5 +629,5 @@
     "v3.2.2"
   ],
   "reference": "v4.0.18",
-  "web": "b981ab7012ef3ead5b146576561b5a2d7296cdd6"
+  "web": "edfb6bf65d61c8522f359b5b5629850d575c5607"
 }
