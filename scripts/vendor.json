@@ -1,4 +1,5 @@
 {
+  "about": "ae51aea52bb7ad5e2550b58e3a599056efc6d74e",
   "apple": "3dcc2abaeab68d03707f241398526d4e6caf784c",
   "badges": "5264f2270856c4bf09523bd1c4f17d95061f66d5",
   "chips": "06cc3bed34366831a5fb0889556ee4bc73d0533a",
@@ -477,6 +478,7 @@
     "engine/src/main/cpp/CMusl/musl/src/math/sqrt_data.h": "5fa47a8b8c1afbee4dcd10f71d2f6c433a24f9aa5ce7a90924cd1db236cbc03c",
     "engine/src/main/cpp/CMusl/musl/src/math/tan.c": "422d411bac962a1077ae394d14e54313012a6faa3476c20b2a66d3fb3f7a923f",
     "engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt": "794d16afa00a6765835beed9487db5a418b4a2fc2620c554ec2327d0beb203cc",
+    "pitch/src/androidUnitTest/resources/about.json": "db243f3ef80c971ef80401d807e4208dadf0365947e52fbb608ab8ab5cbf232a",
     "pitch/src/androidUnitTest/resources/conformance/README.md": "a68792357ccd1294f1611eeb100ab37436917f815bb1191022e790e523c8dd93",
     "pitch/src/androidUnitTest/resources/conformance/act-refused-seq-then-resync.json": "c2c4bb6244cd6357ddd13d7c2ce81c1cecb51e49dff8dabd62f98d27835540ae",
     "pitch/src/androidUnitTest/resources/conformance/act-resend-after-reconnect.json": "a8c24bb00615135ff0f5c7d80b0cd811f3a1e59efe378ded7fe61716d739624e",

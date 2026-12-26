@@ -37,6 +37,7 @@ report sends only the account identifier and resolved device language.
 
 Generate both Kotlin catalogs from a web checkout with the 4.x contract using
 `python3 scripts/messages.py ../throwingwood-web/contract/words.json`.
+`AboutCredits.kt` comes from the `about.json` beside it: Settings' About, as the web says it.
 Add `--check` to compare without writing. `MessageCatalog.kt` carries the
 shared message IDs and plurals. `WebPhrases.kt` carries shared authored
 English phrases. Keep Android and Steam additions in `NativePhrases.kt`.

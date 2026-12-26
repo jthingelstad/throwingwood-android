@@ -30,6 +30,9 @@ APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
 WEB = "edfb6bf65d61c8522f359b5b5629850d575c5607"
+# About's credits in every language (contract/about.json), which scripts/messages.py writes
+# into AboutCredits.kt: at its own commit, since a name there needs no new words.
+ABOUT = "ae51aea52bb7ad5e2550b58e3a599056efc6d74e"
 # The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
 CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
 # The badge pictures (public/art/badges), at the size the apps pack.
@@ -139,6 +142,7 @@ def sync():
     shutil.rmtree(ROOT/WEB_TESTS, ignore_errors=True)
     install("throwingwood-web",WEB,"contract/platforms.json",WEB_TESTS+"/platforms.json")
     install("throwingwood-web",WEB,"contract/words.json",WEB_TESTS+"/words.json")
+    install("throwingwood-web",ABOUT,"contract/about.json",WEB_TESTS+"/about.json")
     install("throwingwood-web",WEB,"backend/pitch-server/conformance",WEB_TESTS+"/conformance")
     for name in json.loads((ROOT/WEB_TESTS/"platforms.json").read_bytes())["references"]:
         install("throwingwood-web",WEB,name,web_reference(name))
@@ -174,7 +178,7 @@ def inventory():
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
                 files[str(path.relative_to(ROOT))]=hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, chips=CHIPS, badges=BADGES, files=files)
+    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, about=ABOUT, chips=CHIPS, badges=BADGES, files=files)
 
 def check_engine(tag):
     """The engine of `tag` is its release byte for byte: every Lua file as its engine.json
