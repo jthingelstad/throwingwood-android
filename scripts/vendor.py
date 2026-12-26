@@ -8,8 +8,7 @@ GOLDEN/older/<major.minor>/. OLDER's major.minors are also written as compiled c
 (SUPPORTED), so the app never carries an engine folder this list does not name.
 
 A patch of the newest: change TAG, run sync, then the tests. A new minor: put the old TAG
-in OLDER, set TAG, run sync, then the tests. To stop carrying an engine: take it out of
-OLDER and run sync.
+in OLDER, set TAG, run sync, then the tests.
 """
 import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
@@ -19,21 +18,38 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v3.3.4"
-OLDER = ["v3.2.2"]
+TAG = "v4.1.6"
+OLDER = ["v3.3.4", "v3.2.2"]
+# Test-only web preview: keep just the files that differ from TAG.
+REFERENCE = "v4.0.18"
+FIXTURE_WEB = "b6161b60c2e7087ae10f663fd38c9f522021fde7"
+FIXTURES = ("baseball-hand.json", "baseball-hand-4.1.json", "baseball-place-4.1.json")
+TEST_ROOT = "desktop/src/test/resources"
+TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "0044e36b97732eba333ed1ce743a82f48103e503"
+WEB = "edfb6bf65d61c8522f359b5b5629850d575c5607"
+# The web's chip pictures (public/art/emotes/chips), each at the sizes a screen draws.
+CHIPS = "06cc3bed34366831a5fb0889556ee4bc73d0533a"
+# The badge pictures (public/art/badges), at the size the apps pack.
+BADGES = "5264f2270856c4bf09523bd1c4f17d95061f66d5"
+CHIP_FILES = {"counter.png": "chip.png", "counter-144.png": "chip-144.png", "counter-288.png": "chip-288.png"}
 ENGINE = "engine/src/main/assets/Engine"
 ENGINES = "engine/src/main/assets/Engines"
 GOLDEN = "engine/src/androidTest/assets"
 SUPPORTED = "engine/src/shared/kotlin/com/throwingwood/engine/Supported.kt"
+# The web's mode pictures and the scenery behind its Home, as it has them. scripts/mode-art.py
+# draws from them the ones the apps ship.
+MODE_ART = "art/modes"
+MODE_SOURCES = {"kubb.svg": "src/ui/look/kubb-mode.svg", "kubb-home.svg": "src/ui/look/kubb-home-background.svg",
+                **{f"{m}.svg": f"src/modes/{m}/art.svg" for m in ("baseball", "power", "speed")},
+                **{f"{m}-home.svg": f"src/modes/{m}/home-background.svg" for m in ("baseball", "power", "speed")}}
 CPP = "engine/src/main/cpp"
 ART = "renderer/src/main/assets"
 APP = "app/src/main"
 WEB_TESTS = "pitch/src/androidUnitTest/resources"
-ENGINE_PATHS = ("core", "session", "pitch", "tune", "version.lua", "engine.json", "LICENSE")
+ENGINE_PATHS = ("core", "session", "pitch", "tune", "modes", "version.lua", "engine.json", "LICENSE")
 GOLDEN_FILES = ("drive.lua", "hashes.json")
 
 def minor(tag):
@@ -80,14 +96,24 @@ def check_older():
 def sync():
     check_older()
     # every engine and corpus written afresh: nothing of a dropped engine stays behind
-    for path in (ENGINE, ENGINES, f"{GOLDEN}/older"):
+    for path in (ENGINE, ENGINES, f"{GOLDEN}/older", f"{GOLDEN}/development"):
         shutil.rmtree(ROOT/path, ignore_errors=True)
     for tag in (TAG, *OLDER):
         for src in ENGINE_PATHS:
-            install("kubb-engine", tag, src, f"{engine_dir(tag)}/{src}")
+            install("kubb-engine", tag, src, f"{engine_dir(tag)}/{src}",
+                    lambda name: name.endswith(".lua") or name in ("LICENSE", "engine.json"))
         for file in GOLDEN_FILES:
             install("kubb-engine", tag, "tests/golden/"+file, golden_dir(tag)+"/"+file)
     (ROOT/SUPPORTED).write_text(supported())
+    shutil.rmtree(ROOT/TEST_PATCH, ignore_errors=True)
+    manifest = json.loads(read("kubb-engine", "show", REFERENCE+":engine.json"))
+    install("kubb-engine", REFERENCE, "engine.json", TEST_PATCH+"/engine.json")
+    for name, digest in manifest["files"].items():
+        shared = ROOT/engine_dir(TAG)/name
+        if not shared.is_file() or hashlib.sha256(shared.read_bytes()).hexdigest()!=digest:
+            install("kubb-engine", REFERENCE, name, TEST_PATCH+"/"+name)
+    for name in FIXTURES:
+        install("throwingwood-web", FIXTURE_WEB, "tests/fixtures/"+name, TEST_ROOT+"/"+name)
     def apple(src, dst, *args):
         install("throwingwood-apple",APPLE,src,dst,*args)
     kit="ThrowingWoodKit/Sources/"
@@ -97,6 +123,8 @@ def sync():
     apple("ThrowingWoodKit/Tests/KubbEngineTests/Fixtures/probe.lua",GOLDEN+"/probe.lua")
     for folder in ("Opening.png","Sounds","Art"):
         apple(kit+"KubbRenderer/"+folder,ART+"/"+folder,lambda n: "/Art/" not in n or n.endswith(("-256.png",".json")))
+    # the badges are the web's own: the Apple copy can be older
+    install("throwingwood-web",BADGES,"public/art/badges",ART+"/Art/badges",lambda n: n.endswith("-256.png"))
     fonts="ThrowingWood/Fonts/"
     for file, name in (("Inter.ttf","inter.ttf"),("LondrinaSolid-Black.ttf","londrina.ttf")):
         apple(fonts+file, APP+"/res/font/"+name)
@@ -104,6 +132,10 @@ def sync():
         apple(fonts+name, ART+"/"+name)
     apple("ThrowingWood/Assets.xcassets/AppIcon.appiconset/AppIcon.png",APP+"/res/drawable-nodpi/king.png")
     apple("LICENSE",ART+"/LICENSE-ios")
+    for src, dest in CHIP_FILES.items():
+        install("throwingwood-web",CHIPS,"public/art/emotes/chips/"+src,APP+"/assets/"+dest)
+    for name, src in MODE_SOURCES.items():
+        install("throwingwood-web",WEB,src,MODE_ART+"/"+name)
     shutil.rmtree(ROOT/WEB_TESTS, ignore_errors=True)
     install("throwingwood-web",WEB,"contract/platforms.json",WEB_TESTS+"/platforms.json")
     install("throwingwood-web",WEB,"contract/words.json",WEB_TESTS+"/words.json")
@@ -126,14 +158,23 @@ def check_web():
         assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest, f"{path}: not the bytes platforms.json names"
     print(len(named), "web contract files verified")
 
+def check_art():
+    """Every mode picture the apps ship was drawn from the SVG that is here."""
+    drawn=json.loads((ROOT/MODE_ART/"drawn.json").read_text())
+    for name in MODE_SOURCES:
+        digest=hashlib.sha256((ROOT/MODE_ART/name).read_bytes()).hexdigest()
+        assert drawn.get(name)==digest, f"{name} changed: run scripts/mode-art.py"
+        assert (ROOT/APP/"assets/modes"/(Path(name).stem+".webp")).is_file(), f"no picture of {name}"
+    print(len(drawn), "mode pictures verified")
+
 def inventory():
     files={}
-    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS]:
+    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values()), *(MODE_ART+"/"+f for f in MODE_SOURCES)]:
         root=ROOT/name
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
                 files[str(path.relative_to(ROOT))]=hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(engine=TAG, older=OLDER, apple=APPLE, web=WEB, files=files)
+    return dict(engine=TAG, older=OLDER, reference=REFERENCE, fixture_web=FIXTURE_WEB, apple=APPLE, web=WEB, chips=CHIPS, badges=BADGES, files=files)
 
 def check_engine(tag):
     """The engine of `tag` is its release byte for byte: every Lua file as its engine.json
@@ -158,18 +199,29 @@ def check():
         sys.exit("Vendor drift")
     for tag in (TAG, *OLDER):
         check_engine(tag)
-    # no engine folder and no corpus that OLDER does not name
-    named={minor(tag) for tag in OLDER}
-    for folder in (ROOT/ENGINES, ROOT/GOLDEN/"older"):
+    # Each preview module is an exact copy, possibly shared with the current engine.
+    reference=json.loads((ROOT/TEST_PATCH/"engine.json").read_bytes())
+    assert "v"+reference["version"]==REFERENCE
+    for name, digest in reference["files"].items():
+        path=ROOT/TEST_PATCH/name
+        if not path.is_file():
+            path=ROOT/engine_dir(TAG)/name
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==digest, name
+    for folder, tags in ((ROOT/ENGINES, OLDER), (ROOT/GOLDEN/"older", OLDER)):
+        named={minor(tag) for tag in tags}
         for path in (folder.iterdir() if folder.is_dir() else []):
-            assert path.name in named, f"{path.relative_to(ROOT)} is not in OLDER (run sync)"
+            assert path.name in named, f"{path.relative_to(ROOT)} is unnamed (run sync)"
     assert (ROOT/SUPPORTED).read_text()==supported(), f"{SUPPORTED} differs from OLDER (run sync)"
     check_web()
+    check_art()
 
 lock=ROOT/"scripts/vendor.json"
 if sys.argv[1:]==["sync"]:
     sync()
     lock.write_text(json.dumps(inventory(),indent=2,sort_keys=True)+"\n")
+    drawn=ROOT/MODE_ART/"drawn.json"
+    if not drawn.is_file() or json.loads(drawn.read_text())!={n: hashlib.sha256((ROOT/MODE_ART/n).read_bytes()).hexdigest() for n in MODE_SOURCES}:
+        sys.exit("The web's mode pictures changed: run scripts/mode-art.py, then vendor.py check")
 elif sys.argv[1:]!=["check"]:
     sys.exit("vendor.py sync|check")
 check()

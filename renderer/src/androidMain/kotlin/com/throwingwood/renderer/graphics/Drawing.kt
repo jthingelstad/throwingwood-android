@@ -10,6 +10,7 @@ typealias Join = android.graphics.Paint.Join
 typealias Cap = android.graphics.Paint.Cap
 typealias Align = android.graphics.Paint.Align
 typealias Path = android.graphics.Path
+typealias FillType = android.graphics.Path.FillType
 typealias Direction = android.graphics.Path.Direction
 typealias TileMode = android.graphics.Shader.TileMode
 typealias Typeface = android.graphics.Typeface

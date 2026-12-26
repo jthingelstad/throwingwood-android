@@ -11,6 +11,7 @@
 import "core/tw"
 import "core/rules"
 import "core/notation"
+import "core/modes"
 
 local rules, notation = tw.rules, tw.notation
 
@@ -90,7 +91,17 @@ function save.unpack(d)
 	if type(d) ~= "table" or d.v ~= save.version or type(d.game) ~= "table" then
 		return nil, "not a saved match of this version"
 	end
-	local g = setmetatable(d.game, rules.Game)
+	-- (4.0.0) a mode's game takes its definition's Game; a mode this engine lacks, or
+	-- another revision of it, is not one it can play
+	local v = d.game.variant
+	local def = nil
+	if v ~= nil then
+		if type(v) ~= "table" then return nil, "not a saved match of this version" end
+		local why = tw.modes.versionRefusal(v.id, v, true)
+		if why then return nil, why end
+		def = tw.modes.get(v.id, v.game)
+	end
+	local g = setmetatable(d.game, def and def.Game or rules.Game)
 	local sheet = g.sheet
 	if sheet then
 		setmetatable(sheet, notation.Sheet)

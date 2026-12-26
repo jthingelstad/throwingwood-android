@@ -187,6 +187,7 @@ local function recording(side, rec)
 		for k, v in pairs(rec.result) do r[k] = v end
 		if r.landX and r.landY then r.landX, r.landY = frame.point(side, r.landX, r.landY) end
 		if r.restX and r.restY then r.restX, r.restY = frame.point(side, r.restX, r.restY) end
+		r.blast, r.shieldHit = point(side, r.blast), point(side, r.shieldHit)
 		-- the throw to go (1.4.0): each side's baton's rest spot
 		for _, sd in ipairs { "A", "B" } do
 			if type(rec.result[sd]) == "table" and rec.result[sd].restX then
@@ -256,6 +257,18 @@ local function minimap(side, m)
 	return o
 end
 
+-- What a game mode shows (need().variant, 4.0.2), turned to side `to`'s frame ("world": Team
+-- A's): a view that says its `frame` has every place in it turned, x, y and a rectangle's
+-- x0, y0, x1, y1 (frame.turned). One that says none has no places.
+local function modeView(v, to)
+	if type(v) ~= "table" or v.frame == nil or v.frame == to then return v end
+	local o = {}
+	for k, x in pairs((v.frame == "B") ~= (to == "B") and frame.turned(v) or v) do o[k] = x end
+	o.frame = to
+	return o
+end
+wide.modeView = modeView
+
 -- A setup whose settled list is turned into the world frame (a copy; the session keeps
 -- its own).
 local function settled(setup)
@@ -310,6 +323,7 @@ function wide.out(r, cam, side, recSide)
 		n.setup = settled(r.need.setup)
 		r.need = n
 	end
+	if type(r.need) == "table" and r.need.variant then r.need.variant = modeView(r.need.variant, "world") end
 	r.wide = cam.kind
 	return r
 end
@@ -394,6 +408,7 @@ local function needTo(n, to, box)
 		local t = T(from, to)
 		local o = settleNeed(t, n)
 		o.frame, o.actionFrame = to, from
+		o.variant = modeView(n.variant, to)
 		if n.kind == "raise" and t == "B" then
 			-- (1.4.1) the group, its ends and the king, from the viewer's eyes on its baseline
 			local pts = {}
@@ -423,6 +438,7 @@ local function needTo(n, to, box)
 		o.setup = st
 	end
 	o.frame = to
+	o.variant = modeView(n.variant, to)
 	return o
 end
 wide.needTo = needTo
@@ -460,6 +476,22 @@ function wide.toSide(r, to, side, recSide, cams)
 	local t = T(side, to)
 	if t == "B" then
 		if r.items then r.items = items("B", r.items) end
+		-- (4.0.3) a race's view carries the other lanes' pieces, in the same frame as its own
+		-- (new tables: the api may hand the same view to several calls)
+		if type(r.lanes) == "table" then
+			local lanes = {}
+			for k, x in pairs(r.lanes) do
+				if type(x) == "table" then
+					local y = {}
+					for kk, vv in pairs(x) do y[kk] = vv end
+					if y.items then y.items = items("B", y.items) end
+					lanes[k] = y
+				else
+					lanes[k] = x
+				end
+			end
+			r.lanes = lanes
+		end
 		if r.aim then r.aim = aim("B", r.aim) end
 		if r.minimap then r.minimap = minimap("B", r.minimap) end
 		if r.camera and cams and cams.aim then r.camera = cams.aim(r.aim) end

@@ -10,6 +10,53 @@ BoardView, ThrowHud, TimedThrow and TrayView. Some older review pictures still
 show retired controls. Where the iPhone and the web disagree on a word or a
 number, follow the web and say so in the pull request.
 
+## The 4.0 hand
+
+Android and desktop share the timed hand in `input`, the frame adapter in
+`renderer` and the drawing and prompts in `ui`. A dial with `timing` supplies
+the rates and both windows. The third press sends only the measured angles in
+`hand`. Older engines still receive `touch`. The lesson caller opts into the
+guided pauses with `Session.open(..., guided=true)` in Practice.
+
+The first tests use the v4.0.18 examples from
+[web #797](https://github.com/jthingelstad/throwingwood-web/pull/797)
+(`eca79e87`, `tests/fixtures/baseball-hand.json`) while the app pins stay on 3.x.
+`HandWindowTest` draws the real window with a supplied dial and inspects the
+frame before it would reach the installed engine. It writes review pictures
+under `desktop/build/review/hand`.
+
+## Language
+
+Settings offers Automatic, English, Svenska, Deutsch and Español. Automatic follows
+Android’s ordered locales or SDL’s list on desktop, with JVM defaults when
+SDL is unavailable. Regional variants such as es-MX and es-ES resolve to Español.
+If no language matches, the game falls back to English. Only the guest override is
+stored in local preferences. Signed-in choices come from the private account
+on login and refresh. Clearing a choice sends JSON null. An automatic device
+report sends only the account identifier and resolved device language.
+
+Generate both Kotlin catalogs from a web checkout with the 4.x contract using
+`python3 scripts/messages.py ../throwingwood-web/contract/words.json`.
+Add `--check` to compare without writing. `MessageCatalog.kt` carries the
+shared message IDs and plurals. `WebPhrases.kt` carries shared authored
+English phrases. Keep Android and Steam additions in `NativePhrases.kt`.
+
+A language has a column in `Translation`, a code in `messages.py` and one in
+`LanguagePreference.choices`: English, Swedish, German, Spanish, Danish, French and Dutch.
+A line in `NativePhrases.kt` or `ChipRows.kt` without all six translations does not compile.
+The web and the api have a new language first. Settings asks a player who reads anything but
+English about wrong translations, and every feedback report says which language was on.
+
+Read `LocalPhrases.current` at presentation time. Pass only authored text
+and known option labels as keys. Use numbered arguments such as `{0}` for
+names and values. Keep player text, links, Planet Kubb Notation, asset IDs
+and the actions sent to the server or engine in their original form.
+
+`LanguageTest` exercises persistence, session changes and loopback account
+writes and renders Settings, Play, Setup, Scenes, Guide and Practice under
+`desktop/build/review/language`. `PhrasesTest` checks the UI lookup keys,
+local formatting, user text and presentation of known errors and results.
+
 ## Held to the web
 
 The web's `contract/platforms.json` and every file it names, vendored by
@@ -131,8 +178,15 @@ The emulator boots from a cached AVD snapshot.
 To import the pinned sources from sibling repositories run
 `python3 scripts/vendor.py sync`. The lock records the exact Apple revision
 and every vendored file hash. The power test CSV is from the same Apple
-renderer fixtures. The landing stills, chip and emote button are from the
-web repo at 06791586 under public/landing and public/art/emotes.
+renderer fixtures. The chip pictures are the web's public/art/emotes/chips at the
+`CHIPS` commit, at 72, 144 and 288 px: `Chip` draws the smallest that covers its size.
+Desktop packs the same files (`processResources` in `desktop/build.gradle.kts`).
+The landing stills and emote button are from the web repo at 06791586 under
+public/landing and public/art/emotes. The modes' pictures and Home scenery are the web's SVGs
+at 353963dc, kept in `art/modes` by `scripts/vendor.py sync`. Neither platform draws SVG,
+so `uv run --with pillow python scripts/mode-art.py` draws them with Chrome into
+`app/src/main/assets/modes` (600x450 and 1500x1000 WebP), and `vendor.py check` fails when
+a source has changed since it was drawn.
 
 ### The build
 
@@ -219,18 +273,26 @@ node tools/preview.mjs
 
 Connect an Android emulator to those services. Its API port forwards to
 the local pitch server, which includes a memory account store and fake mail.
-The preview must be on port 4322.
+The preview must be on port 4322. Run the normal instrumented suite
+**before** forwarding ports. OfflineLaunchTest simulates losing and
+regaining the signal by binding port 8798 itself.
+
+With one disposable emulator running, run just the two server tests.
+The first checks a bot pitch against a spectator. The second plays the
+sealed opening, reconnects a player and checks both engines agree.
 
 ```sh
-adb reverse tcp:8797 tcp:8797
-adb reverse tcp:8798 tcp:8797
-adb reverse tcp:4322 tcp:4322
-./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.loopback=yes
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -e install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -e install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -e reverse tcp:8797 tcp:8797
+adb -e reverse tcp:8798 tcp:8797
+adb -e reverse tcp:4322 tcp:4322
+adb -e shell am instrument -w -e loopback yes \
+  -e class 'com.throwingwood.app.GameTest#loopback,com.throwingwood.app.OnlineTest#twoPlayersThrowForFirstAndReconnect' \
+  com.throwingwood.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+for port in 8797 8798 4322; do adb -e reverse --remove "tcp:$port"; done
 ```
-
-The optional integration test starts a private Quick Pitch on the local
-server, adds a bot and checks that a separate watching engine agrees on the
-first throw. The normal app suite can run without either server.
 
 To see the gift card (the web's backend/api/API.md "Gifts"), start the
 pitch server with `KUBB_DEV_GIFTS` naming a file of test gifts, as that
@@ -366,7 +428,39 @@ Play's Data safety answers: diagnostics (crash logs and other
 diagnostic data), collected, not linked to the player, not shared, and none
 of it is a name, an id or anything typed.
 
+## The modes on Home
+
+Home is the web's `src/ui/look/modes.jsx`, in `HomeModes.kt`: the mode's scenery behind,
+its picture in the middle with an arrow either side, its own card and tiles. A swipe, an
+arrow, or left and right on the keyboard or a controller while the picture has the focus
+goes to the next mode, round the end. A press on the picture opens the picker of all four.
+The mode and its bot's level are kept on the device (`home-modes`). In a mode the first
+tab is Games. The large layout (cards in the corners) starts at 1100x600, as on the web;
+a phone on its side has the picture beside the card. The blur behind the picker needs
+Android 12.
+
+The web's docs/MODES.md "Who may open one" is the rule (`Game.offers` in `Modes.kt`). A new
+player sees Baseball, Power and Speed Kubb greyed with a lock and the web's line, and
+nothing on them starts a game. They open, with no restart, when
+`HandProgress.returning` turns true: a match finished here, a throw from before 4.0, or a
+game on the signed-in account, asked for again when a pitch is left or the app comes back. An early 4.0 build
+opened them after one throw or the lesson: a kept yes stays a yes. A paused mode is left
+out; one with a game under way offers the way back. An invitation opens its mode for anybody.
+
 ## Served emotes and badges
+
+The 4.0 Badges screen has a Mode badges switch. Each mode’s setup also opens
+its own groups and the shared group. The signed-in player’s
+`GET account/badges?variant=any` supplies the groups, descriptions, thresholds,
+earned levels and art paths. Pages discard these on an account or access
+change. Only public art stays cached. The 26 sample definitions under desktop
+test resources exercise the current translations and tier art paths.
+
+On a mode’s end card, `ModeLedger` polls `account/games?variant=` by the solo
+upload’s id or by pitch code and match number. A verified payment can precede
+the badge count. Open Your games later to see delayed results. Guest games
+stay on the device even after sign-in. Only the server can grant chips,
+badges or records. The device clock in a solo race is private.
 
 Android and desktop share the Locker, Shop, picker and badge progress. Their
 catalog reader uses the existing site endpoint and caches public assets without

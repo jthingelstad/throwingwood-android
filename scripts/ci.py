@@ -10,7 +10,7 @@ import sys
 FULL = {"android", "desktop", "golden", "package", "distribution", "emulator", "native"}
 # The JVM goldens' shards by runner, sized for CI's five minutes (Windows is the slowest).
 SHARDS = {"ubuntu-latest": 3, "macos-latest": 2, "windows-latest": 3}
-DEVICE_SHARDS = 4
+DEVICE_SHARDS = 6
 # What the emulator's instrumented tests exercise: the app, its screens and their input.
 UI = re.compile(r"app/src/(main|androidTest)/|(ui|renderer)/src/(androidMain|shared|main)/|input/src/(androidMain|commonMain)/")
 
@@ -80,7 +80,7 @@ def tests():
     assert plan(["engine/src/shared/kotlin/Engine.kt"]) == {"android", "desktop", "golden", "emulator"}
     assert plan(["input/src/androidMain/a.kt", "ui/src/desktopMain/b.kt"]) == {"android", "desktop", "package", "emulator"}
     full = outputs(FULL)
-    assert len(json.loads(full["goldens"])["include"]) == 8 and json.loads(full["device"]) == ["ui", "golden 0/4", "golden 1/4", "golden 2/4", "golden 3/4"]
+    assert len(json.loads(full["goldens"])["include"]) == 8 and json.loads(full["device"]) == ["ui", *(f"golden {k}/6" for k in range(6))]
     kotlin = json.loads(outputs(plan(["engine/src/shared/kotlin/Engine.kt"]))["goldens"])["include"]
     assert {g["os"] for g in kotlin} == {"ubuntu-latest", "windows-latest"}
     assert outputs({"desktop"})["device"] == '["none"]' and "none" in outputs({"desktop"})["goldens"]

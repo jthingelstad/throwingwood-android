@@ -21,29 +21,19 @@ class SteamAccount(private val api: Transport, private val tickets: SteamTickets
     suspend fun player(): JSONObject = api.send("account").getJSONObject("account")
     suspend fun signOut() { api.send("account/signout", "POST") }
 
-    suspend fun start(email: String) {
+    private val email=EmailAccount(api)
+    /** [language] is this screen's: the mail's, for an address the api keeps none for. */
+    suspend fun start(email: String, language: String, newsletter: Boolean=false) {
         check(!hasSession)
-        api.send("account/start", "POST", obj("email" to email.trim(), "newsletter" to false, "intent" to "existing"))
+        this.email.start(email, newsletter, language)
     }
-
     suspend fun verify(email: String, code: String): JSONObject {
         check(!hasSession)
-        try {
-            return api.send("account/verify", "POST", obj("email" to email.trim(), "code" to code, "intent" to "existing"))
-                .getJSONObject("account")
-        } catch (e: Refusal) {
-            val proof=e.payload.str("proof")
-            if (e.status!=409 || e.message!="no-player" || proof.isBlank()) throw e
-            throw NewPlayer(email.trim(), proof)
-        }
+        return this.email.verify(email, code).getJSONObject("account")
     }
-
-    class NewPlayer internal constructor(val address: String, internal val proof: String): Exception("no-player")
-
     suspend fun create(choice: NewPlayer): JSONObject {
         check(!hasSession)
-        return api.send("account/create","POST",obj("email" to choice.address,"proof" to choice.proof))
-            .getJSONObject("account")
+        return email.create(choice).getJSONObject("account")
     }
 
     /** Call only for the account the player just confirmed after verifying email. */
@@ -108,6 +98,12 @@ class SteamPair internal constructor(reply: JSONObject, private val api: Transpo
         if (ended) return
         ended=true
         check(api.send("account/steam/pair/cancel","POST",body()).opt("cancelled")==true)
+    }
+
+    /** The player's Cancel. The request is over here at once, and nothing else holds its poll token:
+     *  with no signal it only runs out at the api by itself. */
+    suspend fun drop() {
+        try { cancel() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     suspend fun finish(confirm: String): JSONObject {

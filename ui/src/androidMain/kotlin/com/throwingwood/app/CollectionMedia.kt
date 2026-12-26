@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.throwingwood.pitch.PitchSocial
@@ -41,7 +40,8 @@ import kotlinx.coroutines.*
 import java.io.File
 
 
-@Composable fun ChipIcon()=Art("chip.png",Modifier.size(66.dp))
+@Composable fun ChipIcon()=Chip(66.dp)
+
 
 internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap()
 /** The badge's carried picture, or the king's where the app has none. */
@@ -85,6 +85,7 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
     }
 }
 @Composable fun Emote(g:Game,e:JSONObject,role:String,play:Boolean,mod:Modifier,mirror:Boolean=false) {
+    val tx=LocalPhrases.current
     val id=e.str("id")
     val shell=g.catalog.child("bubbleShellsByTier").child(e.str("tier","flags")).str(role,g.catalog.child("bubbleShells").str(role))
     val animate=play && !g.reduced
@@ -95,13 +96,21 @@ internal fun picture(bytes:ByteArray)=BitmapFactory.decodeByteArray(bytes,0,byte
         val file by produceState<File?>(null,id,animate){
             if(animate)value=runCatching {g.api.file(g.art,"art/emotes/"+e.str("asset"),e.str("sha256"),e.optLong("byteLength"))}.getOrNull()
         }
-        if(file==null)Still(g,e.str("still"),e.str("name"))
+        // on a page it goes back to its still; over a pitch the whole bubble goes
+        var played by remember(id) {mutableStateOf(false)}
+        if(file==null || played)Still(g,e.str("still"),tx(e.str("name")))
         else key(file) {
             AndroidView({context->ImageView(context).apply {
-                contentDescription=e.str("name")
+                contentDescription=tx(e.str("name"))
                 val apng=APNGDrawable.fromFile(file!!.path)
+                if(role=="collection") {
+                    apng.setLoopLimit(1)
+                    apng.registerAnimationCallback(object:Animatable2Compat.AnimationCallback() {
+                        override fun onAnimationEnd(drawable:Drawable) {played=true}
+                    })
+                }
                 setImageDrawable(apng);apng.start()
-            }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.stop();it.setImageDrawable(null)})
+            }},Modifier.fillMaxSize(),onRelease={(it.drawable as? APNGDrawable)?.run {clearAnimationCallbacks();stop()};it.setImageDrawable(null)})
             val sound=g.soundIndex.child("emotes").child(id)
             if(g.sound && sound.str("animationRevision")==e.str("revision") &&
                 g.soundIndex.str("catalogRevision")==g.catalog.str("catalogRevision")) {

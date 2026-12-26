@@ -85,11 +85,11 @@ class GiftsTest {
 
     /** The Locker's recent chips: only a gift that paid no chips goes without an amount. */
     @Test fun aGiftOfOnlyAnEmoteShowsNoAmount() {
-        fun row(kind:String,amount:Int)=Gifts.amount(JSONObject().put("kind",kind).put("amount",amount).put("emote","wave-1"))
+        fun row(kind:String,amount:Int)=Gifts.amount(JSONObject().put("kind",kind).put("amount",amount).put("emote","wave-1")) {"%,d".format(java.util.Locale.US,it)}
         assertNull(row("gift",0))
-        assertEquals("+1000",row("gift",1000))
+        assertEquals("+1,000",row("gift",1000))
         assertEquals("0",row("match",0))
-        assertEquals("-300",row("emote",-300))
+        assertEquals("−300",row("emote",-300))
         assertEquals("+4",row("match",4))
     }
 }
