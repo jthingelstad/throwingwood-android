@@ -30,7 +30,10 @@ internal fun Game.replayBot():String?=runCatching {
     val start=session.track.optJSONObject("start") ?: JSONObject(session.track.str("start"))
     val o=start.optJSONObject("opts") ?: start
     listOf("A","B").firstNotNullOfOrNull {side->
-        o.child("teams").child(side).takeIf {it.str("name")=="Computer"}?.items("players")?.firstOrNull()?.str("level")?.ifBlank {null}
+        o.child("teams").child(side).takeIf {it.str("name")=="Computer"}?.let {t->
+            // the bot a pitch lets in for an empty side has no level of its own there
+            t.items("players").firstOrNull()?.str("level")?.ifBlank {null} ?: o.str("computer").ifBlank {"club"}
+        }
     } ?: o.str("computer").ifBlank {null}
 }.getOrNull()
 

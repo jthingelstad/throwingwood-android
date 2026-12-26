@@ -47,6 +47,9 @@ internal fun Game.keepGuestPitch(r:Pitch) {
     val winner=session.need.child("winner").str("winner")
     fun names(side:String)=JSONArray(people.items(side).filter {it.str("id")!=r.you}.map {p->
         if(p.optBoolean("cpu"))phrases.bot(p.str("level","club")) else p.str("name").ifBlank {phrases("Guest")}
+    }.ifEmpty {
+        // the bot that took a side nobody sat on is in the match's `cpu` alone
+        if(r.match.str("cpu")==side)listOf(phrases.bot(r.computerLevel ?: "club")) else emptyList()
     })
     val record=detail.takeIf {it.str("code")==r.code} ?: obj()
     guestGames?.keep(obj("kind" to "pitch","code" to r.code,"n" to r.n,

@@ -270,10 +270,7 @@ internal fun resigned(g:Game) {}
 internal val gameVersion get()=desktopVersion
 
 @Composable fun ScoreSheet(g:Game) {
-    val tx=LocalPhrases.current
-    val text=remember { g.session.engine.call("sheet").str("text") }
-    Heading(tx("Score sheet"))
-    Text(text,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,fontSize=14.sp)
+    SheetBody(remember { g.session.engine.call("sheet") })
 }
 @Composable fun SheetActions(g:Game) {
     val tx=LocalPhrases.current
