@@ -94,9 +94,11 @@ internal fun Game.joinToPlay(r:Pitch) {
     LaunchedEffect(asked) {while(r.pinWaits)delay(500);waits=false}
     // an answer is on its way until the pitch lets us in or refuses again
     val ready=digits.length==4 && !waits && r.stopped
-    fun press(k:String) {digits=if(k=="back")digits.dropLast(1) else (digits+k).take(4)}
-    fun go() {if(ready)r.joinWithPin(digits)}
     val why=asked.str("why")
+    // the four a wrong answer left in the boxes: DELETE corrects them, a number starts over
+    val refused=remember(asked) {digits.takeIf {why=="wrong"}.orEmpty()}
+    fun press(k:String) {digits=if(k=="back")digits.dropLast(1) else ((if(refused!="" && digits==refused)"" else digits)+k).take(4)}
+    fun go() {if(ready)r.joinWithPin(digits)}
     val slide=remember {Animatable(0f)}
     LaunchedEffect(asked) {
         if(why=="wrong" && !g.reduced)slide.animateTo(0f,keyframes {durationMillis=400;-8f at 80;8f at 160;-8f at 240;8f at 320})
