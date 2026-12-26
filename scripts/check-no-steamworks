@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Fail if git tracks anything from the Steamworks SDK.
+
+This repository is public and Valve's license keeps the SDK out of one: no header,
+library or sample, whole or pasted into a file of ours (docs/STEAM.md). Looks at the
+name of every tracked file, and at its bytes for Valve's copyright line, which most of
+the SDK's headers open with, and for a flat API declaration, which only they hold.
+
+Usage: scripts/check-no-steamworks
+"""
+import os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NAMES = re.compile(r"(^|/)((lib)?steam_api(64)?\.|steam_api_|(lib)?sdkencryptedappticket|isteam\w+\.h$|steam(types|clientpublic|_gameserver)\.h$"
+                   r"|steamnetworking\w*\.h$|steam_appid\.txt$|steamworks-sdk/)", re.I)
+# In pieces, so that this file does not match itself.
+BYTES = re.compile(rb"Copyright[^\n]{0,40}Valve" + rb" Corp|^\s*S_" + rb"API\s", re.M)
+
+def problems(names, read):
+    return [n for n in names if NAMES.search(n) or BYTES.search(read(n))]
+
+def tests():
+    ours = {"desktop/src/main/cpp/steam_port.h": b"int tw_steam_start(void);", "docs/STEAM.md": b"steam_api64.dll"}
+    theirs = {"a/libsteam_api.dylib": b"", "x/steam_api64.dll": b"", "isteaminput.h": b"", "steam_appid.txt": b"480",
+              "ours.h": b"//=== Copyright 1996-2018, Valve" + b" Corporation ===", "flat.h": b"S_" + b"API bool f();"}
+    assert problems(ours, ours.get) == [] and problems(theirs, theirs.get) == list(theirs)
+
+def read(name):
+    path = os.path.join(ROOT, name)
+    if os.path.islink(path) or not os.path.isfile(path):
+        return b""
+    with open(path, "rb") as f:
+        return f.read()
+
+tests()
+tracked = subprocess.check_output(["git", "-C", ROOT, "ls-files", "-z"], text=True).split("\0")[:-1]
+found = problems(tracked, read)
+for name in found:
+    print(f"{name}: from the Steamworks SDK; it must not be in a public repository", file=sys.stderr)
+print(f"{len(tracked)} tracked files, {len(found)} from the Steamworks SDK")
+sys.exit(1 if found else 0)

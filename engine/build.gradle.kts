@@ -65,8 +65,8 @@ val buildDesktopLibrary by tasks.registering(Exec::class) {
 tasks.named<Test>("desktopTest") {
     if (System.getProperty("os.name").startsWith("Mac")) environment("LC_ALL", "de_DE.UTF-8")
     dependsOn(buildDesktopLibrary)
-    // the newest engine's goldens and the older ones' (OlderGoldenTest) side by side
-    maxParallelForks = 2
+    // each carried engine's goldens (GoldenTest.kt) side by side
+    maxParallelForks = 3
     inputs.file(nativeDir.resolve(System.mapLibraryName("kubb")))
     systemProperty("java.library.path", nativeDir)
     // -PgoldenShard=k/n plays every n-th golden match from the k-th (CI's shards)

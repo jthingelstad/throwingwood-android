@@ -24,7 +24,7 @@ class StackingTest {
         .getJSONArray("rows").let { a -> List(a.length()) { a.getJSONArray(it).getString(0) } }
 
     @Test fun theNewestCardHasItAfterThrowForFirstAnd32HasNone() = EngineCatalog().use { catalog ->
-        assertEquals(listOf("3.3", "3.2"), catalog.carries)
+        assertEquals(listOf("4.1", "3.3", "3.2"), catalog.carries)
         val keys = catalog.engine().rows()
         assertEquals(keys.indexOf("togo") + 1, keys.indexOf("stacking"))
         assertFalse("stacking" in catalog.engine("3.2").rows())

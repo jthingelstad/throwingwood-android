@@ -92,6 +92,42 @@ local function seriesOf(sr)
 	return { of = of, wins = wins, winner = winner, decidedNow = decider ~= nil and decider == played }
 end
 
+-- A replay's inputs made ready to play again, or nil and the refusal. `verify`: as the api checks
+-- a match it was sent, every step held to the engine's rules.
+local function again(d, verify)
+	if verify then
+		if type(d.snap) ~= "string" then return nil, { ok = false, step = "snap" } end
+		if d.start ~= nil and not session.startCheck(d.start) then return nil, { ok = false, step = "start" } end
+	end
+	local ok, r = pcall(replay.new, { setup = d.setup, start = d.start, h0 = d.h0, log = d.log, engine = d.engine,
+		names = verify and "check" or d.names, checkCpu = verify or d.checkCpu, checkThrows = verify or d.checkThrows,
+		oneDevice = d.oneDevice,
+		players = verify and d.players or nil, snap = verify and d.snap or nil }, true)
+	if not ok then return nil, { ok = false, why = tostring(r), code = tw.modes.codeOf(r) } end
+	return r
+end
+
+-- The replay played to its end: nil when it holds, or the refusal.
+local function played(d, verify, r)
+	local info = r:info()
+	if verify then
+		local step = info.refusedAt and "refused" or info.forged and "computer" or info.outOfBounds and "bounds"
+			or info.differs and "hash" or not info.over and "not-over"
+		if step then return { ok = false, step = step } end
+		local canonical = r.canonical or r.s:snapshot()
+		if d.snap ~= canonical then
+			local expanded, text = pcall(tw.web.snapshotTransfer.expand, d.snap)
+			if not expanded or text ~= canonical then return { ok = false, step = "snap" } end
+		end
+	end
+	if info.refusedAt ~= nil then return { ok = false, why = "action " .. info.refusedAt .. " was refused" } end
+	if info.differs then return { ok = false, why = "the log does not rebuild on this engine (a hash differs)" } end
+	if info.forged then return { ok = false, why = "forged: " .. tostring(info.forgedWhy) } end
+	if info.outOfBounds then return { ok = false, why = "out of bounds: " .. tostring(info.outOfBoundsWhy) } end
+	if not info.over then return { ok = false, why = "the match is not over" } end
+	return nil
+end
+
 function badgefacts.of(d, verify)
 	if type(d) ~= "table" then return { ok = false, why = "badges.facts: the argument is not an object" } end
 	local season = badges.season(d.date)
@@ -99,15 +135,11 @@ function badgefacts.of(d, verify)
 	if d.where ~= "pitch" and d.where ~= "device" then
 		return { ok = false, why = "badges.facts: where is \"pitch\" or \"device\"" }
 	end
-	if verify then
-		if type(d.snap) ~= "string" then return { ok = false, step = "snap" } end
-		if d.start ~= nil and not session.startCheck(d.start) then return { ok = false, step = "start" } end
-	end
-	local ok, r = pcall(replay.new, { setup = d.setup, start = d.start, h0 = d.h0, log = d.log, engine = d.engine,
-		names = verify and "check" or d.names, checkCpu = verify or d.checkCpu, checkThrows = verify or d.checkThrows,
-		players = verify and d.players or nil, snap = verify and d.snap or nil }, true)
-	if not ok then return { ok = false, why = tostring(r) } end
+	local r, no = again(d, verify)
+	if not r then return no end
 	if r.s.kind ~= "match" then return { ok = false, why = "badges.facts: not a match" } end
+	-- (4.0.0) a game mode's match counts for no badge and never enters Kubb's numbers
+	if r.s.opts.variant then return { ok = false, why = "badges.facts: a game mode's match" } end
 
 	-- played again, watching what only the pieces say: how far behind each side fell on
 	-- the baseline, and each inkast's kubbs as its batons begin
@@ -131,22 +163,8 @@ function badgefacts.of(d, verify)
 		r:step()
 		watch()
 	end
-	local info = r:info()
-	if verify then
-		local step = info.refusedAt and "refused" or info.forged and "computer" or info.outOfBounds and "bounds"
-			or info.differs and "hash" or not info.over and "not-over"
-		if step then return { ok = false, step = step } end
-		local canonical = r.canonical or r.s:snapshot()
-		if d.snap ~= canonical then
-			local expanded, text = pcall(tw.web.snapshotTransfer.expand, d.snap)
-			if not expanded or text ~= canonical then return { ok = false, step = "snap" } end
-		end
-	end
-	if info.refusedAt ~= nil then return { ok = false, why = "action " .. info.refusedAt .. " was refused" } end
-	if info.differs then return { ok = false, why = "the log does not rebuild on this engine (a hash differs)" } end
-	if info.forged then return { ok = false, why = "forged: " .. tostring(info.forgedWhy) } end
-	if info.outOfBounds then return { ok = false, why = "out of bounds: " .. tostring(info.outOfBoundsWhy) } end
-	if not info.over then return { ok = false, why = "the match is not over" } end
+	local refused = played(d, verify, r)
+	if refused then return refused end
 
 	local s = r.s
 	local g = s.m.game
@@ -256,6 +274,79 @@ function badgefacts.of(d, verify)
 	end
 	match.score = { A = score.A, B = score.B }
 	return { ok = true, match = match, seats = out }
+end
+
+-- The level of a side the computer plays alone, its strongest's (the level each throws at); nil
+-- when a person sits there.
+local function botsOnly(s, side)
+	local whole, best = session.isCpu(s, side), nil
+	for _, p in ipairs(s.opts.teams[side].players) do
+		if not (whole or p.cpu == true) then return nil end
+		local level = p.level or s.opts.computer or autothrow.tune.level
+		if not best or BOT_RANK[level] > BOT_RANK[best] then best = level end
+	end
+	return best
+end
+
+-- (4.0.5) What every seat of a mode's game of turns says, whatever its hook does, so that a
+-- service pays any mode the same way. A race's hook gives the same four (docs/notes/races.md).
+local function common(s, g, side, x)
+	x.result = g.winner == nil and "tied" or g.winner == side and "won" or "lost"
+	x.how, x.resigned = g.how, g.how == "resigned" and g.winner ~= side
+	x.vsBot = botsOnly(s, side == "A" and "B" or "A")
+	return x
+end
+
+-- A finished game of a mode, played again from a replay's inputs (4.0.0; docs/MODES.md):
+-- { ok, variant, game?, rev, scene, winner, how, seats = { A, B } }, each seat what the mode's
+-- `facts` hook says of it, for its chips and badges, or `ok` false with `why` (or, with
+-- `verify`, the `step` that failed, as badges.verify). Kubb's match is refused: its facts
+-- are badges.facts.
+function badgefacts.ofMode(d)
+	if type(d) ~= "table" then return { ok = false, why = "modeFacts: the argument is not an object" } end
+	local verify = d.verify == true
+	local r, no = again(d, verify)
+	if not r then return no end
+	if not r.s.opts.variant then return { ok = false, why = "modeFacts: not a game mode's match" } end
+	r:finish()
+	local refused = played(d, verify, r)
+	if refused then return refused end
+	-- (4.0.3) a race (docs/notes/races.md) has no game of its own: its definition and result
+	local s = r.s
+	-- a race's actions carry times only the pitch's stamps can hold to the clock: with verify,
+	-- each entry's `ts` and the start's stamp `started` (stamped: every action had one and passed)
+	-- (4.0.8) with `lateness`, a throw past the allowance is reported, never refused: `late`
+	-- by lane ({ most, over, last } ms) and `sameWinner`, whether the winner holds with each
+	-- finish moved back by its last throw's lateness past the allowance (the check's limits)
+	-- (4.0.15) and `tooClose`: the line alone decided a race between people, so nobody won it
+	local stamped, late, sameWinner, tooClose
+	if verify and s.stampsProblem then
+		local why, all, at, byLane = s:stampsProblem(d.log, d.started, d.lateness == true)
+		if why then return { ok = false, step = "stamps", why = why, at = at } end
+		stamped = all or nil
+		if d.lateness == true and type(d.started) == "number" then
+			late = json.object {}
+			for L, x in pairs(byLane) do late[L] = json.object(x) end
+			sameWinner = s:sameWinnerLate(byLane)
+			tooClose = s:tooCloseLate(byLane)
+		end
+	end
+	local g = s.m and s.m.game or nil
+	local def = tw.modes.get(s.opts.variant, s.opts.game)
+	local hook = def and def.facts
+	local seats = json.object {}
+	-- a game's seats are its sides; a race's are all its lanes (it says which)
+	local sides = s.factSides and s:factSides() or { "A", "B" }
+	for _, side in ipairs(sides) do
+		local x = hook and hook(s, side) or {}
+		x = g and common(s, g, side, x) or x
+		if tooClose then x.result, x.won, x.how = "tied", false, "too-close" end
+		seats[side] = json.object(x)
+	end
+	local res = g or s.race
+	return { ok = true, variant = def.id, game = s.opts.game, rev = s.opts.variantRev, scene = s.opts.scene,
+		winner = not tooClose and res.winner or nil, how = tooClose and "too-close" or res.how,
+		seats = seats, stamped = stamped, late = late, sameWinner = sameWinner, tooClose = tooClose }
 end
 
 tw.web.badgefacts = badgefacts

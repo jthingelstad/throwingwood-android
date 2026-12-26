@@ -291,10 +291,20 @@ RULES[".opts.cpu[]"] = side
 RULES[".opts.first"] = side
 RULES[".opts.opening"] = enum(OPENINGS, "not an opening")
 RULES[".opts.raising"] = enum(set { "auto", "hand" }, "not a raising")
-RULES[".opts.scene"] = function(v) return tw.scenes.known(v), "not a scene the engine lists" end
-RULES[".opts.set"] = enum(SETS, "not a kubb set the engine lists")
+RULES[".opts.scene"] = function(v, ctx) return tw.scenes.known(v, ctx.def and ctx.def.id), "not a scene the engine lists" end
+RULES[".opts.set"] = function(v, ctx)
+	-- (4.0.0) a game mode's scenes may bring a set of their own
+	for _, e in ipairs(ctx.def and ctx.def.scenes or {}) do
+		for _, x in ipairs(e.sets) do if x == v then return true end end
+	end
+	return SETS[v] == true, "not a kubb set the engine lists"
+end
 RULES[".opts.surface"] = enum(SURFACE_KEYS, "not a surface")
 RULES[".opts.wind"] = function(v) return wind.levels[v] ~= nil, "not a wind" end
+-- (4.0.0) a game mode this engine has; the texts in its own state and options are its
+-- definition's `words` (modeText)
+RULES[".opts.variant"] = function(v) return tw.modes.get(v) ~= nil, "not a mode the engine has" end
+RULES[".opts.game"] = function(v, ctx) return ctx.def ~= nil and ctx.def.game == v, "not a game of the mode" end
 RULES[".opts.mode"] = { line = "mode" }
 RULES[".save.debris.kind"] = enum(set { "baton", "toss" }, "not a throw kind")
 RULES[".save.debris.list[].id"] = piece
@@ -367,10 +377,10 @@ for _, t in ipairs { RULES, KEYS } do
 	end
 end
 for _, w in ipairs { "opts", "save", "game", "teams", "players", "name", "id", "A", "B", "setup", "start", "snap",
-	"log", "a", "teamNames", "match", "members", "me", "computers" } do VOCAB[w] = true end
+	"log", "a", "teamNames", "match", "members", "me", "computers", "variantOptions", "C", "D", "E", "F", "G", "H" } do VOCAB[w] = true end
 
 -- togo.text's words: "throw to go: Team A 0.42 m, Team B king down" and, after rounds
--- thrown again, "; 2 rounds".
+-- thrown again, "; 2 rounds". Or togo.forfeitText's: "throw to go: Team A forfeit".
 local function togoPart(p, side)
 	if p == "Team " .. side .. " king down" then return true end
 	return p:match("^Team " .. side .. " %d+%.%d%d m$") ~= nil
@@ -384,11 +394,30 @@ function nc.isTogoText(v)
 		body = v:match("^throw to go: (.*)$")
 	end
 	if not body then return false end
+	if body == "Team A forfeit" or body == "Team B forfeit" then return true end -- (4.0.15)
 	local a, b = body:match("^(.-), (Team B .*)$")
 	return a ~= nil and togoPart(a, "A") and togoPart(b, "B")
 end
 
+-- (4.0.0) A text a game mode writes: in its state and its own options, one of its `words`, its
+-- id, a side or a piece; as a ruling or a `how`, its words (a ruling's parts apart).
+local function modeText(def, norm, v)
+	if norm:find("^%.save%.game%.variant[%.%[]") or norm:find("^%.opts%.variantOptions[%.%[]") then
+		return true, def.words[v] == true or v == def.id or v == def.game or SIDE[v] == true or isPiece(v)
+	end
+	return false
+end
+local function modeRuling(def, v, teams)
+	for part in (v .. "; "):gmatch("(.-); ") do
+		if not (def.words[part] or part == "king down" or isRuling(part, teams)) then return false end
+	end
+	return true
+end
+
 local function lineOk(kind, v, ctx)
+	local def = ctx.def
+	if def and kind == "how" and def.words[v] then return true end
+	if def and kind == "ruling" then return modeRuling(def, v, ctx.teams) end
 	if kind == "mode" then return MODES[v] == true end
 	if kind == "how" then return HOWS[v] == true end
 	if kind == "note" then return isNote(v) end
@@ -412,6 +441,13 @@ local function walk(rep, v, from, norm, ctx, depth)
 		-- would be written into the sheet as it is)
 		refuse(rep, from, v, "text", "not a text where the engine writes one")
 		return
+	end
+	if t == "string" and ctx.def then
+		local mine, ok = modeText(ctx.def, norm, v)
+		if mine then
+			if not ok then refuse(rep, from, v, "text", "a text the mode never writes") end
+			return
+		end
 	end
 	if t == "string" then
 		local rule = RULES[norm]
@@ -511,6 +547,23 @@ local function sideCounts(teams)
 	return out
 end
 
+-- (4.1.4) The racers a race lists in its own options (a replay's setup): each a player's name, a
+-- computer's own for a computer, with a level and a key as a side's player has. Taken out of the
+-- options, whose other texts are the mode's words.
+local function takeRacers(rep, o, from)
+	local vo = o.variantOptions
+	if type(vo) ~= "table" or type(vo.players) ~= "table" then return end
+	for i, p in ipairs(vo.players) do
+		local at = from .. "variantOptions.players[" .. (i - 1) .. "]"
+		name(rep, at .. ".name", list(p).name, "player", false, nil, list(p).cpu == true)
+		for field, rule in pairs { key = key, level = level } do
+			local v = list(p)[field]
+			if v ~= nil and (type(v) ~= "string" or not rule(v)) then refuse(rep, at .. "." .. field, v, "text", "not a racer's " .. field) end
+		end
+	end
+	vo.players = nil
+end
+
 local function finish(rep)
 	rep.allowed = #rep.refused == 0 and #rep.mismatches == 0
 	return rep
@@ -522,6 +575,93 @@ local function checkSnapshot(rep, d, from)
 	local session = tw.web.session
 	local ok, expanded = pcall(tw.web.snapshotTransfer.read, d)
 	d = ok and expanded or nil
+	-- (4.0.3) a race (docs/notes/races.md): every name is in its lanes, each a match's
+	-- snapshot, and restoring it holds each seat's names to its lane's
+	if type(d) == "table" and d.v == session.snapshotVersion and type(d.race) == "table" and type(d.lanes) == "table" then
+		local prefix, pids = (from == "" and "" or (from .. ".")), {}
+		local laneNames = {}
+		local letters = list(d.race.lanes)
+		-- (4.1.4) the race's lanes are A, B, C, ... to H, and it has no other
+		local isLane = {}
+		for i, L in ipairs(letters) do
+			if L ~= lobby.LANES[i] then refuse(rep, prefix .. "race.lanes[" .. (i - 1) .. "]", L, "text", "not a lane") else isLane[L] = true end
+		end
+		for L in pairs(d.lanes) do
+			if not isLane[L] then refuse(rep, prefix .. "lanes." .. tostring(L), nil, "text", "not a lane of the race") end
+		end
+		-- (4.0.4) a lane's side B is the next lane's racer, there only so the lane has a rival:
+		-- nothing in the lane says whether that racer is a computer, so its names are judged as
+		-- the next lane judges its own side A (a computer's bot name passes only for a computer),
+		-- and held to be exactly those names
+		local function sideNames(lane, side)
+			local o, g = list(list(lane).opts), list(list(list(lane).save).game)
+			local function of(t)
+				local ps = {}
+				for i, p in ipairs(list(list(t).players)) do ps[i] = list(p).name end
+				return { team = list(t).name, players = ps }
+			end
+			return of(list(list(o.teams)[side])), of(list(list(g.teams)[side]))
+		end
+		for i, L in ipairs(letters) do
+			local lane = list(list(d.lanes)[L])
+			local nextLane = list(list(d.lanes)[letters[i % #letters + 1]])
+			local judged = lane
+			local nextCpu = computersOf(list(nextLane.opts)).A
+			if nextCpu.whole or nextCpu.seats[1] then
+				judged = json.decode(json.encode(lane))
+				-- a lane with no options is no snapshot of a lane: checkSnapshot refuses it in words
+				if type(judged) == "table" and type(judged.opts) == "table" then
+					judged.opts.cpu = computersOf(lane.opts).A.whole and { "A", "B" } or { "B" }
+				end
+				-- the sheet's mode follows who the computer plays: the copy's from the copy, the
+				-- lane's own held here to the lane's own options
+				local lo = list(lane.opts)
+				local want = lo.mode
+				if want == nil then want = session.modeOf(lo) end
+				local where = prefix .. "lanes." .. tostring(L) .. "."
+				if list(lane.save).mode ~= want then
+					mismatch(rep, where .. "save.mode", where .. "opts.mode", list(lane.save).mode, want)
+				end
+				if type(judged.opts) == "table" and judged.opts.mode == nil and type(judged.save) == "table" then
+					judged.save.mode = session.modeOf(judged.opts)
+				end
+			end
+			for id in pairs(checkSnapshot(rep, judged, prefix .. "lanes." .. tostring(L))) do pids[id] = true end
+			local wantO, wantG = sideNames(nextLane, "A")
+			local gotO, gotG = sideNames(lane, "B")
+			for _, pair in ipairs { { gotO, wantO, "opts.teams.B" }, { gotG, wantG, "save.game.teams.B" } } do
+				local got, want, where = pair[1], pair[2], prefix .. "lanes." .. tostring(L) .. "." .. pair[3]
+				if got.team ~= want.team then refuse(rep, where .. ".name", got.team, "name", "not the next racer's name") end
+				if #got.players ~= #want.players then refuse(rep, where .. ".players", nil, "name", "not the next racer's players") end
+				for j, n in ipairs(got.players) do
+					if n ~= want.players[j] then
+						refuse(rep, where .. ".players[" .. (j - 1) .. "].name", n, "name", "not the next racer's name")
+					end
+				end
+			end
+			local lo = list(lane.opts)
+			local A = list(list(lo.teams).A)
+			laneNames[tostring(A.name)] = true
+			for _, p in ipairs(list(A.players)) do laneNames[tostring(list(p).name)] = true end
+		end
+		-- the race's own options name only its lanes' players (the lanes' names are held above)
+		local ro = list(d.opts)
+		local function held(text, where)
+			if text ~= nil and not laneNames[tostring(text)] then refuse(rep, prefix .. where, text, "name", "not a lane's name") end
+		end
+		-- (the sides' names may also be the engine's own defaults: a race listing its players
+		-- in variantOptions keeps the sides newMatch makes)
+		local function heldSide(text, where) if not nc.isDefault(text) then held(text, where) end end
+		for _, side in ipairs { "A", "B" } do
+			local t = list(list(ro.teams)[side])
+			heldSide(t.name, "opts.teams." .. side .. ".name")
+			for i, p in ipairs(list(t.players)) do heldSide(list(p).name, "opts.teams." .. side .. ".players[" .. (i - 1) .. "].name") end
+		end
+		for i, p in ipairs(list(list(ro.variantOptions).players)) do
+			held(list(p).name, "opts.variantOptions.players[" .. (i - 1) .. "].name")
+		end
+		return pids
+	end
 	if type(d) ~= "table" or d.v ~= session.snapshotVersion or type(d.opts) ~= "table"
 		or type(d.save) ~= "table" or type(d.save.game) ~= "table" then
 		refuse(rep, from, nil, "snapshot", "not a snapshot of this version")
@@ -545,6 +685,7 @@ local function checkSnapshot(rep, d, from)
 		solo = { opts = sideCounts(opts.teams), save = sideCounts(gteams) },
 		teams = {},
 		computers = computersOf(opts),
+		def = type(opts.variant) == "string" and tw.modes.get(opts.variant, opts.game) or nil,
 	}
 	for _, s in ipairs { "A", "B" } do
 		local n = list(gteams[s]).name
@@ -610,7 +751,9 @@ local function checkReplay(rep, r, from)
 		else
 			local _, ps = derive(o.teams)
 			pids = ps
-			local ctx = { pids = ps, solo = { opts = sideCounts(o.teams) }, teams = {}, computers = computersOf(o) }
+			local ctx = { pids = ps, solo = { opts = sideCounts(o.teams) }, teams = {}, computers = computersOf(o),
+				def = o.variant and tw.modes.get(o.variant, o.game) or nil }
+			takeRacers(rep, o, prefix .. "setup.")
 			walk(rep, o, prefix .. "setup", ".opts", ctx, 0)
 		end
 	end
@@ -627,12 +770,19 @@ local function checkReplay(rep, r, from)
 	-- seat id) may be a bot name (3.0.3)
 	local players = r.players
 	if type(players) == "table" and not rawequal(players, NULL) then
-		for _, s in ipairs { "A", "B" } do
+		for _, s in ipairs(lobby.LANES) do -- (4.1.4: a race's by lane)
 			for i, p in ipairs(list(players[s])) do
 				local e = list(p)
 				name(rep, prefix .. "players." .. s .. "[" .. (i - 1) .. "].name", e.name, "player", false, nil,
 					e.cpu == true or lobby.isSeat(e.id))
 			end
+		end
+	end
+	if type(players) == "table" and not rawequal(players, NULL) then
+		for s in pairs(players) do
+			local known = false
+			for _, L in ipairs(lobby.LANES) do if s == L then known = true end end
+			if not known then refuse(rep, prefix .. "players." .. tostring(s), nil, "text", "not a side or a lane") end
 		end
 	end
 	-- a thrower action names a player of the match by id

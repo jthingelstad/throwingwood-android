@@ -1,39 +1,23 @@
 package com.throwingwood.app
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
 import com.throwingwood.engine.*
-import com.throwingwood.pitch.LobbyWords
 import com.throwingwood.pitch.Pitch
 
-/** The pitch's scene as the lobby reads it (the document's `settings.scene`), the day when none. */
-internal fun Pitch.sceneOf()=doc.child("settings").str("scene","day")
+/** An invitation fixes the mode before the first lobby document arrives.
+ * Ordinary Kubb lets the host change the scene in the lobby. */
+internal fun Pitch.sceneOf(fallback:String="day")=
+    if(modePitch) mode.scene else doc.child("settings").str("scene",fallback)
 
 /**
- * The settings the newest engine has and the next game's engine lacks (the web's lobby
- * `newerRows`, docs/ENGINES.md): on a pitch that plays 3.2 because a seated player carries
- * only 3.2, Kubb Stacking reads "Not on this pitch" with "Needs every player on version
- * 3.3.". Jamie, 2026-12-20: "Better to let people know a feature is off and why." Shown to
- * everyone, host or not; nothing when the next game plays the newest.
+ * Under the seats while a setting the newest engine has is on and the next game's engine lacks it (the web's
+ * lobby `newerRows`, docs/ENGINES.md): on a pitch that plays 3.2 because a seated player carries only 3.2,
+ * Kubb Stacking is off. Jamie, 2026-12-20: "Better to let people know a feature is off and why." The options
+ * card shows such a row as "Not on this pitch". Null when the next game plays the newest.
  */
-@Composable fun NewerSettings(r:Pitch) {
-    val scene=r.sceneOf()
-    val rows=r.newerRows(scene)
-    if(rows.isEmpty()) return
-    CardBox {
-        for(row in rows) {
-            Line {
-                Copy(row.label,Modifier.weight(1f))
-                Strong(LobbyWords.NEWER_VALUE,color=Muted)
-            }
-            Copy(r.newerNote(),color=Muted,size=13)
-        }
-    }
-}
-
-/** The line under the seats while a newer setting is on and this game cannot play it. */
-@Composable fun NewerOff(r:Pitch) {
-    val line=r.newerOff(r.sceneOf()) ?: return
-    Copy(line,color=Muted)
+internal fun newerOffWords(r:Pitch,tx:Phrases):String? {
+    val labels=r.newerRows(r.sceneOf()).filter { it.on }.map {tx(it.label)}
+    if(labels.isEmpty())return null
+    val names=if(labels.size==1)labels.first() else tx("{0} and {1}",labels.dropLast(1).joinToString(", "),labels.last())
+    return tx(if(labels.size==1)"{0} is off for this game: not every player has the newest Throwing Wood."
+        else "{0} are off for this game: not every player has the newest Throwing Wood.",names)
 }

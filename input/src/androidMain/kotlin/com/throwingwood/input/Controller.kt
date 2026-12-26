@@ -30,6 +30,7 @@ class Controller {
         val control = when(event.keyCode) {
             KEYCODE_BUTTON_A -> Control.SOUTH
             KEYCODE_BUTTON_B -> Control.EAST
+            KEYCODE_BUTTON_X -> Control.WEST
             KEYCODE_BUTTON_Y -> Control.NORTH
             KEYCODE_BUTTON_START -> Control.START
             KEYCODE_BUTTON_L1 -> Control.LB

@@ -66,7 +66,10 @@ object ErrorMoment {
             override fun onConfigurationChanged(config: Configuration) {}
         })
         runCatching {
-            application.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            val manager=application.getSystemService(ConnectivityManager::class.java)
+            com.throwingwood.app.Network.probe={manager.activeNetwork!=null}
+            com.throwingwood.app.Network.look()
+            manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = changed(true)
                 override fun onLost(network: Network) = changed(false)
             })
@@ -74,6 +77,7 @@ object ErrorMoment {
     }
 
     private fun changed(now: Boolean) {
+        com.throwingwood.app.Network.online = now
         if (online == now) return
         online = now
         Crumbs.add("page", if (now) "online" else "offline")

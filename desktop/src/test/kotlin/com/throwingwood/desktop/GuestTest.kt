@@ -3,6 +3,7 @@ package com.throwingwood.desktop
 import com.throwingwood.app.Game
 import com.throwingwood.app.Page
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.Checkpoints
 import com.throwingwood.pitch.Endpoints
 import com.throwingwood.app.strings
 import com.throwingwood.input.*
@@ -40,14 +41,37 @@ class GuestTest {
             }
             override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
         }
-        server.enqueue(MockResponse().setBody("""{"pitch":{"code":"abcdefgh"}}"""))
-        repeat(2) { server.enqueue(MockResponse().withWebSocketUpgrade(handler)) }
+        val creates=java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request:RecordedRequest)=when {
+                request.path=="/api/pitches" && request.method=="POST" -> {
+                    creates.incrementAndGet()
+                    MockResponse().setBody("""{"pitch":{"code":"abcdefgh"}}""")
+                }
+                request.getHeader("Upgrade")=="websocket" -> MockResponse().withWebSocketUpgrade(handler)
+                else -> MockResponse().setBody("{}")
+            }
+        }
         try {
             runBlocking {
                 withContext(Dispatchers.Main) {
                     repeat(2) { index ->
                         Game(dir.toFile(),local).use { game ->
-                            if(index==0)game.make() else game.join("abcdefgh")
+                            val taught=Checkpoints(dir.toFile(),"hand-taught")
+                            if(index==0) {
+                                game.make()
+                                assertTrue(game.session.lesson && game.session.guided)
+                                assertNull(game.pitch)
+                                game.home()
+                                assertFalse(taught.exists)
+                                assertEquals(0,creates.get())
+                                taught.save(obj("handTaught" to true))
+                                game.make()
+                            } else {
+                                taught.clear()
+                                game.join("abcdefgh")
+                                assertFalse(game.session.lesson)
+                            }
                             withTimeout(5000) { while(game.pitch?.connected!=true)delay(10) }
                             assertEquals(Page.LOBBY,game.page)
                             assertTrue(game.pitch!!.mine)
@@ -56,6 +80,7 @@ class GuestTest {
                     }
                 }
             }
+            assertEquals(1,creates.get())
             val first=joins.remove()
             val second=joins.remove()
             assertFalse(first.has("card"))
