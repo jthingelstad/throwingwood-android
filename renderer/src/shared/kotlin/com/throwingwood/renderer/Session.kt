@@ -112,6 +112,7 @@ class Session(engine: Engine) {
     var mode = Mode.PRACTICE
         private set
     val stroke = TimedThrow()
+    /** The engine takes the hand's two angles (4.x). The hand is drawn whatever the engine takes. */
     val usesHand get()=state.optJSONObject("dial")?.optJSONObject("timing")!=null
     var lesson=false
         private set
@@ -205,7 +206,7 @@ class Session(engine: Engine) {
             val arm=stroke.arm(t)
             val winding=stroke.phase==TimedThrow.Phase.POWER
             at.put("arm",arm).put("phase",if(winding)"winding" else "swinging")
-                .put("back",if(winding)-arm else if(stroke.hand.timing!=null)stroke.hand.back else stroke.armed)
+                .put("back",if(winding)-arm else stroke.back)
         }
         return at
     }
@@ -594,7 +595,7 @@ class Session(engine: Engine) {
         val aimed=if(before==TimedThrow.Phase.RELEASE)aimState(seconds) else null
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
         if(liveHand && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
-        notice=stroke.message
+        notice=""
         if(frame!=null && aimed!=null)letGo(aimed)
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
     }

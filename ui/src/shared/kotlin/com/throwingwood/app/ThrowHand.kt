@@ -25,16 +25,15 @@ import kotlin.math.*
 /** This overlay takes no pointer input. Both shells keep the button in the same place. */
 @NonSkippableComposable
 @Composable fun ThrowHand(s:Session,modifier:Modifier,angle:()->Double) {
-    val hand=s.stroke.hand
-    val timing=hand.timing
-    val winding=hand.step==HandStroke.Step.POWER
+    val timing=s.stroke.timing
+    val winding=s.stroke.phase==TimedThrow.Phase.POWER
     val skin=LocalSkin.current
     val kubb=s.state.child("aim").str("projectile")=="kubb" || s.need.optBoolean("drill")
     val tx=LocalPhrases.current
     val spoken=tx("Throwing hand. Press THROW to start the backswing. Press POWER at the white stripes, then RELEASE at gold.")
     Column(modifier.semantics { contentDescription=spoken },verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally) {
         if(timing!=null) {
-            val back=hand.back
+            val back=s.stroke.back
             val measure=rememberTextMeasurer()
             val power=messages()("timedHand.power")
             val release=messages()("timedHand.release")
@@ -54,12 +53,13 @@ import kotlin.math.*
 /** What to press next, high over the pitch and clear of the hand (the web's hand cue). */
 @NonSkippableComposable
 @Composable fun HandCue(s:Session,modifier:Modifier=Modifier,angle:()->Double) {
-    if(!s.usesHand || !s.ready)return
+    if(!s.ready)return
     val hand=s.stroke.hand
-    val timing=hand.timing
-    val winding=hand.step==HandStroke.Step.POWER
-    var retry by remember(hand.miss) { mutableStateOf(hand.miss) }
-    LaunchedEffect(hand.miss) {
+    val timing=s.stroke.timing
+    val winding=s.stroke.phase==TimedThrow.Phase.POWER
+    val miss=s.stroke.miss
+    var retry by remember(miss) { mutableStateOf(miss) }
+    LaunchedEffect(miss) {
         if(retry!=null) { kotlinx.coroutines.delay(3000); retry=null }
     }
     var thrown by androidx.compose.runtime.saveable.rememberSaveable(s.matchKey()) { mutableStateOf(false) }

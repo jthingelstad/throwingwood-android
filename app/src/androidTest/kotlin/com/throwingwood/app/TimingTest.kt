@@ -24,15 +24,15 @@ class TimingTest {
                 if(c[6]=="release"){
                     assertEquals(c[0],c[7].toDouble(),stroke.stopAngle,1e-10)
                     assertEquals("up",samples!!.getJSONObject(samples.length()-1).str("phase"))
-                } else assertEquals(c[0],"TOO "+c[6].uppercase(),stroke.message)
-            } else assertEquals(c[0],"TOO "+c[3].uppercase(),stroke.message)
+                } else assertEquals(c[0],if(c[6].endsWith("early"))"soon" else "missedRelease",stroke.miss)
+            } else assertEquals(c[0],if(c[3].endsWith("early"))"start" else "missedPower",stroke.miss)
         }
     }
     @Test fun activeEngineAndCooldown() {
         val d=obj("deadDeg" to 30)
         val stroke=TimedThrow()
         stroke.tap(0.0,d);stroke.tap(.25,d)
-        assertEquals("TOO EARLY",stroke.message)
+        assertEquals("start",stroke.miss)
         stroke.tap(.6,d)
         assertEquals(TimedThrow.Phase.THROW,stroke.phase)
         stroke.tap(.75,d)

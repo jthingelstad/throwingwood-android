@@ -56,6 +56,18 @@ class LocalGameTest {
                     g.play()
                     assertEquals(minor,s.engine.minor,g.error)
                     assertFalse(s.usesHand)
+                    // the hand is drawn on the old engine's own marks, and says what went wrong as it does on 4.x
+                    repeat(400) {if(!s.ready)s.tick(.05)}
+                    assertTrue(s.ready)
+                    s.tap(100.0)
+                    val dial=s.state.child("dial")
+                    val drawn=checkNotNull(s.stroke.timing)
+                    assertEquals(dial.num("powerLo"),drawn.powerLo,0.0)
+                    assertEquals(dial.num("releaseHi"),drawn.releaseHi,0.0)
+                    s.tap(100.01)
+                    assertEquals("start",s.stroke.miss)
+                    assertNull(s.stroke.timing)
+                    s.stroke.cancel()
                     assertEquals(before,s.track.str("hash"))
                     g.home()
                     Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))

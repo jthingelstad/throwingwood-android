@@ -35,7 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 
 @OptIn(ExperimentalComposeUiApi::class)
 @NonSkippableComposable
-@Composable fun Tray(g:Game,mod:Modifier,railShort:Dp?,last:String,opened:String,open:(String)->Unit,press:(Double)->Unit) {
+@Composable fun Tray(g:Game,mod:Modifier,railShort:Dp?,opened:String,open:(String)->Unit,press:(Double)->Unit) {
     val tx=LocalPhrases.current
     val wide=railShort!=null
     val skin=LocalSkin.current
@@ -50,19 +50,19 @@ import androidx.compose.foundation.shape.CircleShape
         onDispose {s.planning=false}
     }
     val hint:@Composable (Modifier)->Unit={m->
-        val words=if(!running && last.isNotBlank())tx.timing(last) else if(g.page==Page.PICK)tx("SEND ONE") else s.stepLabel(phase)
-        Box(m.heightIn(min=44.dp).background(if(running && !(s.usesHand && phase==TimedThrow.Phase.POWER))Gold else Paper,Round).clip(Round)
-            .then(if(s.usesHand)Modifier.handFace(phase) else Modifier)
+        val words=if(g.page==Page.PICK)tx("SEND ONE") else s.stepLabel(phase)
+        Box(m.heightIn(min=44.dp).background(if(running && phase!=TimedThrow.Phase.POWER)Gold else Paper,Round).clip(Round)
+            .handFace(phase)
             .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}
             .pointerInteropFilter { if(it.actionMasked==MotionEvent.ACTION_DOWN) {open("");press(it.eventTime/1000.0)};true },Alignment.Center){
-            Title(words,if(words.length>9)15 else if(wide)19 else 18,if(s.usesHand && phase==TimedThrow.Phase.POWER)Color(0xff17140f) else if(running)skin.onGold else Ink)
+            Title(words,if(words.length>9)15 else if(wide)19 else 18,if(phase==TimedThrow.Phase.POWER)Color(0xff17140f) else if(running)skin.onGold else Ink)
         }
     }
     val rail=railShort?.let(::Rail)
     val plates:@Composable ()->Unit={FixedType {
         // the web shows neither while the hand swings; the button keeps its place
-        if(!wide && running && s.usesHand)Spacer(Modifier.width(124.dp))
+        if(!wide && running)Spacer(Modifier.width(124.dp))
         else for(id in listOf("arc",k))PlanPlate(s,id,rail?.plate ?: DpSize(58.dp,48.dp),open,Modifier.alpha(if(rail!=null && opened==id)0f else 1f).planSlide(s,id,false,open,{opened}))
     }}
     val social:@Composable ()->Unit={
@@ -76,7 +76,7 @@ import androidx.compose.foundation.shape.CircleShape
             if(wide) Spacer(Modifier.height(48.dp)) else hint(Modifier.offset(x=34.dp).width(170.dp))
             return@Column
         }
-        Row(Modifier.fillMaxWidth().alpha(if(wide && running && s.usesHand)0f else 1f),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().alpha(if(wide && running)0f else 1f),Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
             if(g.left) {social();if(!wide) hint(Modifier.weight(1f))}
             plates()
             if(!g.left) {if(!wide)hint(Modifier.weight(1f));social()}
