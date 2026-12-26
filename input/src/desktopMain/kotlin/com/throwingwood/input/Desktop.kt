@@ -121,6 +121,7 @@ class Gamepads : AutoCloseable {
             } else when(code) { // SDL_GamepadButton positions
                 0 -> Press(Control.SOUTH,source,t)
                 1 -> Press(Control.EAST,source,t)
+                2 -> Press(Control.WEST,source,t)
                 3 -> Press(Control.NORTH,source,t)
                 6 -> Press(Control.START,source,t)
                 9 -> Press(Control.LB,source,t)

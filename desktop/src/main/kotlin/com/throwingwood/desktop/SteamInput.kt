@@ -149,7 +149,7 @@ internal class SteamInput(private val bridge:SteamBridge) {
         // The hints write the sticks as L and R, which are the Switch's bumpers too.
         picture("L",origins(set,if(set==game) "aim" else "move").take(1))
         picture("R",origins(game,"stand").take(1))
-        return Glyphs(south,button(set,"back",usual.east),button(game,"view",usual.north),trigger,
+        return Glyphs(south,button(set,"back",usual.east),button(game,"view",usual.north),button(game,"moves",usual.west),trigger,
             button(set,"menu",usual.menu),shoulders,pictures)
     }
 
