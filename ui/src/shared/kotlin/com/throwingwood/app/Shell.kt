@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -291,8 +292,15 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
         }
     } else Column(modifier.fillMaxSize()) {
         Box(Modifier.padding(16.dp,4.dp,16.dp,14.dp)) { top() }
-        Column(Modifier.weight(1f).fillMaxWidth().clipToBounds().sheet(false).padding(top=3.dp).verticalScroll(scroll)
-            .padding(16.dp,16.dp,16.dp,34.dp),Arrangement.spacedBy(16.dp),content=content)
+        // the paper runs to the screen's own sides, past the camera's; what is on it does not
+        val sides=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+        val left=sides.calculateLeftPadding(LayoutDirection.Ltr);val right=sides.calculateRightPadding(LayoutDirection.Ltr)
+        Column(Modifier.weight(1f).fillMaxWidth().layout {part,limits->
+            val l=left.roundToPx();val more=l+right.roundToPx()
+            val p=part.measure(limits.copy(minWidth=limits.maxWidth+more,maxWidth=limits.maxWidth+more))
+            layout(limits.maxWidth,p.height) {p.place(-l,0)}
+        }.clipToBounds().sheet(false).padding(top=3.dp).verticalScroll(scroll)
+            .padding(16.dp+left,16.dp,16.dp+right,34.dp),Arrangement.spacedBy(16.dp),content=content)
     }
 }
 /** [items] in rows of [per], each cell as wide as the next; a short last row leaves its places empty. */
