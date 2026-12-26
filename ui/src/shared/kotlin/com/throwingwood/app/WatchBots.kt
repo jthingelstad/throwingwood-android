@@ -63,9 +63,12 @@ internal fun wideBox(w:Double,h:Double,left:Double=0.0,top:Double=0.0,right:Doub
 /** Whether somebody watching sees the whole pitch or stands behind the thrower. */
 internal val watchesThrower get()=thrower
 internal fun switchView() {thrower=!thrower}
+/** The button's word for who does not throw (the web's hud.ts hintFor): SEND ONE over the open emotes. */
+internal val Game.watchWord get()=if(page==Page.PICK)"SEND ONE" else "WATCH"
 /** The throw tray's word for who does not throw (the web's hud.js hintFor). */
-@Composable internal fun WatchPlate(size:Int,modifier:Modifier=Modifier)=
-    Box(modifier.height(44.dp).background(Paper,Round),Alignment.Center) {Title(LocalPhrases.current("WATCH"),size,Ink)}
+@Composable internal fun WatchPlate(g:Game,size:Int,modifier:Modifier=Modifier)=Box(modifier.height(44.dp).background(Paper,Round),Alignment.Center) {
+    Title(LocalPhrases.current(g.watchWord),size,Ink)
+}
 
 internal val Session.watchedWide get()=mode==Session.Mode.WATCH || mode==Session.Mode.REPLAY || observed
 

@@ -95,11 +95,19 @@ internal val planBand=24.dp
             fun pos(f:Float)=if(arc)Offset(this.size.width*.32f,inset+run*(1-f)) else Offset(inset+run*f,this.size.height*.64f)
             drawLine(Ink,pos(0f),pos(1f),6.dp.toPx(),StrokeCap.Round)
             if(control.share>0)drawLine(Gold,pos(0f),pos(control.share.toFloat()),4.dp.toPx())
-            for((f,long) in control.marks((run/density).toDouble())) {
-                val xy=pos(f)
-                val a=if(arc)Offset(this.size.width*.6f,xy.y) else Offset(xy.x,xy.y-18.dp.toPx())
-                val b=if(arc)Offset(this.size.width*(if(long).86f else .76f),xy.y) else Offset(xy.x,xy.y-(if(long)34 else 27).dp.toPx())
-                drawLine(Ink,a,b,(if(long)3 else 2).dp.toPx())
+            // the web's hud.css: the long marks fill the lane, a step's go near half of it, a tick's less
+            for(m in control.marks((run/density).toDouble())) {
+                val xy=pos(m.at)
+                val lane=this.size.width*.24f
+                val a=if(arc)Offset(this.size.width*.7f,xy.y) else Offset(xy.x,xy.y-13.dp.toPx())
+                val b=if(arc)Offset(a.x+lane*(if(m.long)1f else if(m.minor).22f else .45f),xy.y)
+                    else Offset(xy.x,a.y-(if(m.long)13 else if(m.minor)4 else 7).dp.toPx())
+                drawLine(Ink.copy(if(m.minor).6f else 1f),a,b,(if(m.long)3 else if(m.minor)1 else 2).dp.toPx())
+            }
+            // ARC's pointer, from the knob to its place on the scale
+            if(arc) {
+                val y=pos(control.fraction().toFloat()).y;val x=this.size.width*.7f-1.dp.toPx();val r=6.dp.toPx()
+                drawPath(Path().apply {moveTo(x-r,y);lineTo(x,y-r);lineTo(x,y+r);close()},Ink)
             }
             val at=pos(control.fraction().toFloat())
             drawCircle(Ink,16.dp.toPx(),at)

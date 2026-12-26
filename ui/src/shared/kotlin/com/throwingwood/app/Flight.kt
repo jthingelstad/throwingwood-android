@@ -67,10 +67,10 @@ internal val Session.canSkip get()=!racing && mode!=Session.Mode.REPLAY && mode!
     }
 }
 /** The button's place while somebody else throws. */
-@Composable internal fun WatchPlate(mod:Modifier=Modifier) {
+@Composable internal fun WatchPlate(g:Game,mod:Modifier=Modifier) {
     val skin=LocalSkin.current
     Box(mod.height(44.dp).background(Paper,Round).then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier),Alignment.Center) {
-        Title(LocalPhrases.current("WATCH"),19)
+        Title(LocalPhrases.current(g.watchWord),19)
     }
 }
 /** The engine's distance from the target, "50 CM AWAY", in the player's words. */
@@ -187,10 +187,11 @@ fun advWords(text:String,tx:Phrases)=Regex("^ADVANTAGE LINE\\s+(\\d+(?:\\.\\d+)?
     if(g.onScreen!=Page.BOARD || s.kind=="over" || s.mode==Session.Mode.WATCH || s.mode==Session.Mode.REPLAY)return
     val safe=WindowInsets.safeDrawing.asPaddingValues()
     BoxWithConstraints(Modifier.fillMaxSize().padding(safe)) {
-        val watching=s.isCpu
+        // the board has the plate while a bot aims, this one while its throw flies
+        val watching=s.isCpu && !s.watchesThrow
         if(maxWidth<=maxHeight*1.05f) {
             if(s.canSkip)SkipPlates(g,key,Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp).padding(bottom=72.dp),skip)
-            if(watching)WatchPlate(Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal=76.dp).padding(bottom=26.dp).width(168.dp))
+            if(watching)WatchPlate(g,Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal=76.dp).padding(bottom=22.dp).width(maxWidth-220.dp))
             return@BoxWithConstraints
         }
         val rail=Rail(minOf(maxWidth,maxHeight))
@@ -198,7 +199,7 @@ fun advWords(text:String,tx:Phrases)=Regex("^ADVANTAGE LINE\\s+(\\d+(?:\\.\\d+)?
         // at the pitch's foot, in the middle of what the rail leaves
         if(s.ready)Box(Modifier.align(if(g.drawing.left)Alignment.BottomEnd else Alignment.BottomStart).width(maxWidth-room).padding(bottom=14.dp),Alignment.Center) {AdvLine(s)}
         val top=if(maxHeight<460.dp)10.dp else 14.dp
-        if(watching)WatchPlate(Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd)
+        if(watching)WatchPlate(g,Modifier.align(if(g.drawing.left)Alignment.BottomStart else Alignment.BottomEnd)
             .padding(horizontal=rail.pad).padding(bottom=rail.pad+68.dp).width(rail.width))
         // the header's row, past the menu and short of the rail; under it where that is no room
         val strip=with(androidx.compose.ui.platform.LocalDensity.current) {g.strip.width.toDp() to g.strip.height.toDp()}

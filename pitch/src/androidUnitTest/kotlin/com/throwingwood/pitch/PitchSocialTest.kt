@@ -85,6 +85,8 @@ class PitchSocialTest {
         assertFalse(PitchSocial.followShown(true,null,"abc"))
         assertFalse(PitchSocial.followShown(true,rec(),"xyz"))
         assertFalse(PitchSocial.followShown(true,rec("mine" to true),"abc"))
+        assertTrue(PitchSocial.followAtEnd(true,rec("mine" to true),"abc"))
+        assertFalse(PitchSocial.followAtEnd(true,rec("quick" to true),"abc"))
         assertFalse(PitchSocial.followShown(true,rec("quick" to true),"abc"))
         assertFalse(PitchSocial.followShown(true,rec("house" to true),"abc"))
         assertFalse(PitchSocial.followShown(true,rec("faded" to 1766000000000L),"abc"))

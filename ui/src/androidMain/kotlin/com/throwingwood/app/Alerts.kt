@@ -190,16 +190,20 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
  * FOLLOW / FOLLOWING in a pitch lobby's head (web 3.2.24, API.md "Watch a pitch"): shown
  * signed in on another person's open pitch (PitchSocial.followShown). The first follow asks
  * for notifications (Android 13 on) and registers the device; it follows whatever the answer.
+ * On an end card ([end]) it is only offered: nothing where the pitch is already followed.
  */
-@Composable fun FollowButton(g:Game,code:String) {
+@Composable fun FollowButton(g:Game,code:String,end:Boolean=false) {
     val tx=LocalPhrases.current
     var following by remember(code) { mutableStateOf<Boolean?>(null) }
+    var offered by remember(code) { mutableStateOf(false) }
     LaunchedEffect(code,g.signed) {
         if(g.signed) g.runTask(false) {
-            following=g.api.send("account/watch").items("watching").any { it.str("code")==code && !it.optBoolean("auto") }
+            following=g.api.send("account/watch").items("watching").any { it.str("code")==code && (end || !it.optBoolean("auto")) }
+            offered=following==false
         }
     }
     val notify=rememberNotify(g)
+    if(end && !offered)return
     fun failed(e:Throwable) {
         g.toast=PitchSocial.followRefused((e as? Refusal)?.payload?.str("error"))
     }

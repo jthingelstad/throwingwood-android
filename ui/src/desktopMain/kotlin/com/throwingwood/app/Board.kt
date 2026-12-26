@@ -184,7 +184,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
         val keyboard=c.source==Source.KEYBOARD
         val phase=s.stroke.phase
         val running=phase!=TimedThrow.Phase.THROW
-        if(s.watchesThrow && g.onScreen==Page.BOARD)WatchPlate(24,Modifier.align(Alignment.BottomEnd)
+        if(s.watchesThrow && g.onScreen==Page.BOARD)WatchPlate(g,24,Modifier.align(Alignment.BottomEnd)
             .padding(end=parts.pad,bottom=parts.pad+68.dp).width(parts.width))
         if(s.ready) {
             if(!s.usesHand)Row(Modifier.align(Alignment.TopEnd).padding(14.dp),Arrangement.spacedBy(6.dp)) {

@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.Pitch
+import com.throwingwood.pitch.PitchSocial
 import com.throwingwood.renderer.*
 import org.json.JSONArray
 import kotlinx.coroutines.delay
@@ -100,7 +101,10 @@ private const val WATCH_NOTE_MS=7_000L
     return if(opening && room!=null && g.session.mode==Session.Mode.ONLINE && g.session.kind!="over")watchingLine(room,LocalPhrases.current) else null
 }
 @Composable internal fun OpeningNote(line:String)=
-    Box(Modifier.outline(Paper).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) { Copy(line,size=14) }
+    Box(Modifier.outline(Paper,4,2).padding(11.dp,5.dp).semantics { liveRegion=LiveRegionMode.Polite }) {
+        Text(line,fontFamily=Body,fontSize=14.sp,lineHeight=18.sp,letterSpacing=.7.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=Ink)
+    }
 fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     val side=need.str("resignPending")
     if(side.isNotEmpty()) {
@@ -318,16 +322,25 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         val waits=if(room!=null && s.mode==Session.Mode.ONLINE)waitingLine(room,n,tx)
             else if(solo && s.kind=="togo" && n.str("resignPending").isNotEmpty())tx("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.") else null
         val note=waits ?: if(room?.many==true)null else openingNote(g,room)
-        note?.let {OpeningNote(it)}
-        Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)) {
+        if(wide)note?.let {OpeningNote(it)}
+        var rowTop by remember {mutableIntStateOf(0)}
+        DisposableEffect(g) {onDispose {g.wordsFoot=null}}
+        // the faces of who watches stand under these words: still while the hand swings, its cue beside them
+        val faces=!wide && room!=null && s.mode==Session.Mode.ONLINE && PitchSocial.watchers(room.members,room.you).isNotEmpty()
+        val above=with(LocalDensity.current) {9.dp.roundToPx()}
+        Row(Modifier.fillMaxWidth().onPlaced {rowTop=it.positionInParent().y.roundToInt()},Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).onGloballyPositioned {
+                if(wide)g.wordsFoot=null else if(phase==TimedThrow.Phase.THROW)g.wordsFoot=rowTop+if(it.size.height>0)it.size.height else -above
+            },Arrangement.spacedBy(6.dp)) {
+                // beside the map, which stays where it is
+                if(!wide)note?.let {OpeningNote(it)}
                 // beside the map, and nothing moves down for it
                 if(aiming && !wide)Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top,true).padding(end=8.dp),Alignment.TopEnd) {AdvLine(s)}
                 if(s.baseball)status()
                 if(practice && aiming && !s.lesson && !(wide && !low))PracticeTray(s)
                 // (a throw's words stand under the race, never on it)
                 if(race && !wide)Spacer(Modifier.height(if(s.variant.isMany)172.dp else 74.dp))
-                if(!wide)Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.TopCenter) {cue()}
+                if(!wide)Box(Modifier.fillMaxWidth().padding(start=if(faces)60.dp else 0.dp,end=8.dp),Alignment.TopCenter) {cue()}
                 val verdict=s.verdict
                 // clear of THROWER'S VIEW, which stands here while the bots are watched
                 if(verdict!=null && !wide && s.mode==Session.Mode.WATCH)Spacer(Modifier.height(50.dp))

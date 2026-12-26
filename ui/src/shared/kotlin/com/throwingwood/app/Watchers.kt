@@ -65,7 +65,7 @@ private fun Phrases.watcher(w:JSONObject)=if(w.optBoolean("you"))this(PitchSocia
 
 /** Under the header's words, beside the map where there is one: from where the header begins. */
 @Composable internal fun Modifier.underHeader(g:Game,gap:Dp=8.dp)=with(LocalDensity.current) {
-    padding(start=g.headerWords.x.toDp(),top=g.headerWords.y.toDp()+gap)
+    padding(start=g.headerWords.x.toDp(),top=(g.wordsFoot ?: g.headerWords.y).toDp()+gap)
 }
 /** Kubb 99's tiles and plate stand where the faces would: they go under the map's place (the web's
  *  watchersUnder), and on an upright screen under the callouts' line below it too. From the safe area's edge. */
