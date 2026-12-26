@@ -190,7 +190,7 @@ internal class Finding {
             val gone=asked!="" && asked==search.missing
             val (why,then)=if(gone)tx(NO_CODE) to ""
                 else if(code!=null)tx("Pitch {0}",code.uppercase()) to ""
-                else if(asked!="")tx("No pitch called \"{0}\".",asked) to "A pitch with a PIN opens from its link or #tag. Ask its maker."
+                else if(asked!="")tx("No pitch called \"{0}\".",asked) to "A pitch with a PIN opens from its link. Ask its maker."
                 else if(filter=="scene")tx("No {0} pitches right now.",g.sceneName(search.scene)) to ""
                 else (emptyLines[filter] ?: ("No pitches right now." to "")).let {(a,b)->tx(a) to b}
             Column(Modifier.padding(vertical=10.dp),Arrangement.spacedBy(4.dp)) {
