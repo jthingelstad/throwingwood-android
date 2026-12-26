@@ -193,8 +193,11 @@ fun android.content.Context.share(t:String) {
         g.controls.source.glyphs?.let { keys ->
             val pitch=g.page==Page.BOARD && g.session.ready
             val plan=if(g.controls.row==0)tx("ARC") else if(g.session.need.optBoolean("drill"))tx("SPIN") else tx("TILT")
+            val meter=g.meter?.takeIf {g.page==Page.BOARD}
             val hint=when {
-                pitch -> tx("{0} / {1}  {2}   ·   {3}  View   ·   ↔  {4}",keys.south,keys.trigger,g.session.stepLabel(),keys.north,plan)
+                meter?.busy==true -> tx("{0}  Select    {1}  Back",keys.south,keys.east)
+                pitch -> tx("{0} / {1}  {2}   ·   {3}  View   ·   ↔  {4}",keys.south,keys.trigger,g.session.stepLabel(),keys.north,plan)+
+                    if(meter?.canBuy==true && meter.ready)"   ·   ${keys.west}  ${tx("Spend")}" else ""
                 g.page==Page.BOARD && g.session.busy -> tx("{0}  Skip",keys.south)
                 else -> tx("{0}  Select    {1}  Back",keys.south,keys.east)
             }
