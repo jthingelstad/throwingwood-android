@@ -20,9 +20,16 @@ kotlin {
             api(project(":pitch"))
             api(project(":input"))
         }
-        androidMain { kotlin.srcDir("src/shared/kotlin") }
+        // Danish, French and Dutch are written and not offered (docs/PORTING.md "A draft
+        // language"). Only -PdraftLanguages puts their words in a build.
+        val drafts = providers.gradleProperty("draftLanguages").isPresent
+        androidMain {
+            kotlin.srcDir("src/shared/kotlin")
+            if (drafts) resources.srcDir("build/drafts")
+        }
         named("desktopMain") {
             kotlin.srcDir("src/shared/kotlin")
+            if (drafts) resources.srcDir("build/drafts")
             dependencies {
                 api(libs.compose.desktop.material3)
                 implementation(libs.zxing.core)

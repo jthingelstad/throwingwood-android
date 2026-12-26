@@ -7,35 +7,79 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
 import com.throwingwood.engine.*
 import com.throwingwood.input.*
 import com.throwingwood.renderer.*
-import kotlin.math.hypot
+import kotlin.math.*
 
 class Controls(initial:Source) {
     var source by mutableStateOf(initial)
+    /** The labels Steam Input gives, while it reads the controllers: the player's own bindings. */
+    var steamGlyphs by mutableStateOf<Glyphs?>(null)
+    var steamPlaying by mutableStateOf<Glyphs?>(null)
+    /** What the controls of the pitch are called, for a menu page that explains them. */
+    val playing get()=source.glyphs?.let { steamPlaying ?: it }
+    /** The labels of the controller in use, or null for touch, mouse and keyboard. */
+    val glyphs get()=source.glyphs?.let { steamGlyphs ?: it }
+    /** The desktop marks its buttons with the keys that press them; a phone with a controller does not. */
+    var namesKeys=false
+    /** What a button's mark says while a keyboard or a controller is in use (the web's inputs.ts `glyph`), or null. */
+    fun mark(key:String,pad:(Glyphs)->String):String? = if(!namesKeys)null else glyphs?.let(pad) ?: key.takeIf {source==Source.KEYBOARD}
     var row by mutableIntStateOf(0)
-    var wide by mutableStateOf(false)
-        private set
     var changePage: ((Boolean) -> Boolean)? = null
     var select: (() -> Unit)? = null
+    /** Puts the focus on the page's main way on, where the first move from nowhere goes. */
+    var lead: (() -> Boolean)? = null
     var focus: ((FocusDirection) -> Boolean)? = null
+    /** The button that had the focus last, and the one a card that just went was opened from. */
+    internal var held:Held?=null
+    internal var opener:Held?=null
+    /** What left and right do on a focused control that has a use for them (Home's modes). */
+    var sideways: ((Int) -> Unit)? = null
     var clear: (() -> Unit)? = null
     var scrollPage: ((Boolean) -> Boolean)? = null
-    fun reset() { wide=false; row=0; clear?.invoke() }
+    /** The text field with the focus, or null: a key typed there is a letter, not a control. */
+    var typing:Any?=null
+    /** What Enter does in the focused field (the desktop's key dispatcher calls it), or null. */
+    var submit:(()->Unit)?=null
+    fun reset() { row=0; clear?.invoke() }
 
     fun context(g:Game):Context = when {
-        g.page!=Page.BOARD -> Context.MENU
+        g.page!=Page.BOARD || g.session.mode==Session.Mode.REPLAY || g.meter?.busy==true -> Context.MENU
         g.session.ready -> Context.PITCH
         g.session.busy || g.session.isCpu -> Context.PLAYBACK
+        // a racer whose baton is in the air: a press too soon for the next throw picks nothing on the page
+        racing(g) -> Context.PLAYBACK
         else -> Context.MENU
     }
 
+    private fun racing(g:Game):Boolean {
+        val s=g.session
+        val me=g.racer ?: return false
+        return s.racing && s.mode!=Session.Mode.WATCH && !s.raceHeld && s.kind!="over" && s.variant.lane(me).let {it.isNull("out") && it.isNull("time")}
+    }
+
     fun move(direction:Direction) {
+        if (select==null) {
+            val back=opener
+            opener=null
+            if(back!=null && runCatching {back.focus.requestFocus()}.getOrDefault(false)) return
+            if(lead?.invoke()==true) return
+        }
         if ((direction==Direction.DOWN || direction==Direction.UP) &&
             scrollPage?.invoke(direction==Direction.DOWN)==true) return
+        val turn=sideways
+        if (turn!=null && (direction==Direction.LEFT || direction==Direction.RIGHT)) {
+            turn(if(direction==Direction.LEFT)-1 else 1)
+            return
+        }
         val dir = when(direction) {
             Direction.LEFT -> FocusDirection.Left
             Direction.RIGHT -> FocusDirection.Right
@@ -53,13 +97,14 @@ class Controls(initial:Source) {
         val dir=event.direction
         when(event.action) {
             Action.THROW -> g.pressed(event.seconds)
-            Action.SKIP -> if (g.pitch==null && s.mode!=Session.Mode.REPLAY) s.skip()
+            // bots being watched keep their own pace, as no Skip shows there; on a shared pitch it cuts
+            // short what is played to this player, never the match
+            Action.SKIP -> if (!s.racing && s.mode!=Session.Mode.REPLAY && s.mode!=Session.Mode.WATCH && (g.pitch==null || s.busy)) s.skip()
             Action.MENU -> menu(g)
             Action.BACK -> g.back()
-            Action.VIEW -> if (s.ready && s.stroke.phase==TimedThrow.Phase.THROW) {
-                wide=!wide
-                s.aim("setWide",if(wide) obj("box" to obj("left" to 12,"top" to 42,"right" to 388,"bottom" to 222)) else obj())
-            }
+            Action.MOVES -> g.meter?.let { if(it.canBuy)it.toggle() }
+            // the whole pitch, or the engine's closer camera
+            Action.VIEW -> { s.view.on=!s.view.on;s.changed() }
             Action.AIM -> s.aim("nudgeTarget",obj("dx" to dir.x*.05,"dy" to dir.y*.05))
             Action.STAND -> {
                 val seat=s.state.child("aim").child("thrower")
@@ -73,12 +118,21 @@ class Controls(initial:Source) {
         }
     }
 
+    /** The button that opened Power Kubb's moves puts them away, or an aimed one back among them:
+     *  with the moves out the controls are a menu's, where it does nothing else. True: it did. */
+    fun closesMoves(g:Game,p:Press):Boolean {
+        val meter=g.meter
+        if(p.control!=Control.WEST || p.repeat || g.page!=Page.BOARD || meter?.busy!=true) return false
+        meter.toggle()
+        return true
+    }
+
     /** Start / Menu, as the web's: Home opens Settings (the web's gear), and so does the lobby,
      *  which has no menu of its own here; the board and the end card open the pitch menu, and
      *  Start again closes it. Elsewhere it does nothing (Back leaves). */
     fun menu(g:Game) {
         when(g.page) {
-            Page.PLAY,Page.PITCHES,Page.LOCKER,Page.BADGES,Page.YOU,Page.LOBBY -> g.push(Page.SETTINGS)
+            Page.PLAY,Page.PITCHES,Page.LOCKER,Page.BADGES,Page.YOU,Page.MODE_GAMES,Page.LOBBY -> g.push(Page.SETTINGS)
             Page.BOARD,Page.MENU -> g.back()
             Page.END -> g.push(Page.MENU)
             else -> Unit
@@ -86,19 +140,12 @@ class Controls(initial:Source) {
     }
 
     /** Moves the proposed penalty kubb one step (0.05 m) from where it is, starting at the
-     *  engine's proposal, within the need's bounds: the web's movePunishment. False when no
-     *  penalty kubb waits for this player. */
+     *  engine's proposal, within the need's bounds: the web's movePunishment. A mode's kubb slides
+     *  along its line, past a taken stretch. False when no kubb waits for this player to place it. */
     fun placePenalty(s:Session,dir:Direction):Boolean {
-        if (s.kind!="punish" || s.busy || !s.local || s.isCpu) return false
+        if (!s.placing) return false
         val at=s.cursor ?: return false
-        var x=at.num("x")+.05*dir.x
-        var y=at.num("y")+.05*dir.y
-        s.need.optJSONObject("bounds")?.let { b ->
-            x=x.coerceIn(b.num("xMin"),b.num("xMax"))
-            y=y.coerceIn(b.num("yMin"),b.num("yMax"))
-        }
-        s.cursor=obj("x" to x,"y" to y)
-        s.changed()
+        s.place(at.num("x")+.05*dir.x,at.num("y")+.05*dir.y,step=true)
         return true
     }
 
@@ -124,7 +171,20 @@ class Controls(initial:Source) {
 
 internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
 
-@Composable internal fun Modifier.ring(action:()->Unit):Modifier {
+/** A button's focus. A card over its page takes the page's buttons away for as long as it stands:
+ *  the one it was opened from has the focus again when the card goes, so the page keeps its place. */
+internal class Held {val focus=FocusRequester();var under=false}
+@Composable internal fun rememberHeld():Held {
+    val controls=LocalControls.current
+    val inert=LocalInert.current
+    val held=remember {Held()}
+    SideEffect {
+        if(inert) {if(controls?.held===held) {held.under=true;controls.held=null}}
+        else if(held.under) {held.under=false;controls?.opener=held}
+    }
+    return held
+}
+@Composable internal fun Modifier.ring(held:Held,action:()->Unit):Modifier {
     val controls=LocalControls.current ?: return this
     val current by rememberUpdatedState(action)
     val invoke=remember { { current() } }
@@ -132,16 +192,45 @@ internal val LocalControls = staticCompositionLocalOf<Controls?> { null }
     DisposableEffect(controls) {
         onDispose { if(controls.select===invoke)controls.select=null }
     }
-    return onFocusChanged {
+    val measurer=rememberTextMeasurer()
+    val ink=Ink;val paper=Paper
+    val mark=if(focused)controls.mark("Enter") {it.south} else null
+    val pictures=mark?.let {keyPictures(it)}
+    val bleed=if(focused)Modifier.zIndex(1f) else Modifier
+    return then(bleed).onFocusChanged {
         focused=it.isFocused
-        if (focused) controls.select=invoke
+        if (focused) {controls.select=invoke;controls.held=held}
         else if (controls.select===invoke) controls.select=null
     }.drawWithContent {
         drawContent()
         if (focused && controls.source !in listOf(Source.TOUCH,Source.MOUSE)) {
-            drawRoundRect(Color.White,cornerRadius=CornerRadius(7.dp.toPx()),style=Stroke(12.dp.toPx()))
-            drawRoundRect(Color(0xff1462c4),cornerRadius=CornerRadius(7.dp.toPx()),style=Stroke(8.dp.toPx()))
+            // around the button, not over it: a text button is no bigger than its word
+            // ink with a light line inside it: one or the other shows on any scene and on paper
+            fun line(out:Float,color:Color)=drawRoundRect(color,Offset(-out,-out),Size(size.width+2*out,size.height+2*out),
+                CornerRadius(min(size.minDimension/2,10.dp.toPx())+out),Stroke(3.dp.toPx()))
+            line(1.5.dp.toPx(),paper)
+            line(4.5.dp.toPx(),ink)
+            if(mark!=null) {
+                val middle=Offset(size.width-4.dp.toPx(),2.dp.toPx())
+                if(pictures!=null)pictures.firstOrNull()?.let {picture->
+                    val side=28.dp.toPx()
+                    drawImage(picture,dstOffset=androidx.compose.ui.unit.IntOffset((middle.x-side/2).toInt(),(middle.y-side/2).toInt()),
+                        dstSize=androidx.compose.ui.unit.IntSize(side.toInt(),side.toInt()))
+                } else {
+                    val word=measurer.measure(mark,TextStyle(paper,14.sp,FontWeight.ExtraBold,fontFamily=Body))
+                    val high=26.dp.toPx();val wide=max(high,word.size.width+14.dp.toPx())
+                    val round=if(controls.glyphs!=null)high/2 else 6.dp.toPx()
+                    // a long word stays inside the card its button fills
+                    val middle=Offset(min(middle.x,size.width+12.dp.toPx()-wide/2),middle.y)
+                    for((out,color) in listOf(2.dp.toPx() to ink,0f to paper,-2.dp.toPx() to ink))
+                        drawRoundRect(color,Offset(middle.x-wide/2-out,middle.y-high/2-out),Size(wide+2*out,high+2*out),CornerRadius(round+out))
+                    drawText(word,topLeft=Offset(middle.x-word.size.width/2,middle.y-word.size.height/2))
+                }
+            }
         }
     }
 }
-@Composable internal fun Modifier.woodClick(onClick:()->Unit) = ring(onClick).clickable(onClick=onClick)
+@Composable internal fun Modifier.woodClick(onClick:()->Unit):Modifier {
+    val held=rememberHeld()
+    return if(LocalInert.current)this else ring(held,onClick).focusRequester(held.focus).clickable(onClick=onClick)
+}

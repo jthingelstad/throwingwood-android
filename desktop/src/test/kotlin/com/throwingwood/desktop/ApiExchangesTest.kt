@@ -33,13 +33,15 @@ import kotlin.test.*
  */
 class ApiExchangesTest {
     private val file = JSONObject(javaClass.getResource("/api-exchanges.json")!!.readText())
-    private val exchanges = file.getJSONArray("exchanges").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+    private fun JSONArray.records()=List(length()) { getJSONObject(it) }
+    private val exchanges = file.getJSONArray("exchanges").records()
     private val routes = file.getJSONArray("routes").let { a -> (0 until a.length()).map { a.getString(it) } }.toSet()
 
     /** A field the app reads: `path` dotted, `[]` for each element of an array; `?` may be null or absent. */
     private class Shape(vararg val fields: String)
 
-    private val ACCOUNT = arrayOf("account:O", "account.id:S", "account.tag:S", "account.email:S?", "account.newsletter:B?", "account.card:O?")
+    private val ACCOUNT = arrayOf("account:O", "account.id:S", "account.tag:S", "account.email:S?", "account.newsletter:B?", "account.card:O?",
+        "account.language:S?", "account.deviceLanguage:S?")
     private val EMOTES = arrayOf("owned:A", "fav:A", "prices:O", "balance:I", "used:O?")
     private val PITCH = arrayOf("pitch:O", "pitch.code:S", "pitch.tag:S?", "pitch.scene:S", "pitch.mode:S", "pitch.games:I",
         "pitch.pin:B", "pitch.mine:B", "pitch.quick:B?", "pitch.pinCode:S?", "pitch.followed:B?", "pitch.house:B?")
@@ -50,6 +52,7 @@ class ApiExchangesTest {
         "DELETE /account/device" to Shape(),
         "DELETE /account/watch/{code}" to Shape(),
         "DELETE /pitch/{code}" to Shape(),
+        "GET /modes" to Shape("engine:S","public:A","disabled:A","beta:A"),
         "GET /account" to Shape(*ACCOUNT),
         "GET /account/badges" to Shape("badges:A", "badges[].id:S", "badges[].level:S?", "levels:I?"),
         "GET /account/chips" to Shape("balance:I", "streak:I?", "today:O?", "recent:A", "preview:B?"),
@@ -60,6 +63,8 @@ class ApiExchangesTest {
         "GET /account/watch" to Shape("watching:A", "watching[].code:S", "watching[].auto:B?"),
         "GET /pitch/{code}" to Shape(*PITCH),
         "GET /pitch/{code}/players" to Shape("players:A", "players[].tag:S?", "players[].games:I", "total:I"),
+        "GET /account/pitches" to Shape("pitches:A","pitches[].code:S","pitches[].scene:S",
+            "pitches[].mode:S","pitches[].variant:S?","pitches[].name:S?"),
         "GET /pitches/list" to Shape("pitches:A", "pitches[].code:S?", "pitches[].scene:S", "pitches[].mode:S",
             "pitches[].house:B?", "pitches[].state:S?", "pitches[].free:I?", "next:S?"),
         "GET /places" to Shape("places:A"),
@@ -69,8 +74,12 @@ class ApiExchangesTest {
         "POST /account/chips/match" to Shape("status:S", "amount:I?", "balance:I?", "preview:B?"),
         "POST /account/claim" to Shape(),
         "POST /account/create" to Shape(*ACCOUNT),
+        "POST /account/disconnect" to Shape(*ACCOUNT, "account.linked:A?", "account.recoveryEmail:S?"),
+        "POST /account/disconnect/check" to Shape("ready:B", "reason:S?"),
         "POST /account/emotes/buy" to Shape(*EMOTES),
         "POST /account/news/seen" to Shape(),
+        "POST /account/recovery/start" to Shape(),
+        "POST /account/recovery/verify" to Shape(*ACCOUNT, "account.linked:A?", "account.recoveryEmail:S?"),
         "POST /account/signout" to Shape(),
         "POST /account/start" to Shape(),
         "POST /account/steam" to Shape(*ACCOUNT),
@@ -90,6 +99,8 @@ class ApiExchangesTest {
         "PUT /account/card" to Shape(*ACCOUNT),
         "PUT /account/device" to Shape(),
         "PUT /account/emotes/fav" to Shape(*EMOTES),
+        "PUT /account/language" to Shape(*ACCOUNT),
+        "PUT /account/turn-notices" to Shape(*ACCOUNT,"account.turnNotices:B"),
         "PUT /account/newsletter" to Shape(*ACCOUNT),
         "PUT /account/watch/{code}" to Shape(),
         "PUT /pitch/{code}/scene" to Shape(*PITCH),
@@ -99,8 +110,6 @@ class ApiExchangesTest {
     private val NOT_CALLED: Map<String, String> = mapOf(
         "GET /health" to "the build an api runs, for the web's deploy check",
         "GET /account/link" to "the web's sign-in link page (`?t=` from the mailed link); the apps sign in with the code",
-        "PUT /account/turn-notices" to "Your turn notices, a game mode's; this build has no game modes",
-        "GET /account/pitches" to "the pitches an account made, plays on or follows; the app reads its own from the directory (pitches/list)",
         "GET /account/sheet" to "a game's score sheet as text; the app has no score-sheet download",
         "GET /account/device/web-key" to "the web's push key; the app pushes through Firebase",
         "GET /pitch/{code}/place" to "a pitch's place, the web's map card; not in the app",
@@ -114,10 +123,6 @@ class ApiExchangesTest {
         "POST /account/apple/link" to "Sign in with Apple: the Apple apps' and the web's",
         "POST /account/apple/notify" to "Apple's server notifications, from Apple only",
         "POST /account/apple/verify" to "Sign in with Apple: the Apple apps' and the web's",
-        "POST /account/disconnect" to "unlinking Sign in with Apple, the Apple apps' and the web's",
-        "POST /account/disconnect/check" to "unlinking Sign in with Apple, the Apple apps' and the web's",
-        "POST /account/recovery/start" to "recovering an Apple-linked account by email, the web's",
-        "POST /account/recovery/verify" to "recovering an Apple-linked account by email, the web's",
         "POST /account/steam/pair/approve" to "a phone approves a Steam pairing: the web's /steam/ page and the Apple app",
         "POST /push" to "the pitch server's signed pushes, never a client",
         "POST /reel" to "retired (API.md: it answers every call with an error)",
@@ -155,6 +160,21 @@ class ApiExchangesTest {
         assertTrue(unlisted.isEmpty(), "sent but not in CALLED: $unlisted")
     }
 
+    /** What the app's feedback says of its match is what the web's says. */
+    @Test fun feedbackNamesTheModeAndItsGame() {
+        fun sent(mode: KubbMode) = feedback(" One more race, please. ", "solo", mode, "4.1.0", "android", "da").getJSONObject("r")
+        val web = exchanges.single { it.str("id") == "report-feedback-mode" }.getJSONObject("request").getJSONObject("body").getJSONObject("r")
+        val race = sent(KubbMode.SPEED)
+        for (key in web.keys()) assertEquals(web.get(key), race.get(key), key)
+        assertEquals("many", sent(KubbMode.MANY).str("game"))
+        assertEquals("da", race.str("language"))
+        for ((mode, variant) in listOf(KubbMode.BASEBALL to "baseball", KubbMode.POWER to "power")) {
+            assertEquals(variant, sent(mode).str("variant"))
+            assertFalse(sent(mode).has("game"))
+        }
+        assertEquals(setOf("kind", "mode", "text", "engine", "client", "language"), sent(KubbMode.KUBB).keySet())
+    }
+
     @Test fun everyExchangeOfACalledRoute() {
         val server = MockWebServer()
         var answer: MockResponse = MockResponse()
@@ -186,7 +206,7 @@ class ApiExchangesTest {
                 val api = Transport(Endpoints(site, site.replace("http", "ws"), site, true), object : Credentials {
                     override fun read(key: String) = vault[key]
                     override fun put(key: String, value: String?) { vault[key] = value }
-                }, "3.3.0")
+                }, "4.0.0")
                 val path = request.str("path").removePrefix("/api/") + (request.optJSONObject("query")?.let { q ->
                     "?" + q.keys().asSequence().sorted().joinToString("&") { "$it=" + java.net.URLEncoder.encode(q.get(it).toString(), "UTF-8") }
                 } ?: "")

@@ -20,7 +20,6 @@ class AnalyticsContractTest {
 
     /** Contract names this app does not count, and why. */
     private val notCounted=mapOf(
-        "the computer against itself, the web's alone" to setOf("/watch","watch_started"),
         "the Kid match: Android and the desktop have none" to setOf("match_started_kid","match_finished_kid"),
         "the web's refusal of a newer browser save; the apps keep their own files" to setOf("old_data_refused"),
     )

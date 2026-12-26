@@ -9,9 +9,10 @@ import kotlin.test.*
 
 class SteamAccountTest {
     private class Memory : Credentials {
-        var cookie: String? = null
-        override fun read(key: String) = cookie
-        override fun put(key: String, value: String?) { cookie = value }
+        private val values = mutableMapOf<String, String?>()
+        val cookie get() = values["account"]
+        override fun read(key: String) = values[key]
+        override fun put(key: String, value: String?) { values[key] = value }
     }
 
     @Test fun emailAndSteamUseOnePlayerAndCancelEachTicket() = runBlocking {
@@ -46,9 +47,9 @@ class SteamAccountTest {
             server.enqueue(ok())
             server.enqueue(login("email"))
             val address = "player" + "@example.invalid"
-            account.start(address)
+            account.start(address, "sv")
             val id = account.verify(address, "123456").getString("id")
-            request("account/start")
+            assertEquals("sv", JSONObject(request("account/start").body.readUtf8()).getString("language"))
             request("account/verify")
             assertEquals("tw_session=email", store.cookie)
             assertFailsWith<IllegalStateException> { account.signIn() }

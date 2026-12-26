@@ -17,7 +17,7 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.test.*
 
-private class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCloseable {
+internal class VirtualPad(private val pads:Gamepads,private val game:Game):AutoCloseable {
     private external fun attach():Int
     private external fun set(id:Int,button:Int,down:Boolean):Boolean
     private external fun tilt(id:Int,axis:Int,value:Int):Boolean
@@ -130,6 +130,60 @@ class WindowTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /** Esc and a controller's B close Settings' About. */
+    @Test fun aboutOpensAndCloses() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("about-test").toFile()
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render(name:String?=null) = repeat(5) { i->
+                    time+=100_000_000
+                    scene.render(time).use {
+                        if(i==4 && name!=null)File("build/review/about/$name.png").apply { parentFile.mkdirs() }.writeBytes(it.encodeToData()!!.bytes)
+                    }
+                }
+                try {
+                    g.push(Page.SETTINGS); render("settings")
+                    for((control,source) in listOf(Control.ESC to Source.KEYBOARD,Control.EAST to Source.XBOX)) {
+                        g.push(Page.ABOUT); render("about")
+                        assertEquals(Page.ABOUT,g.page)
+                        g.press(Press(control,source,time*1e-9)); render()
+                        assertEquals(Page.SETTINGS,g.page,"$control")
+                    }
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** A card closed with the keys or a controller gives the focus back to the button it came from. */
+    @Test fun aClosedCardGivesTheFocusBack() = SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("focus-test").toFile()
+        try {
+            Game(dir).use { g ->
+                val scene=ImageComposeScene(1280,800,Density(1f)) { DesktopUI(g) }
+                var time=System.nanoTime()
+                fun render() = repeat(6) { time+=100_000_000; scene.render(time).close() }
+                fun press(control:Control,source:Source) { g.press(Press(control,source,time*1e-9)); render() }
+                try {
+                    render(); g.push(Page.SETTINGS); render()
+                    for((select,source,back) in listOf(Triple(Control.ENTER,Source.KEYBOARD,Control.ESC),Triple(Control.SOUTH,Source.XBOX,Control.EAST))) {
+                        g.controls.source=source; render()
+                        repeat(3) { g.controls.move(Direction.FORWARD); render() }
+                        press(select,source); press(back,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: back closes the card, not the page")
+                        // the same button again: were it the page's first one, Back, this would leave Settings
+                        press(select,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: the focus is on the button the card came from")
+                        press(back,source)
+                        assertEquals(Page.SETTINGS,g.page,"$source: a card was open again")
+                        g.controls.reset()
+                    }
+                } finally { scene.close() }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun padsOnMenusAndPenalty() = SwingUtilities.invokeAndWait {
         val dir=Files.createTempDirectory("pads-test").toFile()
         val out=File("build/review/1280x800").apply { mkdirs() }
@@ -232,10 +286,28 @@ class WindowTest {
                             // so far it has only moved: nothing placed, focus still on Confirm
                             assertEquals("punish",s.kind)
                             assertEquals(n,s.need.optInt("n"))
+                            // a click puts it where it lands, and never out of bounds
+                            fun click(at:Offset) {
+                                scene.sendPointerEvent(PointerEventType.Press,at,button=PointerButton.Primary)
+                                scene.sendPointerEvent(PointerEventType.Release,at,button=PointerButton.Primary)
+                                render()
+                            }
+                            val spot=checkNotNull(g.drawing.spot(560f,500f))
+                            click(Offset(560f,500f))
+                            assertEquals(spot.num("x").coerceIn(b.num("xMin"),b.num("xMax")),s.cursor!!.num("x"),1e-6)
+                            assertEquals(spot.num("y").coerceIn(b.num("yMin"),b.num("yMax")),s.cursor!!.num("y"),1e-6)
+                            click(Offset(560f,799f))
+                            assertTrue(s.cursor!!.num("y")>=b.num("yMin"))
+                            // a refused place says why, until one is taken
+                            s.act(obj("type" to "punish","x" to 0.0,"y" to -1.0,"frame" to s.need.opt("frame")))
+                            assertTrue(s.notice.isNotBlank())
+                            val refused=s.notice
+                            s.place(x,y);render()
                             pad.press(0)
                             repeat(2000) { if(s.busy)s.tick(.08) }
                             val placed=s.track.items("log").last().child("a")
                             assertEquals("punish",placed.str("type"))
+                            assertNotEquals(refused,s.notice)
                             assertEquals(x,placed.num("x"),1e-9)
                             assertEquals(y,placed.num("y"),1e-9)
                             assertTrue(s.kind!="punish" || s.need.optInt("n")>n)
@@ -260,6 +332,7 @@ class WindowTest {
     private fun review(width:Int,height:Int) = SwingUtilities.invokeAndWait {
         val dir=Files.createTempDirectory("backyard-test").toFile()
         val out=File("build/review/${width}x$height").apply { mkdirs() }
+        com.throwingwood.pitch.Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
         try {
             Game(dir).use { g ->
                 val scene=ImageComposeScene(width,height,Density(1f)) { DesktopUI(g) }
@@ -279,12 +352,19 @@ class WindowTest {
                     val s=g.session
                     val component=Canvas()
                     val whenMs=System.currentTimeMillis()
-                    val click=MouseEvent(component,MouseEvent.MOUSE_PRESSED,whenMs-800,
-                        MouseEvent.BUTTON1_DOWN_MASK,550,300,1,false,MouseEvent.BUTTON1)
-                    scene.sendPointerEvent(PointerEventType.Press,Offset(550f,300f),
-                        type=PointerType.Mouse,button=PointerButton.Primary,nativeEvent=click)
-                    scene.sendPointerEvent(PointerEventType.Release,Offset(550f,300f),
-                        type=PointerType.Mouse,button=PointerButton.Primary)
+                    fun click(at:Offset) {
+                        val press=MouseEvent(component,MouseEvent.MOUSE_PRESSED,whenMs-800,
+                            MouseEvent.BUTTON1_DOWN_MASK,at.x.toInt(),at.y.toInt(),1,false,MouseEvent.BUTTON1)
+                        scene.sendPointerEvent(PointerEventType.Press,at,
+                            type=PointerType.Mouse,button=PointerButton.Primary,nativeEvent=press)
+                        scene.sendPointerEvent(PointerEventType.Release,at,
+                            type=PointerType.Mouse,button=PointerButton.Primary)
+                    }
+                    // the pitch only aims: THROW starts the throw
+                    click(Offset(550f,300f))
+                    render()
+                    assertEquals(TimedThrow.Phase.THROW,s.stroke.phase)
+                    click(Offset(width-120f,height-100f))
                     render("throw")
                     assertEquals(TimedThrow.Phase.POWER,s.stroke.phase)
                     val keyboard=Keyboard()
@@ -321,7 +401,9 @@ class WindowTest {
                             g.home()
                             render()
                             assertNotNull(g.controls.select)
-                            pad.press(0) // Change
+                            pad.press(11) // PLAY is first, Change is over it
+                            render()
+                            pad.press(0)
                             render()
                             assertEquals(Page.SETUP,g.page)
                             pad.press(12)

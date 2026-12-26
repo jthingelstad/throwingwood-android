@@ -86,7 +86,7 @@ class SteamPairTest {
         assertEquals("2".repeat(32),finish.str("ticket"))
         assertEquals("3".repeat(32),post("steam").str("ticket"))
         assertEquals(3,closed)
-        assertEquals(mapOf<String,String?>("account" to "tw_session=ok"),store.values)
+        assertEquals(mapOf<String,String?>("account" to "tw_session=ok","owner" to "original"),store.values)
     }
 
     @Test fun wrongPlayerCannotInstallACookieOrRevealAProfile()=local { api,account ->
@@ -121,10 +121,10 @@ class SteamPairTest {
     @Test fun unknownEmailRequiresAnExplicitChoice()=local { api,account ->
         val email="new"+"@example.invalid"
         server.enqueue(MockResponse().setBody("{}"))
-        account.start(email)
+        account.start(email,"en")
         assertEquals("existing",post("start").str("intent"))
         server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":"no-player","proof":"one-use"}"""))
-        val choice=assertFailsWith<SteamAccount.NewPlayer> { account.verify(email,"123456") }
+        val choice=assertFailsWith<NewPlayer> { account.verify(email,"123456") }
         assertEquals("existing",post("verify").str("intent"))
         assertFalse(api.signedIn)
         server.enqueue(login)
