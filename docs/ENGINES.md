@@ -4,6 +4,7 @@ A match belongs to the engine major.minor it was started on (`match.engine`), fo
 life. The policy, which engines a client carries and when one is dropped, is the web's
 [docs/ENGINES.md](https://github.com/jthingelstad/throwingwood-web/blob/main/docs/ENGINES.md)
 and the engine's `docs/PITCH.md` "Engines in one match". Dropping an engine is Jamie's call.
+**4.0 carries 4.1 alone** (Jamie, 2026-12-26, of 3.3 and 3.2: "Drop both, then upload").
 This page is how this app carries several: Android and the Steam builds alike.
 
 ## What the build carries
@@ -26,8 +27,9 @@ OLDER, and every file to the lock, `scripts/vendor.json`.
 ## 4.0 games
 
 `./gradlew :desktop:run` and `./gradlew :app:assembleDebug` both include the
-4.1 hand for ordinary Kubb, Practice and every additional game. A saved
-3.3 or 3.2 match still uses its original engine and timing, drawn as the same hand.
+4.1 hand for ordinary Kubb, Practice and every additional game. A match
+kept on 3.3 or 3.2 is an old match: PLAY says it can no longer be continued, drops it
+and the next PLAY starts a new one (`GameCore.droppedOld`).
 The first guided throw stops at the marks, then a fresh field uses live timing.
 A new solo game, Practice or an explicit **Invite** or **Make pitch** runs it
 before starting a game or creating a pitch. Joining, watching, resuming and
@@ -129,7 +131,7 @@ Engine's own `call("x")` and Session's `aim("x")` and `begin("x")` (the session'
 and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`); a name
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
-engine with no `calls` (3.3.0 and older, so the carried 3.2.2) is skipped with a note;
+engine with no `calls` (3.3.0 and older) is skipped with a note;
 the newest carried engine (4.1.7) is checked against its own list, so a call the engine
 drops fails there.
 
@@ -141,8 +143,8 @@ and desktop) owns one; only the newest is made at launch.
 
 - **Solo, practice and local matches** start on the newest.
 - **A kept solo match and a replay** play on the engine they name (`engine` in the save or
-  replay) when it is carried; otherwise they are records only, with the web's `OLD_REPLAY`
-  sentence (`EngineWords`). The board (`Session.use`, `PitchCanvas.use`) plays and draws
+  replay) when it is carried; otherwise a replay is a record only, with the web's `OLD_REPLAY`
+  sentence (`EngineWords`), and a kept match is dropped and the player told (`OLD_SAVE`). The board (`Session.use`, `PitchCanvas.use`) plays and draws
   from that engine, and goes back to the newest at home.
 - **A pitch** (`Pitch`): the lobby's reducers run on the newest. The client announces every
   engine it carries (`pitch.announce`) and works out the next match's engine
@@ -151,7 +153,8 @@ and desktop) owns one; only the newest is made at launch.
   match on that engine's own `lineup`, `speakAs`, `startCheck`, `matchOptions` and
   `startMatch`. Every match runs on its `match.engine` (`Pitch.matchEngine`). A match on an
   engine this build does not carry is never played: the lobby shows `EngineWords.OLD_MATCH`
-  and its actions are only counted. A 3.2-only client on the pitch keeps it on 3.2.
+  and its actions are only counted. A client without the newest engine on the pitch means
+  there is no shared engine, and START says everyone needs the current game.
 
 ## Settings a pitch's engine lacks
 
@@ -168,8 +171,7 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 4.1.7, 3.3.4 and 3.2.2; the golden suite,
-`StackingTest` and the desktop two-engine tests (`twoEngines`) play the real 3.2. While a
+The build carries 4.1.7 alone. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
 engine.json's version and version.lua's hash rewritten), so the two play alike but name

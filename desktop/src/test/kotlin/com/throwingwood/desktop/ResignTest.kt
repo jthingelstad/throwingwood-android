@@ -27,7 +27,7 @@ class ResignTest {
     @AfterTest fun clean() { dir.deleteRecursively() }
 
     /** A pitch server with no match logic, that keeps the log and can refuse the next action. */
-    private class Relay(private val race:Boolean,private val only:String?=null,ballpark:Boolean=false):WebSocketListener() {
+    private class Relay(private val race:Boolean,ballpark:Boolean=false):WebSocketListener() {
         val sockets=linkedMapOf<WebSocket,String>()
         val members=JSONArray()
         val sent=ConcurrentLinkedQueue<JSONObject>()
@@ -72,8 +72,6 @@ class ResignTest {
                         "pitch" to obj("name" to null,"scene" to "beach","host" to "Sunny Holly")).toString())
                 else {
                     if(sockets.isEmpty())host=from
-                    // an app that has only the older engine
-                    if(only!=null)p.child("me").put("engine",only).put("engines",JSONArray(listOf(only)))
                     val known=members.objects().find {it.str("id")==from}
                     val entry=known?.put("connected",true) ?: obj("id" to from,"me" to p.child("me"),"connected" to true,"role" to "player").also {members.put(it)}
                     serial++
@@ -169,9 +167,9 @@ class ResignTest {
         }
         fun resigned()=relay.sent.filter {it.child("a").str("type")=="resign"}.map {it.child("a").str("side")}
     }
-    private fun match(race:Boolean=false,only:String?=null,ballpark:Boolean=false,test:suspend Table.()->Unit) {
+    private fun match(race:Boolean=false,ballpark:Boolean=false,test:suspend Table.()->Unit) {
         val server=MockWebServer()
-        val relay=Relay(race,only,ballpark)
+        val relay=Relay(race,ballpark)
         server.dispatcher=object:Dispatcher() {
             override fun dispatch(request:RecordedRequest)=when {
                 request.path!!.startsWith("/ws") -> MockResponse().withWebSocketUpgrade(relay)
@@ -253,13 +251,13 @@ class ResignTest {
         assertEquals("",host.toast)
         assertEquals("YOU RESIGNED. THE GAME ENDS ON YOUR TURN.",host.line())
     }
-    /** The bands are the thrower's, so the arm moves at their speed: with a 3.3 friend it is the app that sets it. */
+    /** The bands are the thrower's, so the arm moves at their speed. */
     @Test fun anEasyPlayersArmIsEasyInASharedMatch() {
-        for(only in listOf(null,"3.3"))match(only=only) {
+        match {
             until("ready") {games.count {it.session.ready}==1}
             val g=games.first {it.session.ready}
             assertEquals("easy",g.backyard.level)
-            assertEquals(only ?: Supported.NEWEST,g.session.engine.minor)
+            assertEquals(Supported.NEWEST,g.session.engine.minor)
             assertEquals("easy",g.session.stroke.level)
             val dial=g.session.state.child("dial")
             val back=(dial.num("powerLo")+dial.num("powerHi"))/2

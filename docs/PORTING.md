@@ -75,10 +75,9 @@ platforms.json gives it), keep this app in step with it:
   as is the window's own F11.
 - Its `references`, in `references/`: `social-contract.json` (the error scrubber and the
   directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
-  engine in the desktop's `ContractTest`), `solo-3.3-seed22.json` (the web's solo match
-  replays to its end hash on the desktop), `pitch-transition.json` (the desktop's
-  `TwoEnginesTest`), `api-exchanges.json` (below), and API.md, PROTOCOL.md and
-  `replay-north-south.json` for reading.
+  engine in the desktop's `ContractTest`), `api-exchanges.json` (below), and API.md, PROTOCOL.md,
+  `solo-3.3-seed22.json`, `pitch-transition.json` (both of engines this app no longer
+  carries) and `replay-north-south.json` for reading.
 - `contract/api-exchanges.json`, a recorded request and answer for every api route. The
   desktop's `ApiExchangesTest` holds the app to it:
   - every route the sources `send` is a recorded route with that method;
@@ -159,8 +158,7 @@ scripts/check-native
 ```
 
 The engine tests compare the Apple math probe and every golden match of each
-carried engine against its own corpus (3.3's 35 matches and 1,251 actions,
-3.2's 32 and 1,150). Never refresh expected results to make these tests pass.
+carried engine against its own corpus (4.1's 35 matches). Never refresh expected results to make these tests pass.
 
 `-PgoldenShard=k/n` on `:engine:desktopTest` (or
 `-Pandroid.testInstrumentationRunnerArguments.goldenShard=k/n` on the
