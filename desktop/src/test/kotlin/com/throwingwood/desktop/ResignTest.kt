@@ -2,6 +2,8 @@ package com.throwingwood.desktop
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.use
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
@@ -25,14 +27,17 @@ class ResignTest {
     @AfterTest fun clean() { dir.deleteRecursively() }
 
     /** A pitch server with no match logic, that keeps the log and can refuse the next action. */
-    private class Relay(private val race:Boolean,private val only:String?=null):WebSocketListener() {
+    private class Relay(private val race:Boolean,private val only:String?=null,ballpark:Boolean=false):WebSocketListener() {
         val sockets=linkedMapOf<WebSocket,String>()
         val members=JSONArray()
         val sent=ConcurrentLinkedQueue<JSONObject>()
         @Volatile var refuse=""
+        /** When the side that waits may end the match, ms: the pitch gives it with a state. */
+        @Volatile var claim=0L
         /** How many times a line has come in. */
         @Volatile var joins=0
-        private var doc=if(race)obj("variant" to "speed","settings" to obj("scene" to "speedway")) else obj()
+        private var doc=if(race)obj("variant" to "speed","settings" to obj("scene" to "speedway"))
+            else if(ballpark)obj("variant" to "baseball","settings" to obj("scene" to "ballpark")) else obj()
         private var host=""
         private var serial=0
         private var seq=0
@@ -47,7 +52,7 @@ class ResignTest {
         private fun whole(type:String)=obj("t" to type,"host" to host,"s" to serial,"v" to serial,"members" to members,
             "doc" to doc,"ts" to System.currentTimeMillis()).apply {
             if(start.length()>0 && doc.child("match").has("n") )put("match",obj("n" to n,"seq" to seq,"h" to if(race)JSONObject.NULL else hash,"full" to true,
-                "log" to 1,"at" to at,"lanes" to lanes,"k" to counts))
+                "log" to 1,"at" to at,"lanes" to lanes,"k" to counts).apply {if(claim>0)put("claim",claim)})
         }
         @Synchronized fun away(id:String,next:String) {
             host=next
@@ -115,7 +120,9 @@ class ResignTest {
                     }
                     for(ws in sockets.keys) {
                         val out=if(ws===webSocket)obj("t" to "ok","id" to p.str("id"))
-                            else JSONObject(text).put("t",if(type=="set")"doc" else type).put("m",from)
+                            else JSONObject(text).put("t",if(type=="set")"doc" else type)
+                                // a claim goes to everybody as the absent player's own
+                                .put("m",if(p.optBoolean("claim"))members.objects().first {it.str("id")!=from}.str("id") else from)
                         if(type=="act")out.put("seq",seq)
                         if(type=="start" && race)out.put("lanes",lanes)
                         ws.send(out.put("s",serial).put("v",serial).put("ts",now).toString())
@@ -162,9 +169,9 @@ class ResignTest {
         }
         fun resigned()=relay.sent.filter {it.child("a").str("type")=="resign"}.map {it.child("a").str("side")}
     }
-    private fun match(race:Boolean=false,only:String?=null,test:suspend Table.()->Unit) {
+    private fun match(race:Boolean=false,only:String?=null,ballpark:Boolean=false,test:suspend Table.()->Unit) {
         val server=MockWebServer()
-        val relay=Relay(race,only)
+        val relay=Relay(race,only,ballpark)
         server.dispatcher=object:Dispatcher() {
             override fun dispatch(request:RecordedRequest)=when {
                 request.path!!.startsWith("/ws") -> MockResponse().withWebSocketUpgrade(relay)
@@ -177,13 +184,15 @@ class ResignTest {
         val http="http://127.0.0.1:${server.port}"
         val local=Endpoints(http,http.replace("http","ws"),http,true)
         fun game(id:String):Game {
-            val credentials=if(!race)null else object:Credentials {
+            val mode=race || ballpark
+            val credentials=if(!mode)null else object:Credentials {
                 private val values=mutableMapOf<String,String?>("account" to "tw_session=$id")
                 @Synchronized override fun read(key:String)=values[key]
                 @Synchronized override fun put(key:String,value:String?){values[key]=value}
             }
             Checkpoints(dir.resolve(id),"hand-taught").save(obj("handTaught" to true))
-            return Game(dir.resolve(id),local,localCredentials=credentials).apply {if(race)setAccount(obj("id" to id))}
+            if(ballpark)Checkpoints(dir.resolve(id),"hand-progress").save(obj("returning" to true))
+            return Game(dir.resolve(id),local,localCredentials=credentials).apply {if(mode)setAccount(obj("id" to id))}
         }
         try {
             runBlocking {withContext(Dispatchers.Main) {
@@ -191,13 +200,15 @@ class ResignTest {
                     val table=Table(listOf(one,two),relay)
                     with(table) {
                         for(g in games) {
-                            g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED) else null)
+                            g.join("abcdefgh",make=g===one,invite=if(race)ModePitch(g.accountId,KubbMode.SPEED)
+                                else if(ballpark)ModePitch(g.accountId,KubbMode.BASEBALL) else null)
                             // the first to arrive is the host
                             until("arrive") {g.pitch?.connected==true}
                             // who has never played says on the welcome that they play
                             if(race && g!==one) {assertTrue(g.welcomed);g.enter()}
                         }
-                        if(!race) {
+                        // a mode's match starts by itself once both are here
+                        if(!race && !ballpark) {
                             until("join") {games.all {it.pitch?.canWrite==true && it.pitch!!.members.length()==2}}
                             for((side,g) in listOf("A" to one,"B" to two)) {
                                 g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
@@ -529,6 +540,32 @@ class ResignTest {
             assertTrue(r.stopped,"four numbers alone do not join")
             assertTrue(g.keys(key(java.awt.event.KeyEvent.VK_ENTER,'\n'),Keyboard()))
             until("in") {drawn {r.connected && g.controls.submit==null}}
+        }
+    }
+    /** The throw for first is waited for a week too, and the card says so as on any later turn (the web's `longDue`). */
+    @Test fun aWeekWithoutTheThrowForFirstIsOffered()=match(ballpark=true) {
+        val (one,two)=games
+        until("the throw for first") {games.all {it.session.ready && it.session.kind=="togo"}}
+        throwNow(one)
+        until("thrown") {one.pitch!!.seq>0 && games.none {it.session.busy} && one.pitch!!.canWrite}
+        assertEquals("togo",one.session.kind)
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) {DesktopUI(one)}.use {scene ->
+            suspend fun press() {
+                repeat(12) {scene.render(System.nanoTime()).close();delay(15)}
+                for(type in listOf(PointerEventType.Press,PointerEventType.Release))
+                    scene.sendPointerEvent(type,Offset(450f,232f),button=PointerButton.Primary)
+                scene.render(System.nanoTime()).close()
+            }
+            press()
+            assertEquals(emptyList(),resigned(),"nothing is offered before the pitch says so")
+            relay.claim=1000
+            relay.cut(one.pitch!!.you)
+            until("back") {relay.joins==3 && one.pitch!!.canWrite}
+            press()
+            until("over") {games.all {it.session.kind=="over"}}
+            assertEquals(listOf(two.pitch!!.playingSide),resigned())
+            assertTrue(relay.sent.last().optBoolean("claim"))
+            assertEquals(one.pitch!!.playingSide,one.session.winner)
         }
     }
     /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
