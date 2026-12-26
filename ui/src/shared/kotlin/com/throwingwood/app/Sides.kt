@@ -36,6 +36,7 @@ internal fun Game.memberWho(room:Pitch,id:String):Who {
 internal val Session.leftSide get()=if(mode!=Session.Mode.REPLAY && viewerSide=="B")"B" else "A"
 
 /** One side of the score: its name and picture (the web's sideLook). [level]: the computer's, for the side it plays whole. */
+private val BOT_NAME=Regex("^(Beginner|Club|Pro) Bot$")
 internal fun Game.sideLook(k:String,level:String?,tx:Phrases):Pair<String,Who> {
     val s=session
     val solo=s.mode==Session.Mode.BACKYARD
@@ -50,6 +51,8 @@ internal fun Game.sideLook(k:String,level:String?,tx:Phrases):Pair<String,Who> {
         s.mode==Session.Mode.WATCH -> Who.bot(s.computer ?: "club")
         solo && k!="A" -> Who.bot(bots.firstOrNull() ?: level ?: "club")
         whole -> Who.bot(players.firstOrNull()?.str("level").orEmpty().ifBlank {level ?: "club"})
+        // Power Kubb keeps its bot under the name it was shown by
+        s.mode==Session.Mode.REPLAY && BOT_NAME.matches(team) -> Who.bot(team.substringBefore(' ').lowercase())
         k==mine && signed -> Who("Art/avatars/$face-256.png")
         room!=null -> players.firstOrNull()?.let {if(it.optBoolean("cpu"))Who.bot(it.str("level","club")) else memberWho(room,it.str("id"))} ?: Who.GUEST
         else -> Who.GUEST

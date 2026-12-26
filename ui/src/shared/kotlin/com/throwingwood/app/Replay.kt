@@ -58,8 +58,8 @@ private fun Game.replayOver()=session.replayDone && !session.busy && !session.ra
         if(sheet && roomy)ReplaySheet(s,Modifier.align(Alignment.TopEnd).padding(top=54.dp).width(300.dp)
             .heightIn(max=(maxHeight-54.dp-foot-24.dp).coerceAtLeast(120.dp)))
         Column(Modifier.align(Alignment.BottomCenter),Arrangement.spacedBy(10.dp)) {
-            CameraHint(g,moved,Modifier) {moved=false}
-            Column(Modifier.onSizeChanged {foot=with(density) {it.height.toDp()}}.then(if(tall)Modifier.fillMaxWidth() else Modifier.widthIn(max=1000.dp)).plateShadow(6,5).outline(Paper,6)
+            CameraHint(g,moved,Modifier.padding(start=if(s.power)100.dp else 0.dp)) {moved=false} // beside Power's meters
+            Column(Modifier.onSizeChanged {foot=with(density) {it.height.toDp()};g.replayFoot=foot}.then(if(tall)Modifier.fillMaxWidth() else Modifier.widthIn(max=1000.dp)).plateShadow(6,5).outline(Paper,6)
                 .pointerInput(Unit) {detectTapGestures {}}.padding(10.dp,8.dp),Arrangement.spacedBy(8.dp)) {
                 val at=s.replayed
                 val all=at.optInt("throws")

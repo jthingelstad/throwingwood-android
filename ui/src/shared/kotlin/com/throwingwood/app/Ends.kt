@@ -139,10 +139,10 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
             Copy(earned.size.toString(),size=14,color=Muted)
         }
         Row(Modifier.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState()),Arrangement.spacedBy(10.dp)) {
-            // as wide as its longest word, so none is cut in two
+            // as wide as its longest word, so none is cut in two ("All-rounder" is one word: its hyphen does not break)
             for(badge in earned)Column(Modifier.widthIn(min=72.dp).width(IntrinsicSize.Min),Arrangement.spacedBy(3.dp),Alignment.CenterHorizontally) {
                 badge.coin()
-                Text(tx(badge.name),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=17.sp,textAlign=TextAlign.Center,color=Ink)
+                Text(tx(badge.name).replace('-','\u2011'),fontFamily=Body,fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=17.sp,textAlign=TextAlign.Center,color=Ink)
                 Copy(if(badge.level=="one")tx("Earned") else tx.level(badge.level),size=14,color=Muted)
             }
         }
