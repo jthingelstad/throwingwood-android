@@ -54,7 +54,7 @@ fun Game.findPitch(input:String,filter:String="all",more:String="") {
         val code=id.substringBefore("#").lowercase()
         val n=raw.substringAfter("#","").toIntOrNull()
         if(!Transport.validCode(code))pitchCard(code)
-        else if(n==null)runTask {if(!openCode(code,"observe=1" in raw))error=NO_CODE}
+        else if(n==null)runTask {if(!openCode(code,"observe=1" in raw))pitchCard(code)} // from before 3.0: no record
         else runTask {
             try {watch(api.replay(code,n,"any").child("replay"))} catch(_:com.throwingwood.engine.EngineException) {error=NO_REPLAY_HERE} catch(_:com.throwingwood.engine.NotCarried) {error=EngineWords.OLD_REPLAY}
         }

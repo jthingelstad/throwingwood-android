@@ -169,4 +169,11 @@ class PitchesTest {
         g.listPitches()
         until { g.names().size==2 }
     }
+    /** A typed code is a house's whichever of its copies the list names. */
+    @Test fun aHousesCodeIsAnyOfItsCopies() {
+        assertTrue(PitchList.sameHouse("kubbhaus2beg24","kubbhaus2beg"))
+        assertTrue(PitchList.sameHouse("kubbhaus2beg","kubbhaus2beg25"))
+        assertFalse(PitchList.sameHouse("kubbhaus2cub","kubbhaus2beg"))
+        assertFalse(PitchList.sameHouse("kubbhaus2beg","kubbhaus2beg2"))
+    }
 }

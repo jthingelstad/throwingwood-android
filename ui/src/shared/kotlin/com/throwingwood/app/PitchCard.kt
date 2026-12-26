@@ -110,9 +110,9 @@ internal fun Game.openPitch(c:PitchOpen) {
 internal suspend fun Game.openCode(code:String,watch:Boolean=false):Boolean {
     try {openInvitation(code,watch)} catch(e:Refusal) {
         if(e.status!=404)throw e
-        val house=api.send("pitches/list?filter=house").items("pitches").find {it.optBoolean("house") && it.str("code")==code}
+        val house=api.send("pitches/list?filter=house").items("pitches").find {it.optBoolean("house") && PitchList.sameHouse(it.str("code"),code)}
             ?: return false
-        detail=house;join(code,watch)
+        detail=house.put("code",code);join(code,watch)
     }
     return true
 }

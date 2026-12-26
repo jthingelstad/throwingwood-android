@@ -41,8 +41,8 @@ internal fun Game.report(window:IntSize,density:Float):GameReport {
         s.mode==Session.Mode.PRACTICE -> "practice"
         s.mode==Session.Mode.WATCH -> "watch"
         else -> "solo"
-    },"client" to api.client,"language" to language.effective,"at" to System.currentTimeMillis(),
-        "build" to obj("version" to api.version),"viewport" to obj("w" to (window.width/density).roundToInt(),"h" to (window.height/density).roundToInt(),"dpr" to density.toDouble()))
+    },"client" to if(hasApi)api.client else "","language" to language.effective,"at" to System.currentTimeMillis(),
+        "build" to obj("version" to if(hasApi)api.version else ""),"viewport" to obj("w" to (window.width/density).roundToInt(),"h" to (window.height/density).roundToInt(),"dpr" to density.toDouble()))
     if(!board)return GameReport(told,emptyList())
     told.put("engine",s.engine.version).put("phase",s.phase).put("need",obj().apply {
         for(k in listOf("kind","side","turn","throws","cpu","practice","drill","surface","winner","how","resignPending"))

@@ -21,6 +21,24 @@ class LocalGameTest {
         return Game(root,carried=EngineCatalog())
     }
 
+    /** A build with no site opens the form too, from Settings and over a game: only sending needs one. */
+    @Test fun feedbackOpensWithNoSite()=SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("feedback").toFile()
+        try {
+            local(dir).use { g ->
+                assertFalse(g.hasApi)
+                for(over in listOf(false,true)) {
+                    if(over)g.play()
+                    g.push(Page.FEEDBACK)
+                    val scene=ImageComposeScene(1060,680,Density(1f)){ DesktopUI(g) }
+                    try {repeat(3){scene.render(System.nanoTime()).close()}} finally {scene.close()}
+                    assertEquals(Page.FEEDBACK,g.page)
+                    g.back()
+                }
+            }
+        } finally {dir.deleteRecursively()}
+    }
+
     @Test fun separateSaves()=SwingUtilities.invokeAndWait {
         for(minor in listOf("3.2","3.3")) {
             val dir=Files.createTempDirectory("kept").toFile()
