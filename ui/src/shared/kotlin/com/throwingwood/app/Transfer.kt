@@ -110,8 +110,15 @@ internal suspend fun GameCore.followHost(room:Pitch,owner:String,target:KubbMode
                 Heading(tx("Taking everyone there…"),28,Modifier.padding(end=30.dp).semantics {heading();liveRegion=LiveRegionMode.Polite})
                 Quiet(tx("HOME"),"others-home") {over=null;(this@followHost as? Game)?.home()}
             }
+            val going=over
             delay(if(placed)MoveAfter.PLACED else MoveAfter.UNPLACED)
             if(room!==pitch || owner!=accountId)return
+            // a new match here meanwhile keeps its players
+            if(room.n!=n || !canChange(room,target)) {
+                if(over===going)over=null
+                toast=OTHERS_LEFT
+                return
+            }
         }
         transferJoin(owner,target,record,room.observer,host=false)
     } catch(e:CancellationException) {throw e}

@@ -29,6 +29,7 @@ class TransferTest {
     private var reverse=false
     private var cardless=false
     private var watched=false
+    private var restarted=false
     private val seats=CopyOnWriteArrayList<Pair<Long,JSONObject>>()
     private val invitation get()=if(reverse)obj("mode" to "invite","scene" to "day","code" to second)
         else obj("mode" to "invite","variant" to "baseball","scene" to "ballpark","code" to second)
@@ -94,6 +95,12 @@ class TransferTest {
     /** The host has no profile yet, and is asked for none. */
     @Test fun aHostWithoutACardStillTakesEveryone() {
         reverse=true;cardless=true
+        exercise()
+    }
+
+    /** A new match begins on the old pitch while a player waits to follow: they stay for it. */
+    @Test fun aMatchBegunBeforeAPlayerFollowsKeepsThem() {
+        restarted=true
         exercise()
     }
 
@@ -170,6 +177,15 @@ class TransferTest {
                     assertNull(a.moveEveryone(target)) // refusal from the original pitch
                     assertTrue(games.all {it.pitch?.code==first && it.pitch?.live==true})
                     assertEquals(second,a.moveEveryone(target))
+                    if(restarted) {
+                        val left=games[1]
+                        waitUntil {left.over!=null}
+                        left.pitch!!.doc.put("match",obj("n" to 1))
+                        waitUntil {left.over==null}
+                        assertEquals(first,left.pitch?.code)
+                        assertEquals("The others went to play something else",left.toast)
+                        return@runBlocking
+                    }
                     if(watched) {
                         waitUntil {a.pitch?.live==true}
                         val came=System.nanoTime()/1_000_000
