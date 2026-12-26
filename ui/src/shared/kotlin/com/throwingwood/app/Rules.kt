@@ -55,7 +55,7 @@ import org.json.JSONObject
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))).padding(16.dp,if(side)10.dp else 14.dp),Arrangement.spacedBy(14.dp)) {
                 when(mode) {
                     HomeMode.BASEBALL -> BaseballRules(if(view!=null)BaseballWords.innings(view) else g.localGames?.innings ?: 6,side)
-                    HomeMode.POWER -> PowerRules(view,card || side)
+                    HomeMode.POWER -> PowerRules(view,!card && screen.width>=600.dp)
                     else -> SpeedRules(view)
                 }
             }

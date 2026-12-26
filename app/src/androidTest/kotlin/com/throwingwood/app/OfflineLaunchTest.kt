@@ -18,13 +18,13 @@ class OfflineLaunchTest {
     private val app=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
 
     /** The debug build's api address, answering every request with one account. */
-    private fun api()=ServerSocket(8798,20,InetAddress.getByName("127.0.0.1")).also { socket->
+    private fun api()=server(8798,"""{"account":{"id":"test-account","card":{"name":"Giddy Ginkgo"}}}""")
+    private fun server(port:Int,body:String)=ServerSocket(port,20,InetAddress.getByName("127.0.0.1")).also { socket->
         thread(isDaemon=true) {
             while(!socket.isClosed) runCatching {
                 socket.accept().use { s->
                     val lines=s.getInputStream().bufferedReader()
                     while(!lines.readLine().isNullOrEmpty()) Unit
-                    val body="""{"account":{"id":"test-account","card":{"name":"Giddy Ginkgo"}}}"""
                     s.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"+
                         "Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body").encodeToByteArray())
                 }
@@ -62,6 +62,35 @@ class OfflineLaunchTest {
             // the vault writes in the background, and the test's process ends right after this
             app.getSharedPreferences("vault",0).edit().commit()
             if(kept!=null) settings.writeBytes(kept) else settings.delete()
+        }
+    }
+
+    /** The very first launch, with no signal: Sign in comes by itself once there is one. */
+    @Test fun theSettingsAreAskedForAgain() = runBlocking(Dispatchers.Main) {
+        val vault=Vault(app)
+        val before=vault.read("account")
+        val name="versions.json".encodeToByteArray().sha()
+        val files=listOf(name,"$name.etag").map { File(File(app.noBackupFilesDir,"art").apply { mkdirs() },it) }
+        val kept=files.map { f->f.takeIf { it.exists() }?.readBytes() }
+        val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
+        var site:ServerSocket?=null
+        var game:Game?=null
+        try {
+            vault.put("account",null)
+            files.forEach { it.delete() }
+            val g=Game(app,scope).also { game=it;it.askAgain=200 }
+            withTimeout(20000) { while(!g.loaded) delay(50) }
+            delay(1500)
+            assertFalse("no signal, no settings",g.enabled("accounts"))
+            site=withContext(Dispatchers.IO) { server(4322,"""{"schema":1,"social":{"accounts":true}}""") }
+            withTimeout(20000) { while(!g.enabled("accounts")) delay(50) }
+        } finally {
+            game?.close()
+            scope.cancel()
+            site?.close()
+            vault.put("account",before)
+            app.getSharedPreferences("vault",0).edit().commit()
+            files.zip(kept).forEach { (f,b)-> if(b!=null) f.writeBytes(b) else f.delete() }
         }
     }
 
