@@ -502,6 +502,35 @@ class ResignTest {
         until("in") {r.connected}
         assertNull(r.asksPin)
     }
+    /** The desktop's window takes Enter before the page does: in the PIN's boxes, which keep the focus, it is JOIN. */
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun enterInThePinBoxesJoins()=match {
+        val g=games.last()
+        g.controls.source=Source.KEYBOARD
+        g.home()
+        relay.drop(relay.members.objects().last().str("id"))
+        relay.pin="1234"
+        back(g)
+        until("refused") {g.pitch!!.stopped && g.pitch!!.asksPin!=null}
+        val r=g.pitch!!
+        ImageComposeScene(1280,800,Density(1f),Dispatchers.Main) { DesktopUI(g) }.use { scene ->
+            fun drawn(check:()->Boolean):Boolean {scene.render(System.nanoTime()).close();return check()}
+            until("the boxes have the focus") {drawn {g.controls.submit!=null}}
+            // a page's first button takes the focus a frame later, unless a field is typed in
+            repeat(10) {drawn {true};delay(10)}
+            assertNotNull(g.controls.submit,"and they keep it")
+            val pane=java.awt.Canvas()
+            fun key(code:Int,char:Char)=java.awt.event.KeyEvent(pane,java.awt.event.KeyEvent.KEY_PRESSED,System.currentTimeMillis(),0,code,char)
+            for(c in "1234") {
+                scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(androidx.compose.ui.input.key.Key(c.code),
+                    androidx.compose.ui.input.key.KeyEventType.KeyDown,c.code,nativeEvent=key(c.code,c)))
+                drawn {true}
+            }
+            assertTrue(r.stopped,"four numbers alone do not join")
+            assertTrue(g.keys(key(java.awt.event.KeyEvent.VK_ENTER,'\n'),Keyboard()))
+            until("in") {drawn {r.connected && g.controls.submit==null}}
+        }
+    }
     /** Home is not leaving: the seat, and the match, are there on the way back (the web's HOME). */
     @Test fun goingHomeKeepsTheSeat()=match {
         for(g in games) {

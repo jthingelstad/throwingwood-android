@@ -120,7 +120,7 @@ internal fun Game.joinToPlay(r:Pitch) {
         DoorPitch(g,pitch.str("scene").ifEmpty {record.str("scene","day")},record.str("name").ifEmpty {tx("A pitch with a PIN")},true,host?.let {tx("{0} playing",it)})
         Strong(tx("PIN"),Modifier.offset(y=6.dp),size=15)
         var focused by remember {mutableStateOf(false)}
-        Row(Modifier.offset {IntOffset(slide.value.dp.roundToPx(),0)}.focusRequester(field).onFocusChanged {focused=it.isFocused}
+        Row(Modifier.offset {IntOffset(slide.value.dp.roundToPx(),0)}.focusRequester(field).typedField {go()}.onFocusChanged {focused=it.isFocused}
             .onKeyEvent {e->(e.type==KeyEventType.KeyDown && e.key in listOf(Key.Enter,Key.NumPadEnter)).also {if(it)go()}}.focusable()
             .drawBehind {
                 if(!focused)return@drawBehind
