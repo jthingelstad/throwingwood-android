@@ -36,29 +36,39 @@ class OfflineLaunchTest {
         val vault=Vault(app)
         val before=vault.read("account")
         val owner=vault.read("owner")
+        val player=vault.read("player")
         val settings=File(File(app.noBackupFilesDir,"art").apply { mkdirs() },"versions.json".encodeToByteArray().sha())
         val kept=settings.takeIf { it.exists() }?.readBytes()
         val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
         var server:ServerSocket?=null
         var game:Game?=null
         try {
-            vault.put("account","tw_session=test")
+            vault.put("account","tw_session=test");vault.put("owner",null);vault.put("player",null)
             settings.writeText("""{"schema":1,"social":{"accounts":true}}""")
             val g=Game(app,scope).also { game=it }
             withTimeout(20000) { while(!g.enabled("accounts")) delay(50) }
             delay(1500)
             assertTrue("still signed in on the phone",g.api.signedIn)
-            assertFalse("no signal, no account",g.signed)
+            assertFalse("never heard, so nobody to show",g.signed)
             server=withContext(Dispatchers.IO) { api() }
             g.findAccount()
             withTimeout(20000) { while(!g.signed) delay(50) }
             assertEquals("Giddy Ginkgo",g.name)
             assertEquals("kept for the next launch","test-account",vault.read("owner"))
+            // no signal again: still them, and the account asked for when it is back
+            g.close();server?.close();server=null
+            val next=Game(app,scope).also { game=it }
+            assertTrue("no signal, still signed in",next.signed)
+            assertFalse("the account has not answered yet",next.accountHeard)
+            assertEquals("Giddy Ginkgo",next.name)
+            withTimeout(20000) { while(!next.enabled("accounts")) delay(50) }
+            server=withContext(Dispatchers.IO) { api() }
+            withTimeout(20000) { while(!next.accountHeard) { next.findAccount();delay(200) } }
         } finally {
             game?.close()
             scope.cancel()
             server?.close()
-            vault.put("account",before);vault.put("owner",owner)
+            vault.put("account",before);vault.put("owner",owner);vault.put("player",player)
             // the vault writes in the background, and the test's process ends right after this
             app.getSharedPreferences("vault",0).edit().commit()
             if(kept!=null) settings.writeBytes(kept) else settings.delete()
@@ -97,7 +107,7 @@ class OfflineLaunchTest {
     /** The next launch, with no signal at all: the games of the player who is signed in. */
     @Test fun withNoSignalTheGamesAreStillTheirs() = runBlocking(Dispatchers.Main) {
         val vault=Vault(app)
-        val before=listOf("account","owner").associateWith(vault::read)
+        val before=listOf("account","owner","player").associateWith(vault::read)
         val files=app.noBackupFilesDir
         val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
         val taught=com.throwingwood.pitch.Checkpoints(files,"hand-taught")
@@ -146,7 +156,7 @@ class OfflineLaunchTest {
      *  that names a mode this app does not know still pauses the one it does. */
     @Test fun aFirstRunOffersEveryModeAndAPauseIsKept() = runBlocking(Dispatchers.Main) {
         val vault=Vault(app)
-        val before=listOf("account","owner").associateWith(vault::read)
+        val before=listOf("account","owner","player").associateWith(vault::read)
         val files=app.noBackupFilesDir
         val scope=CoroutineScope(Dispatchers.Main+SupervisorJob())
         val names=setOf("public-modes-4","hand-taught","power-4","speed-4","baseball-4","many-4")
