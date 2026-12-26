@@ -138,13 +138,17 @@ internal fun DrawScope.drawHand(t:HandTiming,angle:Float,winding:Boolean,back:Do
             line(143f,173f,2f,ink)
         }
         mark(t.releaseLo,t.releaseHi,!winding,if(mono)paper else Color(0xffffd23f))
-        if(!winding)rotate(back.toFloat(),Offset.Zero) {
+        // where the POWER tap fell: a tick in its mark, or a cross, upright wherever the mark is
+        if(!winding) {
             val hit=back in t.powerLo..t.powerHi
-            drawCircle(if(mono)ink else if(hit)Color(0xff3fae4a) else Color(0xffe0402b),11f,Offset(0f,158f))
-            drawCircle(paper,11f,Offset(0f,158f),style=Stroke(3f))
-            val mid=if(hit)Offset(-2f,163f) else Offset(7f,164f)
-            drawLine(paper,Offset(-7f,if(hit)157f else 152f),mid,3f)
-            drawLine(paper,if(hit)mid else Offset(-7f,164f),Offset(7f,152f),3f)
+            val turn=Math.toRadians(back)
+            val at=Offset((-158*sin(turn)).toFloat(),(158*cos(turn)).toFloat())
+            val drawn=if(mono && hit)ink else paper
+            fun stroke(p:Offset,q:Offset)=drawLine(drawn,at+p,at+q,3f,StrokeCap.Round)
+            drawCircle(if(mono)(if(hit)paper else ink) else if(hit)Color(0xff3fae4a) else Color(0xffe0402b),11f,at)
+            drawCircle(drawn,11f,at,style=Stroke(3f))
+            if(hit){stroke(Offset(-5f,0f),Offset(-1f,4f));stroke(Offset(-1f,4f),Offset(5f,-4f))}
+            else {stroke(Offset(-4f,-4f),Offset(4f,4f));stroke(Offset(4f,-4f),Offset(-4f,4f))}
         }
         rotate(-angle,Offset.Zero) {
             // painted whole before it is blended: the pitch shows through the hand, never its own parts
