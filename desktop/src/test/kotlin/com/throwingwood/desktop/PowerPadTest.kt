@@ -57,4 +57,18 @@ class PowerPadTest {
         assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
         assertNotEquals(true,g.meter?.open)
     }
+    /** A place is asked for: a controller has a kubb, or the middle of the ground, to move from at once. */
+    @Test fun aPlaceIsPickedFromTheStart()=board(KubbMode.POWER) {g,render,press->
+        val meter=assertNotNull(g.meter)
+        press(Control.WEST)
+        val kubbs=g.session.picture.items("items").filter {it.str("kind")=="kubb"}.take(2).map {obj("kubb" to it.str("id"))}
+        meter.buy(obj("id" to "shield","ok" to true,"aim" to "kubb","targets" to org.json.JSONArray(kubbs)));render()
+        val first=assertNotNull(g.session.fx.targets).kubb
+        assertEquals(kubbs[0].str("kubb"),first)
+        meter.nudge(Direction.RIGHT)
+        assertEquals(kubbs[1].str("kubb"),assertNotNull(g.session.fx.targets).kubb)
+        press(Control.EAST);assertNull(meter.aiming);assertTrue(meter.open,"B goes back to the moves")
+        meter.buy(obj("id" to "boulder","ok" to true,"aim" to "point","targets" to obj("x0" to -2,"y0" to 1,"x1" to 2,"y1" to 3,"r" to .35)));render()
+        assertNotNull(assertNotNull(g.session.fx.targets).at)
+    }
 }

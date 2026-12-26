@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.input.Direction
+import com.throwingwood.input.Source
 import com.throwingwood.input.glyphs
 import com.throwingwood.renderer.*
 import org.json.JSONObject
@@ -180,6 +181,8 @@ class PowerMeter(private val g:Game) {
         aiming=m;refused=""
         names=emptyList();hush()
         whole(true)
+        // from the keyboard or a controller there is a pick to move from the start
+        if(g.controls.source.let {it==Source.KEYBOARD || it.glyphs!=null})nudge(Direction.DOWN)
     }
     private fun end() {aiming=null;s.fx.targets=null;whole(false)}
     fun cancel() {
