@@ -83,7 +83,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     val down=pressed && !LocalStill.current
     val y by animateFloatAsState(if(down)2f else 0f,tween(75),label="Press")
     return graphicsLayer {translationX=y*density;translationY=y*density}
-        .leads(id=="play" || id=="play-again").ring(held,onClick).focusRequester(held.focus).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
+        .leads(id=="play" || id=="play-again" || id?.endsWith("-play")==true).ring(held,onClick).focusRequester(held.focus).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
             if(id!=null) Crumbs.add("tap",id)
             onClick()
         }

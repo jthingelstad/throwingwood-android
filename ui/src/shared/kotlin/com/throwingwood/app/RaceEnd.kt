@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.throwingwood.input.Source
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.ModePitch
 import com.throwingwood.renderer.*
@@ -136,6 +137,17 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
         } else best=(if(before==null)"" else tx("Your best {0}",words.finish(before))) to false
     }
     val came=remember {System.nanoTime()}
+    // the others race on, so the board is still the page: its Back is this card's Home, and the focus comes here
+    if(early) {
+        DisposableEffect(Unit) {
+            val home={if(System.nanoTime()-came>=1_500_000_000L && g.raceAfter==null)g.raceAfter={g.home()}}
+            g.closeCard=home
+            onDispose {if(g.closeCard===home)g.closeCard=null}
+        }
+        LaunchedEffect(Unit) {
+            if(g.controls.source!=Source.MOUSE && g.controls.source!=Source.TOUCH) {g.controls.clear?.invoke();g.controls.move(com.throwingwood.input.Direction.FORWARD)}
+        }
+    }
     val seen=remember {Animatable(if(still)1f else 0f)}
     LaunchedEffect(Unit) {seen.animateTo(1f,tween(250))}
     val safe=WindowInsets.safeDrawing.asPaddingValues()
