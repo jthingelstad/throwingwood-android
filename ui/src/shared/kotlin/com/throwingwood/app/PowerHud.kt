@@ -110,6 +110,8 @@ class PowerMeter(private val g:Game) {
     // where things are, px on the board
     var size=Size.Zero
     var dock=Rect.Zero
+    /** Where an open ARC or TILT slider stands. */
+    var slider by mutableStateOf<Rect?>(null)
     val tubes=mutableMapOf<String,Rect>()
     var tall=false
     var low=false
@@ -353,6 +355,13 @@ class PowerMeter(private val g:Game) {
 @Composable private fun Disc(id:String,size:Dp,edge:Dp=2.5.dp,pad:Dp=4.dp,fill:Color=POWER_PAPER,mod:Modifier=Modifier)=
     Box(mod.size(size).background(fill,CircleShape).border(edge,POWER_INK,CircleShape).padding(edge+pad)) {MoveIcon(id,Modifier.fillMaxSize())}
 
+/** An open ARC or TILT slider lies over the meter, as the web's does: the meter leaves its place clear. */
+@Composable internal fun Modifier.overMeter(g:Game):Modifier {
+    val meter=g.meter
+    DisposableEffect(meter) {onDispose {meter?.slider=null}}
+    val edge=with(LocalDensity.current) {6.dp.toPx()}
+    return onGloballyPositioned {val at=it.positionInRoot();meter?.slider=Rect(at.x,at.y,at.x+it.size.width+edge,at.y+it.size.height+edge)}
+}
 @Composable internal fun PowerHud(g:Game,mod:Modifier=Modifier) {
     val s=g.session
     g.revision
@@ -413,7 +422,12 @@ class PowerMeter(private val g:Game) {
                 else Modifier.align(Alignment.BottomStart).padding(start=left+8.dp,bottom=foot+(if(tall)(if(replay)g.replayFoot.value.toInt()+18 else if(panel)232 else 96) else if(replay)g.replayFoot.value.toInt()+14 else if(panel)80 else 6).dp))
             .alpha(if(away)0f else 1f)
             .onGloballyPositioned {meter.dock=Rect(it.positionInRoot(),it.size.toSize())}
-            .then(if(away || replay || meter.me==null)Modifier else Modifier.pointerInput(meter) {detectTapGestures {meter.toggle()}})
+            .drawWithContent {
+                val over=meter.slider?.takeIf {it.overlaps(meter.dock)}
+                if(over==null)drawContent()
+                else clipRect(over.left-meter.dock.left,over.top-meter.dock.top,over.right-meter.dock.left,over.bottom-meter.dock.top,androidx.compose.ui.graphics.ClipOp.Difference) {this@drawWithContent.drawContent()}
+            }
+            .then(if(away || replay || meter.me==null || meter.slider?.overlaps(meter.dock)==true)Modifier else Modifier.pointerInput(meter) {detectTapGestures {meter.toggle()}})
             .semantics {contentDescription=label;role=Role.Button;if(!away && !replay)onClick {meter.toggle();true}}.padding(4.dp),
             Arrangement.spacedBy(if(low)5.dp else 8.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.Bottom) {
