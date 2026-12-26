@@ -2,6 +2,7 @@ package com.throwingwood.app
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.*
@@ -32,6 +33,8 @@ abstract class GameCore(
     /** Power Kubb's meter while its match is on the screen, and whether the pause menu asked for its moves. */
     var meter by mutableStateOf<PowerMeter?>(null)
     var meterAsked=false
+    /** How high a replay's controls stand from the foot of the screen, for Power's meters over them. */
+    var replayFoot by mutableStateOf(0.dp)
     /** Closes a card open over the board, or null: Back closes it before it opens the menu. */
     var closeCard:(()->Unit)?=null
     val scenes:List<JSONObject> = engine.call("scenes").items("scenes")

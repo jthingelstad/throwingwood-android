@@ -375,10 +375,12 @@ class PowerMeter(private val g:Game) {
         val left=safe.calculateLeftPadding(LayoutDirection.Ltr)
         val foot=safe.calculateBottomPadding()
         val panel=!s.busy && (s.kind=="raise" || s.kind=="punish")
+        // a replay's controls have the foot of a phone, and nothing is bought there
+        val replay=s.mode==Session.Mode.REPLAY
         meter.dp=density.density;meter.tall=tall;meter.low=low
         meter.size=Size(constraints.maxWidth.toFloat(),constraints.maxHeight.toFloat())
         val swing=s.ready && s.stroke.phase!=TimedThrow.Phase.THROW
-        val room=if(tall)min(270f,H.value*.32f) else if(low)H.value-foot.value-112-84-(if(panel)74 else 0) else min(330f,H.value-186-130)
+        val room=if(tall)min(270f,H.value*.32f) else if(low)H.value-foot.value-112-84-(if(replay)g.replayFoot.value.toInt()+8 else if(panel)74 else 0) else min(330f,H.value-186-130)
         val tube=max(90f,room).dp
         val now={tick;clock()}
         // ---- what is armed, beside the hand and left of the arc
@@ -408,11 +410,11 @@ class PowerMeter(private val g:Game) {
         val label=tx("Power: you have {0}, they have {1}.{2}",meter.view.child("power").optInt(meter.mine),meter.view.child("power").optInt(meter.theirs),if(meter.ready)tx(" Spend it") else "")
         val away=meter.aiming!=null || swing
         Column((if(!tall && !low)Modifier.align(Alignment.TopStart).padding(start=left+14.dp,top=safe.calculateTopPadding()+186.dp)
-                else Modifier.align(Alignment.BottomStart).padding(start=left+8.dp,bottom=foot+(if(tall)(if(panel)232 else 96) else if(panel)80 else 6).dp))
+                else Modifier.align(Alignment.BottomStart).padding(start=left+8.dp,bottom=foot+(if(tall)(if(replay)g.replayFoot.value.toInt()+18 else if(panel)232 else 96) else if(replay)g.replayFoot.value.toInt()+14 else if(panel)80 else 6).dp))
             .alpha(if(away)0f else 1f)
             .onGloballyPositioned {meter.dock=Rect(it.positionInRoot(),it.size.toSize())}
-            .then(if(away || meter.me==null)Modifier else Modifier.pointerInput(meter) {detectTapGestures {meter.toggle()}})
-            .semantics {contentDescription=label;role=Role.Button;if(!away)onClick {meter.toggle();true}}.padding(4.dp),
+            .then(if(away || replay || meter.me==null)Modifier else Modifier.pointerInput(meter) {detectTapGestures {meter.toggle()}})
+            .semantics {contentDescription=label;role=Role.Button;if(!away && !replay)onClick {meter.toggle();true}}.padding(4.dp),
             Arrangement.spacedBy(if(low)5.dp else 8.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.Bottom) {
                 for(side in listOf(meter.mine,meter.theirs)) {
@@ -427,7 +429,7 @@ class PowerMeter(private val g:Game) {
                             Tube(meter,side,own,Modifier.size(if(own)34.dp else 16.dp,tube).onGloballyPositioned {meter.tubes[side]=Rect(it.positionInRoot(),it.size.toSize())},now)
                         }
                         val up=meter.next
-                        if(!own && up!=null && !meter.busy && meter.names.isEmpty() && meter.armed==null && !(panel && (tall || low))) {
+                        if(!own && !replay && up!=null && !meter.busy && meter.names.isEmpty() && meter.armed==null && !(panel && (tall || low))) {
                             val d=if(low)30.dp else 34.dp
                             Box(Modifier.align(Alignment.BottomEnd).offset(d-1.dp,-tube*(up.num("cost")/meter.cap).toFloat()+d/2)) {
                                 Box(Modifier.offset((-5).dp,d/2-3.dp).size(12.dp,6.dp).background(POWER_INK).padding(horizontal=1.5.dp,vertical=1.5.dp).background(POWER_PAPER))
