@@ -263,6 +263,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             home()
             begin()
             val options=if(resume) checkpoints.read() else yard.options(name)
+            if(resume && droppedOld(options))return@attempt
             // a kept match carries on on the engine it was made on; a new one is the newest's
             if(resume) useEngine(engines.engineFor(options.str("engine")))
             session.open(Session.Mode.BACKYARD,options,options.str("level",yard.level))

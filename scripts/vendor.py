@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
 TAG = "v4.1.7"
-OLDER = ["v3.3.4", "v3.2.2"]
+OLDER = []
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
 FIXTURE_WEB = "a27fa448612534da99eb78273bd200f8d82e7684"

@@ -4,5 +4,5 @@ package com.throwingwood.engine
 // this build carries beside the newest, by major.minor, newest first (docs/ENGINES.md).
 object Supported {
     const val NEWEST = "4.1"
-    val older: List<String> = listOf("3.3", "3.2")
+    val older: List<String> = listOf()
 }

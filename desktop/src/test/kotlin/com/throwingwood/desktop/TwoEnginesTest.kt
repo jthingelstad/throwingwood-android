@@ -31,27 +31,6 @@ class TwoEnginesTest {
     @AfterTest fun clean() { dir.deleteRecursively() }
     private fun two(name:String)=twoEngines(File(dir,"engines-$name"))
 
-    @Test fun webTransitionOnTheTwoPackagedEngines() {
-        val fixture=JSONObject(checkNotNull(javaClass.getResourceAsStream("/pitch-transition.json")).bufferedReader().use { it.readText() })
-        EngineCatalog().use { catalog ->
-            val games=fixture.getJSONArray("games").objects()
-            assertEquals(listOf("3.2","3.3"),games.map { it.str("minor") }.toList())
-            for (game in games) {
-                val engine=catalog.engine(game.str("minor"))
-                engine.call("new",fixture.child("start"))
-                assertEquals(game.str("initial"),engine.call("hash").str("hash"))
-                val steps=game.getJSONArray("actions")
-                assertEquals(2,steps.length())
-                for (step in steps.objects()) {
-                    val need=engine.call("apply",step.child("action")).child("need")
-                    assertEquals(step.getInt("turn"),need.getInt("turn"))
-                    assertEquals(step.str("side"),need.str("side"))
-                    assertEquals(step.str("hash"),engine.call("hash").str("hash"))
-                }
-            }
-        }
-    }
-
     @Test fun aKeptSoloMatchOnTheOlderEngineReopensOnIt() {
         val games=File(dir,"player")
         val catalog=two("solo")
@@ -62,15 +41,6 @@ class TwoEnginesTest {
             assertEquals(old,EngineCatalog.majorMinor(g.session.track.str("engine")))
             assertTrue(g.saveExists)
         }
-        // a build without that engine says it is an old match, changing nothing
-        val alone=two("alone").let { it.alone(it.newest) }
-        Game(games,carried=alone).use { g ->
-            g.play(resume=true)
-            assertEquals(EngineWords.OLD_REPLAY,g.error)
-            assertEquals(Page.PLAY,g.page)
-            assertTrue(g.saveExists)
-            assertEquals(listOf(newest),g.engines.carries)
-        }
         Game(games,carried=two("solo-again")).use { g ->
             assertNull(g.engines.loaded(old),"an older engine is made only when a match needs it")
             g.play(resume=true)
@@ -79,10 +49,22 @@ class TwoEnginesTest {
             assertEquals(old,g.session.engine.minor)
             assertEquals(g.session.track.str("hash"),g.session.engine.call("hash").str("hash"))
             assertNotSame(g.engine,g.session.engine)
-            // the next match and practice start on the newest
-            g.play(resume=false)
-            assertEquals(newest,g.session.engine.minor)
             g.practice()
+            assertEquals(newest,g.session.engine.minor)
+        }
+        // a build without that engine says it is an old match
+        val alone=two("alone").let { it.alone(it.newest) }
+        Game(games,carried=alone).use { g ->
+            g.play(resume=true)
+            assertEquals(EngineWords.OLD_SAVE,g.error)
+            assertEquals(Page.PLAY,g.page)
+            // told once: it is dropped, and PLAY starts a new match
+            assertFalse(g.saveExists)
+            assertEquals(listOf(newest),g.engines.carries)
+            g.error=""
+            g.play()
+            assertEquals("",g.error)
+            assertEquals(Page.BOARD,g.page)
             assertEquals(newest,g.session.engine.minor)
         }
     }
@@ -99,11 +81,6 @@ class TwoEnginesTest {
         val both=two("guest")
         val old=both.carries.last()
         play(two("host").let { it.alone(old) },both,old)
-    }
-
-    @Test fun a33OnlyHostAnd4GuestBothUseTheLegacyStroke() {
-        if("3.3" !in Supported.older)return
-        play(two("host").let { it.alone("3.3") },two("guest"),"3.3")
     }
 
     @Test fun everyoneCarryingBothPlaysTheNewest() {
@@ -180,15 +157,10 @@ class TwoEnginesTest {
                             // each client works out the same next engine; the host's view counts
                             until("the pitch's engine") { one.pitch!!.nextEngine==expected &&
                                 one.pitch!!.members.objects().all { m -> EngineCatalog.majorMinor(m.child("me").str("engine"))==expected } }
-                            // the real engines' cards: a relabelled copy lacks nothing the newest has; a
-                            // build's own older engine lacks the newest's new settings (3.2: Kubb Stacking),
-                            // shown to a client that carries both while the pitch plays the older, none on
+                            // the real engines' cards: a relabelled copy lacks nothing the newest has
                             if (System.getenv("TW_NEWER_ENGINE").isNullOrBlank()) for(g in games) {
                                 val rows=g.pitch!!.newerRows("day")
-                                if (Supported.older.isNotEmpty() && g.engines.carries.size>1 && expected=="3.2") {
-                                    assertTrue(rows.isNotEmpty())
-                                    assertTrue(rows.none { it.on })
-                                } else assertEquals(emptyList(),rows)
+                                assertEquals(emptyList(),rows)
                             }
                             else for(g in games) g.pitch!!.newerRows("day")
                             one.pitch!!.start(stamp())
@@ -202,7 +174,7 @@ class TwoEnginesTest {
                             for (n in 1..2) {
                                 until("ready $n"){games.count { it.session.ready }==1}
                                 val player=games.first { it.session.ready }
-                                assertEquals(expected=="4.1",player.session.usesHand)
+                                assertTrue(player.session.usesHand)
                                 val dial=player.session.state.child("dial")
                                 val power=(dial.num("powerHi")+dial.num("powerLo"))/2
                                 val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2

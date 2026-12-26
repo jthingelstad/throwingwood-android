@@ -358,6 +358,7 @@ class Game(val context: Application,scope:CoroutineScope):
         home(); prize=obj(); receipt="";clearNewBadges()
         runTask {
             val options=if (resume) checkpoints.read() else yard.options(name)
+            if(resume && droppedOld(options))return@runTask
             // a kept match carries on on the engine it was made on; a new one is the newest's
             if (resume) useEngine(engines.engineFor(options.str("engine")))
             session.open(Session.Mode.BACKYARD,options,if (resume) options.str("level",backyard.level) else yard.level)

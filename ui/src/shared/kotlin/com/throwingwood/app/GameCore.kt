@@ -454,6 +454,15 @@ abstract class GameCore(
             catch(_:Exception) { /* What the last good answer paused stays paused, and nothing else is hidden. */ }
         }
     }
+    /** The kept match is on an engine this build no longer carries: it is dropped and the player told
+     *  once, so the next PLAY starts a new one (the iPhone's `resumeKept`). */
+    protected fun droppedOld(kept:JSONObject):Boolean {
+        val minor=EngineCatalog.majorMinor(kept.str("engine")) ?: return false
+        if(minor in engines.carries)return false
+        checkpoints.clear();saveExists=false
+        error=if(kept.optBoolean("done"))EngineWords.OLD_REPLAY else EngineWords.OLD_SAVE
+        return true
+    }
     /** A throw of the player's in the game kept from before 4.0. */
     protected fun threwBefore()=checkpoints.exists && runCatching {checkpoints.read()}.getOrNull()
         ?.items("log").orEmpty().map {it.child("a")}.any {it.str("type")=="throw" && !it.optBoolean("cpu")}

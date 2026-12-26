@@ -12,7 +12,7 @@ import org.junit.Test
 abstract class GoldenSuite {
     companion object {
         /** The matches in each carried engine's golden corpus, by major.minor. */
-        val CORPUS = mapOf("4.1" to 35, "3.3" to 35, "3.2" to 32)
+        val CORPUS = mapOf("4.1" to 35)
         /** "k/n" plays every n-th match from the k-th (CI's shards side by side); none, all. */
         fun shard(text: String?): Pair<Int, Int> {
             if (text.isNullOrEmpty()) return 0 to 1

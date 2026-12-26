@@ -39,64 +39,6 @@ class LocalGameTest {
         } finally {dir.deleteRecursively()}
     }
 
-    @Test fun separateSaves()=SwingUtilities.invokeAndWait {
-        for(minor in listOf("3.2","3.3")) {
-            val dir=Files.createTempDirectory("kept").toFile()
-            try {
-                val legacy=Checkpoints(dir)
-                EngineCatalog().use { release ->
-                    assertEquals("4.1",release.newest)
-                    val old=Session(release.engine(minor))
-                    old.save=legacy::save
-                    old.open(Session.Mode.BACKYARD,Backyard().options("Player",12))
-                }
-                val before=legacy.read().str("hash")
-                local(dir).use { g ->
-                    val s=g.session
-                    g.play()
-                    assertEquals(minor,s.engine.minor,g.error)
-                    assertFalse(s.usesHand)
-                    // the hand is drawn on the old engine's own marks, and says what went wrong as it does on 4.x
-                    repeat(400) {if(!s.ready)s.tick(.05)}
-                    assertTrue(s.ready)
-                    s.tap(100.0)
-                    val dial=s.state.child("dial")
-                    val drawn=checkNotNull(s.stroke.timing)
-                    assertEquals(dial.num("powerLo"),drawn.powerLo,0.0)
-                    assertEquals(dial.num("releaseHi"),drawn.releaseHi,0.0)
-                    s.tap(100.01)
-                    assertEquals("start",s.stroke.miss)
-                    assertNull(s.stroke.timing)
-                    s.stroke.cancel()
-                    assertEquals(before,s.track.str("hash"))
-                    g.home()
-                    Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
-                    g.play(false)
-                    assertEquals("4.1",s.engine.minor)
-                    assertTrue(s.usesHand)
-                    val four=s.track.str("hash")
-                    g.startBaseball()
-                    assertTrue(s.usesHand)
-                    val baseball=s.track.str("hash")
-                    Checkpoints(dir,"hand-taught").clear()
-                    g.play()
-                    assertFalse(s.lesson)
-                    assertEquals(four,s.track.str("hash"))
-                    g.startBaseball(true)
-                    assertEquals(baseball,s.track.str("hash"))
-                    assertFalse(s.lesson)
-                    assertFalse(Checkpoints(dir,"hand-taught").exists)
-                    assertEquals(before,legacy.read().str("hash"))
-                }
-                Game(dir,carried=EngineCatalog().alone(minor)).use { g ->
-                    g.play()
-                    assertEquals(minor,g.session.engine.minor)
-                    assertEquals(before,g.session.track.str("hash"))
-                }
-            } finally {dir.deleteRecursively()}
-        }
-    }
-
     @Test fun everyLengthAndRank() {
         EngineCatalog().use { engines ->
             val s=Session(engines.engine())
@@ -117,7 +59,7 @@ class LocalGameTest {
         val reference=JSONObject(javaClass.getResource("/baseball-hand.json")!!.readText())
         try {
             local(dir).use { g ->
-                assertEquals(listOf("4.1","3.3","3.2"),g.engines.carries)
+                assertEquals(listOf("4.1"),g.engines.carries)
                 assertEquals("easy",g.backyard.level)
                 val s=g.session
                 val scene=ImageComposeScene(1060,680,Density(1f)) { DesktopUI(g) }
