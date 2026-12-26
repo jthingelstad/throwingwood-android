@@ -63,6 +63,8 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     return clip(shape).background(bg).border(weight.dp,Ink,shape)
 }
 /** A button. `id` names it in code for an error report's breadcrumb (the web's data-test), never its words. */
+/** The buttons that start or go on with a game: PLAY on Home, on a mode's Home, on its setup card, and PLAY AGAIN. */
+private val ways=setOf("play","mode-play","play-again")+HomeMode.entries.map {"${it.id}-play"}
 /** With the keys or a controller, a page's main way on has the focus when the page opens. */
 @Composable internal fun Modifier.leads(first:Boolean):Modifier {
     if(!first)return this
@@ -83,7 +85,7 @@ val Muted:Color @Composable get()=LocalSkin.current.muted
     val down=pressed && !LocalStill.current
     val y by animateFloatAsState(if(down)2f else 0f,tween(75),label="Press")
     return graphicsLayer {translationX=y*density;translationY=y*density}
-        .leads(id=="play" || id=="play-again" || id?.endsWith("-play")==true).ring(held,onClick).focusRequester(held.focus).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
+        .leads(id in ways).ring(held,onClick).focusRequester(held.focus).clickable(interactionSource=source,indication=null,enabled=enabled,role=Role.Button) {
             if(id!=null) Crumbs.add("tap",id)
             onClick()
         }
