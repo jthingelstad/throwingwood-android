@@ -106,8 +106,7 @@ class PlayerCardTest {
             val email=assertNotNull(g.controls.submit)
             email() // what Main runs for Enter
             scene.until { !g.authenticating && g.controls.submit!=null && g.controls.submit!==email }
-            scene.type("123456")
-            assertNotNull(g.controls.submit)()
+            scene.type("123456") // the sixth digit signs in, with nothing pressed
             scene.until { g.signed }
             assertEquals(Page.EDIT,g.page,"a new player has no card yet")
             g.saveCard("Kind Kapok","beach-kubb")
